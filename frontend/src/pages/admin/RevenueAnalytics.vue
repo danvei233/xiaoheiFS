@@ -299,14 +299,14 @@
         </t-col>
       </t-row>
 
-      <t-drawer :footer="false"
+      <t-drawer :close-btn="true" :footer="false"
         v-model:visible="userFinanceOpen"
         size="760px"
         :header="`用户财务详情 #${selectedUserId || '-'}`"
         @close="onCloseUserFinance"
       >
         <t-loading :loading="userFinanceLoading">
-          <t-descriptions :column="2" bordered size="small">
+          <t-descriptions :column="viewport.md ? 2 : 1" bordered size="small">
             <t-descriptions-item label="用户">
               <t-space size="small">
                 <t-avatar size="24px" :src="userAvatar(selectedUserId)">{{ String(selectedUserId || "").slice(-2) }}</t-avatar>
@@ -368,7 +368,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import dayjs, { Dayjs } from "dayjs";
-import { message } from "@/ui/feedback";
+import { message, useBreakpoints } from "@/ui/feedback";
 import type { TablePaginationConfig } from "@/ui/contracts";
 import { ArrowDownIcon as ArrowDownOutlined, ArrowUpIcon as ArrowUpOutlined, InfoCircleIcon as InfoCircleOutlined, MinusIcon as MinusOutlined } from "tdesign-icons-vue-next";
 import PieChart from "@/components/Charts/PieChart.vue";
@@ -386,6 +386,7 @@ import {
 } from "@/services/admin";
 import type { Line, Package, RevenueAnalyticsDetailRecord, RevenueAnalyticsLevel, RevenueAnalyticsQuery } from "@/services/types";
 
+const viewport = useBreakpoints();
 const store = useRevenueAnalyticsStore();
 const adminAuth = useAdminAuthStore();
 

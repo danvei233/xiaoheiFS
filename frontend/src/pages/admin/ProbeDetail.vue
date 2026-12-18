@@ -108,7 +108,7 @@
     <t-row :gutter="16" style="margin-top: 16px">
       <t-col :span="6">
         <t-card :bordered="false" title="系统信息" size="small">
-          <t-descriptions :column="2" size="small">
+          <t-descriptions :column="viewport.md ? 2 : 1" size="small">
             <t-descriptions-item label="主机名">{{ stringVal(snapshot?.system?.hostname) }}</t-descriptions-item>
             <t-descriptions-item label="平台">{{ stringVal(snapshot?.system?.platform) }}</t-descriptions-item>
             <t-descriptions-item label="内核">{{ stringVal(snapshot?.system?.kernel) }}</t-descriptions-item>
@@ -198,7 +198,7 @@
 import { adminPage } from "@/router/adminPage";
 import { buildAdminUrl } from "@/services/adminPath";
 import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { message } from "@/ui/feedback";
+import { message, useBreakpoints } from "@/ui/feedback";
 import { Badge, Space } from "tdesign-vue-next";
 import { StatusLabel as Tag } from "@/ui/controls";
 import { useRoute } from "vue-router";
@@ -210,6 +210,7 @@ import GaugeChart from "@/components/Charts/GaugeChart.vue";
 import RingProgress from "@/components/Charts/RingProgress.vue";
 import StatusTag from "@/components/StatusTag.vue";
 
+const viewport = useBreakpoints();
 const apiBase = import.meta.env.VITE_API_BASE || "";
 const route = useRoute();
 const adminAuth = useAdminAuthStore();

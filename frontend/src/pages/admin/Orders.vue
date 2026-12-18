@@ -8,12 +8,14 @@
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="statusOptions"
       :status-tabs="statusTabs"
-      @search="fetchData"
+      @search="pagination.current = 1; fetchData()"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       @export="exportCsv"
     >
       <template #advanced>
@@ -36,6 +38,8 @@
         <template v-if="column.key === 'status'">
           <OrderStatusBadge :status="record.status" />
         </template>
+        <template v-else-if="column.key === 'total_amount'">¥{{ Number(record.total_amount || 0).toFixed(2) }}</template>
+        <template v-else-if="column.key === 'created_at'">{{ formatDateTime(record.created_at) }}</template>
         <template v-else-if="column.key === 'action'">
           <t-space>
             <t-button theme="primary" variant="text"  @click="openDetail(record)">详情</t-button>
@@ -54,10 +58,11 @@
               <OrderStatusBadge :status="item.status" />
             </div>
             <div class="subtle">用户: {{ item.user_id }}</div>
-            <div class="subtle">金额: {{ item.total_amount }}</div>
+            <div class="subtle">金额 ¥{{ Number(item.total_amount || 0).toFixed(2) }}</div>
             <t-space style="margin-top: 8px">
               <t-button theme="default" variant="outline" size="small" @click="openDetail(item)">详情</t-button>
               <t-button theme="primary" variant="base" size="small"  :disabled="isReviewLocked(item)" @click="approve(item)">通过</t-button>
+              <t-button theme="danger" variant="outline" size="small" :disabled="isReviewLocked(item)" @click="reject(item)">驳回</t-button>
               <t-button theme="danger" variant="outline" v-if="canDelete" size="small"  @click="removeOrder(item)">删除</t-button>
             </t-space>
           </t-card>
@@ -65,8 +70,8 @@
       </template>
     </ProTable>
 
-    <t-drawer v-model:visible="detailOpen" size="600px" header="订单详情" @close="stopPolling">
-      <t-descriptions :column="2" bordered size="small">
+    <t-drawer :close-btn="true" v-model:visible="detailOpen" size="600px" header="订单详情" @close="stopPolling">
+      <t-descriptions :column="viewport.md ? 2 : 1" bordered size="small">
         <t-descriptions-item label="订单 ID">{{ detail?.order?.id || '-' }}</t-descriptions-item>
         <t-descriptions-item label="订单号">{{ detail?.order?.order_no || '-' }}</t-descriptions-item>
         <t-descriptions-item label="用户">
@@ -179,17 +184,20 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, h } from "vue";
+import { matchesRecord } from "@/components/admin/filters";
+import { reactive, ref, computed, h, onUnmounted, watch } from "vue";
+import { useRoute } from "vue-router";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
 import { listAdminOrders, approveAdminOrder, rejectAdminOrder, retryAdminOrder, deleteAdminOrder, getAdminOrderDetail, getAdminUserDetail } from "@/services/admin";
-import { message, Modal } from "@/ui/feedback";
+import { message, Modal, useBreakpoints } from "@/ui/feedback";
 import { TimeIcon as ClockCircleOutlined, CheckCircleIcon as CheckCircleOutlined, CloseCircleIcon as CloseCircleOutlined, LoadingIcon as LoadingOutlined, ErrorCircleIcon as ExclamationCircleOutlined, MoneyIcon as DollarOutlined, RefreshIcon as SyncOutlined, RocketIcon as RocketOutlined } from "tdesign-icons-vue-next";
 import dayjs from "dayjs";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
+const viewport = useBreakpoints();
 const filters = reactive({
   keyword: "",
   status: undefined,
@@ -255,9 +263,8 @@ const fetchData = async () => {
     });
     const payload = res.data || {};
     let items = (payload.items || []).map(normalizeOrder);
-    if (filters.keyword) {
-      items = items.filter((item) => String(item.id).includes(filters.keyword));
-    }
+    items = items.filter(item => matchesRecord(filters, [item.id,item.order_no,item.user_id], item.created_at)
+      && String(item.order_no || "").includes(filters.order_no.trim()));
     dataSource.value = items;
     pagination.total = payload.total || items.length;
   } finally {
@@ -420,9 +427,22 @@ const stopPolling = () => {
 
 const openDetail = async (record) => {
   await loadDetail(record.id);
+  if (disposed) return;
   detailOpen.value = true;
   startPolling(record.id);
 };
+
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+  stopPolling();
+});
+const route = useRoute();
+watch(() => route.query.id, id => {
+  if (typeof id === "string" && /^[1-9]\d*$/.test(id)) {
+    openDetail({id}).catch(() => message.error("无法加载订单详情"));
+  }
+}, {immediate:true});
 
 // 格式化时间
 const formatDateTime = (dateStr) => {

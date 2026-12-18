@@ -19,11 +19,13 @@
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      :show-range="false"
       :status-options="statusOptions"
-      @search="fetchData"
+      @search="pagination.current = 1; fetchData()"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       :show-export="false"
     />
     <ProTable
@@ -32,6 +34,7 @@
       :loading="loading"
       :pagination="pagination"
       :row-selection="rowSelection"
+      @change="pager => Object.assign(pagination, pager)"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'type'">
@@ -102,6 +105,7 @@
 </template>
 
 <script setup>
+import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref, watch } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
@@ -194,7 +198,9 @@ const fetchData = async () => {
   try {
     const res = await listSystemImages();
     const payload = res.data || {};
-    dataSource.value = (payload.items || []).map(normalize);
+    dataSource.value = (payload.items || []).map(normalize).filter(item =>
+      matchesRecord(filters, [item.id, item.image_id, item.name, item.type])
+    );
     if (filters.status) {
       dataSource.value = dataSource.value.filter((item) => (filters.status === "enabled" ? item.enabled : !item.enabled));
     }

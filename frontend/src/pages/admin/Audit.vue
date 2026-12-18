@@ -8,11 +8,13 @@
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="[]"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       :show-export="false"
     >
       <template #advanced>
@@ -34,6 +36,7 @@
 </template>
 
 <script setup>
+import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
@@ -87,7 +90,11 @@ const fetchData = async () => {
       offset: (pagination.current - 1) * pagination.pageSize
     });
     const payload = res.data || {};
-    dataSource.value = (payload.items || []).map(normalize);
+    dataSource.value = (payload.items || []).map(normalize).filter(item =>
+      matchesRecord(filters, Object.values(item), item.created_at)
+      && String(item.action || "").includes(filters.action.trim())
+      && String(item.actor || "").includes(filters.user.trim())
+    );
     pagination.total = payload.total || dataSource.value.length;
   } finally {
     loading.value = false;

@@ -11,11 +11,13 @@
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="statusOptions"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       @export="exportCsv"
     />
     <ProTable
@@ -122,11 +124,11 @@
       </t-form>
     </t-dialog>
 
-    <t-drawer :footer="false" v-model:visible="detailOpen" size="720px" header="用户详情">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="detailOpen" size="720px" header="用户详情">
       <t-space style="margin-bottom: 12px">
         <t-button theme="primary" variant="base"  @click="loginAsUser(detail)" :disabled="detail?.status !== 'active'">以此用户登录</t-button>
       </t-space>
-      <t-descriptions :column="2" bordered>
+      <t-descriptions :column="viewport.md ? 2 : 1" bordered>
         <t-descriptions-item label="用户 ID">{{ detail?.id || '-' }}</t-descriptions-item>
         <t-descriptions-item label="用户名">{{ detail?.username || '-' }}</t-descriptions-item>
         <t-descriptions-item label="邮箱">{{ detail?.email || '-' }}</t-descriptions-item>
@@ -189,6 +191,7 @@
 </template>
 
 <script setup>
+import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
 import { UserIcon as UserOutlined } from "tdesign-icons-vue-next";
 import dayjs from "dayjs";
@@ -213,9 +216,10 @@ import {
   getAdminWalletInfo,
   listAdminWalletTransactions
 } from "@/services/admin";
-import { message } from "@/ui/feedback";
+import { message, useBreakpoints } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
+const viewport = useBreakpoints();
 const router = useRouter();
 const auth = useAuthStore();
 
@@ -351,7 +355,8 @@ const fetchData = async () => {
       offset: (pagination.current - 1) * pagination.pageSize
     });
     const payload = res.data || {};
-    dataSource.value = attachTierName((payload.items || []).map(normalize).filter((item) => item.role !== "admin"));
+    dataSource.value = attachTierName((payload.items || []).map(normalize).filter((item) => item.role !== "admin"
+      && matchesRecord(filters, [item.id,item.username,item.email,item.qq,item.phone], item.created_at)));
     if (filters.status) {
       dataSource.value = dataSource.value.filter((item) => item.status === filters.status);
     }

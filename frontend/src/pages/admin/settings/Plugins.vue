@@ -206,7 +206,7 @@
     </t-dialog>
 
     <!-- Manifest drawer -->
-    <t-drawer :footer="false" v-model:visible="manifestOpen" header="插件能力" size="520px">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="manifestOpen" header="插件能力" size="520px">
       <t-descriptions bordered size="small" :column="1">
         <t-descriptions-item label="plugin_id">{{ current?.plugin_id }}</t-descriptions-item>
         <t-descriptions-item label="category">{{ current?.category }}</t-descriptions-item>

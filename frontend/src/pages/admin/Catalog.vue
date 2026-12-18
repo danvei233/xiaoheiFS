@@ -323,7 +323,7 @@
       </t-form>
     </t-dialog>
 
-    <t-drawer :footer="false" v-model:visible="regionOpen" header="地区" size="420px" @close="resetRegion">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="regionOpen" header="地区" size="420px" @close="resetRegion">
       <t-form :data="regionForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="regionForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="regionForm.code" /></t-form-item>
@@ -335,7 +335,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="lineOpen" header="线路" size="520px" @close="resetLine">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="lineOpen" header="线路" size="520px" @close="resetLine">
       <t-form :data="lineForm" reset-type="initial" label-align="top">
         <t-form-item label="地区"><t-select v-model="lineForm.region_id">
             <t-option :label="String(region.name)" v-for="region in regions" :key="region.id" :value="region.id">{{ region.name }}</t-option>
@@ -393,7 +393,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="packageOpen" header="套餐" size="536px" destroy-on-close @close="resetPackage">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="packageOpen" header="套餐" size="536px" destroy-on-close @close="resetPackage">
       <t-form ref="packageFormRef" :data="packageForm" :rules="packageRules" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="packageForm.name" /></t-form-item>
         <t-form-item name="plan_group_id" label="线路">
@@ -429,7 +429,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="imageOpen" header="系统镜像" size="420px" @close="resetImage">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="imageOpen" header="系统镜像" size="420px" @close="resetImage">
       <t-form :data="imageForm" reset-type="initial" label-align="top">
         <t-form-item name="image_id" label="镜像 ID">
           <t-input-number v-model="imageForm.image_id" :min="1" :decimal-places="0" style="width: 100%" />
@@ -446,7 +446,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="cycleOpen" header="计费周期" size="420px" @close="resetCycle">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="cycleOpen" header="计费周期" size="420px" @close="resetCycle">
       <t-form :data="cycleForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="cycleForm.name" /></t-form-item>
         <t-form-item name="months" label="月数"><t-input-number v-model="cycleForm.months" :min="1" style="width: 100%" /></t-form-item>
