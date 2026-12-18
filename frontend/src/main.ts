@@ -2,6 +2,7 @@
 import { createPinia } from "pinia";
 import Antd from "ant-design-vue";
 import "ant-design-vue/dist/reset.css";
+import "tdesign-vue-next/es/style/index.css";
 import App from "./App.vue";
 import router from "./router";
 import "./styles/theme.css";
