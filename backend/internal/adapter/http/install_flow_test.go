@@ -13,6 +13,7 @@ import (
 
 	adapterhttp "xiaoheiplay/internal/adapter/http"
 	"xiaoheiplay/internal/adapter/repo/core"
+	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/pkg/config"
 	"xiaoheiplay/internal/pkg/db"
 	"xiaoheiplay/internal/testutil"
@@ -34,8 +35,9 @@ func TestInstallRun_SQLite_FullFlow(t *testing.T) {
 			"path": sqlitePath,
 		},
 		"site": map[string]any{
-			"name": "Install Test",
-			"url":  "http://localhost:8080",
+			"name":       "Install Test",
+			"admin_path": "installerBackend88",
+			"url":        "http://localhost:8080",
 		},
 		"admin": map[string]any{
 			"username": "installer_admin",
@@ -66,8 +68,8 @@ func TestInstallRun_SQLite_FullFlow(t *testing.T) {
 	if !resp.OK {
 		t.Fatalf("install response not ok: %s", rec.Body.String())
 	}
-	if resp.RestartNeed {
-		t.Fatalf("sqlite should not require restart")
+	if !resp.RestartNeed {
+		t.Fatalf("sqlite installer should request a manual restart")
 	}
 	if strings.TrimSpace(resp.ConfigFile) == "" {
 		t.Fatalf("install response missing config_file")
@@ -110,6 +112,11 @@ func TestInstallRun_SQLite_FullFlow(t *testing.T) {
 		t.Fatalf("unexpected admin role/status: %+v", admin)
 	}
 
+	_, total, err := r.ListCMSPosts(context.Background(), shared.CMSPostFilter{PublishedOnly: true, Lang: "zh-CN", Limit: 20})
+	if err != nil || total != 16 {
+		t.Fatalf("installed portal articles: got %d, err=%v", total, err)
+	}
+
 	recStatus := testutil.DoJSON(t, server.Engine, "GET", "/api/v1/install/status", nil, "")
 	if recStatus.Code != 200 {
 		t.Fatalf("status code=%d body=%s", recStatus.Code, recStatus.Body.String())
@@ -144,8 +151,9 @@ func TestInstallRun_MySQL_FullFlow(t *testing.T) {
 			"dsn":  dsn,
 		},
 		"site": map[string]any{
-			"name": "Install Test MySQL",
-			"url":  "http://localhost:8080",
+			"name":       "Install Test MySQL",
+			"admin_path": "installerBackend99",
+			"url":        "http://localhost:8080",
 		},
 		"admin": map[string]any{
 			"username": "installer_admin_mysql",

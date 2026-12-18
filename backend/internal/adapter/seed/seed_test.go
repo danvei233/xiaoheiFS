@@ -169,3 +169,23 @@ func TestEnsurePermissionGroupsBackfillDashboardRevenue(t *testing.T) {
 		}
 	}
 }
+
+func TestPortalArticlesAreEditable(t *testing.T) {
+	db := newSeedDB(t)
+	if err := EnsureCMSDefaults(db); err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	if err := db.Table("cms_posts").Where("status='published' AND content_html LIKE '%<h2>%'").Count(&n).Error; err != nil || n != 16 {
+		t.Fatalf("articles %d: %v", n, err)
+	}
+	if err := db.Exec("UPDATE cms_posts SET title='Edited' WHERE slug='start'").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureCMSDefaults(db); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("cms_posts").Where("slug='start' AND title='Edited'").Count(&n).Error; err != nil || n != 1 {
+		t.Fatalf("edited article count %d: %v", n, err)
+	}
+}

@@ -877,13 +877,12 @@ func EnsureCMSDefaults(gdb *gorm.DB) error {
 		return nil
 	}
 
-	blocks := []cmsBlockSeedRow{
-		{Page: "home", Type: "hero", Title: "Build on Cloud", Subtitle: "Fast and stable", ContentJSON: `{"buttons":[{"text":"Get Started","url":"/register"}]}`, Lang: "en-US", Visible: 1, SortOrder: 1},
-		{Page: "home", Type: "hero", Title: "云上构建", Subtitle: "稳定高效", ContentJSON: `{"buttons":[{"text":"立即开始","url":"/register"}]}`, Lang: "zh-CN", Visible: 1, SortOrder: 1},
-		{Page: "products", Type: "intro", Title: "Products", Subtitle: "Core cloud services", ContentJSON: `{"items":["vps","storage","cdn"]}`, Lang: "en-US", Visible: 1, SortOrder: 1},
-		{Page: "products", Type: "intro", Title: "产品", Subtitle: "核心云服务", ContentJSON: `{"items":["vps","storage","cdn"]}`, Lang: "zh-CN", Visible: 1, SortOrder: 1},
-	}
-	return gdb.Create(&blocks).Error
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		if err := seedPortalArticles(tx); err != nil {
+			return err
+		}
+		return tx.Create(&cmsBlockSeedRow{Page: "home", Type: "hero", Title: "首页首屏", ContentJSON: "{}", Lang: "zh-CN", Visible: 1, SortOrder: 1}).Error
+	})
 }
 
 func ensurePermissionInGroup(gdb *gorm.DB, groupName string, permission string) error {

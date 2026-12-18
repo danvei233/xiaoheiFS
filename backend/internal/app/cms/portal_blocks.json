@@ -1,0 +1,294 @@
+[
+  {
+    "page": "home",
+    "type": "hero",
+    "title": "首页首屏",
+    "content": {},
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "home",
+    "type": "features",
+    "title": "快捷入口",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "home",
+    "type": "products",
+    "title": "热门云产品",
+    "content": {},
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "home",
+    "type": "cta",
+    "title": "注册引导",
+    "content": {},
+    "sortOrder": 4,
+    "visible": true
+  },
+  {
+    "page": "products",
+    "type": "hero",
+    "title": "云产品中心",
+    "content": {},
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "products",
+    "type": "calculator",
+    "title": "按场景选择配置",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "products",
+    "type": "pricing",
+    "title": "热门套餐",
+    "content": {},
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "products",
+    "type": "comparison",
+    "title": "配置对比",
+    "content": {},
+    "sortOrder": 4,
+    "visible": true
+  },
+  {
+    "page": "products",
+    "type": "cta",
+    "title": "技术支持",
+    "content": {},
+    "sortOrder": 5,
+    "visible": true
+  },
+  {
+    "page": "footer",
+    "type": "footer",
+    "title": "页脚",
+    "content": {},
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "docs",
+    "type": "hero",
+    "title": "文档中心",
+    "content": {
+      "title": "文档中心",
+      "subtitle": "查找产品说明、实例管理和费用指南"
+    },
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "docs",
+    "type": "posts",
+    "title": "文章列表",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "docs",
+    "type": "resources",
+    "title": "相关资源",
+    "content": {},
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "tutorials",
+    "type": "hero",
+    "title": "教程学院",
+    "content": {
+      "title": "教程学院",
+      "subtitle": "跟着操作步骤，完成从创建实例到日常运维的常见任务"
+    },
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "tutorials",
+    "type": "posts",
+    "title": "文章列表",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "tutorials",
+    "type": "resources",
+    "title": "相关资源",
+    "content": {},
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "announcements",
+    "type": "hero",
+    "title": "服务公告",
+    "content": {
+      "title": "服务公告",
+      "subtitle": "查看产品变更、服务维护与账户通知"
+    },
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "announcements",
+    "type": "posts",
+    "title": "文章列表",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "announcements",
+    "type": "resources",
+    "title": "相关资源",
+    "content": {},
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "activities",
+    "type": "hero",
+    "title": "活动中心",
+    "content": {
+      "title": "活动中心",
+      "subtitle": "浏览上云专题，了解活动规则与适用范围"
+    },
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "activities",
+    "type": "posts",
+    "title": "文章列表",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "activities",
+    "type": "resources",
+    "title": "相关资源",
+    "content": {},
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "help",
+    "type": "help_hero",
+    "title": "帮助中心",
+    "content": {
+      "title": "帮助中心",
+      "subtitle": "搜索常见问题，或联系技术支持"
+    },
+    "sortOrder": 1,
+    "visible": true
+  },
+  {
+    "page": "help",
+    "type": "help_actions",
+    "title": "快捷操作",
+    "content": {},
+    "sortOrder": 2,
+    "visible": true
+  },
+  {
+    "page": "help",
+    "type": "help_faq",
+    "title": "常见问题",
+    "content": {
+      "categories": [
+        {
+          "key": "选购",
+          "label": "选购"
+        },
+        {
+          "key": "实例",
+          "label": "实例"
+        },
+        {
+          "key": "订单",
+          "label": "订单"
+        },
+        {
+          "key": "支持",
+          "label": "支持"
+        }
+      ],
+      "faqs": [
+        {
+          "category": "选购",
+          "question": "个人建站应该选择什么配置？",
+          "answer": "静态博客可以从基础型开始。如果还要运行数据库与后台任务，可以先比较标准型的内存和磁盘空间。",
+          "url": "/products"
+        },
+        {
+          "category": "选购",
+          "question": "在哪里查看云服务器的实际价格？",
+          "answer": "登录选购页并选择地域、套餐和周期，核对提交订单前显示的实际应付金额。",
+          "url": "/docs/orders"
+        },
+        {
+          "category": "实例",
+          "question": "开通后在哪里找连接地址？",
+          "answer": "打开控制台的实例管理，找到对应实例，查看连接地址、端口和用户名。",
+          "url": "/tutorials/connect"
+        },
+        {
+          "category": "实例",
+          "question": "重装系统会影响原来的数据吗？",
+          "answer": "重装可能清空系统盘。请先把业务数据和配置备份到实例之外，并验证可以恢复。",
+          "url": "/tutorials/backup"
+        },
+        {
+          "category": "实例",
+          "question": "远程连接超时怎么办？",
+          "answer": "先检查实例是否运行，再核对主机地址和映射端口。若仍然失败，请记录时间与错误提示后提交工单。",
+          "url": "/docs/ticket"
+        },
+        {
+          "category": "订单",
+          "question": "扣款后订单仍显示待支付怎么办？",
+          "answer": "请先核对原订单和支付流水，避免重复支付。若状态未更新，向客服提供订单号和脱敏的支付凭证。",
+          "url": "/docs/orders"
+        },
+        {
+          "category": "订单",
+          "question": "如何确认续费已生效？",
+          "answer": "在实例详情核对新的到期时间，并在订单管理查看对应续费订单的状态。",
+          "url": "/announcements/renewal"
+        },
+        {
+          "category": "支持",
+          "question": "提交工单时需要哪些信息？",
+          "answer": "请写明实例编号、问题发生的时间、错误提示和复现过程。请勿发送密码或密钥。",
+          "url": "/docs/ticket"
+        }
+      ]
+    },
+    "sortOrder": 3,
+    "visible": true
+  },
+  {
+    "page": "help",
+    "type": "help_contact",
+    "title": "联系支持",
+    "content": {},
+    "sortOrder": 4,
+    "visible": true
+  }
+]

@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"gorm.io/gorm"
+
 	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
 )
@@ -78,7 +80,16 @@ func (r *GormRepo) CreateCMSCategory(ctx context.Context, category *domain.CMSCa
 		SortOrder: category.SortOrder,
 		Visible:   boolToInt(category.Visible),
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM substitutes the schema default (1) for zero during Create.
+	if err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if !category.Visible {
+			return tx.Model(&row).UpdateColumn("visible", 0).Error
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	category.ID = row.ID
@@ -102,6 +113,11 @@ func (r *GormRepo) DeleteCMSCategory(ctx context.Context, id int64) error {
 	return r.gdb.WithContext(ctx).Delete(&cmsCategoryRow{}, id).Error
 }
 
+func publicCMSPost(q *gorm.DB) *gorm.DB {
+	return q.Where("cms_posts.status = ? AND (cms_posts.published_at IS NULL OR cms_posts.published_at <= ?)", "published", time.Now()).
+		Where("cms_posts.category_id IN (?)", q.Session(&gorm.Session{NewDB: true}).Table("cms_categories").Select("id").Where("visible = 1"))
+}
+
 func (r *GormRepo) ListCMSPosts(ctx context.Context, filter appshared.CMSPostFilter) ([]domain.CMSPost, int, error) {
 	q := r.gdb.WithContext(ctx).Model(&cmsPostRow{})
 	if filter.CategoryID != nil {
@@ -114,7 +130,7 @@ func (r *GormRepo) ListCMSPosts(ctx context.Context, filter appshared.CMSPostFil
 		q = q.Where("cms_posts.status = ?", filter.Status)
 	}
 	if filter.PublishedOnly {
-		q = q.Where("cms_posts.status = ?", "published")
+		q = q.Scopes(publicCMSPost)
 	}
 	if filter.Lang != "" {
 		q = q.Where("cms_posts.lang = ?", filter.Lang)
@@ -182,7 +198,7 @@ func (r *GormRepo) GetCMSPost(ctx context.Context, id int64) (domain.CMSPost, er
 
 func (r *GormRepo) GetCMSPostBySlug(ctx context.Context, slug string) (domain.CMSPost, error) {
 	var row cmsPostRow
-	if err := r.gdb.WithContext(ctx).Where("slug = ?", slug).First(&row).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Scopes(publicCMSPost).Where("cms_posts.slug = ?", slug).First(&row).Error; err != nil {
 		return domain.CMSPost{}, r.ensure(err)
 	}
 	return domain.CMSPost{
@@ -326,7 +342,16 @@ func (r *GormRepo) CreateCMSBlock(ctx context.Context, block *domain.CMSBlock) e
 		Visible:     boolToInt(block.Visible),
 		SortOrder:   block.SortOrder,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM substitutes the schema default (1) for zero during Create.
+	if err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if !block.Visible {
+			return tx.Model(&row).UpdateColumn("visible", 0).Error
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	block.ID = row.ID
