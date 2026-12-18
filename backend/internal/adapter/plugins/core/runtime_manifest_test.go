@@ -1,6 +1,8 @@
 package plugins
 
 import (
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -68,5 +70,42 @@ func TestValidateManifestConsistencyCatalogReadonlyMismatch(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "automation.catalog_readonly") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+// These operations are string tags in the disk manifest, not separate
+// protobuf enum members. The runtime's gRPC consistency check cannot catch
+// missing tags that hide working actions in the console.
+func TestBundledAutomationActions(t *testing.T) {
+	for _, tc := range []struct {
+		id             string
+		resize, refund bool
+	}{
+		{"lightboat", true, true},
+		{"openidc_default", true, true},
+		{"xiaohei_proxy", true, false},
+		{"mofang_openapi", false, false},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			m, err := ReadManifest(filepath.Join("..", "..", "..", "..", "plugins", "automation", tc.id))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cap := mapAutomationCapability(m.Capabilities.Automation)
+			if m.PluginID != tc.id || cap == nil {
+				t.Fatal("missing automation capability or wrong plugin id")
+			}
+			for action, want := range map[string]bool{
+				"panel_login": true, "vnc": true, "reinstall": true, "reset_password": true,
+				"resize": tc.resize, "refund": tc.refund,
+			} {
+				if slices.Contains(cap.Features, action) != want {
+					t.Errorf("expected %s support = %t", action, want)
+				}
+				if !want && cap.NotSupportedReasons[action] == "" {
+					t.Errorf("missing explanation for %s", action)
+				}
+			}
+		})
 	}
 }

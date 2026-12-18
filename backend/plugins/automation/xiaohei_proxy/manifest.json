@@ -17,8 +17,16 @@
         "port_mapping",
         "backup",
         "snapshot",
-        "firewall"
-      ]
+        "firewall",
+        "panel_login",
+        "vnc",
+        "reinstall",
+        "reset_password",
+        "resize"
+      ],
+      "not_supported_reasons": {
+        "refund": "代理节点释放实例需要上游管理权限，默认不开放自助退款"
+      }
     }
   }
 }
