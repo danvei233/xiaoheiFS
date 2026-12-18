@@ -10,6 +10,7 @@ const props = defineProps({
   rowKey: { type: [String, Function], default: 'id' },
   rowSelection: Object,
   scroll: Object,
+  tableLayout: { type: String, default: 'auto' },
   size: String,
   bordered: Boolean,
 });
@@ -115,7 +116,7 @@ const dataRows = computed(() =>
       :loading="loading"
       :bordered="bordered"
       hover
-      table-layout="auto"
+      :table-layout="tableLayout"
       :class="{ 'table-small': size === 'small' }"
       :max-height="scroll?.y"
       :size="size === 'small' ? 'small' : 'medium'"
