@@ -35,6 +35,8 @@
 </template>
 
 <script setup lang="ts">
+import { useSiteStore } from '@/stores/site';
+const site = useSiteStore();
 import { ref, onMounted } from 'vue'
 import { h, defineComponent } from 'vue'
 import { getCmsBlocks } from '@/services/user'
@@ -460,7 +462,7 @@ const applyProductBlocks = (blocks: any[]) => {
 
 const fetchProductBlocks = async () => {
   try {
-    const res = await getCmsBlocks({ page: "products", lang: "zh-CN" })
+    const res = await getCmsBlocks({ page: "products", lang: site.cmsLang })
     const items = res.data?.items || []
     applyProductBlocks(items)
   } catch (error) {

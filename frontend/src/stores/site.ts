@@ -39,17 +39,22 @@ export const useSiteStore = defineStore("site", {
       return this.language;
     },
 
+    cmsLang(): string {
+      return this.language === "en-US" ? "en-US" : "zh-CN";
+    },
     headerNavItems(): SiteNavItem[] {
       const raw = this.settings?.site_nav_items;
       const fallback: SiteNavItem[] =
         this.language === "en-US"
           ? [
               { label: "Products", url: "/products", target: "_self" },
+              { label: "Activities", url: "/activities", target: "_self" },
               { label: "Docs", url: "/docs", target: "_self" },
               { label: "Help", url: "/help", target: "_self" }
             ]
           : [
               { label: "产品", url: "/products", target: "_self" },
+              { label: "活动", url: "/activities", target: "_self" },
               { label: "文档", url: "/docs", target: "_self" },
               { label: "帮助", url: "/help", target: "_self" }
             ];
@@ -66,8 +71,8 @@ export const useSiteStore = defineStore("site", {
             enabled: x?.enabled === false ? false : true
           }))
           .filter((x) => (x.label || x.url) && x.enabled !== false);
-        const filtered = normalized.filter((x) => !x.lang || x.lang === this.language);
-        return filtered.length > 0 ? filtered : fallback;
+        const filtered = normalized.filter((x) => !x.lang || x.lang === this.cmsLang);
+        return arr.length ? filtered : fallback;
       } catch {
         return fallback;
       }

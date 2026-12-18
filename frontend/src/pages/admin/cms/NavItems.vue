@@ -3,7 +3,7 @@
     <div class="page-header">
       <div class="title-wrap">
         <h1 class="page-title">主页顶栏</h1>
-        <div class="page-subtitle">管理 PublicLayout 顶部导航（设置项：<code>site_nav_items</code>）</div>
+        <div class="page-subtitle">设置门户顶部导航的名称、链接和显示顺序</div>
       </div>
 
       <a-space>
@@ -31,8 +31,8 @@
 
           <div class="preview-shell">
             <div class="preview-brand">
-              <div class="preview-logo">+</div>
-              <div class="preview-name">站点</div>
+              <div class="preview-logo"><SiteLogoMedia :size="26"/></div>
+              <div class="preview-name">{{ site.siteName }}</div>
             </div>
             <div class="preview-links">
               <div class="preview-link is-fixed">首页</div>
@@ -60,7 +60,7 @@
             </a-form-item>
             <a-form-item label="说明">
               <div class="help">
-                - “首页”在前台固定显示；这里管理其余链接。<br />
+                首页固定显示。列表为空时使用默认菜单，关闭所有开关可只显示首页。<br />
                 - 语言会按 <code>lang</code> 精确匹配；为空则对所有语言生效。
               </div>
             </a-form-item>
@@ -98,7 +98,7 @@
 
           <a-table
             :data-source="items"
-            :columns="columns"
+            :columns="columns" :scroll="{x:1150}"
             :pagination="false"
             :row-key="(r) => r.id"
             size="middle"
@@ -188,6 +188,9 @@ type NavItem = {
   enabled: boolean;
 };
 
+import { useSiteStore } from "@/stores/site";
+import SiteLogoMedia from "@/components/brand/SiteLogoMedia.vue";
+const site = useSiteStore();
 const SETTING_KEY = "site_nav_items";
 
 const loading = ref(false);
@@ -259,7 +262,7 @@ const fetchData = async () => {
     }
     try {
       const parsed = JSON.parse(String(found.value));
-      items.value = sanitize(parsed);
+      items.value = sanitize(Array.isArray(parsed) && !parsed.length ? defaultItems : parsed);
       syncRawJson();
     } catch {
       items.value = [];
@@ -363,6 +366,7 @@ const save = async () => {
       enabled: x.enabled !== false
     }));
     await updateSetting({ key: SETTING_KEY, value: JSON.stringify(toSave) });
+    await site.fetchSettings();
     message.success("保存成功");
     syncRawJson();
   } catch (e: any) {
@@ -402,22 +406,22 @@ onMounted(() => {
 }
 
 .page-subtitle {
-  color: rgba(148, 163, 184, 0.9);
+  color: #566680;
   font-size: 12px;
 }
 
 .page-subtitle code {
   padding: 2px 6px;
-  border: 1px solid rgba(30, 41, 59, 0.9);
+  border: 1px solid #dce3ec;
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.6);
+  background: #fff;
 }
 
 .card {
-  border-radius: 16px;
-  border: 1px solid rgba(30, 41, 59, 0.8);
-  background: rgba(17, 24, 39, 0.6);
-  backdrop-filter: blur(10px);
+  border-radius: 4px;
+  border: 1px solid #dce3ec;
+  background: #fff;
+  margin-bottom:16px;
 }
 
 .card-title {
@@ -428,12 +432,10 @@ onMounted(() => {
 }
 
 .preview-shell {
-  border: 1px solid rgba(30, 41, 59, 0.85);
-  border-radius: 14px;
+  border: 1px solid #dce3ec;
+  border-radius: 4px;
   overflow: hidden;
-  background: radial-gradient(1200px 250px at 10% -40%, rgba(14, 165, 233, 0.35), transparent 60%),
-    radial-gradient(900px 260px at 85% -60%, rgba(99, 102, 241, 0.22), transparent 60%),
-    rgba(15, 23, 42, 0.65);
+  background: #f4f8ff;
 }
 
 .preview-brand {
@@ -441,7 +443,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+  border-bottom: 1px solid #dce3ec;
 }
 
 .preview-logo {
@@ -458,7 +460,7 @@ onMounted(() => {
 
 .preview-name {
   font-weight: 700;
-  color: rgba(241, 245, 249, 0.95);
+  color: #182339;
   letter-spacing: 0.2px;
 }
 
@@ -475,9 +477,9 @@ onMounted(() => {
   gap: 8px;
   padding: 8px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(30, 41, 59, 0.85);
-  background: rgba(2, 6, 23, 0.25);
-  color: rgba(226, 232, 240, 0.95);
+  border: 1px solid #dce3ec;
+  background: #fff;
+  color: #182339;
   font-size: 12px;
 }
 
@@ -487,7 +489,7 @@ onMounted(() => {
 }
 
 .preview-link .hint {
-  color: rgba(148, 163, 184, 0.95);
+  color: #566680;
   font-size: 11px;
 }
 
@@ -497,13 +499,13 @@ onMounted(() => {
 }
 
 .preview-empty {
-  color: rgba(148, 163, 184, 0.9);
+  color: #566680;
   font-size: 12px;
   padding: 6px 2px 0;
 }
 
 .help {
-  color: rgba(148, 163, 184, 0.92);
+  color: #566680;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -528,7 +530,8 @@ onMounted(() => {
 }
 
 .muted {
-  color: rgba(148, 163, 184, 0.92);
+  color: #566680;
   font-size: 12px;
 }
+.page-header,.json-actions,.card-title,.table-foot { flex-wrap: wrap; gap:10px }
 </style>
