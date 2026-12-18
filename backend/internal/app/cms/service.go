@@ -98,7 +98,8 @@ func (s *Service) notifyAnnouncement(ctx context.Context, post domain.CMSPost) {
 }
 
 func (s *Service) ListBlocks(ctx context.Context, page, lang string, includeHidden bool) ([]domain.CMSBlock, error) {
-	items, err := s.blocks.ListCMSBlocks(ctx, page, lang, includeHidden)
+	// Seed from all blocks so a hidden default is not recreated as public.
+	items, err := s.blocks.ListCMSBlocks(ctx, page, lang, true)
 	if err != nil {
 		return nil, err
 	}
