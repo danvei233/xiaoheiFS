@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeftIcon, SecuredIcon } from "tdesign-icons-vue-next";
 import { useSiteStore } from "@/stores/site";
-import { buildAdminUrl } from "@/services/adminPath";
+
 import SiteLogoMedia from "@/components/brand/SiteLogoMedia.vue";
 
 defineProps<{ title: string; admin?: boolean; description?: string }>();
@@ -38,9 +38,8 @@ const site = useSiteStore();
       </section>
     </main>
     <footer class="access-foot">
-      {{ site.settings.copyright_text || site.siteName }}　·　
-      <router-link v-if="admin" to="/login">用户登录</router-link>
-      <router-link v-else :to="buildAdminUrl('login')">管理员入口</router-link>
+      {{ site.settings.copyright_text || site.siteName }}
+      <router-link v-if="admin" to="/login">　·　用户登录</router-link>
     </footer>
   </div>
 </template>

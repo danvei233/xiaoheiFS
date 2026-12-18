@@ -74,7 +74,6 @@ import { validLink, defaults, menuFor } from './navigation';
 import { usePortal } from './cms';
 import { useSiteStore } from '@/stores/site';
 import { useAuthStore } from '@/stores/auth';
-import { buildAdminUrl } from '@/services/adminPath';
 import { siteLink, parseJson, list, strings, heroSlides } from '@/components/portal/cms';
 import baseStyles from './style.css?inline';
 import portalStyles from './portal.css?inline';
@@ -86,7 +85,8 @@ document.head.appendChild(sheet);
 onBeforeUnmount(() => sheet.remove());
 const site = useSiteStore(),
   auth = useAuthStore();
-const { articles, footer, blocks, loading, failed } = usePortal();
+const { articles, footer, blocks, loading, failed, fetchingBlocks } = usePortal();
+const waiting = computed(() => fetchingBlocks.value || (loading.value && !!route.meta.page && route.meta.page !== 'help'));
 const registrations = computed(() =>
   list(footer.value?.beian_info).length
     ? list(footer.value.beian_info)
@@ -342,7 +342,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </header>
-  <main v-if="route.path === '/'">
+  <main v-if="waiting" class="portal-loading" aria-busy="true" role="status">
+    <t-loading size="32px" text="正在加载内容…" />
+  </main>
+  <main v-else-if="route.path === '/'">
     <template v-for="{ id, type, content: c } in homeRows" :key="id">
       <section
         id="home"
@@ -492,7 +495,7 @@ onBeforeUnmount(() => {
   <router-view v-slot="{ Component }"
     ><component
       :is="Component"
-      v-if="route.path !== '/'"
+      v-if="!waiting && route.path !== '/'"
       :key="route.path"
       :articles="articles"
       :blocks="blocks"
@@ -503,7 +506,7 @@ onBeforeUnmount(() => {
   <div class="wrap" v-for="block in publishedBlocks" :key="block.id">
     <BlockSurface :articles="articles" :block="block" :content="block.content" />
   </div>
-  <footer v-if="footer">
+  <footer v-if="footer && !waiting">
     <div class="wrap">
       <div class="footer-main">
         <div>
@@ -535,7 +538,6 @@ onBeforeUnmount(() => {
           rel="noopener noreferrer"
           >{{ r.number }}</a
         >
-        · <router-link :to="buildAdminUrl('login')">管理后台</router-link>
       </div>
     </div>
   </footer>

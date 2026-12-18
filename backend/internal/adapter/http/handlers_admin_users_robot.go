@@ -167,14 +167,14 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 
 	// 校验管理端路径
 	requestPath := strings.TrimSpace(payload.AdminPath)
-	if requestPath != "" {
-		// 验证路径格式
+	// Legacy installations use "admin" only when no custom path is configured.
+	if requestPath == "" {
+		requestPath = "admin"
+	} else if !strings.EqualFold(requestPath, "admin") {
 		if err := ValidateAdminPath(requestPath); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-	} else {
-		requestPath = "admin"
 	}
 
 	// 获取配置的管理路径

@@ -965,6 +965,18 @@ func (h *Handler) Me(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrUserNotFound.Error()})
 		return
 	}
+	c.Header("Cache-Control", "private, no-store")
+	if user.Role == domain.UserRoleAdmin && user.Status == domain.UserStatusActive {
+		path := GetAdminPathFromSettings(h.settingsSvc)
+		if path == "" {
+			path = "admin"
+		}
+		c.JSON(http.StatusOK, struct {
+			UserDTO
+			AdminPath string `json:"admin_path"`
+		}{toUserSelfDTO(user), path})
+		return
+	}
 	c.JSON(http.StatusOK, toUserSelfDTO(user))
 }
 

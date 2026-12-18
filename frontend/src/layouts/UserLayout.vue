@@ -27,9 +27,30 @@ import {
 import { useOverview, money } from '@/web/desk/useOverview';
 import { useSiteStore } from '@/stores/site';
 import { useAuthStore } from '@/stores/auth';
-import { buildAdminUrl } from '@/services/adminPath';
+import { getMe } from '@/services/user';
+import { message } from '@/ui/feedback';
 const site = useSiteStore();
 const auth = useAuthStore();
+const canManage = computed(() => !!auth.token && auth.profile?.role === 'admin' && auth.profile?.status === 'active');
+const checking = ref(false);
+async function enterAdmin() {
+  if (!canManage.value || checking.value) return;
+  const session = auth.token;
+  checking.value = true;
+  try {
+    const { data } = await getMe();
+    if (session !== auth.token || !route.path.startsWith('/console')) return;
+    auth.profile = data;
+    if (!canManage.value || !/^[a-zA-Z0-9]+$/.test(data.admin_path || '')) {
+      message.warning('当前账号没有管理后台访问权限');
+      return;
+    }
+    close();
+    await router.push('/' + data.admin_path + '/login');
+  } finally {
+    checking.value = false;
+  }
+}
 const overview = useOverview();
 const { db, read, readAll } = overview;
 provide('overview', overview);
@@ -227,7 +248,7 @@ watch(page, (value) => {
         <router-link v-for="[p, t, I] in groups[3]" :to="path(p)" :key="p" @click="close"
           ><component :is="I" />{{ t }}</router-link
         >
-        <router-link :to="buildAdminUrl('login')"><SecuredIcon />管理后台</router-link>
+        <button v-if="canManage" :disabled="checking" @click="enterAdmin"><SecuredIcon />管理后台</button>
         <button @click="logout"><LogoutIcon />退出登录</button>
       </div>
     </template>
@@ -246,8 +267,8 @@ watch(page, (value) => {
         >
       </div>
       <div class="yc-end">
-        <router-link :to="buildAdminUrl('login')" title="管理后台" @click="close"
-          ><SecuredIcon /><span>管理后台</span></router-link
+        <button v-if="canManage" :disabled="checking" title="管理后台" @click="enterAdmin"
+          ><SecuredIcon /><span>管理后台</span></button
         ><router-link to="/docs" title="帮助文档"><BookIcon /><span>帮助文档</span></router-link
         ><button @click="logout" title="退出登录"><LogoutIcon /><span>退出登录</span></button>
       </div>

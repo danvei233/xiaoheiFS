@@ -46,6 +46,7 @@ export function usePortal() {
   const loading = ref(true);
   const failed = ref([]);
   const blocks = ref(null);
+  const fetchingBlocks = ref(true);
   const footer = ref({});
   // The reference library is Chinese. Prefer explicitly localized posts when available.
   watch(
@@ -84,9 +85,10 @@ export function usePortal() {
       onCleanup(() => {
         stale = true;
       });
+      fetchingBlocks.value = true;
       blocks.value = null;
       const rows = await readBlocks(name, lang).catch(() => null);
-      if (!stale) blocks.value = rows;
+      if (!stale) { blocks.value = rows; fetchingBlocks.value = false; }
     },
     { immediate: true },
   );
@@ -102,5 +104,5 @@ export function usePortal() {
     },
     { immediate: true },
   );
-  return { articles, blocks, footer, loading, failed };
+  return { articles, blocks, footer, loading, failed, fetchingBlocks };
 }

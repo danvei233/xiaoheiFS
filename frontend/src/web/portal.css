@@ -48,7 +48,7 @@ header nav button:after {
 }
 .sub {
   --muted: #596984;
-  animation: enter 0.28s ease-out;
+  min-height: calc(100dvh - var(--bar));
 }
 .sub :is(h1, h2, h3) {
   letter-spacing: 0;
@@ -1252,3 +1252,10 @@ details p {
 .nav-shell nav .nav-group {flex:none}
 .nav-shell>.brand,.nav-shell>.nav-right {flex:none}
 .mobile-nav {max-height:calc(100dvh - var(--bar));overflow:auto}
+
+.portal-loading {
+  display:grid;
+  place-items:center;
+  min-height:calc(100dvh - var(--bar));
+  background:linear-gradient(#f3f8ff,white 52%);
+}
