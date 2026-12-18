@@ -80,7 +80,7 @@
             </div>
 
             <!-- Article Content -->
-            <div class="article-content" v-html="post.content_html" ref="contentRef"></div>
+            <div class="article-content" v-html="DOMPurify.sanitize(post.content_html || '',{USE_PROFILES:{html:true},FORBID_TAGS:['style','form']})" ref="contentRef"></div>
 
             <!-- Article Footer -->
             <footer class="article-footer">
@@ -177,7 +177,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import DOMPurify from 'dompurify'
+import {getCmsPosts, getCmsPostBySlug} from '@/services/user'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -296,69 +298,45 @@ const fetchRelatedPosts = async () => {
   if (!post.value) return
 
   try {
-    // Fetch posts from same category
-    const response = await fetch(`/api/v1/cms/posts?category=${postCategory.value}&limit=6`)
-    if (response.ok) {
-      const data = await response.json()
-      const posts = data.items || data || []
-
-      // Find current post index
-      const currentIndex = posts.findIndex((p: any) => p.id === post.value.id)
-
-      // Set prev/next
-      if (currentIndex > 0) {
-        prevPost.value = posts[currentIndex - 1]
-      }
-      if (currentIndex < posts.length - 1) {
-        nextPost.value = posts[currentIndex + 1]
-      }
-
-      // Set related (exclude current and prev/next)
-      relatedPosts.value = posts
-        .filter((p: any) => p.id !== post.value.id)
-        .slice(0, 4)
-    }
+    const {data} = await getCmsPosts({category_key: postCategory.value, lang: 'zh-CN', limit: 6, offset: 0})
+    if (!active) return
+    const posts = data.items || []
+    const currentIndex = posts.findIndex(p => p.id === post.value.id)
+    if (currentIndex > 0) prevPost.value = posts[currentIndex - 1]
+    if (currentIndex >= 0) nextPost.value = posts[currentIndex + 1] || null
+    relatedPosts.value = posts.filter(p => p.id !== post.value.id).slice(0, 4)
   } catch (error) {
     console.error('Failed to fetch related posts:', error)
   }
 }
 
+let active = true
+const onResize = () => { showTOC.value = window.innerWidth > 1024 && headings.value.length > 2 }
 onMounted(async () => {
   const slug = route.params.slug as string
   if (!slug) return
-
   loading.value = true
   try {
-    const response = await fetch(`/api/v1/cms/posts/${slug}`)
-    if (response.ok) {
-      post.value = await response.json()
-
-      // Wait for content to render, then extract headings
-      setTimeout(() => {
-        extractHeadings()
-      }, 100)
-
-      // Fetch related posts
-      fetchRelatedPosts()
-    }
+    const {data} = await getCmsPostBySlug(encodeURIComponent(slug))
+    if (!active) return
+    post.value = data
   } catch (error) {
     console.error('Failed to fetch post:', error)
   } finally {
     loading.value = false
   }
-
-  window.addEventListener('scroll', updateReadingProgress)
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 1024) {
-      showTOC.value = headings.value.length > 2
-    } else {
-      showTOC.value = false
-    }
-  })
+  await nextTick()
+  if (!active || !post.value) return
+  extractHeadings()
+  fetchRelatedPosts()
+  window.addEventListener('scroll', updateReadingProgress, {passive: true})
+  window.addEventListener('resize', onResize)
 })
 
 onUnmounted(() => {
+  active = false
   window.removeEventListener('scroll', updateReadingProgress)
+  window.removeEventListener('resize', onResize)
 })
 </script>
 
@@ -368,7 +346,6 @@ onUnmounted(() => {
  * 布局：侧边栏固定宽度，文章内容自适应剩余空间
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 .post-detail-page {
   min-height: 100vh;
@@ -420,7 +397,7 @@ onUnmounted(() => {
   left: 0;
   right: 0;
   height: 3px;
-  background: rgba(30, 41, 59, 0.5);
+  background: var(--color-bg-card);
   z-index: 1000;
 }
 
@@ -457,7 +434,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   text-decoration: none;
   transition: color 0.2s;
   padding: 4px 8px;
@@ -465,7 +442,7 @@ onUnmounted(() => {
 }
 
 .breadcrumb-item:hover {
-  color: #38bdf8;
+  color: var(--color-primary);
   background: rgba(56, 189, 248, 0.06);
 }
 
@@ -479,7 +456,7 @@ onUnmounted(() => {
 }
 
 .breadcrumb-current {
-  color: #f1f5f9;
+  color: var(--color-text);
   max-width: 400px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -503,7 +480,7 @@ onUnmounted(() => {
 .toc-card {
   position: sticky;
   top: 80px;
-  background: rgba(17, 24, 39, 0.8);
+  background: var(--color-bg-card);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(56, 189, 248, 0.1);
   border-radius: 16px;
@@ -529,7 +506,7 @@ onUnmounted(() => {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #38bdf8;
+  color: var(--color-primary);
   margin: 0 0 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(56, 189, 248, 0.15);
@@ -548,7 +525,7 @@ onUnmounted(() => {
 .toc-item a {
   display: block;
   padding: 8px 12px;
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   text-decoration: none;
   border-radius: 8px;
   transition: all 0.2s;
@@ -560,7 +537,7 @@ onUnmounted(() => {
 
 .toc-item a:hover {
   background: rgba(56, 189, 248, 0.1);
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .toc-level-3 {
@@ -614,13 +591,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   font-family: 'Space Grotesk', sans-serif;
 }
 
 .meta-icon {
   font-size: 14px;
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .article-title {
@@ -629,7 +606,7 @@ onUnmounted(() => {
   font-weight: 700;
   line-height: 1.2;
   margin: 0 0 20px;
-  color: #f1f5f9;
+  color: var(--color-text);
   letter-spacing: -0.02em;
 }
 
@@ -637,7 +614,7 @@ onUnmounted(() => {
   font-family: 'Crimson Pro', serif;
   font-size: 18px;
   line-height: 1.7;
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   margin: 0 0 28px;
   font-weight: 400;
   font-style: italic;
@@ -678,7 +655,7 @@ onUnmounted(() => {
 .author-name {
   font-size: 15px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--color-text);
   font-family: 'Space Grotesk', sans-serif;
 }
 
@@ -743,19 +720,19 @@ onUnmounted(() => {
   font-size: 30px;
   padding-bottom: 12px;
   border-bottom: 2px solid rgba(56, 189, 248, 0.2);
-  color: #f1f5f9;
+  color: var(--color-text);
 }
 
 .article-content :deep(h2) {
   font-size: 24px;
   padding-bottom: 10px;
   border-bottom: 1px solid rgba(56, 189, 248, 0.15);
-  color: #f1f5f9;
+  color: var(--color-text);
 }
 
 .article-content :deep(h3) {
   font-size: 20px;
-  color: #e2e8f0;
+  color: var(--color-text);
 }
 
 .article-content :deep(p) {
@@ -764,7 +741,7 @@ onUnmounted(() => {
 }
 
 .article-content :deep(a) {
-  color: #38bdf8;
+  color: var(--color-primary);
   text-decoration: none;
   border-bottom: 1px solid rgba(56, 189, 248, 0.3);
   transition: all 0.2s ease;
@@ -772,7 +749,7 @@ onUnmounted(() => {
 }
 
 .article-content :deep(a:hover) {
-  border-bottom-color: #38bdf8;
+  border-bottom-color: var(--color-primary);
   text-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
 }
 
@@ -822,13 +799,13 @@ onUnmounted(() => {
 .article-content :deep(code) {
   font-family: 'Fira Code', 'SFMono-Regular', Consolas, monospace;
   font-size: 14px;
-  color: #e2e8f0;
+  color: var(--color-text);
 }
 
 .article-content :deep(p code),
 .article-content :deep(li code) {
   background: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
+  color: var(--color-primary);
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 0.9em;
@@ -878,7 +855,7 @@ onUnmounted(() => {
 }
 
 .article-content :deep(li)::marker {
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .article-content :deep(table) {
@@ -899,14 +876,14 @@ onUnmounted(() => {
   text-align: left;
   font-weight: 600;
   border: 1px solid rgba(56, 189, 248, 0.2);
-  color: #f1f5f9;
+  color: var(--color-text);
   font-family: 'Space Grotesk', sans-serif;
 }
 
 .article-content :deep(td) {
   padding: 16px;
   border: 1px solid rgba(56, 189, 248, 0.1);
-  background: rgba(15, 23, 42, 0.5);
+  background: var(--color-bg-card);
 }
 
 .article-content :deep(tr:hover td) {
@@ -945,7 +922,7 @@ onUnmounted(() => {
 
 .tags-label {
   font-size: 13px;
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -959,7 +936,7 @@ onUnmounted(() => {
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
-  color: #38bdf8;
+  color: var(--color-primary);
   text-decoration: none;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   text-transform: uppercase;
@@ -982,7 +959,7 @@ onUnmounted(() => {
 
 .share-label {
   font-size: 13px;
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1001,7 +978,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   font-size: 18px;
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .share-button:hover {
@@ -1022,7 +999,7 @@ onUnmounted(() => {
 
 .nav-card {
   padding: 20px 24px;
-  background: rgba(17, 24, 39, 0.8);
+  background: var(--color-bg-card);
   backdrop-filter: blur(20px);
   border: 1px solid rgba(56, 189, 248, 0.1);
   border-radius: 16px;
@@ -1053,7 +1030,7 @@ onUnmounted(() => {
 .nav-title {
   font-size: 15px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--color-text);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1064,7 +1041,7 @@ onUnmounted(() => {
 
 .nav-arrow {
   font-size: 20px;
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .nav-prev {
@@ -1091,7 +1068,7 @@ onUnmounted(() => {
 
 .nav-icon {
   font-size: 28px;
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .nav-placeholder {
@@ -1108,7 +1085,7 @@ onUnmounted(() => {
   font-family: 'Space Grotesk', sans-serif;
   font-size: 24px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--color-text);
   margin: 0 0 32px;
   letter-spacing: -0.01em;
 }
@@ -1123,7 +1100,7 @@ onUnmounted(() => {
   display: flex;
   gap: 16px;
   padding: 16px;
-  background: rgba(17, 24, 39, 0.6);
+  background: var(--color-bg-card);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(56, 189, 248, 0.1);
   border-radius: 16px;
@@ -1160,7 +1137,7 @@ onUnmounted(() => {
   background: rgba(56, 189, 248, 0.1);
   border-radius: 10px;
   font-size: 28px;
-  color: #38bdf8;
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
@@ -1174,7 +1151,7 @@ onUnmounted(() => {
 .related-title-text {
   font-size: 15px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--color-text);
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1311,26 +1288,26 @@ onUnmounted(() => {
 
 <style>
 /* ===== GLOBAL STYLES FOR POST DETAIL PAGE ===== */
-/* Ensure Ant Design components use dark theme colors */
+
 
 .post-detail-page {
-  color: #f1f5f9;
+  color: var(--color-text);
 }
 
 .post-detail-page :deep(.ant-spin) {
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 
 .post-detail-page :deep(.ant-spin-dot-item) {
-  background-color: #38bdf8;
+  background-color: var(--color-primary);
 }
 
 .post-detail-page :deep(.ant-empty) {
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
 }
 
 .post-detail-page :deep(.ant-empty-description) {
-  color: rgba(148, 163, 184, 0.8);
+  color: var(--color-text-muted);
   font-size: 15px;
 }
 
@@ -1355,6 +1332,6 @@ onUnmounted(() => {
 }
 
 .post-detail-page :deep(.ant-btn-link) {
-  color: #38bdf8;
+  color: var(--color-primary);
 }
 </style>

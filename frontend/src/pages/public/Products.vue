@@ -35,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { h, defineComponent } from 'vue'
 import { getCmsBlocks } from '@/services/user'
 import ProductsHeroBlock from '@/components/cms/blocks/products/ProductsHeroBlock.vue'
@@ -47,7 +47,7 @@ import ProductsCtaBlock from '@/components/cms/blocks/products/ProductsCtaBlock.
 // Refs
 const productsPage = ref<HTMLElement | null>(null)
 const pricingSection = ref<HTMLElement | null>(null)
-const productsBlockOrder = ref<string[]>(["hero", "calculator", "pricing", "comparison", "cta"])
+const productsBlockOrder = ref<string[]>([])
 
 const setPricingSection = (el: HTMLElement | null) => {
   pricingSection.value = el
@@ -96,10 +96,10 @@ const handleCardHover = (index: number) => {
 
 // Hero features
 const heroFeatures = ref([
-  "秒级部署",
+  "自选地域",
   "弹性扩容",
-  "99.99% SLA",
-  "24/7 支持"
+  "多种镜像",
+  "工单支持"
 ])
 
 // SVG Icons
@@ -196,7 +196,7 @@ const products = ref([
     icon: CloudIcon,
     name: "基础型",
     description: "适合个人博客、小型网站",
-    price: "29",
+    price: "",
     recommended: false,
     cta: "立即选购",
     resources: [
@@ -205,22 +205,13 @@ const products = ref([
       { label: "存储", value: "20 GB", percent: 20 },
       { label: "带宽", value: "1 Mbps", percent: 10 }
     ],
-    features: [
-      "默认 1核1G 配置",
-      "20GB SSD 高速云盘",
-      "1Mbps 带宽",
-      "Linux 操作系统",
-      "免费备案服务",
-      "99.99% 可用性",
-      "7天无理由退款",
-      "24/7 工单支持"
-    ]
+    features: []
   },
   {
     icon: RocketIcon,
     name: "标准型",
     description: "适合中小企业、Web 应用",
-    price: "59",
+    price: "",
     recommended: false,
     cta: "立即选购",
     resources: [
@@ -229,22 +220,13 @@ const products = ref([
       { label: "存储", value: "40 GB", percent: 40 },
       { label: "带宽", value: "3 Mbps", percent: 30 }
     ],
-    features: [
-      "默认 2核4G 配置",
-      "40GB SSD 高速云盘",
-      "3Mbps 带宽",
-      "Linux/Windows 系统",
-      "免费自动备份",
-      "负载均衡支持",
-      "DDoS 防护",
-      "优先技术支持"
-    ]
+    features: []
   },
   {
     icon: BoltIcon,
     name: "高性能型",
     description: "适合计算密集型应用",
-    price: "129",
+    price: "",
     recommended: true,
     cta: "立即选购",
     resources: [
@@ -253,43 +235,22 @@ const products = ref([
       { label: "存储", value: "80 GB", percent: 80 },
       { label: "带宽", value: "5 Mbps", percent: 50 }
     ],
-    features: [
-      "默认 4核8G 配置",
-      "80GB SSD 高速云盘",
-      "5Mbps 带宽",
-      "任意操作系统",
-      "每日自动备份",
-      "弹性伸缩支持",
-      "高级 DDoS 防护",
-      "专属客服支持",
-      "SLA 保障"
-    ]
+    features: []
   },
   {
     icon: BuildingIcon,
     name: "企业型",
     description: "适合大型企业、关键业务",
-    price: "299",
+    price: "",
     recommended: false,
-    cta: "联系销售",
+    cta: "立即选购",
     resources: [
       { label: "CPU", value: "8 核", percent: 100 },
       { label: "内存", value: "16 GB", percent: 100 },
       { label: "存储", value: "160 GB", percent: 100 },
       { label: "带宽", value: "10 Mbps", percent: 100 }
     ],
-    features: [
-      "默认 8核16G 配置",
-      "160GB SSD 企业级云盘",
-      "10Mbps 独享带宽",
-      "任意操作系统",
-      "实时异地备份",
-      "私有网络部署",
-      "企业级安全方案",
-      "专属客户经理",
-      "定制化服务",
-      "99.995% SLA"
-    ]
+    features: []
   }
 ])
 
@@ -299,12 +260,6 @@ const comparisonRows = ref([
   { feature: "内存", values: ["1 GB", "4 GB", "8 GB", "16 GB"] },
   { feature: "存储", values: ["20 GB SSD", "40 GB SSD", "80 GB SSD", "160 GB SSD"] },
   { feature: "带宽", values: ["1 Mbps", "3 Mbps", "5 Mbps", "10 Mbps"] },
-  { feature: "操作系统", values: ["Linux", "Linux/Windows", "任意系统", "任意系统"] },
-  { feature: "流量限制", values: ["不限", "不限", "不限", "不限"] },
-  { feature: "备份数量", values: ["手动", "每天1次", "每天1次", "实时备份"] },
-  { feature: "DDoS防护", values: ["基础", "基础", "高级", "企业级"] },
-  { feature: "技术支持", values: ["工单", "工单", "优先", "专属经理"] },
-  { feature: "SLA保障", values: ["99.99%", "99.99%", "99.99%", "99.995%"] }
 ])
 
 const heroContent = ref({
@@ -328,7 +283,7 @@ const ctaContent = ref({
   desc: "",
   contact_text: "",
   contact_link: "/console/tickets",
-  email: "sales@example.com"
+  email: ""
 })
 
 const productIconMap: Record<string, any> = {
@@ -390,7 +345,7 @@ const defaultProductBlocks = {
       desc: "",
       contact_text: "",
       contact_link: "/console/tickets",
-      email: "sales@example.com"
+      email: ""
     }
   }
 }
@@ -418,9 +373,9 @@ const resolveProducts = (items: any[]) =>
     icon: productIconMap[item.icon] || products.value[index]?.icon || CloudIcon,
     name: item.name || "",
     description: item.description || "",
-    price: item.price || "",
+    price: item.price ?? "",
     recommended: !!item.recommended,
-    cta: item.cta || "",
+    cta: item.cta || "立即选购",
     resources: Array.isArray(item.resources) ? item.resources : [],
     features: Array.isArray(item.features) ? item.features : []
   }))
@@ -430,7 +385,7 @@ const applyProductBlocks = (blocks: any[]) => {
   Object.entries(defaultProductBlocks).forEach(([type, def]) => {
     merged[type] = {
       sort_order: def.sort_order,
-      visible: def.visible,
+      visible: false,
       content: mergeProductContent(type, def.content, {})
     }
   })
@@ -440,7 +395,7 @@ const applyProductBlocks = (blocks: any[]) => {
     const content = parseContentJson(item.content_json || "")
     merged[item.type] = {
       sort_order: item.sort_order ?? merged[item.type].sort_order,
-      visible: item.visible ?? merged[item.type].visible,
+      visible: item.visible !== false,
       content: mergeProductContent(item.type, merged[item.type].content, content)
     }
   })
@@ -449,7 +404,7 @@ const applyProductBlocks = (blocks: any[]) => {
     .sort((a, b) => a[1].sort_order - b[1].sort_order)
     .filter(([, value]) => value.visible)
     .map(([type]) => type)
-  productsBlockOrder.value = ordered.length > 0 ? ordered : ["hero", "calculator", "pricing", "comparison", "cta"]
+  productsBlockOrder.value = ordered
 
   const heroBlock = merged.hero?.content || defaultProductBlocks.hero.content
   const nextHeroFeatures = Array.isArray(heroBlock.features) && heroBlock.features.length > 0
@@ -491,7 +446,7 @@ const applyProductBlocks = (blocks: any[]) => {
     desc: ctaBlock.desc || "",
     contact_text: ctaBlock.contact_text || "",
     contact_link: ctaBlock.contact_link || "/console/tickets",
-    email: ctaBlock.email || "sales@example.com"
+    email: ctaBlock.email || ""
   }
 
   if (selectedScenario.value !== null) {
@@ -509,55 +464,16 @@ const fetchProductBlocks = async () => {
     const items = res.data?.items || []
     applyProductBlocks(items)
   } catch (error) {
-    // fallback to defaults
+    productsBlockOrder.value = Object.keys(defaultProductBlocks)
   }
 }
 
-// Scroll animations
-const initScrollAnimations = () => {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('scroll-animate-active')
-        }
-      })
-    },
-    { threshold: 0.1, rootMargin: '0px 0px -50px 0px' }
-  )
-
-  document.querySelectorAll('.scroll-animate').forEach(el => observer.observe(el))
-}
-
-onMounted(() => {
-  fetchProductBlocks()
-  setTimeout(initScrollAnimations, 100)
-})
-
-onUnmounted(() => {
-  // Cleanup if needed
-})
+onMounted(fetchProductBlocks)
 </script>
 
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Work+Sans:wght@300;400;500;600&display=swap');
 
 /* CSS Variables */
-:root {
-  --color-bg: #0a0e17;
-  --color-bg-alt: #111827;
-  --color-bg-card: #161f33;
-  --color-primary: #0ea5e9;
-  --color-primary-light: #38bdf8;
-  --color-primary-dark: #0284c7;
-  --color-accent: #f97316;
-  --color-text: #f1f5f9;
-  --color-text-muted: #94a3b8;
-  --color-border: #1e293b;
-  --color-success: #10b981;
-  --font-heading: 'Outfit', sans-serif;
-  --font-body: 'Work Sans', sans-serif;
-}
 
 /* Base */
 .products-page {
@@ -1098,7 +1014,7 @@ onUnmounted(() => {
 
 .products-page .comparison-row {
   display: grid;
-  grid-template-columns: 150px repeat(4, 1fr);
+  grid-template-columns: 130px repeat(var(--plans,4), minmax(130px, 1fr));
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -1185,18 +1101,6 @@ onUnmounted(() => {
   font-weight: 600;
   text-decoration: none;
   transition: all 0.3s;
-}
-
-/* Scroll Animations */
-.products-page .scroll-animate {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.products-page .scroll-animate-active {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 /* Responsive */

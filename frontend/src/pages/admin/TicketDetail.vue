@@ -414,8 +414,6 @@ onMounted(() => {
    Inspired by Zendesk / Linear / Slack
    ============================================ */
 
-/* Import Google Font */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
 /* CSS Variables */
 .admin-ticket-detail-page {

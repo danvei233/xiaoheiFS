@@ -217,7 +217,7 @@
         <div class="resources-container">
           <h2 class="resources-title">{{ resourcesTitle }}</h2>
           <div class="resources-grid">
-            <a v-for="(resource, index) in resources" :key="index" :href="resource.url || '#'" class="resource-card">
+            <a v-for="(resource, index) in resources" :key="index" :href="siteLink(resource.url) || ['/docs','/tutorials','/help','/console/tickets'][index]" class="resource-card">
               <div class="resource-icon" :class="`resource-icon-${index + 1}`">
                 <component :is="resource.icon" />
               </div>
@@ -246,6 +246,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { h, defineComponent } from 'vue'
+import { siteLink } from '@/components/portal/cms'
 import { getCmsBlocks, getCmsPosts } from '@/services/user'
 
 const route = useRoute()
@@ -355,6 +356,7 @@ const safeParse = (raw?: string) => {
   }
 }
 
+const blocksFailed = ref(false)
 const resolvedBlocks = computed(() => {
   const defaults = [
     { type: 'hero', visible: true, sort_order: 1 },
@@ -362,7 +364,7 @@ const resolvedBlocks = computed(() => {
     { type: 'resources', visible: true, sort_order: 3 }
   ]
   const map = new Map<string, any>()
-  defaults.forEach((d) => map.set(d.type, d))
+  if (blocksFailed.value) defaults.forEach((d) => map.set(d.type, d))
   blocks.value.forEach((b) => {
     if (!b?.type) return
     map.set(b.type, b)
@@ -465,8 +467,10 @@ const fetchBlocks = async () => {
   try {
     const lang = 'zh-CN'
     const res = await getCmsBlocks({ page: currentCategory.value, lang })
+    blocksFailed.value = false
     blocks.value = res.data?.items || []
   } catch {
+    blocksFailed.value = true
     blocks.value = []
   }
 }
@@ -517,10 +521,13 @@ const refreshCategoryCounts = async () => {
 const loadMore = async () => {
   if (loadingMore.value || !hasMore.value) return
   await fetchPosts({ append: true })
+  initScrollAnimations()
 }
 
+let observer: IntersectionObserver | undefined
 const initScrollAnimations = () => {
-  const observer = new IntersectionObserver(
+  observer?.disconnect()
+  observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) entry.target.classList.add('scroll-animate-active')
@@ -528,7 +535,7 @@ const initScrollAnimations = () => {
     },
     { threshold: 0.1, rootMargin: '0px 0px -50px 0px' }
   )
-  document.querySelectorAll('.scroll-animate').forEach((el) => observer.observe(el))
+  document.querySelectorAll('.posts-list-page .scroll-animate').forEach((el) => observer?.observe(el))
 }
 
 watch(
@@ -548,24 +555,11 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  // Cleanup
+  observer?.disconnect()
 })
 </script>
 
 <style scoped>
-:root {
-  --color-bg: #0a0e17;
-  --color-bg-alt: #111827;
-  --color-bg-card: #161f33;
-  --color-primary: #0ea5e9;
-  --color-primary-light: #38bdf8;
-  --color-accent: #f97316;
-  --color-text: #f1f5f9;
-  --color-text-muted: #94a3b8;
-  --color-border: #1e293b;
-  --font-heading: 'Outfit', sans-serif;
-  --font-body: 'Work Sans', sans-serif;
-}
 
 .posts-list-page {
   min-height: 100vh;
@@ -670,7 +664,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 10px 14px;
   border-radius: 999px;
-  background: rgba(17, 24, 39, 0.6);
+  background: var(--color-bg-card);
   border: 1px solid rgba(30, 41, 59, 0.8);
   color: var(--color-text);
   cursor: pointer;
@@ -716,7 +710,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(17, 24, 39, 0.7);
+  background: var(--color-bg-card);
   border: 1px solid rgba(30, 41, 59, 0.9);
   min-width: 320px;
 }
@@ -749,7 +743,7 @@ onUnmounted(() => {
 .sort-dropdown {
   border-radius: 12px;
   padding: 10px 12px;
-  background: rgba(17, 24, 39, 0.7);
+  background: var(--color-bg-card);
   border: 1px solid rgba(30, 41, 59, 0.9);
   color: var(--color-text);
 }
@@ -780,7 +774,7 @@ onUnmounted(() => {
 .featured-card {
   display: grid;
   grid-template-columns: 300px 1fr;
-  background: rgba(17, 24, 39, 0.85);
+  background: var(--color-bg-card);
   border: 1px solid rgba(30, 41, 59, 0.95);
   border-radius: 18px;
   overflow: hidden;
@@ -902,7 +896,7 @@ onUnmounted(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: rgba(17, 24, 39, 0.82);
+  background: var(--color-bg-card);
   border: 1px solid rgba(30, 41, 59, 0.95);
   border-radius: 18px;
   overflow: hidden;
@@ -919,7 +913,7 @@ onUnmounted(() => {
 .post-image-placeholder {
   position: relative;
   height: 160px;
-  background: rgba(17, 24, 39, 0.6);
+  background: var(--color-bg-card);
 }
 
 .post-image img {
