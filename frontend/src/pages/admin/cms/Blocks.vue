@@ -1,12 +1,12 @@
 ﻿<template>
   <div class="cms-blocks-page">
     <div class="page-header">
-      <h1 class="page-title">CMS块管理</h1>
+      <h1 class="page-title">页面模块</h1>
       <a-button type="primary" @click="openCreateModal">
-        <template #icon><PlusOutlined /></template> 新建块
+        <template #icon><PlusOutlined /></template> 新建模块
       </a-button>
     </div>
-    <a-card :bordered="false">
+
       <ProTable
         :columns="columns"
         :data-source="blocks"
@@ -80,17 +80,16 @@
           </template>
         </template>
       </ProTable>
-    </a-card>
     <!-- Create/Edit Modal -->
     <a-modal
       v-model:open="modalVisible"
-      :title="isEditing ? '编辑块' : '新建块'"
+      :title="isEditing ? '编辑模块' : '新建模块'"
       @ok="handleSubmit"
       :confirm-loading="submitting"
-      width="1200px"
+      width="min(1280px, 96vw)" centered :destroy-on-close="true"
     >
       <a-row :gutter="16" class="editor-layout">
-        <a-col :span="9" class="editor-form">
+        <a-col :xs="24" :lg="9" class="editor-form">
           <a-form :model="form" layout="vertical">
             <a-row :gutter="16">
               <a-col :span="12">
@@ -140,10 +139,10 @@
                 </a-form-item>
               </a-col>
             </a-row>
-            <a-form-item label="标题">
+            <a-form-item label="模块名称（后台识别）">
               <a-input v-model:value="form.title" />
             </a-form-item>
-            <a-form-item label="副标题">
+            <a-form-item label="模块备注">
               <a-input v-model:value="form.subtitle" />
             </a-form-item>
             <a-form-item
@@ -1199,15 +1198,15 @@
             </a-row>
           </a-form>
         </a-col>
-        <a-col :span="15" class="editor-preview">
+        <a-col :xs="24" :lg="15" class="editor-preview">
           <div class="preview-panel">
             <div class="preview-header">
-              <span>Preview</span>
+              <span>实时预览</span>
               <div class="preview-controls">
                 <a-switch
                   v-model:checked="previewZoomEnabled"
                   checked-children="720p"
-                  un-checked-children="Fit"
+                  un-checked-children="适应"
                   size="small"
                 />
                 <a-slider
@@ -1228,55 +1227,14 @@
                   :style="previewCanvasStyle"
                 >
                   <div class="preview-content-wrapper">
-                <template v-if="form.type === 'custom_html'">
-                  <div
-                    class="preview-html"
-                    v-html="form.custom_html || '<p>暂无内容</p>'"
-                  ></div>
-                </template>
-                <template
-                  v-else-if="form.page === 'home' && form.type === 'hero'"
-                >
-                  <div class="home-page preview-surface preview-hero-surface">
-                    <HomeHeroBlock
-                      :hero-content="previewHomeHeroContent"
-                      :typewriter-text="previewHomeTypewriterText"
-                      :stats="previewHomeStats"
-                      :animated-stats="previewHomeAnimatedStats"
-                      :hero-cards="previewHomeCards"
-                    />
-                  </div>
-                </template>
-                <template
-                  v-else-if="form.page === 'home' && form.type === 'features'"
-                >
-                  <div class="home-page preview-surface">
-                    <HomeFeaturesBlock
-                      :content="previewHomeFeaturesContent"
-                      :features="previewHomeFeatures"
-                    />
-                  </div>
-                </template>
-                <template
-                  v-else-if="form.page === 'home' && form.type === 'products'"
-                >
-                  <div class="home-page preview-surface">
-                    <HomeProductsBlock
-                      :content="previewHomeProductsContent"
-                      :products="previewHomeProducts"
-                    />
-                  </div>
-                </template>
-                <template
-                  v-else-if="form.page === 'home' && form.type === 'cta'"
-                >
-                  <div class="home-page preview-surface">
-                    <HomeCtaBlock
-                      :content="previewHomeCtaContent"
-                      :features="previewHomeCtaFeatures"
-                    />
-                  </div>
-                </template>
+                    <div v-if="form.page === 'home'" class="xh-portal">
+                      <HomePreview v-if="modalVisible" :preview-block="{
+                        type:form.type, content_json: JSON.stringify(activeContent), custom_html:form.custom_html
+                      }"/>
+                    </div>
+                    <div v-else-if="form.type === 'custom_html'" class="preview-html" inert
+                      v-html="DOMPurify.sanitize(form.custom_html || '<p>暂无内容</p>', { USE_PROFILES: {html:true}, FORBID_TAGS:['style','form'], FORBID_ATTR:['style'] })"
+                    ></div>
                 <template
                   v-else-if="form.page === 'products' && form.type === 'hero'"
                 >
@@ -1388,10 +1346,12 @@ import {
 import { message } from "ant-design-vue";
 import { PlusOutlined } from "@ant-design/icons-vue";
 import ProTable from "@/components/ProTable.vue";
-import HomeHeroBlock from "@/components/cms/blocks/home/HomeHeroBlock.vue";
-import HomeFeaturesBlock from "@/components/cms/blocks/home/HomeFeaturesBlock.vue";
-import HomeProductsBlock from "@/components/cms/blocks/home/HomeProductsBlock.vue";
-import HomeCtaBlock from "@/components/cms/blocks/home/HomeCtaBlock.vue";
+import { defineAsyncComponent } from "vue";
+import DOMPurify from "dompurify";
+import { homeFields } from "@/components/portal/cms";
+import { useSiteStore } from "@/stores/site";
+import "@/styles/portal.css";
+const HomePreview = defineAsyncComponent(() => import("@/pages/public/Home.vue"));
 import ProductsHeroBlock from "@/components/cms/blocks/products/ProductsHeroBlock.vue";
 import ProductsCalculatorBlock from "@/components/cms/blocks/products/ProductsCalculatorBlock.vue";
 import ProductsPricingBlock from "@/components/cms/blocks/products/ProductsPricingBlock.vue";
@@ -1403,25 +1363,11 @@ import HelpFaqBlock from "@/components/cms/blocks/help/HelpFaqBlock.vue";
 import HelpContactBlock from "@/components/cms/blocks/help/HelpContactBlock.vue";
 import FooterBlock from "@/components/cms/blocks/FooterBlock.vue";
 import {
-  ThunderIcon,
-  ShieldIcon,
-  GlobeIcon,
-  ServerIcon,
-  DatabaseIcon,
-  SettingsIcon,
-  CloudIcon as HomeCloudIcon,
-  CubeIcon,
-  CodeIcon,
-} from "@/components/cms/blocks/home/icons";
-import {
   CloudIcon,
   RocketIcon,
   BoltIcon,
   BuildingIcon,
 } from "@/components/cms/blocks/products/icons";
-import "@/pages/public/Home.vue";
-import "@/pages/public/Products.vue";
-import "@/layouts/PublicLayout.vue";
 import {
   listCmsBlocks,
   createCmsBlock,
@@ -1433,7 +1379,7 @@ const submitting = ref(false);
 const modalVisible = ref(false);
 const isEditing = ref(false);
 const previewZoomEnabled = ref(true);
-const previewScalePercent = ref(70);
+const previewScalePercent = ref(100);
 const previewBodyRef = ref<HTMLElement | null>(null);
 const previewViewportRef = ref<HTMLElement | null>(null);
 const previewBaseScale = ref(1);
@@ -1441,8 +1387,8 @@ let previewResizeObserver: ResizeObserver | null = null;
 
 const updatePreviewScale = () => {
   if (!previewBodyRef.value) return;
-  const width = previewBodyRef.value.clientWidth || 0;
-  const height = previewBodyRef.value.clientHeight || 0;
+  const width = Math.max(0,previewBodyRef.value.clientWidth - 32);
+  const height = Math.max(0,previewBodyRef.value.clientHeight - 32);
   if (!width || !height) return;
   const base = Math.min(width / 16, height / 9);
   const viewportWidth = Math.floor(base * 16);
@@ -1536,96 +1482,11 @@ const structuredTypes = [
   "help_contact",
 ];
 const formContent = reactive({
-  hero: {
-    badge: "下一代云计算平台",
-    title1: "构建未来",
-    subtitle:
-      "企业级云服务器，全球节点覆盖，99.99% SLA 保障。秒级部署，弹性扩展，为您的业务保驾护航。",
-    primary_button_text: "立即开始",
-    primary_button_link: "/register",
-    secondary_button_text: "浏览产品",
-    secondary_button_link: "/products",
-    typewriter_words: ["云端智能", "无限可能", "卓越性能", "安全可靠"],
-    cards: [
-      { title: "极速部署", desc: "60秒开机" },
-      { title: "全球网络", desc: "覆盖150+国家" },
-      { title: "多层防护", desc: "DDoS防御" },
-    ],
-    stats: [
-      { value: 99.99, suffix: "%", label: "可用性" },
-      { value: 50, suffix: "+", label: "全球节点" },
-      { value: 100, suffix: "K+", label: "企业用户" },
-    ],
-  },
-  stats: {
-    items: [
-      { value: 99.99, suffix: "%", label: "可用性" },
-      { value: 50, suffix: "+", label: "全球节点" },
-      { value: 100, suffix: "K+", label: "企业用户" },
-    ],
-  },
-  features: {
-    badge: "核心优势",
-    title: "为什么选择我们的云服务",
-    desc: "我们提供企业级基础设施，助力您的业务快速增长",
-    items: [
-      {
-        title: "极致性能",
-        description: "采用最新一代CPU和NVMe SSD，提供卓越计算性能和I/O吞吐量",
-      },
-      {
-        title: "安全可靠",
-        description: "多层安全防护体系，DDoS防护、WAF、SSL证书全方位保障",
-      },
-      {
-        title: "全球覆盖",
-        description: "50+ 数据中心遍布全球，BGP多线接入，智能调度最优线路",
-      },
-      {
-        title: "弹性伸缩",
-        description: "秒级扩容缩容，按需付费，资源利用率最大化",
-      },
-      {
-        title: "数据保护",
-        description: "多重备份机制，快照回滚，异地容灾，数据安全无忧",
-      },
-      {
-        title: "简单易用",
-        description: "可视化控制台，一键部署应用，API 丰富的自动化运维",
-      },
-    ],
-  },
-  products: {
-    badge: "产品系列",
-    title: "满足各种规模需求",
-    items: [
-      {
-        tag: "入门首选",
-        title: "云服务器",
-        description: "适合个人开发者、小型项目",
-        price: "29",
-      },
-      {
-        tag: "企业推荐",
-        title: "弹性计算",
-        description: "适合中型企业、Web 应用",
-        price: "99",
-      },
-      {
-        tag: "性能旗舰",
-        title: "GPU 实例",
-        description: "适合 AI 训练、渲染任务",
-        price: "399",
-      },
-    ],
-  },
-  cta: {
-    title: "准备好开启您的云端之旅了吗？",
-    desc: "立即注册，新用户享受免费试用额度，体验企业级云服务",
-    button_text: "免费开始使用",
-    button_link: "/register",
-    features: ["无需绑定信用卡", "随时取消", "24/7 技术支持"],
-  },
+  hero: homeFields("hero"),
+  stats: homeFields("stats"),
+  features: homeFields("features"),
+  products: homeFields("products"),
+  cta: homeFields("cta"),
   productsHero: {
     badge: "灵活配置，按需选择",
     title: "选择最适合您的云服务方案",
@@ -1896,14 +1757,6 @@ const formContent = reactive({
     beian_info: [],
   },
 });
-const defaultHeroCards = JSON.parse(JSON.stringify(formContent.hero.cards));
-
-const isHeroCardList = (cards: any) =>
-  Array.isArray(cards) &&
-  cards.some(
-    (item) =>
-      item && (typeof item.title === "string" || typeof item.desc === "string"),
-  );
 const safeParse = (raw: string) => {
   if (!raw) return {};
   try {
@@ -1913,24 +1766,14 @@ const safeParse = (raw: string) => {
   }
 };
 
-const resolveHeroStatsFromBlock = (record: any) => {
-  if (!record?.content_json) return [];
-  const parsed = safeParse(record.content_json || "");
-  if (Array.isArray(parsed.items)) return parsed.items;
-  if (Array.isArray(parsed.stats)) return parsed.stats;
-  return [];
-};
 const applyContent = (type: string, content: any) => {
   if (!content || typeof content !== "object") return;
+  if (form.page === "home" && ["hero","features","products","stats","cta"].includes(type)) {
+    Object.assign(formContent[type], homeFields(type,content));
+    return;
+  }
   if (type === "hero" && form.page === "products")
     Object.assign(formContent.productsHero, content);
-  if (type === "hero" && form.page === "home") {
-    const next = { ...content };
-    if (!isHeroCardList(next.cards)) {
-      delete next.cards;
-    }
-    Object.assign(formContent.hero, next);
-  }
   if (type === "stats" && Array.isArray(content.items))
     formContent.stats.items = content.items;
   if (type === "features") Object.assign(formContent.features, content);
@@ -2005,29 +1848,7 @@ const removeListItem = (list: any[], index: number) => {
 };
 const defaultContent = JSON.parse(JSON.stringify(formContent));
 const resetContent = () => {
-  Object.assign(formContent.hero, defaultContent.hero);
-  formContent.stats.items = [...defaultContent.stats.items];
-  Object.assign(formContent.features, defaultContent.features);
-  Object.assign(formContent.products, defaultContent.products);
-  Object.assign(formContent.cta, defaultContent.cta);
-  Object.assign(formContent.productsHero, defaultContent.productsHero);
-  Object.assign(
-    formContent.productsCalculator,
-    defaultContent.productsCalculator,
-  );
-  Object.assign(formContent.productsPricing, defaultContent.productsPricing);
-  Object.assign(
-    formContent.productsComparison,
-    defaultContent.productsComparison,
-  );
-  Object.assign(formContent.productsCta, defaultContent.productsCta);
-  Object.assign(formContent.docsHero, defaultContent.docsHero);
-  Object.assign(formContent.docsResources, defaultContent.docsResources);
-  Object.assign(formContent.footer, defaultContent.footer);
-  Object.assign(formContent.helpHero, defaultContent.helpHero);
-  Object.assign(formContent.helpActions, defaultContent.helpActions);
-  Object.assign(formContent.helpFaq, defaultContent.helpFaq);
-  Object.assign(formContent.helpContact, defaultContent.helpContact);
+  Object.assign(formContent, JSON.parse(JSON.stringify(defaultContent)));
 };
 const activeContent = computed(() => {
   if (form.type === "hero" && form.page === "products")
@@ -2066,21 +1887,9 @@ const activeContent = computed(() => {
   if (form.type === "help_contact") return formContent.helpContact;
   return {};
 });
-const previewSiteName = "Cloud Service";
-const previewLogoUrl = "";
-const homeFeatureIconMap: Record<string, any> = {
-  thunder: ThunderIcon,
-  shield: ShieldIcon,
-  globe: GlobeIcon,
-  server: ServerIcon,
-  database: DatabaseIcon,
-  settings: SettingsIcon,
-};
-const homeProductIconMap: Record<string, any> = {
-  cloud: HomeCloudIcon,
-  cube: CubeIcon,
-  code: CodeIcon,
-};
+const site = useSiteStore();
+const previewSiteName = computed(()=>site.siteName);
+const previewLogoUrl = computed(()=>site.logoUrl);
 const productsIconMap: Record<string, any> = {
   cloud: CloudIcon,
   rocket: RocketIcon,
@@ -2101,86 +1910,6 @@ const previewHelpFaqContent = computed(() =>
 );
 const previewHelpContactContent = computed(() =>
   form.type === "help_contact" ? activeContent.value : formContent.helpContact,
-);
-const previewHomeHeroContent = computed(() => ({
-  badge: activeContent.value.badge || "",
-  title1: activeContent.value.title1 || "",
-  subtitle: activeContent.value.subtitle || "",
-  primary_button_text: activeContent.value.primary_button_text || "",
-  primary_button_link: activeContent.value.primary_button_link || "/register",
-  secondary_button_text: activeContent.value.secondary_button_text || "",
-  secondary_button_link:
-    activeContent.value.secondary_button_link || "/products",
-}));
-const previewHomeTypewriterText = computed(() => {
-  const words = Array.isArray(activeContent.value.typewriter_words)
-    ? activeContent.value.typewriter_words
-    : [];
-  return words[0] || "";
-});
-const previewHomeStats = computed(() =>
-  Array.isArray(activeContent.value.stats) ? activeContent.value.stats : [],
-);
-const previewHomeAnimatedStats = computed(() =>
-  previewHomeStats.value.map((stat: any) => {
-    const value = stat?.value ?? "";
-    return typeof value === "number" ? value.toString() : String(value);
-  }),
-);
-const previewHomeCards = computed(() => {
-  const cards = Array.isArray(activeContent.value.cards)
-    ? activeContent.value.cards
-    : [];
-  if (isHeroCardList(cards)) return cards;
-  return defaultHeroCards;
-});
-const previewHomeFeaturesContent = computed(() => ({
-  badge: activeContent.value.badge || "",
-  title: activeContent.value.title || "",
-  desc: activeContent.value.desc || "",
-}));
-const previewHomeFeatures = computed(() => {
-  const items = Array.isArray(activeContent.value.items)
-    ? activeContent.value.items
-    : [];
-  return items.map((item: any, index: number) => ({
-    icon:
-      homeFeatureIconMap[item.icon] ||
-      Object.values(homeFeatureIconMap)[index] ||
-      ThunderIcon,
-    title: item.title || "",
-    description: item.description || "",
-  }));
-});
-const previewHomeProductsContent = computed(() => ({
-  badge: activeContent.value.badge || "",
-  title: activeContent.value.title || "",
-}));
-const previewHomeProducts = computed(() => {
-  const items = Array.isArray(activeContent.value.items)
-    ? activeContent.value.items
-    : [];
-  return items.map((item: any, index: number) => ({
-    icon:
-      homeProductIconMap[item.icon] ||
-      Object.values(homeProductIconMap)[index] ||
-      HomeCloudIcon,
-    tag: item.tag || "",
-    title: item.title || "",
-    description: item.description || "",
-    price: item.price || "",
-  }));
-});
-const previewHomeCtaContent = computed(() => ({
-  title: activeContent.value.title || "",
-  desc: activeContent.value.desc || "",
-  button_text: activeContent.value.button_text || "",
-  button_link: activeContent.value.button_link || "/register",
-}));
-const previewHomeCtaFeatures = computed(() =>
-  Array.isArray(activeContent.value.features)
-    ? activeContent.value.features
-    : [],
 );
 const previewProductsHeroFeatures = computed(() => {
   const list = Array.isArray(formContent.productsHero.features)
@@ -2287,81 +2016,6 @@ const previewFooterBadges = computed(() =>
 const previewFooterBeianInfo = computed(() =>
   Array.isArray(activeContent.value.beian_info) ? activeContent.value.beian_info : [],
 );
-const defaultBlocksByPage: Record<string, Record<string, any>> = {
-  home: {
-    hero: defaultContent.hero,
-    features: defaultContent.features,
-    products: defaultContent.products,
-    cta: defaultContent.cta,
-  },
-  products: {
-    hero: defaultContent.productsHero,
-    calculator: defaultContent.productsCalculator,
-    pricing: defaultContent.productsPricing,
-    comparison: defaultContent.productsComparison,
-    cta: defaultContent.productsCta,
-  },
-  docs: {
-    hero: defaultContent.docsHero,
-    posts: {},
-    resources: defaultContent.docsResources,
-  },
-  announcements: {
-    hero: defaultContent.docsHero,
-    posts: {},
-    resources: defaultContent.docsResources,
-  },
-  activities: {
-    hero: defaultContent.docsHero,
-    posts: {},
-    resources: defaultContent.docsResources,
-  },
-  tutorials: {
-    hero: defaultContent.docsHero,
-    posts: {},
-    resources: defaultContent.docsResources,
-  },
-  help: {
-    help_hero: defaultContent.helpHero,
-    help_actions: defaultContent.helpActions,
-    help_faq: defaultContent.helpFaq,
-    help_contact: defaultContent.helpContact,
-  },
-  footer: { footer: defaultContent.footer },
-};
-const ensureDefaultBlocks = async () => {
-  try {
-    const pages = Object.keys(defaultBlocksByPage);
-    for (const pageKey of pages) {
-      const res = await listCmsBlocks({
-        page: pageKey,
-        lang: "zh-CN",
-        limit: 200,
-        offset: 0,
-      });
-      const existing = new Set(
-        (res.data?.items || []).map((item: any) => item.type),
-      );
-      const defaults = defaultBlocksByPage[pageKey];
-      for (const [type, content] of Object.entries(defaults)) {
-        if (existing.has(type)) continue;
-        await createCmsBlock({
-          page: pageKey,
-          type,
-          title: `${pageKey}-${type}`,
-          subtitle: "",
-          content_json: JSON.stringify(content),
-          custom_html: "",
-          lang: "zh-CN",
-          visible: true,
-          sort_order: 0,
-        });
-      }
-    }
-  } catch (error) {
-    /* Defaults are a convenience; ignore failures. */
-  }
-};
 const columns = [
   { title: "ID", dataIndex: "id", key: "id", width: 80 },
   { title: "页面", dataIndex: "page", key: "page", width: 100 },
@@ -2375,22 +2029,18 @@ const columns = [
 const fetchBlocks = async () => {
   loading.value = true;
   try {
-    const params: any = {
-      limit: pagination.pageSize,
-      offset: (pagination.current - 1) * pagination.pageSize,
-    };
-    if (filters.page) params.page = filters.page;
-    if (filters.type) params.type = filters.type;
-    const res = await listCmsBlocks(params);
-    blocks.value = res.data?.items || [];
-    pagination.total = res.data?.total || 0;
+    // This endpoint returns all matching blocks and has no server pagination or type filter.
+    const { data } = await listCmsBlocks(filters.page ? { page: filters.page } : {});
+    blocks.value = (data.items || []).filter(item=>!filters.type || item.type===filters.type);
+    pagination.total = blocks.value.length;
+    pagination.current = Math.min(pagination.current, Math.max(1,Math.ceil(pagination.total/pagination.pageSize)));
   } finally {
     loading.value = false;
   }
 };
 const handleTableChange = (pag: any) => {
   pagination.current = pag.current;
-  fetchBlocks();
+  pagination.pageSize = pag.pageSize;
 };
 const handleFilterChange = () => {
   pagination.current = 1;
@@ -2425,19 +2075,10 @@ const openCreateModal = () => {
 const openEditModal = (record: any) => {
   isEditing.value = true;
   Object.assign(form, record);
+  resetContent();
   if (structuredTypes.includes(record.type)) {
-    resetContent();
     const parsed = safeParse(record.content_json || "");
     applyContent(record.type, parsed);
-  }
-  if (record.page === "home" && record.type === "hero") {
-    const statsBlock = blocks.value.find((item) => item?.type === "stats");
-    if (statsBlock) {
-      const statsItems = resolveHeroStatsFromBlock(statsBlock);
-      if (statsItems.length) {
-        formContent.hero.stats = statsItems;
-      }
-    }
   }
   modalVisible.value = true;
 };
@@ -2448,12 +2089,18 @@ const handleSubmit = async () => {
   }
   submitting.value = true;
   try {
+    const contentJson = structuredTypes.includes(form.type)
+      ? JSON.stringify(buildContentJson(form.type))
+      : form.content_json || "{}";
+    if (form.type !== "custom_html") {
+      try { JSON.parse(contentJson); } catch { message.error("内容 JSON 格式不正确"); return; }
+    }
     const payload = {
       page: form.page,
       type: form.type,
       title: form.title,
       subtitle: form.subtitle,
-      content_json: JSON.stringify(buildContentJson(form.type)),
+      content_json: contentJson,
       custom_html: form.custom_html,
       lang: form.lang,
       visible: form.visible,
@@ -2484,7 +2131,6 @@ const handleDelete = async (record: any) => {
   }
 };
 onMounted(async () => {
-  await ensureDefaultBlocks();
   fetchBlocks();
   if (!previewResizeObserver) {
     previewResizeObserver = new ResizeObserver(updatePreviewScale);
@@ -2552,8 +2198,7 @@ onBeforeUnmount(() => {
   margin-top: 8px;
 }
 .editor-layout {
-  height: 640px;
-  min-height: 640px;
+  height: min(70dvh, 720px);
 }
 .editor-toolbar {
   display: flex;
@@ -2617,6 +2262,7 @@ onBeforeUnmount(() => {
   background: #f0f2f5;
 }
 .preview-viewport {
+  max-width:100%;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -2706,4 +2352,13 @@ onBeforeUnmount(() => {
   transform: none !important;
   transition: none !important;
 }
+@media(max-width:991px) {
+ .editor-layout {max-height:70dvh;overflow-y:auto;height:auto}
+ .editor-form {height:auto;overflow:visible}
+ .editor-preview {height:380px}
+ .preview-header {flex-wrap:wrap}
+ .preview-controls {max-width:100%}
+}
+.form-list-item {flex-wrap:wrap}
+.form-list-item :deep(.ant-input) {flex:1 1 130px;min-width:0}
 </style>

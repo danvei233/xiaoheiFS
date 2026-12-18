@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteStore } from '@/stores/site';
+const site = useSiteStore();
 import { computed, ref, shallowRef, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { Button as TButton, Dialog as TDialog, Tabs as TTabs, TabPanel as TTabPanel } from 'tdesign-vue-next';
@@ -30,10 +32,12 @@ const docIcons = [ArticleIcon, HelpCircleIcon, NotificationIcon, ServiceIcon];
 const visible = ref(false),
   detail = shallowRef<Record<string, any>>(products[0]);
 function show(item: Record<string, any>) {
+  if (props.previewBlock) return;
   detail.value = item;
   visible.value = true;
 }
 function go(path: string) {
+  if (props.previewBlock) return;
   visible.value = false;
   const url = siteLink(path);
   if (!url) return;
@@ -50,13 +54,16 @@ function cards(c: Record<string, any>) {
     cta_url: siteLink(p.cta_url),
   }));
 }
-const blocks = shallowRef<ReturnType<typeof published>>();
+const props = defineProps<{previewBlock?: import('@/services/types').CMSBlock}>();
+const serverBlocks = shallowRef<ReturnType<typeof published>>();
+const blocks = computed(()=>props.previewBlock ? published([props.previewBlock],[]) : serverBlocks.value);
 onMounted(async () => {
+  if (props.previewBlock) return;
   try {
-    const { data } = await getCmsBlocks({ page: 'home', lang: 'zh-CN' });
-    blocks.value = published(data.items || [], []);
+    const { data } = await getCmsBlocks({ page: 'home', lang: site.cmsLang });
+    serverBlocks.value = published(data.items || [], []);
   } catch {
-    blocks.value = published(undefined, ['hero', 'features', 'products', 'cta']);
+    serverBlocks.value = published(undefined, ['hero', 'features', 'products', 'cta']);
   }
 });
 </script>
