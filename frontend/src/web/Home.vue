@@ -1,5 +1,6 @@
 <script setup>
 import { useRoute, useRouter } from 'vue-router';
+import DocsSkeleton from './DocsSkeleton.vue';
 import HeroCloud from './HeroCloud.vue';
 import { plans, topics, productIds } from './catalog';
 import { PauseIcon, PlayIcon } from 'tdesign-icons-vue-next';
@@ -86,7 +87,7 @@ onBeforeUnmount(() => sheet.remove());
 const site = useSiteStore(),
   auth = useAuthStore();
 const { articles, footer, blocks, loading, failed, fetchingBlocks } = usePortal();
-const waiting = computed(() => fetchingBlocks.value || (loading.value && !!route.meta.page && route.meta.page !== 'help'));
+const waiting = computed(() => route.meta.page === 'docs' && (fetchingBlocks.value || loading.value));
 const registrations = computed(() =>
   list(footer.value?.beian_info).length
     ? list(footer.value.beian_info)
@@ -342,9 +343,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </header>
-  <main v-if="waiting" class="portal-loading" aria-busy="true" role="status">
-    <t-loading size="32px" text="正在加载内容…" />
-  </main>
+  <DocsSkeleton v-if="waiting" :detail="!!route.params.item" />
   <main v-else-if="route.path === '/'">
     <template v-for="{ id, type, content: c } in homeRows" :key="id">
       <section

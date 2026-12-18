@@ -1252,10 +1252,3 @@ details p {
 .nav-shell nav .nav-group {flex:none}
 .nav-shell>.brand,.nav-shell>.nav-right {flex:none}
 .mobile-nav {max-height:calc(100dvh - var(--bar));overflow:auto}
-
-.portal-loading {
-  display:grid;
-  place-items:center;
-  min-height:calc(100dvh - var(--bar));
-  background:linear-gradient(#f3f8ff,white 52%);
-}
