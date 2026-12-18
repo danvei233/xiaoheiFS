@@ -1,4 +1,5 @@
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, ref, reactive, onBeforeUnmount, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import dayjs from 'dayjs';
@@ -697,8 +698,8 @@ const fields = [
         <b v-if="detail?.monthly_price != null"
           >　预计合计 ¥{{ (Number(detail.monthly_price) * renewMonths).toFixed(2) }}</b
         >
+        <InfoHint label="续费金额说明" text="实际金额以订单为准。" />
       </div>
-      <small>实际金额以订单为准。</small>
     </div>
   </t-dialog>
   <t-dialog
@@ -777,7 +778,7 @@ const fields = [
       <span v-if="!resizeEnabled">升降配功能已关闭</span>
       <span v-else-if="isSameTargetSelection">请选择其他套餐或修改附加项。</span>
       <span v-else-if="resizeQuoteLoading">正在计算价格…</span>
-      <span v-else-if="resizeQuoteError" class="yc-orange" role="alert">{{ resizeQuoteError }}</span>
+      <InfoHint v-else-if="resizeQuoteError" warning label="报价异常说明" :text="resizeQuoteError" />
       <b v-else-if="resizeQuote"
         >{{ resizeQuoteAmount < 0 ? '本周期差额' : '本周期需支付' }} ¥{{ resizeQuoteAmount.toFixed(2) }}</b
       >

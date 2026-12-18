@@ -2,7 +2,9 @@ package http_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 	"xiaoheiplay/internal/app/shared"
@@ -91,6 +93,12 @@ func TestHandlers_UserOpsMore(t *testing.T) {
 	rec = testutil.DoJSON(t, env.Router, http.MethodGet, "/api/v1/vps/"+testutil.Itoa(inst.ID)+"/monitor", nil, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("vps monitor: %d", rec.Code)
+	}
+	env.Automation.MonitorErr = errors.New("rpc error: unexpected EOF | http_trace=private-upstream")
+	rec = testutil.DoJSON(t, env.Router, http.MethodGet, "/api/v1/vps/"+testutil.Itoa(inst.ID)+"/monitor", nil, token)
+	env.Automation.MonitorErr = nil
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"monitor_error":"监控数据暂不可用"`) || strings.Contains(rec.Body.String(), "private-upstream") {
+		t.Fatal("expected a safe monitoring error without plugin details")
 	}
 	rec = testutil.DoJSON(t, env.Router, http.MethodGet, "/api/v1/vps/"+testutil.Itoa(inst.ID)+"/vnc", nil, token)
 	if rec.Code != http.StatusFound {

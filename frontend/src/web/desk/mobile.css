@@ -197,7 +197,7 @@
     font-size: 13px;
     white-space: nowrap;
   }
-  .yc .yc-notice button {
+  .yc .yc-notice button:last-child {
     min-width: 30px;
     height: 30px;
   }
@@ -353,8 +353,8 @@
     gap: 6px;
   }
   .yc .yc-short img {
-    width: 48px;
-    height: 48px;
+    width: 36px;
+    height: 36px;
   }
   .yc .yc-legend {
     justify-content: space-between;

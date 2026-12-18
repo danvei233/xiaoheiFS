@@ -1,4 +1,5 @@
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import TButton from 'tdesign-vue-next/es/button/index.mjs';
 import TDialog from 'tdesign-vue-next/es/dialog/index.mjs';
@@ -190,7 +191,7 @@ async function reload() {
     records.value = Array.isArray(data) ? data.map(normalize) : [];
     if (fw) records.value.sort((a, b) => a.priority - b.priority);
   } catch (err) {
-    failure.value = err.response?.data?.error || '加载失败';
+    failure.value = '资源列表加载失败，请点击刷新重试。';
   } finally {
     loading.value = false;
   }
@@ -257,7 +258,7 @@ async function save() {
     query.value = dialog.value = '';
     await reload();
   } catch (err) {
-    error.value = err.response?.data?.error || action + props.title + '失败';
+    // The HTTP interceptor shows the request error once.
   } finally {
     saving.value = false;
   }
@@ -268,6 +269,8 @@ async function save() {
     <div class="yc-title">
       <h2>
         {{ title }} <small>{{ rows.length }} 条</small>
+        <InfoHint v-if="failure" warning label="资源加载异常说明" :text="failure" />
+        <InfoHint v-else-if="!list" label="操作记录说明" text="显示实例创建时间和本次访问提交的操作。" />
       </h2>
       <router-link class="yc-link" :to="disk ? '/tutorials/backup' : '/console/tickets?new=1&vps=' + v.id">{{
         disk ? '备份指南' : '提交工单'
@@ -281,9 +284,7 @@ async function save() {
         ><template #prefix-icon><SearchIcon /></template
       ></TInput>
       <button v-if="list" class="yc-link" :disabled="loading" @click="reload">刷新</button>
-      <small v-else>显示实例创建时间和本次访问提交的操作</small>
     </div>
-    <div v-if="failure" role="alert" class="yc-orange">{{ failure }}</div>
     <div v-if="loading" class="yc-empty">加载中…</div>
     <div v-else class="yc-overflow">
       <table class="vr-table">

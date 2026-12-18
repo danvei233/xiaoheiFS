@@ -368,7 +368,8 @@
   color: #0062ee;
   font-size: 18px;
 }
-.yc-notice > button {
+.yc-notice > .notice-link { text-align: left; overflow-wrap: anywhere; }
+.yc-notice > button:last-child {
   margin-left: auto;
 }
 .yc-notice .yc-link {

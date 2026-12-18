@@ -1,4 +1,5 @@
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, ref, watch } from 'vue';
 import { ChevronRightIcon, RefreshIcon } from 'tdesign-icons-vue-next';
 
@@ -57,10 +58,9 @@ function hover(e) {
 <template>
   <section class="yc-card" v-if="compact">
     <div class="yc-title">
-      <h2>资源监控</h2>
+      <h2>资源监控<InfoHint v-if="failure" warning label="监控异常说明" :text="failure" /></h2>
       <button class="yc-link" @click="$emit('monitor')">查看监控 <ChevronRightIcon /></button>
     </div>
-    <small v-if="failure" role="alert">{{ failure }}</small>
     <div class="gauges">
       <div v-for="(c, i) in charts.slice(0, 3)" :key="c.name" :style="{ '--tone': c.color }">
         <div class="gauge">
@@ -96,7 +96,7 @@ function hover(e) {
   </section>
   <template v-else>
     <section class="yc-card toolbar">
-      <h2>实时监控</h2>
+      <h2>实时监控<InfoHint v-if="failure" warning label="监控异常说明" :text="failure" /></h2>
       <select v-model="range" aria-label="时间范围">
         <option
           v-for="[n, t] in [
@@ -110,7 +110,7 @@ function hover(e) {
           {{ t }}
         </option>
       </select>
-      <span>{{ failure || (timeline.length ? '本次访问 · ' + timeline[last].time : '等待采样') }}</span>
+      <span v-if="timeline.length">最近采样 · {{ timeline[last].time }}</span>
       <label
         ><input type="checkbox" :checked="live" @change="$emit('update:live', $event.target.checked)" /> 每 5
         秒刷新</label

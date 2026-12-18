@@ -35,14 +35,10 @@
       </div>
     </section>
     <section class="yc-card">
-      <div class="yc-title"><h2>登录与安全</h2></div>
-      <div class="yc-notice">
-        <InfoCircleIcon />
-        {{
-          twoFAEnabled
-            ? "已启用两步验证，修改安全设置时需要验证器中的动态验证码。"
-            : "建议启用两步验证，保护账号和云资源安全。"
-        }}
+      <div class="yc-title">
+        <h2>登录与安全<InfoHint label="两步验证说明" :text="twoFAEnabled
+          ? '已启用两步验证，修改安全设置时需要验证器中的动态验证码。'
+          : '建议启用两步验证，保护账号和云资源安全。'" /></h2>
       </div>
       <div class="yc-record">
         <span>
@@ -362,6 +358,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { validationRule } from "@/ui/contracts";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
@@ -369,7 +366,6 @@ import QRCode from "qrcode";
 import {
   EditIcon,
   SecuredIcon,
-  InfoCircleIcon,
   UserIcon,
   LogoQqIcon,
   ActivityIcon,

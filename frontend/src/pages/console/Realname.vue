@@ -1,14 +1,12 @@
 <template>
   <div class="yc-stack">
-    <div class="yc-notice">
-      <InfoCircleIcon />
-      {{ realname ? statusDescription : loading ? "正在加载认证信息…" : "认证信息加载失败" }}
-    </div>
+    <div v-if="!realname" class="yc-dim">{{ loading ? "正在加载认证信息…" : "认证信息加载失败" }}</div>
     <section class="yc-card">
       <div class="yc-title">
         <h2>
           <SecuredIcon :class="{ 'yc-green': isVerified }" />
           {{ realname ? statusTitle : "实名认证" }}
+          <InfoHint v-if="realname" label="认证说明" :text="statusDescription" />
         </h2>
         <router-link to="/console/profile">账号信息</router-link>
       </div>
@@ -118,11 +116,12 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import { message } from "@/ui/feedback";
 import type { FormInstance } from "tdesign-vue-next";
 import QRCode from "qrcode";
-import { SecuredIcon, InfoCircleIcon } from "tdesign-icons-vue-next";
+import { SecuredIcon } from "tdesign-icons-vue-next";
 import type { RealNameStatusResponse } from "@/services/types";
 import { getRealNameStatus, submitRealNameVerification } from "@/services/user";
 

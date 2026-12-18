@@ -12,6 +12,18 @@ import (
 	"xiaoheiplay/internal/domain"
 )
 
+// Plugin transport errors can contain upstream URLs, headers and entire HTTP traces.
+func userOperationError(err error) string {
+	text := err.Error()
+	lower := strings.ToLower(text)
+	for _, marker := range []string{"http_trace", "rpc error", "http://", "https://", "dial tcp", "unexpected eof", "context deadline exceeded", "sqlstate", "authorization:", "api_key", "apikey"} {
+		if strings.Contains(lower, marker) {
+			return domain.ErrServiceUnavailable.Error()
+		}
+	}
+	return text
+}
+
 type vpsFirewallRuleCreatePayload struct {
 	Direction string `json:"direction" binding:"required,max=32"`
 	Protocol  string `json:"protocol" binding:"required,max=32"`
@@ -89,7 +101,7 @@ func (h *Handler) VPSRefresh(c *gin.Context) {
 	}
 	updated, err := h.vpsSvc.RefreshStatus(c, inst)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, h.toVPSInstanceDTOWithLifecycle(c, updated))
@@ -111,7 +123,7 @@ func (h *Handler) VPSPanel(c *gin.Context) {
 	}
 	url, err := h.vpsSvc.GetPanelURL(c, inst)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.Redirect(http.StatusFound, url)
@@ -144,7 +156,7 @@ func (h *Handler) VPSMonitor(c *gin.Context) {
 			payload["status"] = string(domain.VPSStatusProvisioning)
 			payload["automation_state"] = 0
 		}
-		payload["monitor_error"] = err.Error()
+		payload["monitor_error"] = "监控数据暂不可用"
 		payload["cpu"] = 0
 		payload["memory"] = 0
 		payload["bytes_in"] = int64(0)
@@ -177,7 +189,7 @@ func (h *Handler) VPSVNC(c *gin.Context) {
 	}
 	url, err := h.vpsSvc.VNCURL(c, inst)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.Redirect(http.StatusFound, url)
@@ -195,7 +207,7 @@ func (h *Handler) VPSStart(c *gin.Context) {
 		return
 	}
 	if err := h.vpsSvc.Start(c, inst); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -213,7 +225,7 @@ func (h *Handler) VPSShutdown(c *gin.Context) {
 		return
 	}
 	if err := h.vpsSvc.Shutdown(c, inst); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -231,7 +243,7 @@ func (h *Handler) VPSReboot(c *gin.Context) {
 		return
 	}
 	if err := h.vpsSvc.Reboot(c, inst); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -320,7 +332,7 @@ func (h *Handler) VPSResetOS(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	if matchedSystemID > 0 && h.vpsSvc != nil {
@@ -355,7 +367,7 @@ func (h *Handler) VPSResetOSPassword(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -383,7 +395,7 @@ func (h *Handler) VPSSnapshots(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"data": items})
@@ -393,7 +405,7 @@ func (h *Handler) VPSSnapshots(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -421,7 +433,7 @@ func (h *Handler) VPSSnapshotDelete(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -446,7 +458,7 @@ func (h *Handler) VPSSnapshotRestore(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -474,7 +486,7 @@ func (h *Handler) VPSBackups(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"data": items})
@@ -484,7 +496,7 @@ func (h *Handler) VPSBackups(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -512,7 +524,7 @@ func (h *Handler) VPSBackupDelete(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -537,7 +549,7 @@ func (h *Handler) VPSBackupRestore(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -565,7 +577,7 @@ func (h *Handler) VPSFirewallRules(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"data": items})
@@ -594,7 +606,7 @@ func (h *Handler) VPSFirewallRules(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -622,7 +634,7 @@ func (h *Handler) VPSFirewallDelete(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -650,7 +662,7 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"data": items})
@@ -680,7 +692,7 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 			if errors.Is(err, appshared.ErrNotSupported) {
 				status = http.StatusNotImplemented
 			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": userOperationError(err)})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -737,7 +749,7 @@ func (h *Handler) VPSPortCandidates(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": items})
@@ -762,7 +774,7 @@ func (h *Handler) VPSPortMappingDelete(c *gin.Context) {
 		if errors.Is(err, appshared.ErrNotSupported) {
 			status = http.StatusNotImplemented
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -792,7 +804,7 @@ func (h *Handler) TicketCreate(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	msgDTOs := make([]TicketMessageDTO, 0, len(messages))
@@ -818,7 +830,7 @@ func (h *Handler) TicketList(c *gin.Context) {
 	filter := appshared.TicketFilter{UserID: &userID, Status: status, Limit: limit, Offset: offset}
 	items, total, err := h.ticketSvc.List(c, filter)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": userOperationError(err)})
 		return
 	}
 	resp := make([]TicketDTO, 0, len(items))
@@ -886,7 +898,7 @@ func (h *Handler) TicketMessageCreate(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, toTicketMessageDTO(msg, msg.SenderName, msg.SenderQQ))
@@ -929,7 +941,7 @@ func (h *Handler) VPSEmergencyRenew(c *gin.Context) {
 		} else if err == appshared.ErrForbidden {
 			status = http.StatusForbidden
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	updated, _ := h.vpsSvc.Get(c, uri.ID, getUserID(c))
@@ -958,7 +970,7 @@ func (h *Handler) VPSRenewOrder(c *gin.Context) {
 		} else if errors.Is(err, appshared.ErrConflict) {
 			status = http.StatusConflict
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, toOrderDTO(order))
@@ -997,7 +1009,7 @@ func (h *Handler) VPSResizeOrder(c *gin.Context) {
 		} else if err == appshared.ErrResizeInProgress || err == appshared.ErrConflict {
 			status = http.StatusConflict
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"order": toOrderDTO(order)})
@@ -1026,7 +1038,7 @@ func (h *Handler) VPSResizeQuote(c *gin.Context) {
 		} else if err == appshared.ErrResizeInProgress || err == appshared.ErrConflict {
 			status = http.StatusConflict
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	resp := quote.ToPayload(uri.ID, targetSpec)
@@ -1068,7 +1080,7 @@ func (h *Handler) VPSRefund(c *gin.Context) {
 		} else if err == appshared.ErrConflict {
 			status = http.StatusConflict
 		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(status, gin.H{"error": userOperationError(err)})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"order": toOrderDTO(order), "refund_amount": centsToFloat(amount)})

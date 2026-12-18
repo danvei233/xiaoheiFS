@@ -17,7 +17,7 @@ import {
 } from 'tdesign-icons-vue-next';
 import { inject } from 'vue';
 import { money, labels, region, date, planOf } from '@/web/desk/useOverview';
-const { db, activeTickets, expiring, pending, expense, read, refresh } = inject('overview');
+const { db, activeTickets, expiring, pending, expense, openNotice, refresh } = inject('overview');
 onMounted(() => {
   if (db.balance != null) refresh();
 });
@@ -48,8 +48,8 @@ const shortcuts = [
   </div>
   <div class="yc-stack">
     <div class="yc-notice" v-if="notice && db.notices.length">
-      <NotificationIcon /><router-link :to="db.notices[0].url" @click="read(db.notices[0])"
-        >{{ db.notices[0].title }} <span class="yc-link">查看详情 <ChevronRightIcon /></span></router-link
+      <NotificationIcon /><button class="notice-link" @click="openNotice(db.notices[0])"
+        >{{ db.notices[0].title }} <span class="yc-link">查看详情 <ChevronRightIcon /></span></button
       ><button aria-label="关闭通知" @click="notice = false"><CloseIcon /></button>
     </div>
     <div class="yc-overview">
@@ -96,7 +96,7 @@ const shortcuts = [
         </div>
         <div class="yc-short">
           <router-link v-for="[path, label, image] in shortcuts" :key="path" :to="'/console/' + path">
-            <img :src="image" alt="" width="44" height="44" />
+            <img :src="image" alt="" width="34" height="34" />
             {{ label }}
           </router-link>
         </div>

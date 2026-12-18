@@ -52,7 +52,7 @@ async function enterAdmin() {
   }
 }
 const overview = useOverview();
-const { db, read, readAll } = overview;
+const { db, openNotice, selectedNotice, noticeAction, readAll } = overview;
 provide('overview', overview);
 function logout() {
   auth.logout();
@@ -146,6 +146,7 @@ watch(
   () => {
     close();
     query.value = '';
+    selectedNotice.value = null;
     document.title = current.value[1] + ' - ' + site.siteName;
   },
   { immediate: true },
@@ -215,17 +216,12 @@ watch(page, (value) => {
       <div v-if="popup === 'news'" class="yc-pop yc-right">
         <div class="yc-row"><b>消息中心</b><button class="yc-link" @click="readAll">全部已读</button></div>
         <p v-if="!db.notices.length">暂无消息</p>
-        <router-link
+        <button
           v-for="n in db.notices"
           :key="n.id"
-          :to="n.url"
           :class="{ 'yc-dim': n.read }"
-          @click="
-            read(n);
-            close();
-          "
-          >{{ n.title }}</router-link
-        >
+          @click="close(); openNotice(n)"
+        >{{ n.title }}</button>
       </div>
       <div v-if="popup === 'user'" class="yc-pop yc-right">
         <div class="yc-row">
@@ -310,4 +306,27 @@ watch(page, (value) => {
       </div>
     </template>
   </ConsoleLayout>
+  <t-dialog
+    :visible="!!selectedNotice"
+    header="消息详情"
+    width="min(440px, 92vw)"
+    :footer="false"
+    @close="selectedNotice = null"
+  >
+    <div v-if="selectedNotice" class="notice-detail">
+      <strong>{{ selectedNotice.title }}</strong>
+      <time v-if="selectedNotice.created_at">{{ new Date(selectedNotice.created_at).toLocaleString('zh-CN') }}</time>
+      <div>{{ selectedNotice.content || '暂无更多内容' }}</div>
+      <router-link v-if="noticeAction" :to="noticeAction[1]" @click="selectedNotice = null">
+        {{ noticeAction[0] }} →
+      </router-link>
+    </div>
+  </t-dialog>
 </template>
+
+<style scoped>
+.notice-detail { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.notice-detail time { color: var(--td-text-color-secondary); font-size: 12px; }
+.notice-detail div { max-height: 48dvh; overflow-y: auto; white-space: pre-wrap; }
+.notice-detail a { color: var(--td-brand-color); justify-self: end; }
+</style>

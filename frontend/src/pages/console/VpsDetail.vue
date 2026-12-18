@@ -1,4 +1,5 @@
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -288,7 +289,7 @@ async function tick() {
       if (data[key] != null) raw.value[key] = data[key];
     }
     if (data.monitor_error) {
-      monitorError.value = data.monitor_error;
+      monitorError.value = '监控数据暂不可用，请稍后重试。';
       return;
     }
     monitorError.value = '';
@@ -463,8 +464,7 @@ onBeforeUnmount(() => {
         <div v-for="[icon, title, desc, action] in connections" :key="title" class="connect">
           <component :is="icon" />
           <div>
-            <b>{{ title }}</b
-            ><small>{{ desc }}</small>
+            <b>{{ title }}</b><InfoHint :label="title + '说明'" :text="desc" />
           </div>
           <TButton
             theme="primary"
@@ -563,10 +563,9 @@ onBeforeUnmount(() => {
       </section>
       <section class="yc-card">
         <div class="yc-title">
-          <h2>近期操作</h2>
+          <h2>近期操作<InfoHint label="近期操作说明" text="显示实例创建时间和本次访问提交的操作。" /></h2>
           <button class="yc-link" @click="tab = 'logs'">全部记录 <ChevronRightIcon /></button>
         </div>
-        <small>实例创建及本次访问提交的操作</small>
         <div v-for="(log, i) in logs.slice(0, 3)" :key="i" class="log">
           <span>{{ log.name }}</span
           ><small>{{ formatTime(log.time) }}</small>
@@ -832,11 +831,6 @@ dd {
   padding: 7px;
   flex: none;
 }
-.connect small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-}
 .yc .connect .t-button {
   margin-left: auto;
   min-width: 90px;
@@ -943,9 +937,6 @@ dd,
   }
   .connect {
     gap: 8px;
-  }
-  .connect small {
-    font-size: 11px;
   }
   .connect > .t-icon {
     width: 29px;

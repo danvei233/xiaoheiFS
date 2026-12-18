@@ -1,12 +1,8 @@
 <template>
   <div class="yc-stack">
-    <div class="yc-notice">
-      <InfoCircleIcon />
-      密钥仅在创建时展示一次，请妥善保管，不要在客户端或公开代码中使用。
-    </div>
     <section class="yc-card">
       <div class="yc-title">
-        <h2>我的 API 密钥</h2>
+        <h2>我的 API 密钥<InfoHint label="密钥使用说明" text="密钥仅在创建时展示一次，请妥善保管，不要在客户端或公开代码中使用。" /></h2>
         <t-button @click="ask('创建密钥')">
           <AddIcon />
           创建密钥
@@ -127,8 +123,9 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, ref } from "vue";
-import { AddIcon, InfoCircleIcon, CopyIcon } from "tdesign-icons-vue-next";
+import { AddIcon, CopyIcon } from "tdesign-icons-vue-next";
 import { message } from "@/ui/feedback";
 import { createUserApiKey, deleteUserApiKey, listUserApiKeys, updateUserApiKeyStatus } from "@/services/user";
 

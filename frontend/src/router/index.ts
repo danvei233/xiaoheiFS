@@ -10,6 +10,7 @@ const UserLayout = () => import("@/layouts/UserLayout.vue");
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, from, saved) {
+    if (to.name === "console-dashboard") return { top: 0, left: 0 };
     if (saved) return saved;
     if (to.hash && /^#[a-zA-Z][\w-]*$/.test(to.hash)) return { el: to.hash, top: 72 };
     if (to.path !== from.path) return { top: 0 };

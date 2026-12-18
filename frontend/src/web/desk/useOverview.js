@@ -54,10 +54,34 @@ export function useOverview() {
     db.vps.filter((v) => v.expires >= Date.now() && v.expires < Date.now() + 7 * 86400000),
   );
   const pending = computed(() => db.pending);
-  async function read(item) {
+  const selectedNotice = ref(null);
+  const noticeAction = computed(() => {
+    const item = selectedNotice.value;
+    if (!item) return null;
+    const type = String(item.type || '').toLowerCase();
+    if (type.includes('ticket')) {
+      const id = item.content?.match(/ticket #(\d+)/i)?.[1];
+      return id ? ['查看工单', '/console/tickets/' + id] : ['我的工单', '/console/tickets'];
+    }
+    if (type === 'expire') {
+      const name = item.content?.match(/^Your VPS (.+) will expire on /)?.[1];
+      const vm = name && db.vps.find(v => v.name === name);
+      if (vm) return ['查看实例', '/console/vps/' + vm.id];
+    }
+    if (type === 'expire' || type === 'provisioned' || type.includes('vps')) return ['云服务器', '/console/vps'];
+    if (type.includes('order') || type === 'provision_failed') return ['订单管理', '/console/orders'];
+    if (type.includes('wallet') || type.includes('balance')) return ['费用中心', '/console/billing'];
+    return null;
+  });
+  async function openNotice(item) {
+    selectedNotice.value = item;
     if (item.read) return;
-    await markNotificationRead(item.id);
-    item.read = true;
+    try {
+      await markNotificationRead(item.id);
+      item.read = true;
+    } catch {
+      // Keep the message readable if the read receipt fails.
+    }
   }
   async function readAll() {
     await markAllNotificationsRead();
@@ -80,13 +104,6 @@ export function useOverview() {
           (db.notices = (data.items || []).map((n) => ({
             ...n,
             read: n.status === 'read' || !!n.read_at,
-            url: /ticket/.test(n.type)
-              ? '/console/tickets'
-              : /order/.test(n.type)
-                ? '/console/orders'
-                : /vps/.test(n.type)
-                  ? '/console/vps'
-                  : '/announcements',
           }))),
       ),
       getRealNameStatus().then(
@@ -104,5 +121,5 @@ export function useOverview() {
     if (!cart.loading) cart.fetchCart().catch(() => {});
     refresh();
   });
-  return { db, read, readAll, refresh, activeTickets, expiring, pending, expense };
+  return { db, selectedNotice, noticeAction, openNotice, readAll, refresh, activeTickets, expiring, pending, expense };
 }

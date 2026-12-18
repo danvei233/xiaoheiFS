@@ -20,9 +20,8 @@
         </button>
       </div>
       <template v-if="tab === '充值'">
-        <div class="yc-notice"><InfoCircleIcon />请核对充值账号和金额，下一步选择支付方式。</div>
         <div class="yc-configrow">
-          <span>充值账号</span>
+          <span>充值账号<InfoHint label="充值说明" text="请核对充值账号和金额，下一步选择支付方式。" /></span>
           <div>{{ auth.profile?.username }}　ID {{ auth.profile?.id ?? wallet.user_id ?? '—' }}</div>
         </div>
         <div class="yc-configrow">
@@ -218,10 +217,11 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import dayjs from "dayjs";
-import { RefreshIcon, InfoCircleIcon } from "tdesign-icons-vue-next";
+import { RefreshIcon } from "tdesign-icons-vue-next";
 import { useAuthStore } from "@/stores/auth";
 import { message, useBreakpoints } from "@/ui/feedback";
 import {

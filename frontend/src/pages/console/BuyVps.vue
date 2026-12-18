@@ -7,6 +7,7 @@ import { useCartStore } from '@/stores/cart';
 import { listSystemImages, createOrder } from '@/services/user';
 import type { CouponPreviewResponse, SystemImage } from '@/services/types';
 import { message } from '@/ui/feedback';
+import SystemIcon from '@/components/instances/SystemIcon.vue';
 import CouponField from './CouponField.vue';
 import {
   resources,
@@ -358,10 +359,11 @@ onMounted(loadCatalog);
                 v-for="x in images"
                 :key="x.id"
                 :class="{ on: x.id === systemId }"
-                :title="x.type"
+                :aria-pressed="x.id === systemId"
                 @click="systemId = x.id"
               >
-                {{ x.name }}
+                <SystemIcon :name="x.name" :type="x.type" />
+                <span>{{ x.name }}</span>
               </button>
             </div>
           </div>
@@ -465,6 +467,15 @@ onMounted(loadCatalog);
 </template>
 
 <style scoped>
+.image-options button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.image-options .system-icon { width: 19px; }
+.image-options button span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
 .yc-options button:disabled:not(.on),
 .yc-specs tr.unavailable {
   opacity: 0.55;

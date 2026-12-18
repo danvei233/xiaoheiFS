@@ -47,8 +47,21 @@ http.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const errCode = error?.response?.data?.code;
-    const msg = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Request failed";
     const url = error?.config?.url || "";
+    // Components may also use the response in a dialog or validation message.
+    const data = error?.response?.data;
+    const isTechnical = (text: unknown) => typeof text === "string" &&
+      /http_trace|rpc error|https?:\/\/|dial tcp|unexpected eof|context deadline exceeded|sqlstate|authorization:|api_?key[:=]|^service unavailable$|<html/i.test(text);
+    const fallback = "服务暂不可用，请稍后重试";
+    if (data && typeof data === "object") {
+      for (const field of ["error", "message"]) {
+        if (isTechnical(data[field])) data[field] = fallback;
+      }
+    }
+    const detail = data?.error || data?.message || error?.message;
+    const msg = typeof detail !== "string" || isTechnical(detail) ? fallback : detail;
+    // Polling failures are shown on demand next to the monitoring title.
+    if (status !== 401 && /^\/api\/v1\/vps\/\d+\/monitor$/.test(url)) return Promise.reject(error);
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (status === 403 && url.startsWith("/admin/") && (errCode === "admin_2fa_required" || errCode === "admin_2fa_bind_required")) {
       const admin = useAdminAuthStore();

@@ -1,4 +1,5 @@
 <script setup>
+import SystemIcon from '@/components/instances/SystemIcon.vue';
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -21,7 +22,6 @@ import {
   CloudIcon,
   CodeIcon,
   BookIcon,
-  LogoWindowsFilledIcon,
 } from 'tdesign-icons-vue-next';
 import TButton from 'tdesign-vue-next/es/button/index.mjs';
 import TInput from 'tdesign-vue-next/es/input/index.mjs';
@@ -172,16 +172,6 @@ function connect(v) {
   router.push('/console/vps/' + v.id + '?connect=1');
 }
 
-const osIcon = (v) =>
-  /ubuntu/i.test(v.system)
-    ? 1
-    : /debian/i.test(v.system)
-      ? 2
-      : /alpine/i.test(v.system)
-        ? 3
-        : /windows/i.test(v.system)
-          ? 4
-          : 0;
 function expiry(v) {
   if (!v.expire_at) return '暂无到期时间';
   const days = daysLeft(v);
@@ -439,34 +429,7 @@ const exportCsv = () => {
         <div class="fleet-grid">
           <div v-for="v in g.items" :key="v.id" class="vm-box" :class="{ raised: menu === v.id }">
             <div class="vm-head">
-              <span class="vm-os" :class="'os-' + osIcon(v)">
-                <svg v-if="osIcon(v) === 1" viewBox="0 0 40 40" aria-hidden="true">
-                  <circle cx="20" cy="20" r="19" fill="#ec561b" />
-                  <g v-for="d in [0, 120, 240]" :key="d" :transform="'rotate(' + d + ' 20 20)'">
-                    <path
-                      d="M 11.78,18.6 A 8.34,8.34 0 0 1 22.9,12.18"
-                      stroke="white"
-                      stroke-width="3.5"
-                      fill="none"
-                    />
-                    <circle cx="13.6" cy="8.9" r="3" fill="white" />
-                  </g>
-                </svg>
-                <svg v-else-if="osIcon(v) === 2" viewBox="0 0 40 40">
-                  <path
-                    d="M20 38C12 34 3 27 5 16C7 4 19 0 28 5C38 11 35 24 26 26C17 29 11 19 17 14C20 11 25 12 26 16C22 12 17 16 18 20C19 25 27 24 29 19C33 8 16 4 11 15C8 23 13 32 20 38"
-                    fill="#cb1451"
-                  />
-                </svg>
-                <svg v-else-if="osIcon(v) === 3" viewBox="0 0 40 40">
-                  <circle cx="20" cy="20" r="19" fill="#0ca37a" />
-                  <path
-                    fill="#fff"
-                    d="M3 27L19 11L28 20L24 24L19 19L7 31ZM18 29L26 21L31 26L27 30L26 29L22 33Z"
-                  />
-                </svg>
-                <LogoWindowsFilledIcon v-else-if="osIcon(v) === 4" /><ServerIcon v-else />
-              </span>
+              <SystemIcon class="vm-os" :name="v.system" />
               <div class="vm-identity">
                 <router-link :to="'/console/vps/' + v.id">{{ v.name }}</router-link
                 ><span class="yc-status" :class="v.status">{{ labels[v.status] || v.status || '未知' }}</span>
