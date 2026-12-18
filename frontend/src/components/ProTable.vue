@@ -22,6 +22,7 @@
     <a-table
       v-else
       :columns="visibleColumns"
+      :scroll="{ x: tableWidth }"
       :data-source="dataSource"
       :loading="loading"
       :row-selection="computedRowSelection"
@@ -59,6 +60,9 @@ const isMobile = computed(() => !screens.value?.md);
 
 const visibleColumns = computed(() => props.columns.filter((col) => visibleKeys.value.includes(col.key)));
 
+const tableWidth = computed(() =>
+  visibleColumns.value.reduce((total,col) => total + (Number(col.width) || 168),props.selectable || props.rowSelection ? 48 : 0)
+);
 const computedRowSelection = computed(() => {
   if (props.rowSelection) return props.rowSelection;
   if (!props.selectable) return null;
@@ -76,3 +80,14 @@ const toggleColumn = (key) => {
   }
 };
 </script>
+
+<style scoped>
+.table-toolbar,.table-toolbar > .flex { flex-wrap:wrap; gap:8px; min-width:0 }
+.table-toolbar > .subtle { white-space:nowrap }
+.table-toolbar > .flex { max-width:100% }
+.table-toolbar :deep(.ant-select),.table-toolbar :deep(.ant-input-group-wrapper) {max-width:100%}
+@media(max-width:680px){
+  .table-toolbar > .flex {width:100%}
+  .table-toolbar :deep(.ant-space) {flex-wrap:wrap}
+}
+</style>

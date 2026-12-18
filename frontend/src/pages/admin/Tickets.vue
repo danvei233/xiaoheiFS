@@ -68,7 +68,7 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'subject'">
-            <router-link :to="`/admin/tickets/${record.id}`" class="subject-link">
+            <router-link :to="buildAdminUrl(`tickets/${record.id}`)" class="subject-link">
               <CommentOutlined class="subject-icon" />
               <span>{{ record.subject }}</span>
             </router-link>
@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { buildAdminUrl } from "@/services/adminPath";
 import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import {
@@ -191,7 +192,7 @@ const resetFilters = () => {
 };
 
 const goToDetail = (id: number) => {
-  router.push(`/admin/tickets/${id}`);
+  router.push(buildAdminUrl(`tickets/${id}`));
 };
 
 const fetchData = async () => {

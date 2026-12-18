@@ -3,8 +3,7 @@
     <!-- payment-method toggles are host-managed -->
     <div class="hero">
       <div class="hero-left">
-        <div class="hero-title">插件管理</div>
-        <div class="hero-subtle">统一管理 SMS / 支付 / 实名 / 更多类型：安装、启停、配置与健康</div>
+        <div class="hero-subtle">管理支付、短信、实名认证及自动化插件的配置与运行状态</div>
       </div>
       <div class="hero-actions">
         <a-button @click="fetchData" :loading="loading">刷新</a-button>
@@ -18,10 +17,11 @@
     <a-card :bordered="false" class="card">
       <div class="filters">
         <a-segmented v-model:value="category" :options="categoryOptions" />
-        <a-input-search v-model:value="keyword" placeholder="搜索插件名 / plugin_id" style="width: 260px" allow-clear />
+        <a-input-search v-model:value="keyword" placeholder="搜索插件名 / plugin_id" style="width: min(260px, 100%)" allow-clear />
       </div>
 
       <a-table
+        :scroll="{ x: 1430 }"
         :columns="columns"
         :data-source="filtered"
         :loading="loading"
@@ -33,7 +33,7 @@
             <div class="plugin-cell">
               <div class="plugin-name">{{ record.name || record.plugin_id }}</div>
               <div class="plugin-meta">
-                <span class="mono">{{ record.category }}/{{ record.plugin_id }}/{{ record.instance_id || "default" }}</span>
+                <span class="mono" :title="rowKey(record)">{{ record.category }}/{{ record.plugin_id }}/{{ record.instance_id || "default" }}</span>
                 <a-tag color="default" class="mono">v{{ record.version || "-" }}</a-tag>
               </div>
             </div>
@@ -130,13 +130,13 @@
         message="这些插件目录已存在于服务端 ./plugins 下，但尚未导入数据库。"
         style="margin-bottom: 12px"
       />
-      <a-table :columns="discoverColumns" :data-source="discovered" :loading="discoverLoading" :pagination="false" :row-key="rowKey">
+      <a-table :scroll="{ x: 980 }" :columns="discoverColumns" :data-source="discovered" :loading="discoverLoading" :pagination="false" :row-key="rowKey">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'plugin'">
             <div class="plugin-cell">
               <div class="plugin-name">{{ record.name || record.plugin_id }}</div>
               <div class="plugin-meta">
-                <span class="mono">{{ record.category }}/{{ record.plugin_id }}</span>
+                <span class="mono" :title="rowKey(record)">{{ record.category }}/{{ record.plugin_id }}</span>
                 <a-tag color="default" class="mono">v{{ record.version || "-" }}</a-tag>
               </div>
             </div>
@@ -227,7 +227,7 @@
         style="margin-bottom: 12px"
       />
       <a-spin :spinning="methodsLoading">
-        <a-table :columns="methodsColumns" :data-source="methodItems" :pagination="false" row-key="method">
+        <a-table :scroll="{ x: 680 }" :columns="methodsColumns" :data-source="methodItems" :pagination="false" row-key="method">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'enabled'">
               <a-switch
@@ -244,6 +244,8 @@
 </template>
 
 <script setup lang="ts">
+import { buildAdminUrl } from "@/services/adminPath";
+import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
 import { message } from "ant-design-vue";
 import type { UploadRequestOption } from "ant-design-vue";
@@ -265,6 +267,7 @@ import {
 } from "@/services/admin";
 import type { PluginDiscoverItem, PluginListItem, PluginPaymentMethodItem } from "@/services/types";
 
+const router = useRouter();
 const loading = ref(false);
 const installing = ref(false);
 const saving = ref(false);
@@ -281,18 +284,18 @@ const keyword = ref<string>("");
 
 const categoryOptions = [
   { label: "全部", value: "all" },
-  { label: "payment", value: "payment" },
-  { label: "sms", value: "sms" },
-  { label: "kyc", value: "kyc" },
-  { label: "automation", value: "automation" }
+  { label: "支付", value: "payment" },
+  { label: "短信", value: "sms" },
+  { label: "实名认证", value: "kyc" },
+  { label: "自动化", value: "automation" }
 ];
 
 const rowKey = (r: any) => `${r.category}/${r.plugin_id}/${r.instance_id || "default"}`;
 
 const columns = [
-  { title: "插件", key: "plugin" },
+  { title: "插件", key: "plugin", width: 320 },
   { title: "类型", dataIndex: "category", key: "category", width: 110 },
-  { title: "instance", dataIndex: "instance_id", key: "instance_id", width: 140 },
+  { title: "实例", dataIndex: "instance_id", key: "instance_id", width: 140 },
   { title: "签名", key: "signature", width: 120 },
   { title: "启用", key: "enabled", width: 90 },
   { title: "健康", key: "health", width: 220 },
@@ -368,8 +371,7 @@ const toggleEnabled = async (record: any, checked: boolean) => {
       const hint = missing.length > 0 ? ` 缺少配置: ${missing.join(", ")}` : "";
       message.error(`${String(data?.error || "插件配置不完整")}。${hint}`.trim());
       if (String(record.category || "") === "automation") {
-        const redirectPath = String(data?.redirect_path || "/admin/catalog");
-        window.location.href = redirectPath;
+        router.push(buildAdminUrl("catalog"));
       }
     } else {
       message.error(data?.error || "操作失败");
@@ -460,7 +462,7 @@ const importAdminPassword = ref("");
 const importTarget = ref<PluginDiscoverItem | null>(null);
 
 const discoverColumns = [
-  { title: "插件", key: "plugin" },
+  { title: "插件", key: "plugin", width: 320 },
   { title: "类型", dataIndex: "category", key: "category", width: 110 },
   { title: "签名", key: "signature", width: 120 },
   { title: "平台", key: "platform", width: 220 },
@@ -565,7 +567,7 @@ const safeJson = (s: string) => {
 const openConfig = async (record: PluginListItem) => {
   if (String(record.category || "") === "automation") {
     message.info("automation 插件配置已迁移到 商品类型 页面");
-    window.location.href = "/admin/catalog";
+    router.push(buildAdminUrl("catalog"));
     return;
   }
   current.value = record;
@@ -686,48 +688,19 @@ const toggleMethod = async (method: string, enabled: boolean) => {
 </script>
 
 <style scoped>
-.plugins-page {
-  padding: 24px;
+.hero, .filters, .hero-actions {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
 }
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  padding: 18px 18px 16px;
-  border-radius: 14px;
-  background:
-    radial-gradient(1100px 420px at 20% 10%, rgba(22, 119, 255, 0.14), transparent 60%),
-    radial-gradient(900px 420px at 88% 30%, rgba(114, 46, 209, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.88));
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  margin-bottom: 14px;
+.hero,.filters { justify-content:space-between; margin-bottom:16px }
+.hero-subtle { color:#526582 }
+.filters :deep(.ant-segmented) { max-width:100%; overflow-x:auto }
+.plugin-meta span:first-child {
+  flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
-.hero-title {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-}
-.hero-subtle {
-  margin-top: 4px;
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.5);
-}
-.hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.card {
-  border-radius: 14px;
-}
-.filters {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
+.plugin-name { overflow-wrap:anywhere }
 .plugin-cell {
   display: flex;
   flex-direction: column;

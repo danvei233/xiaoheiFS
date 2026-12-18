@@ -7,7 +7,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, defineAsyncComponent } from "vue";
+import { ref, shallowRef, onMounted, watch, defineAsyncComponent } from "vue";
 import type { Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import NotFound from "@/pages/public/NotFound.vue";
@@ -19,7 +19,8 @@ const router = useRouter();
 const adminAuth = useAdminAuthStore();
 const loading = ref(true);
 const showNotFound = ref(false);
-const dynamicComponent = ref<Component | null>(null);
+const dynamicComponent = shallowRef<Component | null>(null);
+const adminWrapper = defineAsyncComponent(() => import("@/components/DynamicAdminWrapper.vue"));
 let lastAdminPath = ""; // 记录上一次的管理端路径
 
 const loadComponent = async () => {
@@ -33,10 +34,10 @@ const loadComponent = async () => {
   
   // 检查是否从登录页跳转到管理端（需要重新加载）
   const isFromLogin = !subPath || subPath === "" || subPath === "login" || subPath === "forgot-password" || subPath === "reset-password";
-  const wasFromLogin = !dynamicComponent.value || dynamicComponent.value.name === "Login";
+  const inConsole = dynamicComponent.value === adminWrapper && adminAuth.token;
   
   // 如果是管理端内部导航，但不是从登录页跳转，不重置组件，避免闪烁
-  if (isAdminInternalNav && !wasFromLogin && !isFromLogin) {
+  if (isAdminInternalNav && inConsole && !isFromLogin) {
     return;
   }
   
@@ -105,7 +106,7 @@ const loadComponent = async () => {
           loading.value = false;
           return;
         }
-        dynamicComponent.value = defineAsyncComponent(() => import("@/components/DynamicAdminWrapper.vue"));
+        dynamicComponent.value = adminWrapper;
       }
     } else {
       showNotFound.value = true;

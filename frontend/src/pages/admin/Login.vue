@@ -57,8 +57,8 @@ const onSubmit = async () => {
     const root = "/" + adminPath + "/";
     const redirectPath = target.startsWith(root) && !target.includes("\\") ? target : root + "console";
     
-    // 使用 window.location 强制刷新页面，确保新的管理端路径配置生效
-    window.location.href = redirectPath;
+    // 保留登录返回的双重验证状态。
+    await router.replace(redirectPath);
   } catch (error) {
     const errorMsg = error?.response?.data?.error || error?.response?.data?.message || error?.message;
     
