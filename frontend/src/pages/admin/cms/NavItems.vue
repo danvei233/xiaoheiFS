@@ -1,183 +1,110 @@
 <template>
-  <div class="cms-nav-items-page">
+  <div class="cms-nav-items-page page">
     <div class="page-header">
-      <div class="title-wrap">
-        <h1 class="page-title">主页顶栏</h1>
-        <div class="page-subtitle">设置门户顶部导航的名称、链接和显示顺序</div>
+      <div>
+        <h1 class="page-title">导航菜单</h1>
+        <p class="subtle">管理官网顶部链接，首页始终保留在第一位。</p>
       </div>
-
-      <t-space>
-        <t-button theme="default" variant="outline" @click="resetToDefault" :disabled="loading || saving">
-          恢复默认
-        </t-button>
-        <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">
-          刷新
-        </t-button>
-        <t-button theme="primary" variant="base"  @click="save" :loading="saving">
-          保存
-        </t-button>
+      <t-space break-line>
+        <t-button variant="outline" theme="default" @click="resetToDefault">恢复默认</t-button>
+        <t-button variant="outline" theme="default" :loading="loading" @click="fetchData">刷新</t-button>
+        <t-button theme="primary" :loading="saving" :disabled="loading" @click="save">保存更改</t-button>
       </t-space>
     </div>
-
-    <t-row :gutter="16">
-      <t-col :xs="12" :lg="4">
-        <t-card :bordered="false" class="card">
-          <template #title>
-            <div class="card-title">
-              <span>预览</span>
-              <StatusLabel color="blue">{{ previewLang }}</StatusLabel>
-            </div>
-          </template>
-
-          <div class="preview-shell">
-            <div class="preview-brand">
-              <div class="preview-logo"><SiteLogoMedia :size="26"/></div>
-              <div class="preview-name">{{ site.siteName }}</div>
-            </div>
-            <div class="preview-links">
-              <div class="preview-link is-fixed">首页</div>
-              <div
-                v-for="item in previewItems"
-                :key="item.id"
-                class="preview-link"
-                :class="{ disabled: item.enabled === false }"
-                :title="item.url"
-              >
-                <span class="label">{{ item.label || "未命名" }}</span>
-                <span class="hint">{{ item.target === '_blank' ? "新窗口" : "本页" }}</span>
-              </div>
-              <div v-if="previewItems.length === 0" class="preview-empty">
-                暂无导航项（不包含固定的“首页”）
-              </div>
-            </div>
-          </div>
-
-          <t-divider style="margin: 16px 0" />
-
-          <t-form :data="{ previewLang }" reset-type="initial" label-align="top">
-            <t-form-item label="预览语言">
-              <t-select v-model="previewLang" :options="langOptions" style="width: 100%" />
-            </t-form-item>
-            <t-form-item label="说明">
-              <div class="help">
-                首页固定显示。列表为空时使用默认菜单，关闭所有开关可只显示首页。<br />
-                - 语言会按 <code>lang</code> 精确匹配；为空则对所有语言生效。
-              </div>
-            </t-form-item>
-          </t-form>
-        </t-card>
-
-        <t-card :bordered="false" class="card json-card" title="高级：JSON">
-          <t-textarea
-            v-model="rawJson"
-            :autosize="{minRows:10,maxRows:Math.max(12,10)}"
-            placeholder='[{"label":"产品","url":"/products","target":"_self","lang":"zh-CN"}]'
-          />
-          <div class="json-actions">
-            <t-button theme="default" variant="outline" @click="applyRawJson" :disabled="saving || loading">应用 JSON 到表格</t-button>
-            <t-button theme="default" variant="outline" @click="syncRawJson" :disabled="saving || loading">从表格生成 JSON</t-button>
-          </div>
-        </t-card>
-      </t-col>
-
-      <t-col :xs="12" :lg="8">
-        <t-card :bordered="false" class="card">
-          <template #title>
-            <div class="card-title">
-              <span>导航项</span>
-              <t-space size="small">
-                <t-button theme="default" variant="dashed"  @click="addItem">
-                  新增
-                </t-button>
-                <t-button theme="default" variant="outline" @click="syncRawJson">
-                  生成 JSON
-                </t-button>
-              </t-space>
-            </div>
-          </template>
-
-          <RecordTable
-            :data-source="items"
-            :columns="columns" :scroll="{x:1150}"
-            :pagination="false"
-            :row-key="(r) => r.id"
-            size="middle"
-            class="nav-table"
+    <t-card :bordered="false">
+      <div class="nav-tools">
+        <h2>顶栏预览</h2>
+        <t-radio-group variant="default-filled" theme="button" v-model="previewLang" :options="langOptions" />
+      </div>
+      <div class="nav-sample">
+        <strong><img :src="site.logoUrl || '/mark.svg'" alt="" />{{ site.siteName }}</strong>
+        <span class="fixed-home">首页</span
+        ><span v-for="item in previewItems" :key="item.id" :title="item.url"
+          >{{ item.label || '未命名' }}<JumpIcon v-if="item.target === '_blank'"
+        /></span>
+      </div>
+    </t-card>
+    <t-card :bordered="false">
+      <div class="nav-tools">
+        <h2>
+          导航项 <small>{{ items.length }}</small>
+        </h2>
+        <t-space
+          ><t-button
+            variant="outline"
+            theme="default"
+            @click="
+              syncRawJson();
+              advanced = true;
+            "
+            >编辑 JSON</t-button
           >
-            <template #bodyCell="{ column, record, index }">
-              <template v-if="column.key === 'sort'">
-                <t-space>
-                  <t-button theme="default" variant="outline" size="small" @click="moveUp(index)" :disabled="index === 0">上移</t-button>
-                  <t-button theme="default" variant="outline" size="small" @click="moveDown(index)" :disabled="index === items.length - 1">下移</t-button>
-                </t-space>
-              </template>
-
-              <template v-else-if="column.key === 'label'">
-                <t-input v-model="record.label" placeholder="例如：产品" />
-              </template>
-
-              <template v-else-if="column.key === 'url'">
-                <t-input v-model="record.url" placeholder="/products 或 https://..." />
-              </template>
-
-              <template v-else-if="column.key === 'target'">
-                <t-select
-                  v-model="record.target"
-                  style="width: 110px"
-                  :options="[
-                    { label: '本页', value: '_self' },
-                    { label: '新窗口', value: '_blank' }
-                  ]"
-                />
-              </template>
-
-              <template v-else-if="column.key === 'lang'">
-                <t-select
-                  v-model="record.lang"
-                  clearable
-                  style="width: 120px"
-                  :options="langOptionsWithAll"
-                  placeholder="全部语言"
-                />
-              </template>
-
-              <template v-else-if="column.key === 'enabled'">
-                <t-switch v-model="record.enabled" />
-              </template>
-
-              <template v-else-if="column.key === 'actions'">
-                <t-space>
-                  <t-button theme="default" variant="outline" size="small" @click="duplicate(record)">复制</t-button>
-                  <t-button theme="danger" variant="outline" size="small"  @click="remove(record.id)">删除</t-button>
-                </t-space>
-              </template>
-            </template>
-          </RecordTable>
-
-          <div class="table-foot">
-            <div class="foot-left">
-              <span class="muted">保存后，前台将从 <code>/api/v1/site/settings</code> 读取并渲染。</span>
-            </div>
-            <div class="foot-right">
-              <t-space>
-                <t-button theme="default" variant="outline" @click="addItem">新增</t-button>
-                <t-button theme="primary" variant="base"  @click="save" :loading="saving">保存</t-button>
-              </t-space>
-            </div>
-          </div>
-        </t-card>
-      </t-col>
-    </t-row>
+          <t-button @click="addItem">＋ 新增导航</t-button></t-space
+        >
+      </div>
+      <div class="nav-row labels">
+        <span>排序</span><span>名称</span><span>链接</span><span>打开方式</span><span>语言</span
+        ><span>启用</span><span>操作</span>
+      </div>
+      <div class="nav-row" v-for="(record, index) in items" :key="record.id">
+        <div class="reorder">
+          <span>{{ index + 1 }}</span>
+          <t-button size="small" variant="text" title="上移" :disabled="!index" @click="moveUp(index)"
+            ><ChevronUpIcon
+          /></t-button>
+          <t-button
+            size="small"
+            variant="text"
+            title="下移"
+            :disabled="index === items.length - 1"
+            @click="moveDown(index)"
+            ><ChevronDownIcon
+          /></t-button>
+        </div>
+        <label><b>名称</b><t-input v-model="record.label" placeholder="导航名称" /></label>
+        <label
+          ><b>链接</b
+          ><t-input
+            v-model="record.url"
+            placeholder="/products 或 https://…"
+            :status="record.url && !validLink(record.url) ? 'error' : 'default'"
+        /></label>
+        <label><b>打开方式</b><t-select v-model="record.target" :options="targets" /></label>
+        <label
+          ><b>语言</b><t-select v-model="record.lang" :options="langOptionsWithAll" placeholder="全部语言"
+        /></label>
+        <div><b>启用</b><t-switch v-model="record.enabled" /></div>
+        <div class="row-actions">
+          <t-button variant="text" theme="primary" @click="duplicate(record)">复制</t-button>
+          <t-popconfirm content="删除此导航项？" @confirm="remove(record.id)"
+            ><t-button variant="text" theme="danger">删除</t-button></t-popconfirm
+          >
+        </div>
+      </div>
+      <t-empty v-if="!items.length" description="未设置时使用默认导航" />
+      <p class="subtle">全部语言的链接会出现在两种预览中。保存后，官网会根据当前语言显示导航。</p>
+    </t-card>
+    <t-dialog
+      v-model:visible="advanced"
+      header="编辑导航 JSON"
+      width="720px"
+      confirm-btn="应用到表格"
+      @confirm="applyRawJson"
+    >
+      <t-textarea v-model="rawJson" :autosize="{ minRows: 10, maxRows: 18 }" />
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { message, Modal } from "@/ui/feedback";
-import { v4 as uuidv4 } from "uuid";
-import { listSettings, updateSetting } from "@/services/admin";
+import { JumpIcon, ChevronUpIcon, ChevronDownIcon } from 'tdesign-icons-vue-next';
+import { defaults, validLink, menuFor } from '@/web/navigation';
+import { computed, onMounted, ref, nextTick } from 'vue';
+import { message, Modal } from '@/ui/feedback';
+import { v4 as uuidv4 } from 'uuid';
+import { listSettings, updateSetting } from '@/services/admin';
 
-type NavItemTarget = "_self" | "_blank";
+type NavItemTarget = '_self' | '_blank';
 
 type NavItem = {
   id: string;
@@ -188,66 +115,49 @@ type NavItem = {
   enabled: boolean;
 };
 
-import { useSiteStore } from "@/stores/site";
-import SiteLogoMedia from "@/components/brand/SiteLogoMedia.vue";
+import { useSiteStore } from '@/stores/site';
 const site = useSiteStore();
-const SETTING_KEY = "site_nav_items";
+const SETTING_KEY = 'site_nav_items';
 
 const loading = ref(false);
 const saving = ref(false);
 
 const items = ref<NavItem[]>([]);
-const rawJson = ref("");
+const rawJson = ref('');
 
-const siteLanguages = ["zh-CN", "en-US"];
+const siteLanguages = ['zh-CN', 'en-US'];
 const previewLang = ref(siteLanguages[0]);
 
-const langOptions = siteLanguages.map((l) => ({ label: l, value: l }));
-const langOptionsWithAll = [{ label: "全部", value: "" }, ...langOptions].map((o) => ({
-  label: o.label,
-  value: o.value || undefined
-}));
-
-const defaultItems: NavItem[] = [
-  { id: uuidv4(), label: "产品", url: "/products", target: "_self", lang: "zh-CN", enabled: true },
-  { id: uuidv4(), label: "活动", url: "/activities", target: "_self", lang: "zh-CN", enabled: true },
-  { id: uuidv4(), label: "文档", url: "/docs", target: "_self", lang: "zh-CN", enabled: true },
-  { id: uuidv4(), label: "帮助", url: "/help", target: "_self", lang: "zh-CN", enabled: true },
-  { id: uuidv4(), label: "Products", url: "/products", target: "_self", lang: "en-US", enabled: true },
-  { id: uuidv4(), label: "Activities", url: "/activities", target: "_self", lang: "en-US", enabled: true },
-  { id: uuidv4(), label: "Docs", url: "/docs", target: "_self", lang: "en-US", enabled: true },
-  { id: uuidv4(), label: "Help", url: "/help", target: "_self", lang: "en-US", enabled: true }
+const advanced = ref(false);
+const targets = [
+  { label: '本页', value: '_self' },
+  { label: '新窗口', value: '_blank' },
 ];
-
+const langOptions = [
+  { label: '简体中文', value: 'zh-CN' },
+  { label: 'English', value: 'en-US' },
+];
+const langOptionsWithAll = [{ label: '全部语言', value: '' }, ...langOptions];
+const defaultItems = defaults.map((x) => ({ ...x, id: uuidv4() }));
 const sanitize = (input: any): NavItem[] => {
-  const arr = Array.isArray(input) ? input : [];
-  return arr
-    .map((x: any) => {
-      const id = String(x?.id || uuidv4());
-      const label = String(x?.label || "").trim();
-      const url = String(x?.url || "").trim();
-      const target = (String(x?.target || "_self") as NavItemTarget) === "_blank" ? "_blank" : "_self";
-      const lang = x?.lang ? String(x.lang).trim() : undefined;
-      const enabled = x?.enabled === false ? false : true;
-      return { id, label, url, target, lang: lang || undefined, enabled };
-    })
-    .filter((x: NavItem) => x.label || x.url);
+  if (!Array.isArray(input)) throw Error();
+  const ids = new Set<string>();
+  return input.map((x) => {
+    if (!x || typeof x.label !== 'string' || !x.label.trim() || !validLink(x.url?.trim())) throw Error();
+    const id = String(x.id || uuidv4());
+    if (ids.has(id)) throw Error();
+    ids.add(id);
+    return {
+      id,
+      label: x.label.trim(),
+      url: x.url.trim(),
+      target: x.target === '_blank' ? '_blank' : '_self',
+      lang: x.lang || '',
+      enabled: x.enabled !== false,
+    };
+  });
 };
-
-const previewItems = computed(() => {
-  const lang = previewLang.value;
-  return items.value.filter((x) => x.enabled !== false && (!x.lang || x.lang === lang));
-});
-
-const columns = [
-  { title: "排序", key: "sort", width: 160 },
-  { title: "名称", key: "label" },
-  { title: "链接", key: "url" },
-  { title: "打开方式", key: "target", width: 140 },
-  { title: "语言", key: "lang", width: 140 },
-  { title: "启用", key: "enabled", width: 90 },
-  { title: "操作", key: "actions", width: 160 }
-];
+const previewItems = computed(() => menuFor(items.value, previewLang.value));
 
 const fetchData = async () => {
   loading.value = true;
@@ -255,22 +165,23 @@ const fetchData = async () => {
     const res = await listSettings();
     const list = res.data?.items || [];
     const found = list.find((x: any) => x?.key === SETTING_KEY);
-    if (!found?.value) {
+    if (!found?.value || found.value === '[]') {
       items.value = sanitize(defaultItems);
       syncRawJson();
       return;
     }
     try {
       const parsed = JSON.parse(String(found.value));
-      items.value = sanitize(Array.isArray(parsed) && !parsed.length ? defaultItems : parsed);
+      items.value = sanitize(parsed);
       syncRawJson();
     } catch {
+      advanced.value = true;
       items.value = [];
       rawJson.value = String(found.value);
-      message.error("site_nav_items 不是合法 JSON：已载入原始内容，请修正后点“应用 JSON 到表格”");
+      message.error('site_nav_items 不是合法 JSON：已载入原始内容，请修正后点“应用 JSON 到表格”');
     }
   } catch (e: any) {
-    message.error(e?.response?.data?.error || "加载失败");
+    message.error(e?.response?.data?.error || '加载失败');
   } finally {
     loading.value = false;
   }
@@ -284,32 +195,34 @@ const syncRawJson = () => {
       url: x.url?.trim(),
       target: x.target,
       lang: x.lang || undefined,
-      enabled: x.enabled !== false
+      enabled: x.enabled !== false,
     })),
     null,
-    2
+    2,
   );
 };
 
 const applyRawJson = () => {
   try {
-    const parsed = JSON.parse(rawJson.value || "[]");
+    const parsed = JSON.parse(rawJson.value || '[]');
     items.value = sanitize(parsed);
-    message.success("已应用 JSON");
+    advanced.value = false;
+    message.success('已应用 JSON');
   } catch {
-    message.error("JSON 解析失败");
+    message.error('请检查 JSON 数组、名称、链接和重复的 ID');
   }
 };
 
 const addItem = () => {
   items.value.push({
     id: uuidv4(),
-    label: "",
-    url: "",
-    target: "_self",
+    label: '',
+    url: '',
+    target: '_self',
     lang: previewLang.value,
-    enabled: true
+    enabled: true,
   });
+  nextTick(() => document.querySelector('.nav-row:last-of-type input')?.focus());
 };
 
 const remove = (id: string) => {
@@ -342,19 +255,21 @@ const moveDown = (index: number) => {
 
 const resetToDefault = () => {
   Modal.confirm({
-    title: "恢复默认导航？",
-    content: "将用默认模板覆盖当前表格内容（未保存的修改会丢失）。",
-    okText: "恢复",
-    cancelText: "取消",
+    title: '恢复默认导航？',
+    content: '将用默认模板覆盖当前表格内容（未保存的修改会丢失）。',
+    okText: '恢复',
+    cancelText: '取消',
     onOk: () => {
       items.value = sanitize(defaultItems);
       syncRawJson();
-      message.success("已恢复默认（别忘了点保存）");
-    }
+      message.success('已恢复默认（别忘了点保存）');
+    },
   });
 };
 
 const save = async () => {
+  const bad = items.value.findIndex((x) => !x.label.trim() || !validLink(x.url.trim()));
+  if (bad >= 0) return message.error('第 ' + (bad + 1) + ' 行需填写名称和有效的站内路径或 HTTP(S) 链接');
   saving.value = true;
   try {
     const toSave = sanitize(items.value).map((x) => ({
@@ -363,14 +278,14 @@ const save = async () => {
       url: x.url.trim(),
       target: x.target,
       lang: x.lang || undefined,
-      enabled: x.enabled !== false
+      enabled: x.enabled !== false,
     }));
     await updateSetting({ key: SETTING_KEY, value: JSON.stringify(toSave) });
     await site.fetchSettings();
-    message.success("保存成功");
+    message.success('保存成功');
     syncRawJson();
   } catch (e: any) {
-    message.error(e?.response?.data?.error || "保存失败");
+    message.error(e?.response?.data?.error || '保存失败');
   } finally {
     saving.value = false;
   }
@@ -382,156 +297,94 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.cms-nav-items-page {
-  padding: 24px;
-}
-
-.page-header {
+.nav-tools,
+.nav-sample,
+.nav-sample strong,
+.reorder,
+.row-actions {
   display: flex;
+  align-items: center;
+}
+.nav-tools {
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: 600;
-  margin: 0;
-}
-
-.title-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.page-subtitle {
-  color: #566680;
-  font-size: 12px;
-}
-
-.page-subtitle code {
-  padding: 2px 6px;
-  border: 1px solid #dce3ec;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.card {
-  border-radius: 4px;
-  border: 1px solid #dce3ec;
-  background: #fff;
-  margin-bottom:16px;
-}
-
-.card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.preview-shell {
-  border: 1px solid #dce3ec;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #f4f8ff;
-}
-
-.preview-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid #dce3ec;
-}
-
-.preview-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.08);
-  border: 1px solid rgba(14, 165, 233, 0.35);
-  font-weight: 800;
-}
-
-.preview-name {
-  font-weight: 700;
-  color: #182339;
-  letter-spacing: 0.2px;
-}
-
-.preview-links {
-  display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px 14px;
-}
-
-.preview-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 999px;
-  border: 1px solid #dce3ec;
-  background: #fff;
-  color: #182339;
-  font-size: 12px;
-}
-
-.preview-link.is-fixed {
-  border-color: rgba(14, 165, 233, 0.45);
-  background: rgba(14, 165, 233, 0.08);
-}
-
-.preview-link .hint {
-  color: #566680;
-  font-size: 11px;
-}
-
-.preview-link.disabled {
-  opacity: 0.5;
-  filter: grayscale(0.3);
-}
-
-.preview-empty {
-  color: #566680;
-  font-size: 12px;
-  padding: 6px 2px 0;
-}
-
-.help {
-  color: #566680;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.json-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.nav-table :deep(.t-table) {
-  background: transparent;
-}
-
-.table-foot {
-  margin-top: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   gap: 12px;
+  margin-bottom: 16px;
 }
-
-.muted {
-  color: #566680;
-  font-size: 12px;
+.nav-tools h2 {
+  font-size: 16px;
+  font-weight: 600;
 }
-.page-header,.json-actions,.card-title,.table-foot { flex-wrap: wrap; gap:10px }
+.nav-tools small,
+.reorder span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.nav-sample {
+  border: 1px solid #dce6f4;
+  gap: 16px 28px;
+  flex-wrap: wrap;
+  background: linear-gradient(90deg, #f4f8ff, #fff);
+  padding: 14px 20px;
+  overflow-wrap: anywhere;
+}
+.nav-sample strong {
+  font-size: 17px;
+  gap: 8px;
+}
+.nav-sample img {
+  width: 32px;
+}
+.fixed-home {
+  color: #0052d9;
+}
+.nav-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 78px minmax(90px, 1fr) minmax(146px, 2fr) 104px 118px 42px 105px;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 8px;
+  font-size: 13px;
+}
+.nav-row > * {
+  min-width: 0;
+}
+.nav-row:hover,
+.labels {
+  background: #f6f8fb;
+}
+.labels {
+  color: #526175;
+}
+.nav-row b {
+  display: none;
+  font-weight: 400;
+}
+.reorder span {
+  min-width: 22px;
+}
+.subtle:last-child {
+  margin-top: 8px;
+}
+@media (max-width: 1110px) {
+  .nav-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 0;
+  }
+  .labels {
+    display: none;
+  }
+  .nav-row b {
+    display: block;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .nav-row label:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .row-actions {
+    justify-content: flex-end;
+  }
+}
 </style>
