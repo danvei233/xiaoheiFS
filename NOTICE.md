@@ -5,4 +5,4 @@
 2026-12-18 首页首屏更新为玻璃云模型。建模脚本和资源生成说明见 tools/hero.py 与 tools/hero.md。
 2026-12-18 统一两端 TDesign 布局，改进插件实例管理、导航和页面模块预览，引入 Tiptap 文章编辑器与 DOMPurify。草稿和发布内容仅保存在当前标签页。
 2026-12-18 首页增加分层芯片模型与实时投影地球。海陆轮廓来自 Natural Earth，经 world-atlas 2.0.2 提供，许可见 public/hero/world-atlas-LICENSE.txt。建模及复现步骤见 tools/hero.md。
-GitHub Pages 部署版使用项目子路径，保留第 12 版演示行为。打开 #/console 和 #/admin/console 可分别查看两端。
+2026-12-18 实例详情沿用 xiaoheiFS 的 VPS 业务结构，重做 TDesign 概览、监控、网络规则、快照和备份交互。凭据、计费和监控均为本地模拟，退款申请转演示工单，VNC 与外部面板不发起远程连接。
