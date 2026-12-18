@@ -1,4 +1,4 @@
-import type { BillingCycle, CartItem, Line, Package } from '../../services/types';
+import type { BillingCycle, CartItem, GoodsType, Line, Package, Region } from '../../services/types';
 
 const tiers = [
   ['basic', '基础型'],
@@ -83,4 +83,13 @@ export const resources = [
 export function resourceRange(line: Line, resource: (typeof resources)[number]) {
   const { key, max } = resource;
   return addonRange(line[`add_${key}_min`], line[`add_${key}_max`], line[`add_${key}_step`], max);
+}
+
+// The SQLite install seed and pre-category catalogs use type 0 for the
+// built-in VPS lines. Never infer a category for a disabled or missing positive ID.
+export function catalogTypes(types: GoodsType[], regions: Region[]): GoodsType[] {
+  if (!types.length && regions.some((r) => r.active !== false && r.goods_type_id === 0)) {
+    return [{ id: 0, name: '云服务器', active: true }];
+  }
+  return types.filter((type) => type.active !== false);
 }

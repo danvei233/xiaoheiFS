@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addonRange, cartTotal, preferredCycle, preferredPackage, purchaseTotal } from './purchase.ts';
+import {
+  catalogTypes,
+  addonRange,
+  cartTotal,
+  preferredCycle,
+  preferredPackage,
+  purchaseTotal,
+} from './purchase.ts';
 
 test('tier links respect the current line and skip unavailable packages', () => {
   const basic = { id: 8, name: '基础型', capacity_remaining: -1 };
@@ -47,4 +54,13 @@ test('editing a cart row keeps valid quantities and flags incompatible old rules
   for (const amount of [8, 12, 16]) assert.equal(rule.amount(rule.position(amount)), amount);
   for (const amount of [1, 4, 10, 18, 20]) assert.equal(rule.position(amount), null);
   assert.equal(addonRange(-1, 0, 0, 64).position(8), null);
+});
+
+test('legacy catalog can use type zero without reactivating disabled types', () => {
+  const legacy = { goods_type_id: 0, active: true };
+  assert.equal(catalogTypes([], [legacy])[0].id, 0);
+  assert.deepEqual(catalogTypes([], [{ ...legacy, active: false }]), []);
+  assert.deepEqual(catalogTypes([], [{ goods_type_id: 9 }]), []);
+  assert.deepEqual(catalogTypes([{ id: 2, active: false }], [legacy]), []);
+  assert.deepEqual(catalogTypes([{ id: 9, active: true }], [legacy]), [{ id: 9, active: true }]);
 });

@@ -11,6 +11,7 @@ import CouponField from './CouponField.vue';
 import {
   resources,
   resourceRange,
+  catalogTypes,
   cycleLimits,
   money,
   orderPath,
@@ -39,7 +40,7 @@ const couponPreview = ref<CouponPreviewResponse>();
 const pending = ref('');
 const loadFailed = ref(false);
 
-const goodsTypes = computed(() => catalog.goodsTypes.filter((type) => type.active !== false));
+const goodsTypes = computed(() => catalogTypes(catalog.goodsTypes, catalog.regions));
 const regions = computed(() =>
   catalog.regions.filter((r) => r.active !== false && r.goods_type_id === goodsTypeId.value),
 );
