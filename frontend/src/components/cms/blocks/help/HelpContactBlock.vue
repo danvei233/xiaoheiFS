@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { MessageOutlined, MailOutlined, CustomerServiceOutlined } from "@ant-design/icons-vue";
+import { ChatMessageIcon as MessageOutlined, MailIcon as MailOutlined, ServiceIcon as CustomerServiceOutlined } from "tdesign-icons-vue-next";
 
 const props = defineProps<{
   content?: any;

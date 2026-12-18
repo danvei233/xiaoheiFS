@@ -7,10 +7,10 @@
         <p class="page-subtitle">管理您的账户信息和偏好设置</p>
       </div>
       <div class="header-actions">
-        <a-button type="primary" @click="openProtectedFlow('edit')">
+        <t-button theme="primary" variant="base"  @click="openProtectedFlow('edit')">
           <EditOutlined />
           编辑资料
-        </a-button>
+        </t-button>
       </div>
     </div>
 
@@ -21,9 +21,9 @@
         <div class="banner-content">
           <div class="avatar-section">
             <div class="avatar-wrapper">
-              <a-avatar :size="100" :src="avatarSrc" class="user-avatar">
+              <t-avatar size="100px" :src="avatarSrc" class="user-avatar">
                 {{ profile?.username?.slice(0, 1) || "U" }}
-              </a-avatar>
+              </t-avatar>
               <div class="avatar-badge">
                 <CheckCircleFilled v-if="profile?.status === 'active'" class="badge-icon active" />
                 <LockFilled v-else class="badge-icon inactive" />
@@ -34,11 +34,11 @@
             <div class="user-name-row">
               <h2 class="user-name">{{ profile?.username || "用户" }}</h2>
               <div class="user-tags">
-                <a-tag color="blue">{{ profile?.role || "user" }}</a-tag>
-                <a-tag :color="realnameTagColor">
+                <StatusLabel color="blue">{{ profile?.role || "user" }}</StatusLabel>
+                <StatusLabel :color="realnameTagColor">
                   <component :is="realnameTagIcon" />
                   {{ realnameTag }}
-                </a-tag>
+                </StatusLabel>
               </div>
             </div>
             <div class="user-stats">
@@ -101,7 +101,7 @@
             <CheckCircleOutlined class="item-icon" :class="profile?.status === 'active' ? 'success' : 'default'" />
             <div class="info-content">
               <span class="info-label">状态</span>
-              <a-badge :status="profile?.status === 'active' ? 'success' : 'default'" :text="profile?.status === 'active' ? '正常' : (profile?.status || '-')" />
+              <StatusLabel :color="profile?.status === 'active' ? 'success' : 'default'" :text="profile?.status === 'active' ? '正常' : (profile?.status || '-')" />
             </div>
           </div>
           <div class="info-item">
@@ -115,10 +115,10 @@
             <IdcardOutlined class="item-icon" />
             <div class="info-content">
               <span class="info-label">用户组</span>
-              <a-tag :color="myTier.group_color || 'default'" class="tier-tag">
+              <StatusLabel :color="myTier.group_color || 'default'" class="tier-tag">
                 <component :is="tierIconComp" v-if="tierIconComp" class="tier-tag-icon" />
                 {{ myTier.group_name || "-" }}
-              </a-tag>
+              </StatusLabel>
             </div>
           </div>
           <div class="info-item">
@@ -144,123 +144,123 @@
               <span class="info-label">密码</span>
               <span class="info-value">已设置</span>
             </div>
-            <a-button type="text" size="small" @click="openProtectedFlow('password')">修改</a-button>
+            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('password')">修改</t-button>
           </div>
           <div class="info-item">
             <SafetyOutlined class="item-icon" />
             <div class="info-content">
               <span class="info-label">双因素认证</span>
-              <a-badge :status="twoFAEnabled ? 'success' : 'default'" :text="twoFAEnabled ? '已启用' : '未启用'" />
+              <StatusLabel :color="twoFAEnabled ? 'success' : 'default'" :text="twoFAEnabled ? '已启用' : '未启用'" />
             </div>
-            <a-button type="text" size="small" @click="openProtectedFlow('twofa')">设置</a-button>
+            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('twofa')">设置</t-button>
           </div>
           <div class="info-item">
             <MailOutlined class="item-icon" />
             <div class="info-content">
               <span class="info-label">邮箱绑定</span>
-              <a-badge :status="securityContacts.email_bound ? 'success' : 'default'" :text="securityContacts.email_bound ? '已绑定' : '未绑定'" />
+              <StatusLabel :color="securityContacts.email_bound ? 'success' : 'default'" :text="securityContacts.email_bound ? '已绑定' : '未绑定'" />
             </div>
-            <a-button type="text" size="small" @click="openProtectedFlow('email')">{{ securityContacts.email_bound ? '更新' : '绑定' }}</a-button>
+            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('email')">{{ securityContacts.email_bound ? '更新' : '绑定' }}</t-button>
           </div>
           <div class="info-item">
             <PhoneOutlined class="item-icon" />
             <div class="info-content">
               <span class="info-label">手机绑定</span>
-              <a-badge :status="securityContacts.phone_bound ? 'success' : 'default'" :text="securityContacts.phone_bound ? '已绑定' : '未绑定'" />
+              <StatusLabel :color="securityContacts.phone_bound ? 'success' : 'default'" :text="securityContacts.phone_bound ? '已绑定' : '未绑定'" />
             </div>
-            <a-button type="text" size="small" @click="openProtectedFlow('phone')">{{ securityContacts.phone_bound ? '更新' : '绑定' }}</a-button>
+            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('phone')">{{ securityContacts.phone_bound ? '更新' : '绑定' }}</t-button>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Edit Profile Modal -->
-    <a-modal
-      v-model:open="editModalVisible"
-      title="编辑个人资料"
+    <t-dialog
+      v-model:visible="editModalVisible"
+      header="编辑个人资料"
       :width="500"
-      @ok="handleSubmit"
-      @cancel="resetForm"
+      @confirm="handleSubmit"
+      @close="resetForm"
       :confirm-loading="submitting"
     >
-      <a-alert
-        type="info"
-        message="提示"
+      <NoticeBox
+        theme="info"
+        title="提示"
         description="更新个人资料后，相关信息将在所有页面同步更新"
-        show-icon
+
         class="modal-alert"
       />
-      <a-form ref="formRef" layout="vertical" :model="form" :rules="rules" class="edit-form">
-        <a-form-item label="用户名" name="username">
-          <a-input
-            v-model:value="form.username"
+      <t-form reset-type="initial" ref="formRef" label-align="top" :data="form" :rules="rules" class="edit-form">
+        <t-form-item label="用户名" name="username">
+          <t-input
+            v-model="form.username"
             placeholder="请输入用户名"
             size="large"
             :maxlength="INPUT_LIMITS.USERNAME"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <UserOutlined />
             </template>
-          </a-input>
-        </a-form-item>
-        <a-form-item label="QQ号码" name="qq">
-          <a-input
-            v-model:value="form.qq"
+          </t-input>
+        </t-form-item>
+        <t-form-item label="QQ号码" name="qq">
+          <t-input
+            v-model="form.qq"
             placeholder="请输入QQ号码"
             size="large"
             :maxlength="INPUT_LIMITS.QQ"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <QqOutlined />
             </template>
-          </a-input>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </t-input>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal
-      v-model:open="passwordModalVisible"
-      title="修改登录密码"
+    <t-dialog
+      v-model:visible="passwordModalVisible"
+      header="修改登录密码"
       :width="460"
-      @ok="submitPasswordChange"
-      @cancel="resetPasswordForm"
+      @confirm="submitPasswordChange"
+      @close="resetPasswordForm"
       :confirm-loading="securityLoading.password"
     >
-      <a-form ref="passwordFormRef" layout="vertical" :model="securityForm" :rules="passwordRules">
-        <a-form-item label="当前密码" name="current_password">
-          <a-input-password
-            v-model:value="securityForm.current_password"
+      <t-form reset-type="initial" ref="passwordFormRef" label-align="top" :data="securityForm" :rules="passwordRules">
+        <t-form-item label="当前密码" name="current_password">
+          <t-input type="password"
+            v-model="securityForm.current_password"
             placeholder="请输入当前密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           />
-        </a-form-item>
-        <a-form-item label="新密码" name="new_password">
-          <a-input-password
-            v-model:value="securityForm.new_password"
+        </t-form-item>
+        <t-form-item label="新密码" name="new_password">
+          <t-input type="password"
+            v-model="securityForm.new_password"
             placeholder="请输入新密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           />
-        </a-form-item>
-        <a-form-item label="确认新密码" name="confirm_new_password">
-          <a-input-password
-            v-model:value="securityForm.confirm_new_password"
+        </t-form-item>
+        <t-form-item label="确认新密码" name="confirm_new_password">
+          <t-input type="password"
+            v-model="securityForm.confirm_new_password"
             placeholder="请再次输入新密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           />
-        </a-form-item>
-      </a-form>
+        </t-form-item>
+      </t-form>
       <div class="subtle">
         忘记当前密码？
         <router-link to="/forgot-password">通过找回密码重置</router-link>
       </div>
-    </a-modal>
+    </t-dialog>
 
-    <a-modal v-model:open="securityModalVisible" :title="securityModalTitle" :width="720" :footer="null">
+    <t-dialog v-model:visible="securityModalVisible" :header="securityModalTitle" :width="720" :footer="false">
       <div v-if="securityModalType === 'twofa'" class="security-dialog">
-        <a-alert
-          :type="twoFAEnabled ? 'success' : 'info'"
-          show-icon
-          :message="twoFAEnabled ? '当前已启用 2FA' : '当前未启用 2FA'"
+        <NoticeBox
+          :theme="twoFAEnabled ? 'success' : 'info'"
+
+          :title="twoFAEnabled ? '当前已启用 2FA' : '当前未启用 2FA'"
           :description="twoFAEnabled ? '换绑流程：验证当前 2FA 后生成新绑定信息，再用新设备验证码确认。' : '首次绑定流程：验证登录密码后生成绑定信息，再输入验证码确认。'"
         />
         <div class="security-block">
@@ -270,21 +270,21 @@
             <div>3. 输入 6 位动态验证码完成绑定</div>
           </div>
           <div class="field-grid single">
-            <a-input-password
+            <t-input type="password"
               v-if="!twoFAEnabled"
-              v-model:value="securityForm.twofa_password"
+              v-model="securityForm.twofa_password"
               placeholder="当前登录密码"
               :maxlength="INPUT_LIMITS.PASSWORD"
             />
-            <a-input
+            <t-input
               v-else
-              v-model:value="securityForm.twofa_current_code"
+              v-model="securityForm.twofa_current_code"
               placeholder="当前 2FA 验证码（6 位）"
               :maxlength="6"
             />
-            <a-button type="primary" :disabled="!canSubmitTwoFASetup" :loading="securityLoading.setup" @click="submitTwoFASetup">
+            <t-button theme="primary" variant="base"  :disabled="!canSubmitTwoFASetup" :loading="securityLoading.setup" @click="submitTwoFASetup">
               {{ twoFAEnabled ? "重新生成绑定信息" : "生成绑定信息" }}
-            </a-button>
+            </t-button>
           </div>
         </div>
         <div v-if="twoFASecret" class="twofa-setup">
@@ -299,154 +299,126 @@
         </div>
         <div v-if="twoFASecret" class="security-block confirm-block">
           <div class="confirm-row">
-            <a-input
-              v-model:value="securityForm.twofa_code"
+            <t-input
+              v-model="securityForm.twofa_code"
               placeholder="输入验证器中的 6 位验证码"
               :maxlength="6"
             />
-            <a-button type="primary" :disabled="!canSubmitTwoFAConfirm" :loading="securityLoading.confirm" @click="submitTwoFAConfirm">
+            <t-button theme="primary" variant="base"  :disabled="!canSubmitTwoFAConfirm" :loading="securityLoading.confirm" @click="submitTwoFAConfirm">
               完成绑定
-            </a-button>
+            </t-button>
           </div>
         </div>
       </div>
 
       <div v-else-if="securityModalType === 'email'" class="security-dialog">
-        <a-alert
-          :type="securityContacts.email_bound ? 'success' : 'info'"
-          show-icon
-          :message="securityContacts.email_bound ? `当前绑定：${securityContacts.email_masked || '-'}` : '当前未绑定邮箱'"
+        <NoticeBox
+          :theme="securityContacts.email_bound ? 'success' : 'info'"
+
+          :title="securityContacts.email_bound ? `当前绑定：${securityContacts.email_masked || '-'}` : '当前未绑定邮箱'"
           description="先完成一次身份校验，再发送邮箱验证码并确认绑定。"
         />
         <div class="security-block">
           <div class="field-grid single">
-            <a-input
-              v-model:value="securityForm.bind_email_value"
+            <t-input
+              v-model="securityForm.bind_email_value"
               placeholder="请输入要绑定的新邮箱"
               :maxlength="INPUT_LIMITS.EMAIL"
             />
-            <a-alert v-if="twoFAEnabled" type="success" show-icon message="已完成 2FA 身份校验，可继续绑定流程" />
-            <a-input-password
+            <NoticeBox v-if="twoFAEnabled" theme="success"  title="已完成 2FA 身份校验，可继续绑定流程" />
+            <t-input type="password"
               v-else
-              v-model:value="securityForm.bind_email_password"
+              v-model="securityForm.bind_email_password"
               placeholder="当前登录密码"
               :maxlength="INPUT_LIMITS.PASSWORD"
             />
-            <a-input
-              v-model:value="securityForm.bind_email_code"
+            <t-input
+              v-model="securityForm.bind_email_code"
               placeholder="输入邮箱验证码（4-8 位）"
               :maxlength="8"
             />
             <div class="confirm-row">
-              <a-button type="default" :disabled="!canSendEmailCode" :loading="securityLoading.emailSend" @click="sendEmailBindCode">
+              <t-button theme="default" variant="outline"  :disabled="!canSendEmailCode" :loading="securityLoading.emailSend" @click="sendEmailBindCode">
                 {{ emailCodeCooldown > 0 ? `${emailCodeCooldown}s 后重发` : "发送验证码" }}
-              </a-button>
-              <a-button type="primary" :disabled="!canConfirmEmailBind" :loading="securityLoading.emailConfirm" @click="submitEmailBind">
+              </t-button>
+              <t-button theme="primary" variant="base"  :disabled="!canConfirmEmailBind" :loading="securityLoading.emailConfirm" @click="submitEmailBind">
                 确认绑定
-              </a-button>
+              </t-button>
             </div>
           </div>
         </div>
       </div>
 
       <div v-else class="security-dialog">
-        <a-alert
-          :type="securityContacts.phone_bound ? 'success' : 'info'"
-          show-icon
-          :message="securityContacts.phone_bound ? `当前绑定：${securityContacts.phone_masked || '-'}` : '当前未绑定手机号'"
+        <NoticeBox
+          :theme="securityContacts.phone_bound ? 'success' : 'info'"
+
+          :title="securityContacts.phone_bound ? `当前绑定：${securityContacts.phone_masked || '-'}` : '当前未绑定手机号'"
           description="先完成一次身份校验，再发送短信验证码并确认绑定。"
         />
         <div class="security-block">
           <div class="field-grid single">
-            <a-input
-              v-model:value="securityForm.bind_phone_value"
+            <t-input
+              v-model="securityForm.bind_phone_value"
               placeholder="请输入要绑定的新手机号"
               :maxlength="INPUT_LIMITS.PHONE"
             />
-            <a-alert v-if="twoFAEnabled" type="success" show-icon message="已完成 2FA 身份校验，可继续绑定流程" />
-            <a-input-password
+            <NoticeBox v-if="twoFAEnabled" theme="success"  title="已完成 2FA 身份校验，可继续绑定流程" />
+            <t-input type="password"
               v-else
-              v-model:value="securityForm.bind_phone_password"
+              v-model="securityForm.bind_phone_password"
               placeholder="当前登录密码"
               :maxlength="INPUT_LIMITS.PASSWORD"
             />
-            <a-input
-              v-model:value="securityForm.bind_phone_code"
+            <t-input
+              v-model="securityForm.bind_phone_code"
               placeholder="输入短信验证码（4-8 位）"
               :maxlength="8"
             />
             <div class="confirm-row">
-              <a-button type="default" :disabled="!canSendPhoneCode" :loading="securityLoading.phoneSend" @click="sendPhoneBindCode">
+              <t-button theme="default" variant="outline"  :disabled="!canSendPhoneCode" :loading="securityLoading.phoneSend" @click="sendPhoneBindCode">
                 {{ phoneCodeCooldown > 0 ? `${phoneCodeCooldown}s 后重发` : "发送验证码" }}
-              </a-button>
-              <a-button type="primary" :disabled="!canConfirmPhoneBind" :loading="securityLoading.phoneConfirm" @click="submitPhoneBind">
+              </t-button>
+              <t-button theme="primary" variant="base"  :disabled="!canConfirmPhoneBind" :loading="securityLoading.phoneConfirm" @click="submitPhoneBind">
                 确认绑定
-              </a-button>
+              </t-button>
             </div>
           </div>
         </div>
       </div>
-    </a-modal>
+    </t-dialog>
 
-    <a-modal
-      v-model:open="precheckVisible"
-      :title="precheckTitle"
+    <t-dialog
+      v-model:visible="precheckVisible"
+      :header="precheckTitle"
       :confirm-loading="precheckLoading"
-      ok-text="验证并继续"
-      cancel-text="取消"
-      @ok="submitPrecheck"
-      @cancel="resetPrecheck"
+      confirm-btn="验证并继续"
+      cancel-btn="取消"
+      @confirm="submitPrecheck"
+      @close="resetPrecheck"
     >
-      <a-alert
-        type="info"
-        show-icon
-        message="先验证 2FA，再进入下一步"
+      <NoticeBox
+        theme="info"
+
+        title="先验证 2FA，再进入下一步"
         description="请输入当前验证器中的 6 位动态验证码。"
         class="modal-alert"
       />
-      <a-input
-        v-model:value="precheckCode"
+      <t-input
+        v-model="precheckCode"
         :maxlength="6"
         placeholder="请输入 6 位 2FA 验证码"
       />
-    </a-modal>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import { validationRule } from "@/ui/contracts";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import QRCode from "qrcode";
-import {
-  EditOutlined,
-  MailOutlined,
-  SafetyOutlined,
-  WalletOutlined,
-  CheckCircleFilled,
-  LockFilled,
-  IdcardOutlined,
-  CalendarOutlined,
-  UserOutlined,
-  CheckCircleOutlined,
-  QqOutlined,
-  PhoneOutlined,
-  TransactionOutlined,
-  DollarOutlined,
-  SyncOutlined,
-  CloseCircleOutlined,
-  InfoCircleOutlined,
-  KeyOutlined,
-  LockOutlined,
-  FireOutlined,
-  GiftOutlined,
-  HeartOutlined,
-  StarOutlined,
-  CrownOutlined,
-  RocketOutlined,
-  ThunderboltOutlined,
-  TrophyOutlined,
-  SafetyCertificateOutlined
-} from "@ant-design/icons-vue";
+import { EditIcon as EditOutlined, MailIcon as MailOutlined, SecuredIcon as SafetyOutlined, WalletIcon as WalletOutlined, CheckCircleFilledIcon as CheckCircleFilled, LockOnFilledIcon as LockFilled, UserBusinessIcon as IdcardOutlined, CalendarIcon as CalendarOutlined, UserIcon as UserOutlined, CheckCircleIcon as CheckCircleOutlined, LogoQqIcon as QqOutlined, CallIcon as PhoneOutlined, SwapIcon as TransactionOutlined, MoneyIcon as DollarOutlined, RefreshIcon as SyncOutlined, CloseCircleIcon as CloseCircleOutlined, InfoCircleIcon as InfoCircleOutlined, KeyIcon as KeyOutlined, LockOnIcon as LockOutlined, ActivityIcon as FireOutlined, GiftIcon as GiftOutlined, HeartIcon as HeartOutlined, StarIcon as StarOutlined, MemberIcon as CrownOutlined, RocketIcon as RocketOutlined, ActivityIcon as ThunderboltOutlined, CertificateIcon as TrophyOutlined, SecuredIcon as SafetyCertificateOutlined } from "tdesign-icons-vue-next";
 import { useAuthStore } from "@/stores/auth";
 import {
   changeMyPassword,
@@ -465,7 +437,7 @@ import {
   setupTwoFA
 } from "@/services/user";
 import { normalizeWallet } from "@/utils/wallet";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
 const formatTime = (value) => {
@@ -590,12 +562,12 @@ const passwordRules = {
   ],
   confirm_new_password: [
     {
-      validator: (_rule, value) => {
+      validator: validationRule((_rule, value) => {
         if (String(value || "") !== String(securityForm.new_password || "")) {
           return Promise.reject("两次输入密码不一致");
         }
         return Promise.resolve();
-      },
+      }),
       trigger: "blur"
     }
   ]
@@ -883,7 +855,7 @@ watch(securityModalVisible, (open) => {
 
 const handleSubmit = async () => {
   try {
-    await formRef.value?.validate();
+    if (await formRef.value?.validate() !== true) return;
   } catch { return; }
 
   const currentUsername = String(profile.value?.username || "").trim();
@@ -995,7 +967,7 @@ const fetchSecurityContacts = async () => {
 
 const submitPasswordChange = async () => {
   try {
-    await passwordFormRef.value?.validate();
+    if (await passwordFormRef.value?.validate() !== true) return;
   } catch {
     return;
   }
@@ -1281,7 +1253,7 @@ const securityModalTitle = computed(() => {
   margin: 0;
 }
 
-.header-actions :deep(.ant-btn) {
+.header-actions :deep(.t-button) {
   height: 40px;
   padding: 0 20px;
   font-weight: 500;
@@ -1393,7 +1365,7 @@ const securityModalTitle = computed(() => {
   gap: 8px;
 }
 
-.user-tags :deep(.ant-tag) {
+.user-tags :deep(.t-tag) {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.3);
   color: #fff;
@@ -1559,7 +1531,7 @@ const securityModalTitle = computed(() => {
   color: var(--success);
 }
 
-.info-item :deep(.ant-btn-text) {
+.info-item :deep(.t-button--variant-text) {
   padding: 0 8px;
   height: auto;
   font-size: 12px;
@@ -1604,8 +1576,8 @@ const securityModalTitle = computed(() => {
   flex-wrap: wrap;
 }
 
-.confirm-row :deep(.ant-input),
-.confirm-row :deep(.ant-input-affix-wrapper) {
+.confirm-row :deep(.t-input),
+.confirm-row :deep(.t-input) {
   flex: 1;
 }
 
@@ -1709,11 +1681,11 @@ const securityModalTitle = computed(() => {
   margin-top: 16px;
 }
 
-.edit-form :deep(.ant-form-item) {
+.edit-form :deep(.t-form__item) {
   margin-bottom: 20px;
 }
 
-.edit-form :deep(.ant-form-item-label > label) {
+.edit-form :deep(.t-form__label > label) {
   font-weight: 500;
 }
 

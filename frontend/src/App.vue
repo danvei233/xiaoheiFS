@@ -20,7 +20,8 @@ const site = useSiteStore();
 
 site.setLang();
 onMounted(async () => {
-  await site.fetchSettings();
+  // The bootstrap server exposes install APIs only.
+  if (!/^\/install\/?$/.test(location.pathname)) await site.fetchSettings();
 });
 
 const setFavicon = (href?: string) => {

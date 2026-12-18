@@ -4,8 +4,8 @@
     <div class="wizard-container">
       <!-- 步骤指示器 -->
       <div class="steps-indicator">
-        <div 
-          v-for="(step, index) in steps" 
+        <div
+          v-for="(step, index) in steps"
           :key="index"
           class="step-item"
           :class="{ active: currentStep === index, completed: currentStep > index }"
@@ -22,16 +22,16 @@
       <div class="step-content">
         <!-- 步骤 1: 数据库配置 -->
         <DbStep v-if="currentStep === 0" @next="handleDbNext" />
-        
+
         <!-- 步骤 2: 站点信息 -->
         <SiteStep v-if="currentStep === 1" @next="handleSiteNext" @back="currentStep = 0" />
-        
+
         <!-- 步骤 3: 管理员设置 -->
         <AdminStep v-if="currentStep === 2" @next="handleAdminNext" @back="currentStep = 1" />
-        
+
         <!-- 步骤 4: 完成 -->
-        <DoneStep 
-          v-if="currentStep === 3" 
+        <DoneStep
+          v-if="currentStep === 3"
           :admin-path="doneData.adminPath"
           :restart="doneData.restart"
           :config-file="doneData.configFile"
@@ -87,7 +87,7 @@ onMounted(async () => {
   if (!install.loaded) {
     await install.fetchStatus();
   }
-  
+
   // 如果已安装，显示 404
   if (install.installed) {
     showNotFound.value = true;
@@ -193,27 +193,27 @@ onMounted(async () => {
 }
 
 /* 确保子组件的表单样式正确 */
-:deep(.ant-form) {
+:deep(.t-form) {
   color: #ffffff;
 }
 
-:deep(.ant-form-item-label > label) {
+:deep(.t-form__label > label) {
   color: rgba(255, 255, 255, 0.7);
 }
 
-:deep(.ant-input),
-:deep(.ant-input-password),
-:deep(.ant-input-number) {
+:deep(.t-input),
+:deep(.t-input),
+:deep(.t-input-number) {
   background: rgba(15, 23, 42, 0.6);
   border-color: rgba(71, 85, 105, 0.5);
   color: #ffffff;
 }
 
-:deep(.ant-input::placeholder) {
+:deep(.t-input::placeholder) {
   color: rgba(255, 255, 255, 0.3);
 }
 
-:deep(.ant-btn) {
+:deep(.t-button) {
   font-weight: 600;
 }
 

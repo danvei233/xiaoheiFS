@@ -8,7 +8,7 @@
       <div class="step-badge">1/4</div>
     </div>
 
-    <a-form layout="vertical">
+    <t-form :data="wiz" reset-type="initial" label-align="top">
       <!-- Database Type Selection -->
       <div class="type-selector">
         <label class="selector-label">数据库类型</label>
@@ -67,16 +67,16 @@
           <div class="card-title">SQLite 配置</div>
         </div>
         <div class="card-body">
-          <a-form-item label="文件路径">
-            <a-input
-              v-model:value="wiz.sqlitePath"
+          <t-form-item name="sqlitePath" label="文件路径">
+            <t-input
+              v-model="wiz.sqlitePath"
               size="large"
               placeholder="./data/app.db"
               @change="wiz.touchDB()"
               class="styled-input"
             />
             <div class="input-hint">相对路径默认以服务运行目录为基准，建议放在 ./data/ 下</div>
-          </a-form-item>
+          </t-form-item>
         </div>
       </div>
 
@@ -93,12 +93,12 @@
         </div>
         <div class="card-body">
           <div class="form-grid">
-            <a-form-item label="主机">
-              <a-input v-model:value="wiz.mysql.host" size="large" placeholder="127.0.0.1" @change="wiz.touchDB()" class="styled-input" />
-            </a-form-item>
-            <a-form-item label="端口">
-              <a-input
-                v-model:value="wiz.mysql.port"
+            <t-form-item label="主机">
+              <t-input v-model="wiz.mysql.host" size="large" placeholder="127.0.0.1" @change="wiz.touchDB()" class="styled-input" />
+            </t-form-item>
+            <t-form-item label="端口">
+              <t-input
+                v-model="wiz.mysql.port"
                 type="number"
                 size="large"
                 :min="1"
@@ -107,25 +107,25 @@
                 @change="wiz.touchDB()"
                 class="styled-input"
               />
-            </a-form-item>
-            <a-form-item label="用户名">
-              <a-input v-model:value="wiz.mysql.user" size="large" placeholder="root" @change="wiz.touchDB()" class="styled-input" />
-            </a-form-item>
-            <a-form-item label="密码">
-              <a-input-password v-model:value="wiz.mysql.pass" size="large" @change="wiz.touchDB()" class="styled-input" />
-            </a-form-item>
-            <a-form-item label="数据库名" class="span-full">
-              <a-input v-model:value="wiz.mysql.dbName" size="large" placeholder="xiaohei" @change="wiz.touchDB()" class="styled-input" />
-            </a-form-item>
-            <a-form-item label="连接参数（可选）" class="span-full">
-              <a-input
-                v-model:value="wiz.mysql.params"
+            </t-form-item>
+            <t-form-item label="用户名">
+              <t-input v-model="wiz.mysql.user" size="large" placeholder="root" @change="wiz.touchDB()" class="styled-input" />
+            </t-form-item>
+            <t-form-item label="密码">
+              <t-input type="password" v-model="wiz.mysql.pass" size="large" @change="wiz.touchDB()" class="styled-input" />
+            </t-form-item>
+            <t-form-item label="数据库名" class="span-full">
+              <t-input v-model="wiz.mysql.dbName" size="large" placeholder="xiaohei" @change="wiz.touchDB()" class="styled-input" />
+            </t-form-item>
+            <t-form-item label="连接参数（可选）" class="span-full">
+              <t-input
+                v-model="wiz.mysql.params"
                 size="large"
                 placeholder="charset=utf8mb4&parseTime=True&loc=Local"
                 @change="wiz.touchDB()"
                 class="styled-input"
               />
-            </a-form-item>
+            </t-form-item>
           </div>
 
           <!-- DSN Preview -->
@@ -173,7 +173,7 @@
           </div>
         </div>
         <div class="button-group">
-          <a-button size="large" :loading="checking" @click="onCheck" class="action-btn secondary">
+          <t-button theme="default" variant="outline" size="large" :loading="checking" @click="onCheck" class="action-btn secondary">
             <template #icon>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
@@ -181,24 +181,24 @@
               </svg>
             </template>
             测试连接
-          </a-button>
-          <a-button type="primary" size="large" :disabled="!wiz.dbChecked" @click="next" class="action-btn primary">
+          </t-button>
+          <t-button theme="primary" variant="base"  size="large" :disabled="!wiz.dbChecked" @click="next" class="action-btn primary">
             下一步
             <template #suffix>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
                 <polyline points="9 18 15 12 9 6"/>
               </svg>
             </template>
-          </a-button>
+          </t-button>
         </div>
       </div>
-    </a-form>
+    </t-form>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { checkInstallDB } from "@/services/user";
 import { useInstallWizardStore } from "@/stores/installWizard";
 
@@ -424,39 +424,39 @@ const next = () => {
 }
 
 /* Styled Input Override */
-:deep(.styled-input .ant-input),
-:deep(.styled-input .ant-input-password) {
+:deep(.styled-input .t-input),
+:deep(.styled-input .t-input) {
   background: rgba(15, 23, 42, 0.6) !important;
   border-color: rgba(71, 85, 105, 0.5) !important;
   color: #ffffff !important;
 }
 
-:deep(.styled-input .ant-input::placeholder) {
+:deep(.styled-input .t-input::placeholder) {
   color: rgba(255, 255, 255, 0.3) !important;
 }
 
-:deep(.styled-input .ant-input:hover),
-:deep(.styled-input .ant-input-password:hover) {
+:deep(.styled-input .t-input:hover),
+:deep(.styled-input .t-input:hover) {
   border-color: rgba(34, 211, 238, 0.5);
 }
 
-:deep(.styled-input .ant-input:focus),
-:deep(.styled-input .ant-input-password:focus),
-:deep(.styled-input .ant-input-password-focused) {
+:deep(.styled-input .t-input:focus),
+:deep(.styled-input .t-input:focus),
+:deep(.styled-input .t-input--focused) {
   border-color: #22d3ee;
   box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.1);
 }
 
-:deep(.styled-input .ant-input-password-icon) {
+:deep(.styled-input .t-input__suffix-icon) {
   color: rgba(255, 255, 255, 0.5);
 }
 
-:deep(.styled-input .ant-input-password-icon:hover) {
+:deep(.styled-input .t-input__suffix-icon:hover) {
   color: #22d3ee;
 }
 
 /* Input Labels */
-:deep(.ant-form-item-label > label) {
+:deep(.t-form__label > label) {
   color: rgba(255, 255, 255, 0.7);
   font-size: 13px;
   font-weight: 500;
@@ -672,7 +672,7 @@ const next = () => {
     width: 100%;
   }
 
-  .button-group :deep(.ant-btn) {
+  .button-group :deep(.t-button) {
     flex: 1;
   }
 }

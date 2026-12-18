@@ -79,7 +79,7 @@
             </div>
             <!-- 空数组时显示添加按钮 -->
             <div v-if="editableFeatures.length === 0" class="empty-cta-features">
-              <a-button type="dashed" @click="addFeatureItem">+ 添加特性</a-button>
+              <t-button theme="default" variant="dashed"  @click="addFeatureItem">+ 添加特性</t-button>
             </div>
           </template>
           <template v-else>
@@ -106,7 +106,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { inject, computed } from 'vue'
-import { Button as AButton } from 'ant-design-vue'
+
 import InlineEdit from '@/components/InlineEdit.vue'
 
 interface CtaContent {

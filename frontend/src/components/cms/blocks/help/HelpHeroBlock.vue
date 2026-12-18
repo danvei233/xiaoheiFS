@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { BulbOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { LightbulbIcon as BulbOutlined, SearchIcon as SearchOutlined } from "tdesign-icons-vue-next";
 
 type StatItem = { value: string; label: string };
 

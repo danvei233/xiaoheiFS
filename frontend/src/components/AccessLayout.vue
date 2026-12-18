@@ -24,9 +24,9 @@ const site = useSiteStore();
       <TCard class="access-panel" :bordered="false">
         <h2>{{ title }}</h2>
         <p v-if="description">{{ description }}</p>
-        <a-config-provider :theme="{ token: { borderRadius: 4, colorPrimary: '#0052d9', controlHeight: 38 } }"
+        <t-config-provider
           ><slot
-        /></a-config-provider>
+        /></t-config-provider>
       </TCard>
     </main>
     <footer>{{ site.settings.copyright_text || site.siteName }}</footer>
@@ -118,7 +118,7 @@ h2 {
 .access-panel :deep(a) {
   color: #0052d9;
 }
-.access-panel :deep(.ant-form-item) {
+.access-panel :deep(.t-form__item) {
   margin-bottom: 18px;
 }
 .access-panel :deep(.t-button) {

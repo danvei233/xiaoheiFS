@@ -33,301 +33,301 @@
   }
 
   /* Ant Design table overrides */
-  .ant-table-wrapper {
+  .t-table {
     background: transparent;
   }
 
-  .ant-table {
+  .t-table {
     background: var(--card) !important;
     color: var(--text-primary);
   }
 
-  .ant-table-container {
+  .t-table__content {
     border-radius: var(--radius-md);
   }
 
-  .ant-table-thead > tr > th {
+  thead > tr > th {
     background: var(--bg-tertiary) !important;
     color: var(--text-primary);
     border-bottom-color: var(--border);
   }
 
-  .ant-table-tbody > tr > td {
+  tbody > tr > td {
     background: var(--card) !important;
     border-bottom-color: var(--border);
     color: var(--text-primary);
   }
 
-  .ant-table-tbody > tr:hover > td {
+  tbody > tr:hover > td {
     background: var(--bg-secondary) !important;
   }
 
-  .ant-table-placeholder {
+  .t-table-placeholder {
     background: var(--card) !important;
     color: var(--text-tertiary);
   }
 
   /* Ant Design modal overrides */
-  .ant-modal-content {
+  .t-dialog {
     background: var(--card);
     border: 1px solid var(--border);
   }
 
-  .ant-modal-header {
+  .t-dialog__header {
     background: var(--card);
     border-bottom-color: var(--border);
   }
 
-  .ant-modal-title {
+  .t-dialog__header-content {
     color: var(--text-primary);
   }
 
-  .ant-modal-close-x {
+  .t-dialog__close {
     color: var(--text-secondary);
   }
 
-  .ant-modal-close-x:hover {
+  .t-dialog__close:hover {
     color: var(--text-primary);
   }
 
-  .ant-modal-body {
+  .t-dialog__body {
     color: var(--text-secondary);
   }
 
-  .ant-modal-footer {
+  .t-dialog__footer {
     background: var(--card);
     border-top-color: var(--border);
   }
 
   /* Ant Design dropdown menus */
-  .ant-dropdown-menu {
+  .t-dropdown-menu {
     background: var(--card);
     border: 1px solid var(--border);
   }
 
-  .ant-dropdown-menu-item,
-  .ant-dropdown-menu-submenu-title {
+  .t-dropdown-menu-item,
+  .t-dropdown-menu-submenu-title {
     color: var(--text-primary);
   }
 
-  .ant-dropdown-menu-item:hover,
-  .ant-dropdown-menu-submenu-title:hover {
+  .t-dropdown-menu-item:hover,
+  .t-dropdown-menu-submenu-title:hover {
     background: var(--bg-secondary);
   }
 
-  .ant-dropdown-menu-item-disabled {
+  .t-dropdown-menu-item-disabled {
     color: var(--text-tertiary);
   }
 
-  .ant-dropdown-menu-item-divider {
+  .t-dropdown-menu-item-divider {
     background: var(--border);
   }
 
   /* Ant Design tooltip */
-  .ant-tooltip-inner {
+  .t-tooltip-inner {
     background: var(--bg-tertiary);
     color: var(--text-primary);
   }
 
-  .ant-tooltip-arrow-content {
+  .t-tooltip-arrow-content {
     background: var(--bg-tertiary);
   }
 
   /* Ant Design tabs */
-  .ant-tabs-tab {
+  .t-tabs__nav-item {
     color: var(--text-secondary);
   }
 
-  .ant-tabs-tab:hover {
+  .t-tabs__nav-item:hover {
     color: var(--primary);
   }
 
-  .ant-tabs-tab-active {
+  .t-tabs__nav-item.t-is-active {
     color: var(--primary);
   }
 
-  .ant-tabs-ink-bar {
+  .t-tabs__bar {
     background: var(--primary);
   }
 
   /* Ant Design card overrides */
-  .ant-card {
+  .t-card {
     background: var(--card);
     border-color: var(--border);
   }
 
-  .ant-card-head {
+  .t-card__header {
     background: var(--card);
     border-bottom-color: var(--border);
   }
 
-  .ant-card-head-title {
+  .t-card__title {
     color: var(--text-primary);
   }
 
-  .ant-card-body {
+  .t-card__body {
     color: var(--text-secondary);
   }
 
-  .ant-card-small > .ant-card-head {
+  .t-card--size-small > .t-card__header {
     background: var(--card);
     border-bottom-color: var(--border);
   }
 
   /* Ant Design input overrides */
-  .ant-input {
+  .t-input {
     background: var(--bg-secondary);
     border-color: var(--border);
     color: var(--text-primary);
   }
 
-  .ant-input:hover {
+  .t-input:hover {
     border-color: var(--primary-light);
   }
 
-  .ant-input:focus,
-  .ant-input-focused {
+  .t-input:focus,
+  .t-input--focused {
     background: var(--bg-tertiary);
     border-color: var(--primary);
     box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
   }
 
-  .ant-input::placeholder {
+  .t-input::placeholder {
     color: var(--text-tertiary);
   }
 
-  .ant-input-affix-wrapper {
+  .t-input {
     background: var(--bg-secondary);
     border-color: var(--border);
   }
 
-  .ant-input-affix-wrapper-focused {
+  .t-input--focused {
     background: var(--bg-tertiary);
     border-color: var(--primary);
     box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
   }
 
-  .ant-input-affix-wrapper > input {
+  .t-input > input {
     background: transparent;
     color: var(--text-primary);
   }
 
   /* Ant Design select */
-  .ant-select-selector {
+  .t-select-input {
     background: var(--bg-secondary) !important;
     border-color: var(--border) !important;
   }
 
-  .ant-select-selection-item {
+  .t-select-selection-item {
     color: var(--text-primary);
   }
 
-  .ant-select-selection-placeholder {
+  .t-select-selection-placeholder {
     color: var(--text-tertiary);
   }
 
-  .ant-select-dropdown {
+  .t-select-dropdown {
     background: var(--card);
     border: 1px solid var(--border);
   }
 
-  .ant-select-item {
+  .t-select-item {
     color: var(--text-primary);
   }
 
-  .ant-select-item-option-selected {
+  .t-select-item-option-selected {
     background: var(--bg-secondary);
   }
 
-  .ant-select-item-option-active {
+  .t-select-item-option-active {
     background: var(--bg-tertiary);
   }
 
   /* Ant Design button overrides */
-  .ant-btn-default {
+  .t-button--theme-default {
     background: var(--bg-secondary);
     border-color: var(--border);
     color: var(--text-primary);
   }
 
-  .ant-btn-default:hover {
+  .t-button--theme-default:hover {
     background: var(--bg-tertiary);
     border-color: var(--primary);
     color: var(--primary);
   }
 
   /* Ant Design pagination */
-  .ant-pagination-item {
+  .t-pagination__number {
     background: var(--bg-secondary);
     border-color: var(--border);
   }
 
-  .ant-pagination-item a {
+  .t-pagination__number a {
     color: var(--text-primary);
   }
 
-  .ant-pagination-item:hover {
+  .t-pagination__number:hover {
     border-color: var(--primary);
   }
 
-  .ant-pagination-item:hover a {
+  .t-pagination__number:hover a {
     color: var(--primary);
   }
 
-  .ant-pagination-item-active {
+  .t-pagination__number.t-is-current {
     background: var(--primary);
     border-color: var(--primary);
   }
 
-  .ant-pagination-item-active a {
+  .t-pagination__number.t-is-current a {
     color: #fff;
   }
 
-  .ant-pagination-prev,
-  .ant-pagination-next {
+  .t-pagination-prev,
+  .t-pagination-next {
     background: var(--bg-secondary);
     border-color: var(--border);
   }
 
-  .ant-pagination-prev button,
-  .ant-pagination-next button {
+  .t-pagination-prev button,
+  .t-pagination-next button {
     color: var(--text-primary);
   }
 
-  .ant-pagination-disabled {
+  .t-pagination-disabled {
     background: var(--bg-tertiary);
     border-color: var(--border);
   }
 
-  .ant-pagination-disabled button {
+  .t-pagination-disabled button {
     color: var(--text-tertiary);
   }
 
   /* Ant Design badge */
-  .ant-badge-count {
+  .t-badge--count {
     background: var(--primary-gradient);
     box-shadow: var(--shadow-glow-sm);
   }
 
   /* Ant Design tag */
-  .ant-tag {
+  .t-tag {
     color: var(--text-primary);
     background: var(--bg-secondary);
     border-color: var(--border);
   }
 
   /* Ant Design divider */
-  .ant-divider {
+  .t-divider {
     border-top-color: var(--border);
   }
 
   /* Ant Design empty state */
-  .ant-empty-description {
+  .t-empty__description {
     color: var(--text-tertiary);
   }
 
   /* Ant Design spin */
-  .ant-spin-dot-item {
+  .t-loading__gradient {
     background-color: var(--primary);
   }
 
@@ -336,54 +336,54 @@
     color: var(--text-primary);
   }
 
-  .ant-form-item-label > label {
+  .t-form__label > label {
     color: var(--text-primary);
   }
 
-  .ant-form-item-explain-error {
+  .t-form__controls-content__tips {
     color: var(--danger);
   }
 
   /* Ant Design checkbox */
-  .ant-checkbox-wrapper {
+  .t-checkbox {
     color: var(--text-primary);
   }
 
-  .ant-checkbox-inner {
+  .t-checkbox__input {
     background: var(--bg-secondary);
     border-color: var(--border);
   }
 
-  .ant-checkbox-checked .ant-checkbox-inner {
+  .t-checkbox.t-is-checked .t-checkbox__input {
     background: var(--primary);
     border-color: var(--primary);
   }
 
-  .ant-checkbox:hover .ant-checkbox-inner {
+  .t-checkbox:hover .t-checkbox__input {
     border-color: var(--primary);
   }
 
   /* Ant Design radio */
-  .ant-radio-wrapper {
+  .t-radio {
     color: var(--text-primary);
   }
 
-  .ant-radio-inner {
+  .t-radio__input {
     background: var(--bg-secondary);
     border-color: var(--border);
   }
 
-  .ant-radio-checked .ant-radio-inner {
+  .t-radio.t-is-checked .t-radio__input {
     background: var(--primary);
     border-color: var(--primary);
   }
 
   /* Ant Design switch */
-  .ant-switch {
+  .t-switch {
     background: var(--bg-tertiary);
   }
 
-  .ant-switch-checked {
+  .t-switch.t-is-checked {
     background: var(--primary);
   }
 }

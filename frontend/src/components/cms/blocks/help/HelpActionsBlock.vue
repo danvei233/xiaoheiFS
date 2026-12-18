@@ -90,13 +90,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import {
-  BookOutlined,
-  CustomerServiceOutlined,
-  NotificationOutlined,
-  MailOutlined,
-  FileTextOutlined,
-} from "@ant-design/icons-vue";
+import { BookIcon as BookOutlined, ServiceIcon as CustomerServiceOutlined, NotificationIcon as NotificationOutlined, MailIcon as MailOutlined, File1Icon as FileTextOutlined } from "tdesign-icons-vue-next";
 
 type CardInput = {
   key: string;

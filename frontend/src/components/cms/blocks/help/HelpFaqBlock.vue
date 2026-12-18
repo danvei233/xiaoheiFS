@@ -53,14 +53,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import {
-  SearchOutlined,
-  FileTextOutlined,
-  UserOutlined,
-  CreditCardOutlined,
-  DesktopOutlined,
-  AccountBookOutlined,
-} from "@ant-design/icons-vue";
+import { SearchIcon as SearchOutlined, File1Icon as FileTextOutlined, UserIcon as UserOutlined, CreditcardIcon as CreditCardOutlined, DesktopIcon as DesktopOutlined, BillIcon as AccountBookOutlined } from "tdesign-icons-vue-next";
 
 type FAQ = { category: string; question: string; answer: string };
 type Category = { key: string; label: string; icon: any };
