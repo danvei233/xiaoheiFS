@@ -1,7 +1,7 @@
 ﻿<template>
-  <a-popconfirm :title="title" @confirm="$emit('confirm')">
+  <t-popconfirm :content="title" @confirm="$emit('confirm')">
     <slot />
-  </a-popconfirm>
+  </t-popconfirm>
 </template>
 
 <script setup>

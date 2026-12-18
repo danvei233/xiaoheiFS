@@ -1,5 +1,6 @@
 ﻿import axios from "axios";
-import { message, notification, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
+import { NotifyPlugin } from "tdesign-vue-next";
 import { useAuthStore } from "@/stores/auth";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { useAppStore } from "@/stores/app";
@@ -97,7 +98,7 @@ http.interceptors.response.use(
         });
       }
     } else if (status >= 500) {
-      notification.error({ message: "服务端错误", description: msg });
+      NotifyPlugin.error({ title: "服务端错误", content: msg });
     } else {
       message.error(msg);
     }

@@ -1,6 +1,6 @@
 ﻿<template>
   <div class="http-headers-table">
-    <a-table
+    <RecordTable
       :columns="columns"
       :data-source="dataSource"
       :pagination="false"
@@ -16,19 +16,19 @@
           <code class="header-value">{{ record.value }}</code>
         </template>
         <template v-else-if="column.key === 'actions' && copyable">
-          <a-button type="text" size="small" @click="copyValue(record.value)">
+          <t-button theme="default" variant="text"  size="small" @click="copyValue(record.value)">
             <CopyOutlined />
-          </a-button>
+          </t-button>
         </template>
       </template>
-    </a-table>
+    </RecordTable>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { message } from "ant-design-vue";
-import { CopyOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { CopyIcon as CopyOutlined } from "tdesign-icons-vue-next";
 
 interface Props {
   headers: Record<string, string> | null;
@@ -71,11 +71,11 @@ const copyValue = async (value: string) => {
   overflow: hidden;
 }
 
-.http-headers-table :deep(.ant-table) {
+.http-headers-table :deep(.t-table) {
   font-size: 12px;
 }
 
-.http-headers-table :deep(.ant-table-thead > tr > th) {
+.http-headers-table :deep(thead > tr > th) {
   background: rgba(0, 0, 0, 0.02);
   font-weight: 600;
   padding: 10px 14px;
@@ -84,16 +84,16 @@ const copyValue = async (value: string) => {
   color: rgba(0, 0, 0, 0.88);
 }
 
-.http-headers-table :deep(.ant-table-tbody > tr > td) {
+.http-headers-table :deep(tbody > tr > td) {
   padding: 10px 14px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
 }
 
-.http-headers-table :deep(.ant-table-tbody > tr:last-child > td) {
+.http-headers-table :deep(tbody > tr:last-child > td) {
   border-bottom: none;
 }
 
-.http-headers-table :deep(.ant-table-tbody > tr:hover > td) {
+.http-headers-table :deep(tbody > tr:hover > td) {
   background: rgba(0, 0, 0, 0.02);
 }
 
@@ -112,12 +112,12 @@ const copyValue = async (value: string) => {
   line-height: 1.6;
 }
 
-.http-headers-table :deep(.ant-btn-text) {
+.http-headers-table :deep(.t-button--variant-text) {
   color: rgba(0, 0, 0, 0.45);
   transition: color 0.15s;
 }
 
-.http-headers-table :deep(.ant-btn-text:hover) {
+.http-headers-table :deep(.t-button--variant-text:hover) {
   color: #1677ff;
 }
 </style>

@@ -1,5 +1,5 @@
 ﻿<template>
-  <a-tag :color="color">{{ label }}</a-tag>
+  <StatusLabel :color="color">{{ label }}</StatusLabel>
 </template>
 
 <script setup>

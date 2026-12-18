@@ -7,7 +7,7 @@
       <div class="desc">通常是接口返回异常或前端运行时错误导致。可先刷新重试。</div>
       <pre v-if="message" class="message">{{ message }}</pre>
       <div class="actions">
-        <a-button type="primary" @click="reload">刷新页面</a-button>
+        <t-button theme="primary" variant="base"  @click="reload">刷新页面</t-button>
       </div>
     </div>
   </div>
