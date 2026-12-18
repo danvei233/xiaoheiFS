@@ -2,7 +2,7 @@
   <div class="probe-detail-page">
     <div class="page-header">
       <a-breadcrumb>
-        <a-breadcrumb-item @click="$router.push('/admin/probes')" class="clickable">探针列表</a-breadcrumb-item>
+        <a-breadcrumb-item @click="$router.push(buildAdminUrl('probes'))" class="clickable">探针列表</a-breadcrumb-item>
         <a-breadcrumb-item>{{ probe?.name || '详情' }}</a-breadcrumb-item>
       </a-breadcrumb>
     </div>
@@ -195,6 +195,8 @@
 </template>
 
 <script setup lang="ts">
+import { adminPage } from "@/router/adminPage";
+import { buildAdminUrl } from "@/services/adminPath";
 import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Badge, Space, Tag, message } from "ant-design-vue";
 import { useRoute } from "vue-router";
@@ -220,7 +222,7 @@ import StatusTag from "@/components/StatusTag.vue";
 const apiBase = import.meta.env.VITE_API_BASE || "";
 const route = useRoute();
 const adminAuth = useAdminAuthStore();
-const id = computed(() => String(route.params.id || ""));
+const id = computed(() => adminPage(route.path).id);
 
 const loading = ref(false);
 const logLoading = ref(false);

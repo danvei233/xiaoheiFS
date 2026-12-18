@@ -134,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import { buildAdminUrl } from "@/services/adminPath";
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 import { useRouter } from "vue-router";
@@ -421,7 +422,7 @@ const removeProbe = async (record: any) => {
 };
 
 const goDetail = (record: any) => {
-  router.push(`/admin/probes/${record.id}`);
+  router.push(buildAdminUrl(`probes/${record.id}`));
 };
 
 onMounted(() => {

@@ -3,6 +3,7 @@ import { message, notification, Modal } from "ant-design-vue";
 import { useAuthStore } from "@/stores/auth";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { useAppStore } from "@/stores/app";
+import { buildAdminUrl } from "./adminPath";
 import { navigateReplace } from "@/services/navigate";
 
 const apiBase = import.meta.env.VITE_API_BASE || "";
@@ -61,16 +62,17 @@ http.interceptors.response.use(
       if (isAuthLoginRequest(url)) {
         return Promise.reject(error);
       }
+      const atAdmin = window.location.pathname === buildAdminUrl() || window.location.pathname.startsWith(buildAdminUrl() + "/");
       if (url.startsWith("/admin/")) {
         const admin = useAdminAuthStore();
         admin.logout();
-        if (window.location.pathname.startsWith("/admin")) {
-          navigateReplace(`/admin/login?redirect=${encodeURIComponent(current)}`);
+        if (atAdmin) {
+          navigateReplace(`${buildAdminUrl("login")}?redirect=${encodeURIComponent(current)}`);
         }
       } else {
         const user = useAuthStore();
         user.logout();
-        if (!window.location.pathname.startsWith("/admin")) {
+        if (!atAdmin) {
           navigateReplace(`/login?redirect=${encodeURIComponent(current)}`);
         }
       }
