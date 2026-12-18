@@ -1,12 +1,12 @@
 <template>
   <div class="coupon-page">
-    <a-card :bordered="false" class="panel">
-      <a-tabs v-model:activeKey="activeTab">
-        <a-tab-pane key="groups" tab="商品组">
+    <t-card :bordered="false" class="panel">
+      <t-tabs v-model="activeTab">
+        <t-tab-panel key="groups" value="groups" label="商品组">
           <div class="toolbar">
-            <a-button type="primary" @click="openGroup()">新增商品组</a-button>
+            <t-button theme="primary" variant="base"  @click="openGroup()">新增商品组</t-button>
           </div>
-          <a-table :columns="groupColumns" :data-source="groups" row-key="id" :pagination="false">
+          <RecordTable :columns="groupColumns" :data-source="groups" row-key="id" :pagination="false">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'rules'">
                 {{ (record.rules || []).length }} 条
@@ -15,142 +15,142 @@
                 {{ renderRulePreview(record.rules || []) }}
               </template>
               <template v-else-if="column.key === 'actions'">
-                <a-space>
-                  <a-button type="link" @click="openGroup(record)">编辑</a-button>
-                  <a-button type="link" danger @click="removeGroup(record)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="primary" variant="text"  @click="openGroup(record)">编辑</t-button>
+                  <t-button theme="danger" variant="text"   @click="removeGroup(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-tab-pane>
+          </RecordTable>
+        </t-tab-panel>
 
-        <a-tab-pane key="coupons" tab="优惠码">
+        <t-tab-panel key="coupons" value="coupons" label="优惠码">
           <div class="toolbar">
-            <a-space>
-              <a-button type="primary" @click="openCoupon()">新增优惠码</a-button>
-              <a-button @click="batchOpen = true">批量生成</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="primary" variant="base"  @click="openCoupon()">新增优惠码</t-button>
+              <t-button theme="default" variant="outline" @click="batchOpen = true">批量生成</t-button>
+            </t-space>
           </div>
-          <a-table :columns="couponColumns" :data-source="coupons" row-key="id" :pagination="false">
+          <RecordTable :columns="couponColumns" :data-source="coupons" row-key="id" :pagination="false">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'discount'">{{ ((record.discount_permille || 0) / 10).toFixed(1) }}%</template>
               <template v-else-if="column.key === 'actions'">
-                <a-space>
-                  <a-button type="link" @click="openCoupon(record)">编辑</a-button>
-                  <a-button type="link" danger @click="removeCoupon(record)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="primary" variant="text"  @click="openCoupon(record)">编辑</t-button>
+                  <t-button theme="danger" variant="text"   @click="removeCoupon(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-tab-pane>
-      </a-tabs>
-    </a-card>
+          </RecordTable>
+        </t-tab-panel>
+      </t-tabs>
+    </t-card>
 
-    <a-modal v-model:open="groupOpen" :title="groupForm.id ? '编辑商品组' : '新增商品组'" width="980px" @ok="saveGroup">
-      <a-form layout="vertical">
-        <a-form-item label="名称">
-          <a-input v-model:value="groupForm.name" />
-        </a-form-item>
+    <t-dialog v-model:visible="groupOpen" :header="groupForm.id ? '编辑商品组' : '新增商品组'" width="980px" @confirm="saveGroup">
+      <t-form :data="groupForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称">
+          <t-input v-model="groupForm.name" />
+        </t-form-item>
 
         <div class="rule-header">
           <span>商品策略</span>
-          <a-button size="small" @click="addRule">新增策略</a-button>
+          <t-button theme="default" variant="outline" size="small" @click="addRule">新增策略</t-button>
         </div>
 
         <div v-for="(rule, idx) in groupForm.rules" :key="`rule-${idx}`" class="rule-card">
           <div class="rule-card-header">
             <span>策略 {{ idx + 1 }}</span>
-            <a-button size="small" danger @click="removeRule(idx)" :disabled="groupForm.rules.length <= 1">删除</a-button>
+            <t-button theme="danger" variant="outline" size="small"  @click="removeRule(idx)" :disabled="groupForm.rules.length <= 1">删除</t-button>
           </div>
-          <a-row :gutter="10">
-            <a-col :span="8">
-              <a-form-item label="范围">
-                <a-select v-model:value="rule.scope" :options="scopeOptions" />
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item label="类型">
-                <a-select
-                  v-model:value="rule.goods_type_id"
-                  allow-clear
+          <t-row :gutter="10">
+            <t-col :span="4">
+              <t-form-item label="范围">
+                <t-select v-model="rule.scope" :options="scopeOptions" />
+              </t-form-item>
+            </t-col>
+            <t-col :span="4">
+              <t-form-item label="类型">
+                <t-select
+                  v-model="rule.goods_type_id"
+                  clearable
                   :options="goodsTypeOptions"
                   :disabled="!needGoodsType(rule.scope)"
                 />
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item label="地区">
-                <a-select
-                  v-model:value="rule.region_id"
-                  allow-clear
+              </t-form-item>
+            </t-col>
+            <t-col :span="4">
+              <t-form-item label="地区">
+                <t-select
+                  v-model="rule.region_id"
+                  clearable
                   :options="regionOptions(rule)"
                   :disabled="!needRegion(rule.scope)"
                 />
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item label="线路">
-                <a-select
-                  v-model:value="rule.plan_group_id"
-                  allow-clear
+              </t-form-item>
+            </t-col>
+            <t-col :span="6">
+              <t-form-item label="线路">
+                <t-select
+                  v-model="rule.plan_group_id"
+                  clearable
                   :options="planGroupOptions(rule)"
                   :disabled="!needPlanGroup(rule.scope)"
                 />
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item label="套餐">
-                <a-select
-                  v-model:value="rule.package_id"
-                  allow-clear
+              </t-form-item>
+            </t-col>
+            <t-col :span="6">
+              <t-form-item label="套餐">
+                <t-select
+                  v-model="rule.package_id"
+                  clearable
                   :options="packageOptions(rule)"
                   :disabled="!needPackage(rule.scope)"
                 />
-              </a-form-item>
-            </a-col>
-          </a-row>
+              </t-form-item>
+            </t-col>
+          </t-row>
 
-          <a-row :gutter="10" v-if="rule.scope === 'addon_config'">
-            <a-col :span="6"><a-form-item label="附加CPU"><a-switch v-model:checked="rule.addon_core_enabled" /></a-form-item></a-col>
-            <a-col :span="6"><a-form-item label="附加内存"><a-switch v-model:checked="rule.addon_mem_enabled" /></a-form-item></a-col>
-            <a-col :span="6"><a-form-item label="附加磁盘"><a-switch v-model:checked="rule.addon_disk_enabled" /></a-form-item></a-col>
-            <a-col :span="6"><a-form-item label="附加带宽"><a-switch v-model:checked="rule.addon_bw_enabled" /></a-form-item></a-col>
-          </a-row>
+          <t-row :gutter="10" v-if="rule.scope === 'addon_config'">
+            <t-col :span="3"><t-form-item label="附加CPU"><t-switch v-model="rule.addon_core_enabled" /></t-form-item></t-col>
+            <t-col :span="3"><t-form-item label="附加内存"><t-switch v-model="rule.addon_mem_enabled" /></t-form-item></t-col>
+            <t-col :span="3"><t-form-item label="附加磁盘"><t-switch v-model="rule.addon_disk_enabled" /></t-form-item></t-col>
+            <t-col :span="3"><t-form-item label="附加带宽"><t-switch v-model="rule.addon_bw_enabled" /></t-form-item></t-col>
+          </t-row>
         </div>
-      </a-form>
-    </a-modal>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="couponOpen" :title="couponForm.id ? '编辑优惠码' : '新增优惠码'" @ok="saveCoupon">
-      <a-form layout="vertical">
-        <a-row :gutter="10">
-          <a-col :span="12"><a-form-item label="优惠码"><a-input v-model:value="couponForm.code" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="折扣(‰)"><a-input-number v-model:value="couponForm.discount_permille" style="width:100%" :min="1" :max="1000" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="商品组"><a-select v-model:value="couponForm.product_group_id" :options="groupOptions" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="总次数(-1无限)"><a-input-number v-model:value="couponForm.total_limit" style="width:100%" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="单用户(-1无限)"><a-input-number v-model:value="couponForm.per_user_limit" style="width:100%" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="仅新用户"><a-switch v-model:checked="couponForm.new_user_only" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="启用"><a-switch v-model:checked="couponForm.active" /></a-form-item></a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="couponOpen" :header="couponForm.id ? '编辑优惠码' : '新增优惠码'" @confirm="saveCoupon">
+      <t-form :data="couponForm" reset-type="initial" label-align="top">
+        <t-row :gutter="10">
+          <t-col :span="6"><t-form-item name="code" label="优惠码"><t-input v-model="couponForm.code" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="discount_permille" label="折扣(‰)"><t-input-number v-model="couponForm.discount_permille" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="product_group_id" label="商品组"><t-select v-model="couponForm.product_group_id" :options="groupOptions" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="total_limit" label="总次数(-1无限)"><t-input-number v-model="couponForm.total_limit" style="width:100%" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="per_user_limit" label="单用户(-1无限)"><t-input-number v-model="couponForm.per_user_limit" style="width:100%" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="new_user_only" label="仅新用户"><t-switch v-model="couponForm.new_user_only" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="active" label="启用"><t-switch v-model="couponForm.active" /></t-form-item></t-col>
+        </t-row>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="batchOpen" title="批量生成优惠码" @ok="saveBatch">
-      <a-form layout="vertical">
-        <a-row :gutter="10">
-          <a-col :span="8"><a-form-item label="前缀"><a-input v-model:value="batchForm.prefix" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="数量"><a-input-number v-model:value="batchForm.count" style="width:100%" :min="1" :max="1000" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="随机长度"><a-input-number v-model:value="batchForm.length" style="width:100%" :min="4" :max="16" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="折扣(‰)"><a-input-number v-model:value="batchForm.discount_permille" style="width:100%" :min="1" :max="1000" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="商品组"><a-select v-model:value="batchForm.product_group_id" :options="groupOptions" /></a-form-item></a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="batchOpen" header="批量生成优惠码" @confirm="saveBatch">
+      <t-form :data="batchForm" reset-type="initial" label-align="top">
+        <t-row :gutter="10">
+          <t-col :span="4"><t-form-item name="prefix" label="前缀"><t-input v-model="batchForm.prefix" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="count" label="数量"><t-input-number v-model="batchForm.count" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="length" label="随机长度"><t-input-number v-model="batchForm.length" style="width:100%" :min="4" :max="16" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="discount_permille" label="折扣(‰)"><t-input-number v-model="batchForm.discount_permille" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="product_group_id" label="商品组"><t-select v-model="batchForm.product_group_id" :options="groupOptions" /></t-form-item></t-col>
+        </t-row>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 import {
   listCouponGroups,
   createCouponGroup,

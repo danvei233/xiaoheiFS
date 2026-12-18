@@ -2,48 +2,48 @@
   <div class="realname-config-page">
     <div class="page-header">
       <h1 class="page-title">实名认证设置</h1>
-      <a-button type="primary" @click="handleSave" :loading="saving">
+      <t-button theme="primary" variant="base"  @click="handleSave" :loading="saving">
         保存更改
-      </a-button>
+      </t-button>
     </div>
 
-    <a-card :bordered="false">
-      <a-form :model="form" layout="vertical">
-        <a-form-item label="启用实名认证">
-          <a-switch v-model:checked="form.enabled" />
+    <t-card :bordered="false">
+      <t-form reset-type="initial" :data="form" label-align="top">
+        <t-form-item label="启用实名认证">
+          <t-switch v-model="form.enabled" />
           <span style="margin-left: 8px">开启后用户需要进行实名认证才能使用某些功能</span>
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="认证服务商">
-          <a-select v-model:value="form.provider" placeholder="选择服务商">
-            <a-select-option
+        <t-form-item label="认证服务商">
+          <t-select v-model="form.provider" placeholder="选择服务商">
+            <t-option :label="String(providerLabel(provider))"
               v-for="provider in providerOptions"
               :key="provider.key"
               :value="provider.key"
             >
               {{ providerLabel(provider) }}
-            </a-select-option>
-          </a-select>
+            </t-option>
+          </t-select>
           <div class="form-tip">建议选择完整 key（含 instance_id）的服务商，避免多实例同名选错。</div>
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="限制的操作">
-          <a-checkbox-group v-model:value="form.block_actions">
-            <a-checkbox value="purchase_vps">购买VPS</a-checkbox>
-            <a-checkbox value="renew_vps">续费VPS</a-checkbox>
-            <a-checkbox value="resize_vps">扩容VPS</a-checkbox>
-          </a-checkbox-group>
+        <t-form-item label="限制的操作">
+          <t-checkbox-group v-model="form.block_actions">
+            <t-checkbox value="purchase_vps">购买VPS</t-checkbox>
+            <t-checkbox value="renew_vps">续费VPS</t-checkbox>
+            <t-checkbox value="resize_vps">扩容VPS</t-checkbox>
+          </t-checkbox-group>
           <div class="form-tip">选择需要实名认证后才能进行的操作</div>
-        </a-form-item>
+        </t-form-item>
 
-      </a-form>
-    </a-card>
+      </t-form>
+    </t-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { getRealNameConfig, updateRealNameConfig, listRealNameProviders } from "@/services/admin";
 
 const saving = ref(false);

@@ -17,7 +17,7 @@ import {
   LinkUnlinkIcon,
 } from 'tdesign-icons-vue-next';
 import { listUploads, uploadFile } from '@/services/admin';
-import { message } from 'ant-design-vue';
+import { message } from "@/ui/feedback";
 import { Button as TButton, Input as TInput, RadioGroup as TRadioGroup } from 'tdesign-vue-next';
 import { cleanArticle, imageURL, validLink } from './article';
 import './article.css';
@@ -136,7 +136,7 @@ defineExpose({ pickCover: () => open('cover'), uploading });
 <template>
   <div class="writer">
     <div class="modebar">
-      <t-radio-group theme="button" variant="default-filled" v-model="mode" :options="modes" />
+      <t-radio-group theme="button" variant="outline" v-model="mode" :options="modes" />
       <small>{{ mode === 'HTML' ? (modelValue || '').length + ' 个字符' : count + ' 字' }}</small>
     </div>
     <div class="toolbar" v-if="editor && mode === '编辑'">

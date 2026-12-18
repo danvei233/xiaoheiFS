@@ -3,8 +3,8 @@
     <h3>{{ content.title || 'CTA 标题' }}</h3>
     <p>{{ content.desc || 'CTA 描述' }}</p>
     <div class="cta-actions">
-      <a-button type="primary">{{ content.contact_text || '按钮文案' }}</a-button>
-      <a-tag>{{ content.email || '邮箱' }}</a-tag>
+      <t-button theme="primary" variant="base" >{{ content.contact_text || '按钮文案' }}</t-button>
+      <StatusLabel>{{ content.email || '邮箱' }}</StatusLabel>
     </div>
   </div>
 </template>
@@ -27,4 +27,4 @@ defineProps<{ content: { title?: string; desc?: string; contact_text?: string; e
   flex-wrap: wrap;
   margin-top: 8px;
 }
-</style>
+</style>

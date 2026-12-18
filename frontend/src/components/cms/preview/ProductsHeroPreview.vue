@@ -4,7 +4,7 @@
     <h2>{{ content.title || '标题' }}</h2>
     <p>{{ content.subtitle || '副标题' }}</p>
     <div class="hero-tags">
-      <a-tag v-for="(item, index) in content.features || []" :key="index">{{ item }}</a-tag>
+      <StatusLabel v-for="(item, index) in content.features || []" :key="index">{{ item }}</StatusLabel>
     </div>
   </div>
 </template>
@@ -36,4 +36,4 @@ defineProps<{ content: { badge?: string; title?: string; subtitle?: string; feat
   flex-wrap: wrap;
   margin-top: 8px;
 }
-</style>
+</style>

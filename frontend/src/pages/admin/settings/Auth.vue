@@ -6,171 +6,171 @@
         <h1 class="page-title">注册与登录设置</h1>
         <p class="page-subtitle">统一管理注册入口、密码规则与登录风控。</p>
       </div>
-      <a-button type="primary" @click="handleSave" :loading="saving">保存设置</a-button>
+      <t-button theme="primary" variant="base"  @click="handleSave" :loading="saving">保存设置</t-button>
     </div>
 
-    <a-row :gutter="[18, 18]">
-      <a-col :xs="24" :lg="14">
-        <a-card :bordered="false" class="section-card">
+    <t-row :gutter="[18, 18]">
+      <t-col :xs="12" :lg="7">
+        <t-card :bordered="false" class="section-card">
           <div class="section-title">注册入口</div>
-          <a-form layout="vertical">
-            <a-form-item label="是否开启注册">
-              <a-switch v-model:checked="form.register_enabled" />
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-form-item name="register_enabled" label="是否开启注册">
+              <t-switch v-model="form.register_enabled" />
               <span class="field-help">关闭后前台注册入口会提示禁止注册。</span>
-            </a-form-item>
+            </t-form-item>
 
-            <a-form-item label="必填字段">
-              <a-checkbox-group v-model:value="form.register_required_fields" :options="requiredFieldOptions" />
+            <t-form-item name="register_required_fields" label="必填字段">
+              <t-checkbox-group v-model="form.register_required_fields" :options="requiredFieldOptions" />
               <div class="field-hint">
                 用户名、密码为系统必填；邮箱必填请使用“邮箱必填”开关控制。
               </div>
-            </a-form-item>
-          </a-form>
-        </a-card>
+            </t-form-item>
+          </t-form>
+        </t-card>
 
-        <a-card :bordered="false" class="section-card">
+        <t-card :bordered="false" class="section-card">
           <div class="section-title">密码规则</div>
-          <a-form layout="vertical">
-            <a-row :gutter="16">
-              <a-col :span="12">
-                <a-form-item label="最小长度">
-                  <a-input-number v-model:value="form.password_min_len" :min="6" :max="64" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="必须包含">
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-row :gutter="16">
+              <t-col :span="6">
+                <t-form-item name="password_min_len" label="最小长度">
+                  <t-input-number v-model="form.password_min_len" :min="6" :max="64" style="width: 100%" />
+                </t-form-item>
+              </t-col>
+              <t-col :span="6">
+                <t-form-item name="password_require_upper" label="必须包含">
                   <div class="inline-switches">
-                    <a-switch v-model:checked="form.password_require_upper" /> 大写
-                    <a-switch v-model:checked="form.password_require_lower" /> 小写
-                    <a-switch v-model:checked="form.password_require_number" /> 数字
-                    <a-switch v-model:checked="form.password_require_symbol" /> 符号
+                    <t-switch v-model="form.password_require_upper" /> 大写
+                    <t-switch v-model="form.password_require_lower" /> 小写
+                    <t-switch v-model="form.password_require_number" /> 数字
+                    <t-switch v-model="form.password_require_symbol" /> 符号
                   </div>
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-form>
-        </a-card>
-      </a-col>
+                </t-form-item>
+              </t-col>
+            </t-row>
+          </t-form>
+        </t-card>
+      </t-col>
 
-      <a-col :xs="24" :lg="10">
-        <a-card :bordered="false" class="section-card highlight">
+      <t-col :xs="12" :lg="5">
+        <t-card :bordered="false" class="section-card highlight">
           <div class="section-title">注册验证</div>
-          <a-form layout="vertical">
-            <a-form-item label="验证码类型">
-              <a-checkbox-group v-model:value="form.register_verify_channels" :options="verifyChannelOptions" />
-            </a-form-item>
-            <a-form-item label="邮箱必填">
-              <a-switch v-model:checked="form.register_email_required" />
-            </a-form-item>
-            <a-form-item label="验证码有效期（秒）">
-              <a-input-number v-model:value="form.register_verify_ttl_sec" :min="60" :max="3600" style="width: 100%" />
-            </a-form-item>
-            <a-divider style="margin: 10px 0 14px">验证码策略</a-divider>
-            <a-row :gutter="12">
-              <a-col :span="12">
-                <a-form-item label="短信长度">
-                  <a-input-number v-model:value="form.auth_sms_code_len" :min="4" :max="12" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="短信复杂度">
-                  <a-select v-model:value="form.auth_sms_code_complexity" :options="codeComplexityOptions" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-            <a-row :gutter="12">
-              <a-col :span="12">
-                <a-form-item label="邮箱长度">
-                  <a-input-number v-model:value="form.auth_email_code_len" :min="4" :max="12" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="邮箱复杂度">
-                  <a-select v-model:value="form.auth_email_code_complexity" :options="codeComplexityOptions" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-            <a-alert
-              type="info"
-              show-icon
-              message="模板维护入口：邮箱模板请在「系统设置-邮件设置」，短信模板请在「系统设置-短信设置」。"
-            />
-          </a-form>
-        </a-card>
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-form-item name="register_verify_channels" label="验证码类型">
+              <t-checkbox-group v-model="form.register_verify_channels" :options="verifyChannelOptions" />
+            </t-form-item>
+            <t-form-item name="register_email_required" label="邮箱必填">
+              <t-switch v-model="form.register_email_required" />
+            </t-form-item>
+            <t-form-item name="register_verify_ttl_sec" label="验证码有效期（秒）">
+              <t-input-number v-model="form.register_verify_ttl_sec" :min="60" :max="3600" style="width: 100%" />
+            </t-form-item>
+            <t-divider style="margin: 10px 0 14px">验证码策略</t-divider>
+            <t-row :gutter="12">
+              <t-col :span="6">
+                <t-form-item name="auth_sms_code_len" label="短信长度">
+                  <t-input-number v-model="form.auth_sms_code_len" :min="4" :max="12" style="width: 100%" />
+                </t-form-item>
+              </t-col>
+              <t-col :span="6">
+                <t-form-item name="auth_sms_code_complexity" label="短信复杂度">
+                  <t-select v-model="form.auth_sms_code_complexity" :options="codeComplexityOptions" />
+                </t-form-item>
+              </t-col>
+            </t-row>
+            <t-row :gutter="12">
+              <t-col :span="6">
+                <t-form-item name="auth_email_code_len" label="邮箱长度">
+                  <t-input-number v-model="form.auth_email_code_len" :min="4" :max="12" style="width: 100%" />
+                </t-form-item>
+              </t-col>
+              <t-col :span="6">
+                <t-form-item name="auth_email_code_complexity" label="邮箱复杂度">
+                  <t-select v-model="form.auth_email_code_complexity" :options="codeComplexityOptions" />
+                </t-form-item>
+              </t-col>
+            </t-row>
+            <NoticeBox
+              theme="info"
 
-        <a-card :bordered="false" class="section-card">
+              title="模板维护入口：邮箱模板请在「系统设置-邮件设置」，短信模板请在「系统设置-短信设置」。"
+            />
+          </t-form>
+        </t-card>
+
+        <t-card :bordered="false" class="section-card">
           <div class="section-title">登录保护</div>
-          <a-form layout="vertical">
-            <a-form-item label="登录提醒开关">
-              <a-switch v-model:checked="form.auth_login_notify_enabled" />
-            </a-form-item>
-            <a-form-item label="登录提醒触发">
-              <a-checkbox-group v-model:value="form.auth_login_notify_events" :options="loginNotifyEventOptions" />
-            </a-form-item>
-            <a-form-item label="登录提醒渠道">
-              <a-checkbox-group v-model:value="form.auth_login_notify_channels" :options="verifyChannelOptions" />
-            </a-form-item>
-            <a-form-item label="找回密码开关">
-              <a-switch v-model:checked="form.auth_password_reset_enabled" />
-            </a-form-item>
-            <a-form-item label="找回密码渠道">
-              <a-checkbox-group v-model:value="form.auth_password_reset_channels" :options="verifyChannelOptions" />
-            </a-form-item>
-            <a-form-item label="找回验证码有效期（秒）">
-              <a-input-number v-model:value="form.auth_password_reset_verify_ttl_sec" :min="60" :max="3600" style="width: 100%" />
-            </a-form-item>
-            <a-form-item label="邮箱绑定功能">
-              <a-switch v-model:checked="form.auth_email_bind_enabled" />
-            </a-form-item>
-            <a-form-item label="手机号绑定功能">
-              <a-switch v-model:checked="form.auth_phone_bind_enabled" />
-            </a-form-item>
-            <a-form-item label="换绑后通知旧联系方式">
-              <a-switch v-model:checked="form.auth_contact_change_notify_old_enabled" />
-            </a-form-item>
-            <a-form-item label="绑定验证码有效期（秒）">
-              <a-input-number v-model:value="form.auth_contact_bind_verify_ttl_sec" :min="60" :max="3600" style="width: 100%" />
-            </a-form-item>
-            <a-form-item label="未开2FA时：首次绑定需密码">
-              <a-switch v-model:checked="form.auth_bind_require_password_when_no_2fa" />
-            </a-form-item>
-            <a-form-item label="未开2FA时：换绑需密码">
-              <a-switch v-model:checked="form.auth_rebind_require_password_when_no_2fa" />
-            </a-form-item>
-            <a-form-item label="2FA总开关">
-              <a-switch v-model:checked="form.auth_2fa_enabled" />
-            </a-form-item>
-            <a-form-item label="2FA-绑定流程开关">
-              <a-switch v-model:checked="form.auth_2fa_bind_enabled" />
-            </a-form-item>
-            <a-form-item label="2FA-换绑流程开关">
-              <a-switch v-model:checked="form.auth_2fa_rebind_enabled" />
-            </a-form-item>
-            <a-form-item label="启用登录频率限制">
-              <a-switch v-model:checked="form.login_rate_limit_enabled" />
-            </a-form-item>
-            <a-row :gutter="16">
-              <a-col :span="12">
-                <a-form-item label="窗口秒数">
-                  <a-input-number v-model:value="form.login_rate_limit_window_sec" :min="60" :max="3600" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="最大次数">
-                  <a-input-number v-model:value="form.login_rate_limit_max_attempts" :min="3" :max="30" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-form>
-        </a-card>
-      </a-col>
-    </a-row>
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-form-item name="auth_login_notify_enabled" label="登录提醒开关">
+              <t-switch v-model="form.auth_login_notify_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_login_notify_events" label="登录提醒触发">
+              <t-checkbox-group v-model="form.auth_login_notify_events" :options="loginNotifyEventOptions" />
+            </t-form-item>
+            <t-form-item name="auth_login_notify_channels" label="登录提醒渠道">
+              <t-checkbox-group v-model="form.auth_login_notify_channels" :options="verifyChannelOptions" />
+            </t-form-item>
+            <t-form-item name="auth_password_reset_enabled" label="找回密码开关">
+              <t-switch v-model="form.auth_password_reset_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_password_reset_channels" label="找回密码渠道">
+              <t-checkbox-group v-model="form.auth_password_reset_channels" :options="verifyChannelOptions" />
+            </t-form-item>
+            <t-form-item name="auth_password_reset_verify_ttl_sec" label="找回验证码有效期（秒）">
+              <t-input-number v-model="form.auth_password_reset_verify_ttl_sec" :min="60" :max="3600" style="width: 100%" />
+            </t-form-item>
+            <t-form-item name="auth_email_bind_enabled" label="邮箱绑定功能">
+              <t-switch v-model="form.auth_email_bind_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_phone_bind_enabled" label="手机号绑定功能">
+              <t-switch v-model="form.auth_phone_bind_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_contact_change_notify_old_enabled" label="换绑后通知旧联系方式">
+              <t-switch v-model="form.auth_contact_change_notify_old_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_contact_bind_verify_ttl_sec" label="绑定验证码有效期（秒）">
+              <t-input-number v-model="form.auth_contact_bind_verify_ttl_sec" :min="60" :max="3600" style="width: 100%" />
+            </t-form-item>
+            <t-form-item name="auth_bind_require_password_when_no_2fa" label="未开2FA时：首次绑定需密码">
+              <t-switch v-model="form.auth_bind_require_password_when_no_2fa" />
+            </t-form-item>
+            <t-form-item name="auth_rebind_require_password_when_no_2fa" label="未开2FA时：换绑需密码">
+              <t-switch v-model="form.auth_rebind_require_password_when_no_2fa" />
+            </t-form-item>
+            <t-form-item name="auth_2fa_enabled" label="2FA总开关">
+              <t-switch v-model="form.auth_2fa_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_2fa_bind_enabled" label="2FA-绑定流程开关">
+              <t-switch v-model="form.auth_2fa_bind_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_2fa_rebind_enabled" label="2FA-换绑流程开关">
+              <t-switch v-model="form.auth_2fa_rebind_enabled" />
+            </t-form-item>
+            <t-form-item name="login_rate_limit_enabled" label="启用登录频率限制">
+              <t-switch v-model="form.login_rate_limit_enabled" />
+            </t-form-item>
+            <t-row :gutter="16">
+              <t-col :span="6">
+                <t-form-item name="login_rate_limit_window_sec" label="窗口秒数">
+                  <t-input-number v-model="form.login_rate_limit_window_sec" :min="60" :max="3600" style="width: 100%" />
+                </t-form-item>
+              </t-col>
+              <t-col :span="6">
+                <t-form-item name="login_rate_limit_max_attempts" label="最大次数">
+                  <t-input-number v-model="form.login_rate_limit_max_attempts" :min="3" :max="30" style="width: 100%" />
+                </t-form-item>
+              </t-col>
+            </t-row>
+          </t-form>
+        </t-card>
+      </t-col>
+    </t-row>
   </div>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref, onMounted, computed } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { listSettings, updateSetting } from "@/services/admin";
 
 const saving = ref(false);

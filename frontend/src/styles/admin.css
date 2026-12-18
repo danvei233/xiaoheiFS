@@ -35,7 +35,7 @@
   background: var(--bg);
 }
 
-.admin-menu .ant-menu-dark {
+.admin-menu .t-menu--dark {
   background: #001529;
 }
 

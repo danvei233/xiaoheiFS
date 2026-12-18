@@ -1,6 +1,6 @@
 <template>
   <div class="page admin-page dashboard-page">
-    <a-card :bordered="false" class="hero-card" :loading="loading">
+    <t-card :bordered="false" class="hero-card" :loading="loading">
       <div class="hero-header">
         <div>
           <div class="hero-title">
@@ -9,144 +9,144 @@
           </div>
           <div class="hero-subtitle">企业看板: 收入、订单、资源、风险联动展示</div>
         </div>
-        <a-space>
-          <a-segmented
-            v-model:value="period"
+        <t-space>
+          <ChoiceBar
+            v-model="period"
             :options="[
               { label: '近30天', value: 'day' },
               { label: '近6月', value: 'month' }
             ]"
             @change="fetchRevenueSeries"
           />
-          <a-button :loading="loading" @click="reloadAll">刷新</a-button>
-        </a-space>
+          <t-button theme="default" variant="outline" :loading="loading" @click="reloadAll">刷新</t-button>
+        </t-space>
       </div>
       <div class="hero-meta">
-        <a-tag color="blue">收入口径: 已审批支付</a-tag>
-        <a-tag color="green">订单样本: {{ orders.length }}</a-tag>
-        <a-tag color="purple">实例样本: {{ vpsList.length }}</a-tag>
+        <StatusLabel color="blue">收入口径: 已审批支付</StatusLabel>
+        <StatusLabel color="green">订单样本: {{ orders.length }}</StatusLabel>
+        <StatusLabel color="purple">实例样本: {{ vpsList.length }}</StatusLabel>
       </div>
-    </a-card>
+    </t-card>
 
-    <a-row :gutter="[14, 14]" class="section-gap">
-      <a-col :xs="24" :sm="12" :lg="8" :xl="4">
-        <a-card :bordered="false" class="kpi-card kpi-revenue" :loading="loading">
-          <a-statistic title="累计收入" :value="toYuan(overview.revenue)" prefix="¥" :precision="2" />
+    <t-row :gutter="[14, 14]" class="section-gap">
+      <t-col :xs="12" :sm="6" :lg="4" :xl="2">
+        <t-card :bordered="false" class="kpi-card kpi-revenue" :loading="loading">
+          <MetricValue title="累计收入" :value="toYuan(overview.revenue)" prefix="¥" :decimal-places="2" />
           <div class="kpi-foot">
             <span class="trend" :class="revenueTrend.className">{{ revenueTrend.text }}</span>
           </div>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :sm="12" :lg="8" :xl="4">
-        <a-card :bordered="false" class="kpi-card" :loading="loading">
-          <a-statistic title="总订单" :value="overview.total_orders" />
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :sm="6" :lg="4" :xl="2">
+        <t-card :bordered="false" class="kpi-card" :loading="loading">
+          <MetricValue title="总订单" :value="overview.total_orders" />
           <div class="kpi-foot">已处理率 {{ orderHandleRate.toFixed(2) }}%</div>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :sm="12" :lg="8" :xl="4">
-        <a-card :bordered="false" class="kpi-card" :loading="loading">
-          <a-statistic title="待审核订单" :value="overview.pending_review" />
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :sm="6" :lg="4" :xl="2">
+        <t-card :bordered="false" class="kpi-card" :loading="loading">
+          <MetricValue title="待审核订单" :value="overview.pending_review" />
           <div class="kpi-foot danger">需运营优先处理</div>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :sm="12" :lg="8" :xl="4">
-        <a-card :bordered="false" class="kpi-card" :loading="loading">
-          <a-statistic title="VPS 总数" :value="overview.vps_count" />
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :sm="6" :lg="4" :xl="2">
+        <t-card :bordered="false" class="kpi-card" :loading="loading">
+          <MetricValue title="VPS 总数" :value="overview.vps_count" />
           <div class="kpi-foot">{{ statusSummary }}</div>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :sm="12" :lg="8" :xl="4">
-        <a-card :bordered="false" class="kpi-card" :loading="loading">
-          <a-statistic title="7天内到期" :value="overview.expiring_soon" />
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :sm="6" :lg="4" :xl="2">
+        <t-card :bordered="false" class="kpi-card" :loading="loading">
+          <MetricValue title="7天内到期" :value="overview.expiring_soon" />
           <div class="kpi-foot warning">建议发送续费提醒</div>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :sm="12" :lg="8" :xl="4">
-        <a-card :bordered="false" class="kpi-card" :loading="loading">
-          <a-statistic title="健康度" :value="healthScore" suffix="/100" />
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :sm="6" :lg="4" :xl="2">
+        <t-card :bordered="false" class="kpi-card" :loading="loading">
+          <MetricValue title="健康度" :value="healthScore" suffix="/100" />
           <div class="kpi-foot" :class="healthScore < 70 ? 'danger' : 'trend up'">{{ healthComment }}</div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="[14, 14]" class="section-gap">
-      <a-col :xs="24" :xl="16">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+    <t-row :gutter="[14, 14]" class="section-gap">
+      <t-col :xs="12" :xl="8">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><AlertOutlined /> 运营告警与关注点</div>
           </template>
-          <a-alert
+          <NoticeBox
             v-if="!alerts.length"
-            type="success"
-            show-icon
-            message="当前无高风险告警"
+            theme="success"
+
+            title="当前无高风险告警"
             description="指标稳定，可继续观察趋势变化。"
           />
-          <a-list v-else :data-source="alerts" size="small">
+          <RecordsList v-else :data-source="alerts" size="small">
             <template #renderItem="{ item }">
-              <a-list-item>
-                <a-space>
-                  <a-tag :color="item.level === 'high' ? 'red' : 'orange'">
+              <t-list-item>
+                <t-space>
+                  <StatusLabel :color="item.level === 'high' ? 'red' : 'orange'">
                     {{ item.level === "high" ? "高风险" : "中风险" }}
-                  </a-tag>
+                  </StatusLabel>
                   <span>{{ item.text }}</span>
-                </a-space>
-              </a-list-item>
+                </t-space>
+              </t-list-item>
             </template>
-          </a-list>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :xl="8">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+          </RecordsList>
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :xl="4">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><DashboardOutlined /> 运行健康仪表</div>
           </template>
           <div class="health-wrap">
-            <a-progress type="dashboard" :percent="healthScore" :stroke-color="healthColor" />
-            <a-space direction="vertical" style="width: 100%">
+            <t-progress theme="circle" :percentage="healthScore" :color="healthColor" />
+            <t-space direction="vertical" style="width: 100%">
               <div class="health-item">
                 <span>CPU</span>
-                <a-progress :percent="toPercent(serverStatus.cpu_usage_percent)" size="small" />
+                <t-progress :percentage="toPercent(serverStatus.cpu_usage_percent)" size="small" />
               </div>
               <div class="health-item">
                 <span>内存</span>
-                <a-progress :percent="toPercent(serverStatus.mem_usage_percent)" size="small" />
+                <t-progress :percentage="toPercent(serverStatus.mem_usage_percent)" size="small" />
               </div>
               <div class="health-item">
                 <span>磁盘</span>
-                <a-progress :percent="toPercent(serverStatus.disk_usage_percent)" size="small" :status="diskStatus" />
+                <t-progress :percentage="toPercent(serverStatus.disk_usage_percent)" size="small" :status="diskStatus" />
               </div>
-            </a-space>
+            </t-space>
           </div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="[14, 14]" class="section-gap">
-      <a-col :xs="24" :xl="14">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+    <t-row :gutter="[14, 14]" class="section-gap">
+      <t-col :xs="12" :xl="7">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><AreaChartOutlined /> 趋势分析</div>
           </template>
-          <a-tabs v-model:activeKey="trendTab" size="small">
-            <a-tab-pane key="revenue" tab="收入趋势">
+          <t-tabs v-model="trendTab" size="small">
+            <t-tab-panel key="revenue" value="revenue" label="收入趋势">
               <LineChart
                 :data="revenueChart"
                 :y-axis-value-formatter="formatYuanAxis"
                 :tooltip-value-formatter="formatYuanAxis"
               />
-            </a-tab-pane>
-            <a-tab-pane key="order" tab="订单状态分布">
+            </t-tab-panel>
+            <t-tab-panel key="order" value="order" label="订单状态分布">
               <BarChart :data="orderStatusChart" />
-            </a-tab-pane>
-            <a-tab-pane key="expire" tab="到期趋势">
+            </t-tab-panel>
+            <t-tab-panel key="expire" value="expire" label="到期趋势">
               <LineChart :data="expiringChart" />
-            </a-tab-pane>
-          </a-tabs>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :xl="10">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+            </t-tab-panel>
+          </t-tabs>
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :xl="5">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><PieChartOutlined /> 资源结构</div>
           </template>
@@ -158,20 +158,20 @@
                 <span>{{ row.value }}</span>
                 <span>{{ row.ratio.toFixed(2) }}%</span>
               </div>
-              <a-progress :percent="row.ratio" :show-info="false" size="small" />
+              <t-progress :percentage="row.ratio" :label="false" size="small" />
             </div>
           </div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="[14, 14]" class="section-gap">
-      <a-col :xs="24" :xl="12">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+    <t-row :gutter="[14, 14]" class="section-gap">
+      <t-col :xs="12" :xl="6">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><FileSearchOutlined /> 待审核订单</div>
           </template>
-          <a-table
+          <RecordTable
             :data-source="pendingOrders"
             :columns="pendingColumns"
             :pagination="false"
@@ -187,15 +187,15 @@
                 <span class="subtle">{{ formatDateTime(String(text || "")) }}</span>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-col>
-      <a-col :xs="24" :xl="12">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+          </RecordTable>
+        </t-card>
+      </t-col>
+      <t-col :xs="12" :xl="6">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><ClockCircleOutlined /> 即将到期实例</div>
           </template>
-          <a-table
+          <RecordTable
             :data-source="expiringVps"
             :columns="expiringColumns"
             :pagination="false"
@@ -205,51 +205,44 @@
           >
             <template #bodyCell="{ column, text }">
               <template v-if="column.key === 'days_left'">
-                <a-tag :color="Number(text || 0) <= 3 ? 'red' : Number(text || 0) <= 7 ? 'orange' : 'blue'">
+                <StatusLabel :color="Number(text || 0) <= 3 ? 'red' : Number(text || 0) <= 7 ? 'orange' : 'blue'">
                   {{ Number(text || 0) <= 0 ? "已到期" : `${text} 天` }}
-                </a-tag>
+                </StatusLabel>
               </template>
               <template v-else-if="column.key === 'status'">
-                <a-tag :color="vpsStatusColor(String(text || ''))">{{ vpsStatusLabel(String(text || '')) }}</a-tag>
+                <StatusLabel :color="vpsStatusColor(String(text || ''))">{{ vpsStatusLabel(String(text || '')) }}</StatusLabel>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-col>
-    </a-row>
+          </RecordTable>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="[14, 14]" class="section-gap">
-      <a-col :xs="24">
-        <a-card :bordered="false" class="panel-card" :loading="loading">
+    <t-row :gutter="[14, 14]" class="section-gap">
+      <t-col :xs="12">
+        <t-card :bordered="false" class="panel-card" :loading="loading">
           <template #title>
             <div class="panel-title"><CloudServerOutlined /> 服务器状态</div>
           </template>
-          <a-descriptions :column="3" bordered size="small">
-            <a-descriptions-item label="主机名">{{ serverStatus.hostname || "-" }}</a-descriptions-item>
-            <a-descriptions-item label="系统">{{ serverStatus.os || "-" }}</a-descriptions-item>
-            <a-descriptions-item label="平台">{{ serverStatus.platform || "-" }}</a-descriptions-item>
-            <a-descriptions-item label="内核">{{ serverStatus.kernel_version || "-" }}</a-descriptions-item>
-            <a-descriptions-item label="CPU">{{ cpuText }}</a-descriptions-item>
-            <a-descriptions-item label="运行时间">{{ uptimeText }}</a-descriptions-item>
-          </a-descriptions>
-        </a-card>
-      </a-col>
-    </a-row>
+          <t-descriptions :column="3" bordered size="small">
+            <t-descriptions-item label="主机名">{{ serverStatus.hostname || "-" }}</t-descriptions-item>
+            <t-descriptions-item label="系统">{{ serverStatus.os || "-" }}</t-descriptions-item>
+            <t-descriptions-item label="平台">{{ serverStatus.platform || "-" }}</t-descriptions-item>
+            <t-descriptions-item label="内核">{{ serverStatus.kernel_version || "-" }}</t-descriptions-item>
+            <t-descriptions-item label="CPU">{{ cpuText }}</t-descriptions-item>
+            <t-descriptions-item label="运行时间">{{ uptimeText }}</t-descriptions-item>
+          </t-descriptions>
+        </t-card>
+      </t-col>
+    </t-row>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { message, type TableColumnType } from "ant-design-vue";
-import {
-  AlertOutlined,
-  AreaChartOutlined,
-  ClockCircleOutlined,
-  CloudServerOutlined,
-  DashboardOutlined,
-  FileSearchOutlined,
-  PieChartOutlined
-} from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+type TableColumnType = {title:string;dataIndex?:string;key:string;width?:number|string;[key:string]:unknown};
+import { ErrorTriangleIcon as AlertOutlined, ChartAreaIcon as AreaChartOutlined, TimeIcon as ClockCircleOutlined, ServerIcon as CloudServerOutlined, DashboardIcon as DashboardOutlined, FileSearchIcon as FileSearchOutlined, ChartPieIcon as PieChartOutlined } from "tdesign-icons-vue-next";
 import {
   getAdminDashboardOverview,
   getAdminDashboardRevenue,
@@ -353,7 +346,7 @@ const uptimeText = computed(() => {
   return `${minutes}分钟`;
 });
 
-const diskStatus = computed(() => (toPercent(serverStatus.disk_usage_percent) >= 85 ? "exception" : "normal"));
+const diskStatus = computed(() => (toPercent(serverStatus.disk_usage_percent) >= 85 ? "error" : undefined));
 
 const revenueChart = computed(() => ({
   labels: revenueSeries.value.map((p) => readStr(p, "date", "Date")),

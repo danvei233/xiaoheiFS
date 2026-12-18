@@ -10,7 +10,7 @@
       </div>
     </div>
     <div class="footer-badges">
-      <a-tag v-for="(badge, index) in content.badges || []" :key="index">{{ badge }}</a-tag>
+      <StatusLabel v-for="(badge, index) in content.badges || []" :key="index">{{ badge }}</StatusLabel>
     </div>
   </div>
 </template>
@@ -57,4 +57,4 @@ defineProps<{ content: { description?: string; sections?: Array<{ title?: string
   gap: 8px;
   flex-wrap: wrap;
 }
-</style>
+</style>

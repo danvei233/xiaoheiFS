@@ -2,10 +2,10 @@
   <div class="cms-posts-page">
     <div class="page-header">
       <h1 class="page-title">文章管理</h1>
-      <a-button type="primary" @click="openCreateModal">
+      <t-button theme="primary" variant="base"  @click="openCreateModal">
         <template #icon><PlusOutlined /></template>
         新建文章
-      </a-button>
+      </t-button>
     </div>
 
 
@@ -18,148 +18,148 @@
         row-key="id"
       >
         <template #toolbar>
-          <a-select
-            v-model:value="filters.category_id"
+          <t-select
+            v-model="filters.category_id"
             placeholder="分类筛选"
             style="width: 150px"
-            allow-clear
+            clearable
             @change="handleFilterChange"
           >
-            <a-select-option value="">全部分类</a-select-option>
-            <a-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
+            <t-option label="全部分类" value="">全部分类</t-option>
+            <t-option :label="String(cat.name)" v-for="cat in categories" :key="cat.id" :value="cat.id">
               {{ cat.name }}
-            </a-select-option>
-          </a-select>
-          <a-select
-            v-model:value="filters.status"
+            </t-option>
+          </t-select>
+          <t-select
+            v-model="filters.status"
             placeholder="状态筛选"
             style="width: 120px"
-            allow-clear
+            clearable
             @change="handleFilterChange"
           >
-            <a-select-option value="">全部</a-select-option>
-            <a-select-option value="draft">草稿</a-select-option>
-            <a-select-option value="published">已发布</a-select-option>
-          </a-select>
+            <t-option label="全部" value="">全部</t-option>
+            <t-option label="草稿" value="draft">草稿</t-option>
+            <t-option label="已发布" value="published">已发布</t-option>
+          </t-select>
         </template>
 
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'title'">
             <div class="post-title-cell">
-              <a-tag v-if="record.pinned" color="red" size="small">置顶</a-tag>
+              <StatusLabel v-if="record.pinned" color="red" size="small">置顶</StatusLabel>
               {{ record.title }}
             </div>
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.status === 'published' ? 'success' : 'default'">
+            <StatusLabel :color="record.status === 'published' ? 'success' : 'default'">
               {{ record.status === 'published' ? '已发布' : '草稿' }}
-            </a-tag>
+            </StatusLabel>
           </template>
           <template v-else-if="column.key === 'published_at'">
             {{ formatDate(record.published_at) }}
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" size="small" @click="openEditModal(record)">
+            <t-space>
+              <t-button theme="primary" variant="text"  size="small" @click="openEditModal(record)">
                 编辑
-              </a-button>
-              <a-popconfirm
-                title="确定要删除此文章吗？"
+              </t-button>
+              <t-popconfirm
+                content="确定要删除此文章吗？"
                 @confirm="handleDelete(record)"
               >
-                <a-button type="link" danger size="small">
+                <t-button theme="danger" variant="text"   size="small">
                   删除
-                </a-button>
-              </a-popconfirm>
-            </a-space>
+                </t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
       </ProTable>
 
 
     <!-- Create/Edit Modal -->
-    <a-modal
-      v-model:open="modalVisible"
-      :title="isEditing ? '编辑文章' : '新建文章'"
-      @ok="handleSubmit"
+    <t-dialog
+      v-model:visible="modalVisible"
+      :header="isEditing ? '编辑文章' : '新建文章'"
+      @confirm="handleSubmit"
       :confirm-loading="submitting"
       width="min(96vw,960px)" :destroy-on-close="true"
     >
-      <a-form :model="form" layout="vertical">
-        <a-row :gutter="16">
-          <a-col :xs="24" :md="12">
-            <a-form-item label="标题">
-              <a-input v-model:value="form.title" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="12">
-            <a-form-item label="分类">
-              <a-select v-model:value="form.category_id">
-                <a-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
+      <t-form reset-type="initial" :data="form" label-align="top">
+        <t-row :gutter="16">
+          <t-col :xs="12" :md="6">
+            <t-form-item label="标题">
+              <t-input v-model="form.title" />
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="6">
+            <t-form-item label="分类">
+              <t-select v-model="form.category_id">
+                <t-option :label="String(cat.name)" v-for="cat in categories" :key="cat.id" :value="cat.id">
                   {{ cat.name }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-        </a-row>
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+        </t-row>
 
-        <a-form-item label="Slug">
-          <a-input v-model:value="form.slug" placeholder="url-friendly-identifier" />
-        </a-form-item>
+        <t-form-item label="Slug">
+          <t-input v-model="form.slug" placeholder="url-friendly-identifier" />
+        </t-form-item>
 
-        <a-form-item label="摘要">
-          <a-textarea v-model:value="form.summary" :rows="2" />
-        </a-form-item>
+        <t-form-item label="摘要">
+          <t-textarea v-model="form.summary" :autosize="{minRows:2,maxRows:Math.max(12,2)}" />
+        </t-form-item>
 
-        <a-form-item label="封面图URL">
-          <a-input v-model:value="form.cover_url">
-            <template #addonAfter><a-button type="link" size="small" @click="writer?.pickCover()">选择封面</a-button></template>
-          </a-input>
-        </a-form-item>
+        <t-form-item label="封面图URL">
+          <t-input v-model="form.cover_url">
+            <template #suffix><t-button theme="primary" variant="text"  size="small" @click="writer?.pickCover()">选择封面</t-button></template>
+          </t-input>
+        </t-form-item>
 
-        <a-row :gutter="16">
-          <a-col :xs="24" :md="8">
-            <a-form-item label="语言">
-              <a-select v-model:value="form.lang">
-                <a-select-option value="zh-CN">简体中文</a-select-option>
-                <a-select-option value="en-US">English</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="状态">
-              <a-select v-model:value="form.status">
-                <a-select-option value="draft">草稿</a-select-option>
-                <a-select-option value="published">发布</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="排序">
-              <a-input-number v-model:value="form.sort_order" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <t-row :gutter="16">
+          <t-col :xs="12" :md="4">
+            <t-form-item label="语言">
+              <t-select v-model="form.lang">
+                <t-option label="简体中文" value="zh-CN">简体中文</t-option>
+                <t-option label="English" value="en-US">English</t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="状态">
+              <t-select v-model="form.status">
+                <t-option label="草稿" value="draft">草稿</t-option>
+                <t-option label="发布" value="published">发布</t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="排序">
+              <t-input-number v-model="form.sort_order" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
 
-        <a-form-item label="置顶">
-          <a-switch v-model:checked="form.pinned" />
-        </a-form-item>
+        <t-form-item label="置顶">
+          <t-switch v-model="form.pinned" />
+        </t-form-item>
 
-        <a-form-item label="内容">
+        <t-form-item label="内容">
           <ArticleEditor v-if="modalVisible" ref="writer" v-model="form.content_html" :title="form.title"
             :summary="form.summary" :cover="form.cover_url" @cover="form.cover_url = $event" />
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item v-if="form.status === 'published'" label="发布时间">
-          <a-date-picker
-            v-model:value="publishedAtDate"
+        <t-form-item v-if="form.status === 'published'" label="发布时间">
+          <CalendarField
+            v-model="publishedAtDate"
             show-time
             format="YYYY-MM-DD HH:mm:ss"
             style="width: 100%"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
@@ -167,8 +167,8 @@
 import { ref, reactive, onMounted, defineAsyncComponent } from "vue";
 const ArticleEditor = defineAsyncComponent(()=>import("@/components/cms/ArticleEditor.vue"));
 const writer = ref();
-import { message } from "ant-design-vue";
-import { PlusOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { PlusIcon as PlusOutlined } from "tdesign-icons-vue-next";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import ProTable from "@/components/ProTable.vue";

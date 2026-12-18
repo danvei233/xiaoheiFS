@@ -4,8 +4,8 @@
       <h1 class="page-title">实名认证服务商</h1>
     </div>
 
-    <a-card :bordered="false">
-      <a-table
+    <t-card :bordered="false">
+      <RecordTable
         :columns="columns"
         :data-source="providers"
         :loading="loading"
@@ -14,29 +14,29 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'actions'">
-            <a-button type="link" @click="showInfo(record)">
+            <t-button theme="primary" variant="text"  @click="showInfo(record)">
               查看详情
-            </a-button>
+            </t-button>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
     <!-- Info Modal -->
-    <a-modal
-      v-model:open="infoModalVisible"
-      :title="currentProvider?.name"
-      :footer="null"
+    <t-dialog
+      v-model:visible="infoModalVisible"
+      :header="currentProvider?.name"
+      :footer="false"
     >
-      <a-descriptions :column="1" bordered>
-        <a-descriptions-item label="服务商Key">
+      <t-descriptions :column="1" bordered>
+        <t-descriptions-item label="服务商Key">
           {{ currentProvider?.key }}
-        </a-descriptions-item>
-        <a-descriptions-item label="名称">
+        </t-descriptions-item>
+        <t-descriptions-item label="名称">
           {{ currentProvider?.name }}
-        </a-descriptions-item>
-      </a-descriptions>
-    </a-modal>
+        </t-descriptions-item>
+      </t-descriptions>
+    </t-dialog>
   </div>
 </template>
 

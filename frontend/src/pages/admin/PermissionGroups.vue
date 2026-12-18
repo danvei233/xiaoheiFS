@@ -6,7 +6,7 @@
         <div class="subtle">管理系统权限组与权限分配</div>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="openCreate">创建权限组</a-button>
+        <t-button theme="primary" variant="base"  @click="openCreate">创建权限组</t-button>
       </div>
     </div>
 
@@ -18,62 +18,62 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'permissions'">
-          <a-tooltip v-if="record.permissions?.length" :title="getPermissionsTooltip(record.permissions)">
+          <t-tooltip v-if="record.permissions?.length" :content="getPermissionsTooltip(record.permissions)">
             <div class="permissions-cell">
-              <a-tag v-for="perm in displayPermissions(record.permissions)" :key="perm" style="margin-bottom: 4px">
+              <StatusLabel v-for="perm in displayPermissions(record.permissions)" :key="perm" style="margin-bottom: 4px">
                 {{ permissionLabel(perm) }}
-              </a-tag>
-              <a-tag v-if="record.permissions.length > maxDisplayPermissions" style="margin-bottom: 4px">
+              </StatusLabel>
+              <StatusLabel v-if="record.permissions.length > maxDisplayPermissions" style="margin-bottom: 4px">
                 +{{ record.permissions.length - maxDisplayPermissions }} 更多
-              </a-tag>
+              </StatusLabel>
             </div>
-          </a-tooltip>
+          </t-tooltip>
           <span v-else class="subtle">-</span>
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button type="link" @click="openEdit(record)">编辑</a-button>
-            <a-button type="link" danger @click="handleDelete(record)">删除</a-button>
-          </a-space>
+          <t-space>
+            <t-button theme="primary" variant="text"  @click="openEdit(record)">编辑</t-button>
+            <t-button theme="danger" variant="text"   @click="handleDelete(record)">删除</t-button>
+          </t-space>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="formOpen" :title="isEdit ? '编辑权限组' : '创建权限组'" width="700px" @ok="handleSubmit">
-      <a-form layout="vertical">
-        <a-form-item label="名称">
-          <a-input v-model:value="form.name" placeholder="请输入权限组名称" />
-        </a-form-item>
-        <a-form-item label="描述">
-          <a-textarea v-model:value="form.description" placeholder="请输入权限组描述" :rows="3" />
-        </a-form-item>
-        <a-form-item label="权限">
+    <t-dialog v-model:visible="formOpen" :header="isEdit ? '编辑权限组' : '创建权限组'" width="700px" @confirm="handleSubmit">
+      <t-form :data="form" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称">
+          <t-input v-model="form.name" placeholder="请输入权限组名称" />
+        </t-form-item>
+        <t-form-item name="description" label="描述">
+          <t-textarea v-model="form.description" placeholder="请输入权限组描述" :autosize="{minRows:3,maxRows:Math.max(12,3)}" />
+        </t-form-item>
+        <t-form-item label="权限">
           <div class="permission-search">
-            <a-input
-              v-model:value="permissionSearch"
+            <t-input
+              v-model="permissionSearch"
               placeholder="搜索权限..."
-              allow-clear
-              @input="filterPermissions"
+              clearable
+              @change="filterPermissions"
             />
           </div>
           <div class="permission-list">
-            <a-collapse v-model:activeKey="activeGroups" ghost>
-              <a-collapse-panel v-for="(permissions, category) in groupedPermissions" :key="category" :header="category">
-                <a-checkbox-group v-model:value="form.permissions">
+            <t-collapse v-model="activeGroups" :borderless="true">
+              <t-collapse-panel v-for="(permissions, category) in groupedPermissions" :key="category" :value="category" :header="category">
+                <t-checkbox-group v-model="form.permissions">
                   <div class="permission-item" v-for="perm in permissions" :key="perm.code">
-                    <a-checkbox :value="perm.code">{{ permissionLabel(perm.code) }}</a-checkbox>
+                    <t-checkbox :value="perm.code">{{ permissionLabel(perm.code) }}</t-checkbox>
                   </div>
-                </a-checkbox-group>
-              </a-collapse-panel>
-            </a-collapse>
+                </t-checkbox-group>
+              </t-collapse-panel>
+            </t-collapse>
           </div>
           <div class="permission-actions">
-            <a-button size="small" @click="selectAll">全选</a-button>
-            <a-button size="small" @click="clearAll" style="margin-left: 8px">清空</a-button>
+            <t-button theme="default" variant="outline" size="small" @click="selectAll">全选</t-button>
+            <t-button theme="default" variant="outline" size="small" @click="clearAll" style="margin-left: 8px">清空</t-button>
           </div>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
@@ -87,7 +87,7 @@ import {
   deletePermissionGroup,
   listPermissions
 } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const loading = ref(false);
 const dataSource = ref([]);

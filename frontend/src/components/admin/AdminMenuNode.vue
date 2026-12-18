@@ -1,16 +1,16 @@
 <template>
-  <a-menu-item v-if="!hasChildren" :key="node.key" :class="itemClass">
+  <t-menu-item v-if="!hasChildren" :key="node.key" :value="node.key" :class="itemClass">
     <component v-if="node.icon" :is="node.icon" />
     <span>{{ node.label }}</span>
-  </a-menu-item>
+  </t-menu-item>
 
-  <a-sub-menu v-else :key="node.key">
+  <t-submenu v-else :key="node.key" :value="node.key">
     <template #title>
       <component v-if="node.icon" :is="node.icon" />
       <span>{{ node.label }}</span>
     </template>
     <AdminMenuNode v-for="child in node.children" :key="child.key" :node="child" :variant="variant" />
-  </a-sub-menu>
+  </t-submenu>
 </template>
 
 <script setup lang="ts">

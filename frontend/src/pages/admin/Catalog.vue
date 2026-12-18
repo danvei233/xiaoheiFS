@@ -6,60 +6,60 @@
         <div class="subtle">地区、线路、套餐与计费策略维护</div>
       </div>
       <div class="page-header-actions" style="justify-content: flex-end">
-        <a-space>
-          <a-select
-            v-model:value="goodsTypeId"
+        <t-space>
+          <t-select
+            v-model="goodsTypeId"
             :options="goodsTypeOptions"
             placeholder="选择商品类型"
             style="width: 260px"
-            allow-clear
+            clearable
           />
-          <a-button :disabled="!goodsTypeId" @click="syncCurrentGoodsType">同步当前类型（merge）</a-button>
-        </a-space>
+          <t-button theme="default" variant="outline" :disabled="!goodsTypeId" @click="syncCurrentGoodsType">同步当前类型（merge）</t-button>
+        </t-space>
       </div>
     </div>
 
-    <a-tabs>
-      <a-tab-pane key="goods-types" tab="商品类型">
-        <a-card class="card">
+    <t-tabs default-value="goods-types">
+      <t-tab-panel key="goods-types" value="goods-types" label="商品类型">
+        <t-card class="card">
           <div class="page-header-actions" style="justify-content: flex-end; margin-bottom: 12px">
-            <a-space>
-              <a-button type="primary" @click="openGoodsType()">新增商品类型</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="primary" variant="base"  @click="openGoodsType()">新增商品类型</t-button>
+            </t-space>
           </div>
-          <a-table :columns="goodsTypeColumns" :data-source="goodsTypes" row-key="id" :pagination="false">
+          <RecordTable :columns="goodsTypeColumns" :data-source="goodsTypes" row-key="id" :pagination="false">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'active'">
-                <a-tag :color="record.active ? 'green' : 'red'">{{ record.active ? '启用' : '停用' }}</a-tag>
+                <StatusLabel :color="record.active ? 'green' : 'red'">{{ record.active ? '启用' : '停用' }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space>
-                  <a-button
+                <t-space>
+                  <t-button theme="primary" variant="base"
                     v-if="isOpenIDCPlugin(record)"
                     size="small"
-                    type="primary"
+
                     ghost
                     @click="openGoodsTypeManage(record)"
-                  >管理</a-button>
-                  <a-button size="small" @click="openGoodsType(record)">编辑</a-button>
-                  <a-button size="small" @click="syncGoodsType(record)">同步</a-button>
-                  <a-button size="small" danger @click="removeGoodsType(record)">删除</a-button>
-                </a-space>
+                  >管理</t-button>
+                  <t-button theme="default" variant="outline" size="small" @click="openGoodsType(record)">编辑</t-button>
+                  <t-button theme="default" variant="outline" size="small" @click="syncGoodsType(record)">同步</t-button>
+                  <t-button theme="danger" variant="outline" size="small"  @click="removeGoodsType(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
-      <a-tab-pane key="regions" tab="地区">
-        <a-card class="card">
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
+      <t-tab-panel key="regions" value="regions" label="地区">
+        <t-card class="card">
           <div class="page-header-actions" style="justify-content: flex-end; margin-bottom: 12px">
-            <a-space>
-              <a-tag v-if="isCatalogReadonly" color="blue">当前插件声明目录只读：地区由插件同步，不允许手动增删改</a-tag>
-              <a-button v-if="!isCatalogReadonly" danger :disabled="!selectedRegionKeys.length" @click="bulkRemoveRegions">批量删除</a-button>
-              <a-button v-if="!isCatalogReadonly" type="primary" @click="openRegion()">新增地区</a-button>
-            </a-space>
+            <t-space>
+              <StatusLabel v-if="isCatalogReadonly" color="blue">当前插件声明目录只读：地区由插件同步，不允许手动增删改</StatusLabel>
+              <t-button theme="danger" variant="outline" v-if="!isCatalogReadonly"  :disabled="!selectedRegionKeys.length" @click="bulkRemoveRegions">批量删除</t-button>
+              <t-button theme="primary" variant="base" v-if="!isCatalogReadonly"  @click="openRegion()">新增地区</t-button>
+            </t-space>
           </div>
-          <a-table
+          <RecordTable
             :columns="regionColumns"
             :data-source="regions"
             row-key="id"
@@ -68,35 +68,35 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'active'">
-                <a-switch
-                  :checked="!!record.active"
+                <t-switch :label="[' 启用',' 停用']"
+                  :value="!!record.active"
                   :loading="!!regionActiveBusy[record.id]"
-                  checked-children="启用"
-                  un-checked-children="停用"
+
+
                   @change="(v) => toggleRegionActive(record, v as boolean)"
                 />
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space>
-                  <a-button v-if="!isCatalogReadonly" size="small" @click="openRegion(record)">编辑</a-button>
-                  <a-button v-if="!isCatalogReadonly" size="small" danger @click="removeRegion(record)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="default" variant="outline" v-if="!isCatalogReadonly" size="small" @click="openRegion(record)">编辑</t-button>
+                  <t-button theme="danger" variant="outline" v-if="!isCatalogReadonly" size="small"  @click="removeRegion(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane key="lines" tab="线路/附加项">
-        <a-card class="card">
+      <t-tab-panel key="lines" value="lines" label="线路/附加项">
+        <t-card class="card">
           <div class="page-header-actions" style="justify-content: flex-end; margin-bottom: 12px">
-            <a-space>
-              <a-tag v-if="isCatalogReadonly" color="blue">当前插件声明目录只读：线路由插件同步，仅允许启用/禁用</a-tag>
-              <a-button v-if="!isCatalogReadonly" danger :disabled="!selectedLineKeys.length" @click="bulkRemoveLines">批量删除</a-button>
-              <a-button v-if="!isCatalogReadonly" type="primary" @click="openLine()">新增线路</a-button>
-            </a-space>
+            <t-space>
+              <StatusLabel v-if="isCatalogReadonly" color="blue">当前插件声明目录只读：线路由插件同步，仅允许启用/禁用</StatusLabel>
+              <t-button theme="danger" variant="outline" v-if="!isCatalogReadonly"  :disabled="!selectedLineKeys.length" @click="bulkRemoveLines">批量删除</t-button>
+              <t-button theme="primary" variant="base" v-if="!isCatalogReadonly"  @click="openLine()">新增线路</t-button>
+            </t-space>
           </div>
-          <a-table
+          <RecordTable
             :columns="lineColumns"
             :data-source="lines"
             row-key="id"
@@ -108,63 +108,63 @@
                 {{ regionNameById(record.region_id) }}
               </template>
               <template v-else-if="column.key === 'active'">
-                <a-switch
-                  :checked="!!record.active"
+                <t-switch :label="[' 启用',' 停用']"
+                  :value="!!record.active"
                   :loading="!!lineActiveBusy[record.id]"
-                  checked-children="启用"
-                  un-checked-children="停用"
+
+
                   @change="(v) => toggleLineActiveSwitch(record, v as boolean)"
                 />
               </template>
               <template v-else-if="column.key === 'visible'">
-                <a-tag :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</a-tag>
+                <StatusLabel :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'capacity_remaining'">
-                <a-tag :color="capacityTagColor(record.capacity_remaining)">{{ formatCapacity(record.capacity_remaining) }}</a-tag>
+                <StatusLabel :color="capacityTagColor(record.capacity_remaining)">{{ formatCapacity(record.capacity_remaining) }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space wrap>
-                  <a-button
+                <t-space wrap>
+                  <t-button theme="primary" variant="base"
                     v-if="canOpenHostAgent"
                     size="small"
-                    type="primary"
+
                     ghost
                     @click="openLineVMs(record)"
-                  >管理虚拟机</a-button>
-                  <a-button
+                  >管理虚拟机</t-button>
+                  <t-button theme="default" variant="outline"
                     v-if="canOpenHostAgent"
                     size="small"
                     @click="openLineHost(record)"
-                  >编辑主机</a-button>
+                  >编辑主机</t-button>
                   <template v-if="!isCatalogReadonly">
-                    <a-button size="small" @click="openLine(record)">编辑</a-button>
-                    <a-button size="small" danger @click="removeLine(record)">删除</a-button>
+                    <t-button theme="default" variant="outline" size="small" @click="openLine(record)">编辑</t-button>
+                    <t-button theme="danger" variant="outline" size="small"  @click="removeLine(record)">删除</t-button>
                   </template>
-                </a-space>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane key="packages" tab="套餐">
-        <a-card class="card">
+      <t-tab-panel key="packages" value="packages" label="套餐">
+        <t-card class="card">
           <div class="page-header-actions" style="justify-content: space-between; margin-bottom: 12px">
-            <a-space>
-              <a-select v-model:value="packageLineId" allow-clear placeholder="筛选线路" style="width: 200px">
-                <a-select-option value="all">全部线路</a-select-option>
-                <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+            <t-space>
+              <t-select v-model="packageLineId" clearable placeholder="筛选线路" style="width: 200px">
+                <t-option label="全部线路" value="all">全部线路</t-option>
+                <t-option :label="String(line.name)" v-for="line in lines" :key="line.id" :value="line.id">
                   {{ line.name }}
-                </a-select-option>
-              </a-select>
-            </a-space>
-            <a-space>
-              <a-button danger :disabled="!selectedPackageKeys.length" @click="bulkRemovePackages">批量删除</a-button>
-              <a-button @click="openBatch">批量生成</a-button>
-              <a-button type="primary" @click="openPackage()">新增套餐</a-button>
-            </a-space>
+                </t-option>
+              </t-select>
+            </t-space>
+            <t-space>
+              <t-button theme="danger" variant="outline"  :disabled="!selectedPackageKeys.length" @click="bulkRemovePackages">批量删除</t-button>
+              <t-button theme="default" variant="outline" @click="openBatch">批量生成</t-button>
+              <t-button theme="primary" variant="base"  @click="openPackage()">新增套餐</t-button>
+            </t-space>
           </div>
-          <a-table
+          <RecordTable
             :columns="packageColumns"
             :data-source="filteredPackages"
             row-key="id"
@@ -176,43 +176,43 @@
                 {{ lineNameById(record.plan_group_id) }}
               </template>
               <template v-else-if="column.key === 'active'">
-                <a-tag :color="record.active ? 'green' : 'red'">{{ record.active ? '启用' : '停用' }}</a-tag>
+                <StatusLabel :color="record.active ? 'green' : 'red'">{{ record.active ? '启用' : '停用' }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'visible'">
-                <a-tag :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</a-tag>
+                <StatusLabel :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'capacity_remaining'">
-                <a-tag :color="capacityTagColor(record.capacity_remaining)">{{ formatCapacity(record.capacity_remaining) }}</a-tag>
+                <StatusLabel :color="capacityTagColor(record.capacity_remaining)">{{ formatCapacity(record.capacity_remaining) }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space>
-                  <a-button size="small" @click="openPackage(record)">编辑</a-button>
-                  <a-button size="small" danger @click="removePackage(record)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="default" variant="outline" size="small" @click="openPackage(record)">编辑</t-button>
+                  <t-button theme="danger" variant="outline" size="small"  @click="removePackage(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane key="images" tab="系统镜像">
-        <a-card class="card">
+      <t-tab-panel key="images" value="images" label="系统镜像">
+        <t-card class="card">
           <div class="page-header-actions" style="justify-content: space-between; margin-bottom: 12px">
-            <a-space>
-              <a-select v-model:value="imageLineId" allow-clear placeholder="选择同步线路" style="width: 200px">
-                <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+            <t-space>
+              <t-select v-model="imageLineId" clearable placeholder="选择同步线路" style="width: 200px">
+                <t-option :label="String(`${line.name} (${lineImageCountByLineId(line.id)})`)" v-for="line in lines" :key="line.id" :value="line.id">
                   {{ `${line.name} (${lineImageCountByLineId(line.id)})` }}
-                </a-select-option>
-              </a-select>
+                </t-option>
+              </t-select>
               <span class="subtle">同步会更新线路可用镜像</span>
-            </a-space>
-            <a-space>
-              <a-button danger :disabled="!selectedImageKeys.length" @click="bulkRemoveImages">批量删除</a-button>
-              <a-button @click="syncImages">同步镜像</a-button>
-              <a-button type="primary" @click="openImage()">新增镜像</a-button>
-            </a-space>
+            </t-space>
+            <t-space>
+              <t-button theme="danger" variant="outline"  :disabled="!selectedImageKeys.length" @click="bulkRemoveImages">批量删除</t-button>
+              <t-button theme="default" variant="outline" @click="syncImages">同步镜像</t-button>
+              <t-button theme="primary" variant="base"  @click="openImage()">新增镜像</t-button>
+            </t-space>
           </div>
-          <a-table
+          <RecordTable
             :columns="imageColumns"
             :data-source="filteredImages"
             row-key="id"
@@ -221,47 +221,47 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'type'">
-                <a-tag :color="typeTagColor(record.type)">
+                <StatusLabel :color="typeTagColor(record.type)">
                   <WindowsOutlined v-if="isWindowsType(record.type)" />
                   <CodeOutlined v-else-if="isLinuxType(record.type)" />
                   <span style="margin-left: 6px">{{ formatImageType(record.type) }}</span>
-                </a-tag>
+                </StatusLabel>
               </template>
               <template v-else-if="column.key === 'lines'">
                 <template v-if="record.line_names && record.line_names.length">
-                  <a-tag v-for="ln in record.line_names" :key="ln" color="blue">{{ ln }}</a-tag>
+                  <StatusLabel v-for="ln in record.line_names" :key="ln" color="blue">{{ ln }}</StatusLabel>
                 </template>
                 <span v-else class="subtle">—</span>
               </template>
               <template v-else-if="column.key === 'enabled'">
-                <a-switch
-                  :checked="!!record.enabled"
+                <t-switch :label="[' 启用',' 停用']"
+                  :value="!!record.enabled"
                   :loading="!!imageEnabledBusy[record.id]"
-                  checked-children="启用"
-                  un-checked-children="停用"
+
+
                   @change="(v) => toggleImageEnabled(record, v as boolean)"
                 />
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space>
-                  <a-button size="small" @click="openImage(record)">编辑</a-button>
-                  <a-button size="small" danger @click="removeImage(record)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="default" variant="outline" size="small" @click="openImage(record)">编辑</t-button>
+                  <t-button theme="danger" variant="outline" size="small"  @click="removeImage(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane key="billing" tab="计费周期">
-        <a-card class="card">
+      <t-tab-panel key="billing" value="billing" label="计费周期">
+        <t-card class="card">
           <div class="page-header-actions" style="justify-content: flex-end; margin-bottom: 12px">
-            <a-space>
-              <a-button danger :disabled="!selectedCycleKeys.length" @click="bulkRemoveCycles">批量删除</a-button>
-              <a-button type="primary" @click="openCycle()">新增周期</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="danger" variant="outline"  :disabled="!selectedCycleKeys.length" @click="bulkRemoveCycles">批量删除</t-button>
+              <t-button theme="primary" variant="base"  @click="openCycle()">新增周期</t-button>
+            </t-space>
           </div>
-          <a-table
+          <RecordTable
             :columns="cycleColumns"
             :data-source="billingCycles"
             row-key="id"
@@ -270,299 +270,297 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
-                <a-space>
-                  <a-button size="small" @click="openCycle(record)">编辑</a-button>
-                  <a-button size="small" danger @click="removeCycle(record)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="default" variant="outline" size="small" @click="openCycle(record)">编辑</t-button>
+                  <t-button theme="danger" variant="outline" size="small"  @click="removeCycle(record)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
-    </a-tabs>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
+    </t-tabs>
 
-    <a-modal v-model:open="goodsTypeOpen" title="商品类型" :confirm-loading="goodsTypeSaving" @ok="submitGoodsType">
-      <a-form layout="vertical">
-        <a-form-item label="名称"><a-input v-model:value="goodsTypeForm.name" /></a-form-item>
-        <a-form-item label="代码"><a-input v-model:value="goodsTypeForm.code" /></a-form-item>
-        <a-form-item label="排序"><a-input-number v-model:value="goodsTypeForm.sort_order" :min="0" style="width: 100%" /></a-form-item>
-        <a-form-item label="自动化实例">
-          <a-select
-            v-model:value="selectedAutomationRef"
+    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" :confirm-loading="goodsTypeSaving" @confirm="submitGoodsType">
+      <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称"><t-input v-model="goodsTypeForm.name" /></t-form-item>
+        <t-form-item name="code" label="代码"><t-input v-model="goodsTypeForm.code" /></t-form-item>
+        <t-form-item name="sort_order" label="排序"><t-input-number v-model="goodsTypeForm.sort_order" :min="0" style="width: 100%" /></t-form-item>
+        <t-form-item label="自动化实例">
+          <t-select
+            v-model="selectedAutomationRef"
             :options="automationOptions"
             :loading="automationLoading"
             placeholder="选择 automation 插件实例"
-            show-search
-            option-filter-prop="label"
-            allow-clear
+            filterable
+
+            clearable
           />
-        </a-form-item>
-        <a-alert
+        </t-form-item>
+        <NoticeBox
           v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id"
-          type="info"
-          show-icon
-          :message="`绑定实例: ${goodsTypeForm.automation_plugin_id}/${goodsTypeForm.automation_instance_id}`"
+          theme="info"
+
+          :title="`绑定实例: ${goodsTypeForm.automation_plugin_id}/${goodsTypeForm.automation_instance_id}`"
           style="margin-bottom: 12px"
         />
-        <a-card v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id" size="small" title="自动化实例配置（插件模板）">
-          <a-spin :spinning="automationConfigLoading">
-            <a-alert v-if="automationConfigError" type="error" :message="automationConfigError" show-icon style="margin-bottom: 10px" />
+        <t-card v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id" size="small" title="自动化实例配置（插件模板）">
+          <t-loading :loading="automationConfigLoading">
+            <NoticeBox v-if="automationConfigError" theme="error" :title="automationConfigError"  style="margin-bottom: 10px" />
             <JsonSchemaForm
               v-if="automationConfigSchema"
               v-model:modelValue="automationConfigModel"
               :schema="automationConfigSchema"
               :uiSchema="automationConfigUI"
             />
-          </a-spin>
-        </a-card>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="允许升降配"><a-switch v-model:checked="goodsTypeForm.resize_enabled" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="允许退款"><a-switch v-model:checked="goodsTypeForm.refund_enabled" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="启用"><a-switch v-model:checked="goodsTypeForm.active" /></a-form-item>
-      </a-form>
-    </a-modal>
+          </t-loading>
+        </t-card>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="resize_enabled" label="允许升降配"><t-switch v-model="goodsTypeForm.resize_enabled" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="refund_enabled" label="允许退款"><t-switch v-model="goodsTypeForm.refund_enabled" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="active" label="启用"><t-switch v-model="goodsTypeForm.active" /></t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-drawer v-model:open="regionOpen" title="地区" width="420" @close="resetRegion">
-      <a-form layout="vertical">
-        <a-form-item label="名称"><a-input v-model:value="regionForm.name" /></a-form-item>
-        <a-form-item label="代码"><a-input v-model:value="regionForm.code" /></a-form-item>
-        <a-form-item label="启用"><a-switch v-model:checked="regionForm.active" /></a-form-item>
-        <a-space>
-          <a-button type="primary" @click="submitRegion">保存</a-button>
-          <a-button @click="regionOpen = false">取消</a-button>
-        </a-space>
-      </a-form>
-    </a-drawer>
+    <t-drawer :footer="false" v-model:visible="regionOpen" header="地区" size="420px" @close="resetRegion">
+      <t-form :data="regionForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称"><t-input v-model="regionForm.name" /></t-form-item>
+        <t-form-item name="code" label="代码"><t-input v-model="regionForm.code" /></t-form-item>
+        <t-form-item name="active" label="启用"><t-switch v-model="regionForm.active" /></t-form-item>
+        <t-space>
+          <t-button theme="primary" variant="base"  @click="submitRegion">保存</t-button>
+          <t-button theme="default" variant="outline" @click="regionOpen = false">取消</t-button>
+        </t-space>
+      </t-form>
+    </t-drawer>
 
-    <a-drawer v-model:open="lineOpen" title="线路" width="520" @close="resetLine">
-      <a-form layout="vertical">
-        <a-form-item label="地区"><a-select v-model:value="lineForm.region_id">
-            <a-select-option v-for="region in regions" :key="region.id" :value="region.id">{{ region.name }}</a-select-option>
-          </a-select></a-form-item>
-        <a-form-item label="线路名称"><a-input v-model:value="lineForm.name" /></a-form-item>
-        <a-form-item label="云线路 ID"><a-input v-model:value="lineForm.line_id" /></a-form-item>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="CPU 单价"><a-input-number v-model:value="lineForm.unit_core" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="内存单价"><a-input-number v-model:value="lineForm.unit_mem" :min="0" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="磁盘单价"><a-input-number v-model:value="lineForm.unit_disk" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="带宽单价"><a-input-number v-model:value="lineForm.unit_bw" :min="0" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-divider />
+    <t-drawer :footer="false" v-model:visible="lineOpen" header="线路" size="520px" @close="resetLine">
+      <t-form :data="lineForm" reset-type="initial" label-align="top">
+        <t-form-item label="地区"><t-select v-model="lineForm.region_id">
+            <t-option :label="String(region.name)" v-for="region in regions" :key="region.id" :value="region.id">{{ region.name }}</t-option>
+          </t-select></t-form-item>
+        <t-form-item name="name" label="线路名称"><t-input v-model="lineForm.name" /></t-form-item>
+        <t-form-item name="line_id" label="云线路 ID"><t-input v-model="lineForm.line_id" /></t-form-item>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="unit_core" label="CPU 单价"><t-input-number v-model="lineForm.unit_core" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="unit_mem" label="内存单价"><t-input-number v-model="lineForm.unit_mem" :min="0" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="unit_disk" label="磁盘单价"><t-input-number v-model="lineForm.unit_disk" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="unit_bw" label="带宽单价"><t-input-number v-model="lineForm.unit_bw" :min="0" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-divider />
         <div class="section-title">附加项范围</div>
         <div class="subtle" style="margin-bottom: 8px">规则：-1 表示禁用该附加项，0 表示不限制上限/下限。</div>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="CPU最小"><a-input-number v-model:value="lineForm.add_core_min" :min="-1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="CPU最大"><a-input-number v-model:value="lineForm.add_core_max" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="CPU步进"><a-input-number v-model:value="lineForm.add_core_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="内存最小"><a-input-number v-model:value="lineForm.add_mem_min" :min="-1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="内存最大"><a-input-number v-model:value="lineForm.add_mem_max" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="内存步进"><a-input-number v-model:value="lineForm.add_mem_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="磁盘最小"><a-input-number v-model:value="lineForm.add_disk_min" :min="-1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="磁盘最大"><a-input-number v-model:value="lineForm.add_disk_max" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="磁盘步进"><a-input-number v-model:value="lineForm.add_disk_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="带宽最小"><a-input-number v-model:value="lineForm.add_bw_min" :min="-1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="带宽最大"><a-input-number v-model:value="lineForm.add_bw_max" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="带宽步进"><a-input-number v-model:value="lineForm.add_bw_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="启用"><a-switch v-model:checked="lineForm.active" /></a-form-item>
-        <a-form-item label="可见"><a-switch v-model:checked="lineForm.visible" /></a-form-item>
-        <a-form-item label="余量">
-          <a-input-number v-model:value="lineForm.capacity_remaining" :min="-1" style="width: 100%" />
-          <div class="subtle" style="margin-top: 6px">负数表示不限，0 表示售罄</div>
-        </a-form-item>
-        <a-form-item label="可用镜像">
-          <a-select v-model:value="lineForm.image_ids" mode="multiple" placeholder="选择该线路可用镜像">
-            <a-select-option v-for="img in systemImages" :key="img.id" :value="img.id">
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="add_core_min" label="CPU最小"><t-input-number v-model="lineForm.add_core_min" :min="-1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_core_max" label="CPU最大"><t-input-number v-model="lineForm.add_core_max" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_core_step" label="CPU步进"><t-input-number v-model="lineForm.add_core_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="add_mem_min" label="内存最小"><t-input-number v-model="lineForm.add_mem_min" :min="-1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_mem_max" label="内存最大"><t-input-number v-model="lineForm.add_mem_max" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_mem_step" label="内存步进"><t-input-number v-model="lineForm.add_mem_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="add_disk_min" label="磁盘最小"><t-input-number v-model="lineForm.add_disk_min" :min="-1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_disk_max" label="磁盘最大"><t-input-number v-model="lineForm.add_disk_max" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_disk_step" label="磁盘步进"><t-input-number v-model="lineForm.add_disk_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="add_bw_min" label="带宽最小"><t-input-number v-model="lineForm.add_bw_min" :min="-1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_bw_max" label="带宽最大"><t-input-number v-model="lineForm.add_bw_max" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_bw_step" label="带宽步进"><t-input-number v-model="lineForm.add_bw_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="active" label="启用"><t-switch v-model="lineForm.active" /></t-form-item>
+        <t-form-item name="visible" label="可见"><t-switch v-model="lineForm.visible" /></t-form-item>
+        <t-form-item name="capacity_remaining" label="余量" help="负数表示不限，0 表示售罄">
+          <t-input-number v-model="lineForm.capacity_remaining" :min="-1" style="width: 100%" />
+        </t-form-item>
+        <t-form-item label="可用镜像">
+          <t-select v-model="lineForm.image_ids" multiple placeholder="选择该线路可用镜像">
+            <t-option :label="img.name" v-for="img in systemImages" :key="img.id" :value="img.id">
               {{ img.name }} ({{ img.type || "-" }})
-            </a-select-option>
-          </a-select>
+            </t-option>
+          </t-select>
           <div class="subtle" style="margin-top: 6px">同步会更新该线路可用镜像</div>
-        </a-form-item>
-        <a-space>
-          <a-button type="primary" @click="submitLine">保存</a-button>
-          <a-button @click="lineOpen = false">取消</a-button>
-        </a-space>
-      </a-form>
-    </a-drawer>
+        </t-form-item>
+        <t-space>
+          <t-button theme="primary" variant="base"  @click="submitLine">保存</t-button>
+          <t-button theme="default" variant="outline" @click="lineOpen = false">取消</t-button>
+        </t-space>
+      </t-form>
+    </t-drawer>
 
-    <a-drawer v-model:open="packageOpen" title="套餐" width="420" @close="resetPackage">
-      <a-form layout="vertical">
-        <a-form-item label="名称"><a-input v-model:value="packageForm.name" /></a-form-item>
-        <a-form-item label="线路">
-          <a-select v-model:value="packageForm.plan_group_id" placeholder="选择线路">
-            <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+    <t-drawer :footer="false" v-model:visible="packageOpen" header="套餐" size="536px" destroy-on-close @close="resetPackage">
+      <t-form ref="packageFormRef" :data="packageForm" :rules="packageRules" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称"><t-input v-model="packageForm.name" /></t-form-item>
+        <t-form-item name="plan_group_id" label="线路">
+          <t-select v-model="packageForm.plan_group_id" placeholder="选择线路">
+            <t-option :label="String(line.name)" v-for="line in lines" :key="line.id" :value="line.id">
               {{ line.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="CPU"><a-input-number v-model:value="packageForm.cores" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="内存(GB)"><a-input-number v-model:value="packageForm.memory_gb" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="磁盘(GB)"><a-input-number v-model:value="packageForm.disk_gb" :min="10" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="带宽(Mbps)"><a-input-number v-model:value="packageForm.bandwidth_mbps" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <div class="subtle" style="margin-top: -8px; margin-bottom: 8px">实践建议：套餐磁盘大小尽量统一，可降低升降配中的容量兼容问题。</div>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="CPU 型号"><a-input v-model:value="packageForm.cpu_model" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="端口数"><a-input-number v-model:value="packageForm.port_num" :min="0" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="月费"><a-input-number v-model:value="packageForm.monthly_price" :min="0" style="width: 100%" /></a-form-item>
-        <a-form-item label="启用"><a-switch v-model:checked="packageForm.active" /></a-form-item>
-        <a-form-item label="可见"><a-switch v-model:checked="packageForm.visible" /></a-form-item>
-        <a-form-item label="余量">
-          <a-input-number v-model:value="packageForm.capacity_remaining" :min="-1" style="width: 100%" />
-          <div class="subtle" style="margin-top: 6px">负数表示不限，0 表示售罄</div>
-        </a-form-item>
-        <a-space>
-          <a-button type="primary" @click="submitPackage">保存</a-button>
-          <a-button @click="packageOpen = false">取消</a-button>
-        </a-space>
-      </a-form>
-    </a-drawer>
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="cores" label="CPU"><t-input-number v-model="packageForm.cores" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="memory_gb" label="内存(GB)"><t-input-number v-model="packageForm.memory_gb" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="disk_gb" label="磁盘(GB)"><t-input-number v-model="packageForm.disk_gb" :min="10" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="bandwidth_mbps" label="带宽(Mbps)"><t-input-number v-model="packageForm.bandwidth_mbps" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <div class="subtle" style="margin-bottom: 16px">实践建议：套餐磁盘大小尽量统一，可降低升降配中的容量兼容问题。</div>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="cpu_model" label="CPU 型号"><t-input v-model="packageForm.cpu_model" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="port_num" label="端口数"><t-input-number v-model="packageForm.port_num" :min="0" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="monthly_price" label="月费"><t-input-number v-model="packageForm.monthly_price" :min="0" style="width: 100%" /></t-form-item>
+        <t-form-item name="active" label="启用"><t-switch v-model="packageForm.active" /></t-form-item>
+        <t-form-item name="visible" label="可见"><t-switch v-model="packageForm.visible" /></t-form-item>
+        <t-form-item name="capacity_remaining" label="余量" help="负数表示不限，0 表示售罄">
+          <t-input-number v-model="packageForm.capacity_remaining" :min="-1" style="width: 100%" />
+        </t-form-item>
+        <t-space>
+          <t-button theme="primary" variant="base"  :loading="packageSaving" @click="submitPackage">保存</t-button>
+          <t-button theme="default" variant="outline" @click="packageOpen = false">取消</t-button>
+        </t-space>
+      </t-form>
+    </t-drawer>
 
-    <a-drawer v-model:open="imageOpen" title="系统镜像" width="420" @close="resetImage">
-      <a-form layout="vertical">
-        <a-form-item label="镜像 ID">
-          <a-input-number v-model:value="imageForm.image_id" :min="1" :precision="0" style="width: 100%" />
-        </a-form-item>
-        <a-form-item label="名称"><a-input v-model:value="imageForm.name" /></a-form-item>
-        <a-form-item label="类型">
-          <a-select v-model:value="imageForm.type" :options="IMAGE_TYPE_OPTIONS" placeholder="请选择镜像类型" />
-        </a-form-item>
-        <a-form-item label="启用"><a-switch v-model:checked="imageForm.enabled" /></a-form-item>
-        <a-space>
-          <a-button type="primary" @click="submitImage">保存</a-button>
-          <a-button @click="imageOpen = false">取消</a-button>
-        </a-space>
-      </a-form>
-    </a-drawer>
+    <t-drawer :footer="false" v-model:visible="imageOpen" header="系统镜像" size="420px" @close="resetImage">
+      <t-form :data="imageForm" reset-type="initial" label-align="top">
+        <t-form-item name="image_id" label="镜像 ID">
+          <t-input-number v-model="imageForm.image_id" :min="1" :decimal-places="0" style="width: 100%" />
+        </t-form-item>
+        <t-form-item name="name" label="名称"><t-input v-model="imageForm.name" /></t-form-item>
+        <t-form-item name="type" label="类型">
+          <t-select v-model="imageForm.type" :options="IMAGE_TYPE_OPTIONS" placeholder="请选择镜像类型" />
+        </t-form-item>
+        <t-form-item name="enabled" label="启用"><t-switch v-model="imageForm.enabled" /></t-form-item>
+        <t-space>
+          <t-button theme="primary" variant="base"  @click="submitImage">保存</t-button>
+          <t-button theme="default" variant="outline" @click="imageOpen = false">取消</t-button>
+        </t-space>
+      </t-form>
+    </t-drawer>
 
-    <a-drawer v-model:open="cycleOpen" title="计费周期" width="420" @close="resetCycle">
-      <a-form layout="vertical">
-        <a-form-item label="名称"><a-input v-model:value="cycleForm.name" /></a-form-item>
-        <a-form-item label="月数"><a-input-number v-model:value="cycleForm.months" :min="1" style="width: 100%" /></a-form-item>
-        <a-form-item label="倍率"><a-input-number v-model:value="cycleForm.multiplier" :min="0" style="width: 100%" /></a-form-item>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="最小数量"><a-input-number v-model:value="cycleForm.min_qty" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="最大数量"><a-input-number v-model:value="cycleForm.max_qty" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="启用"><a-switch v-model:checked="cycleForm.active" /></a-form-item>
-        <a-space>
-          <a-button type="primary" @click="submitCycle">保存</a-button>
-          <a-button @click="cycleOpen = false">取消</a-button>
-        </a-space>
-      </a-form>
-    </a-drawer>
+    <t-drawer :footer="false" v-model:visible="cycleOpen" header="计费周期" size="420px" @close="resetCycle">
+      <t-form :data="cycleForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称"><t-input v-model="cycleForm.name" /></t-form-item>
+        <t-form-item name="months" label="月数"><t-input-number v-model="cycleForm.months" :min="1" style="width: 100%" /></t-form-item>
+        <t-form-item name="multiplier" label="倍率"><t-input-number v-model="cycleForm.multiplier" :min="0" style="width: 100%" /></t-form-item>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="min_qty" label="最小数量"><t-input-number v-model="cycleForm.min_qty" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="max_qty" label="最大数量"><t-input-number v-model="cycleForm.max_qty" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="active" label="启用"><t-switch v-model="cycleForm.active" /></t-form-item>
+        <t-space>
+          <t-button theme="primary" variant="base"  @click="submitCycle">保存</t-button>
+          <t-button theme="default" variant="outline" @click="cycleOpen = false">取消</t-button>
+        </t-space>
+      </t-form>
+    </t-drawer>
 
-    <a-modal v-model:open="batchOpen" title="批量生成套餐" width="920" :footer="null" @cancel="closeBatch">
-      <a-form layout="vertical">
-        <a-divider>基础配置</a-divider>
-        <a-row :gutter="12">
-          <a-col :span="8">
-            <a-form-item label="线路">
-              <a-select v-model:value="batchForm.plan_group_id" placeholder="选择线路">
-                <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+    <t-dialog v-model:visible="batchOpen" header="批量生成套餐" width="920px" :footer="false" @close="closeBatch">
+      <t-form :data="batchForm" reset-type="initial" label-align="top">
+        <t-divider>基础配置</t-divider>
+        <t-row :gutter="12">
+          <t-col :span="4">
+            <t-form-item label="线路">
+              <t-select v-model="batchForm.plan_group_id" placeholder="选择线路">
+                <t-option :label="String(line.name)" v-for="line in lines" :key="line.id" :value="line.id">
                   {{ line.name }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="8">
-            <a-form-item label="定价倍率">
-              <a-input-number v-model:value="batchForm.price_multiplier" :min="0.1" :step="0.1" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="8">
-            <a-form-item label="端口数">
-              <a-input-number v-model:value="batchForm.port_num" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="6">
-            <a-form-item label="线路总成本">
-              <a-input-number v-model:value="batchForm.total_cost" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="6"><a-form-item label="CPU 型号"><a-input v-model:value="batchForm.cpu_model" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="启用"><a-switch v-model:checked="batchForm.active" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="可见"><a-switch v-model:checked="batchForm.visible" /></a-form-item></a-col>
-        </a-row>
-        <a-divider>资源规则</a-divider>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="CPU 最小"><a-input-number v-model:value="batchForm.cpu_min" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="CPU 最大"><a-input-number v-model:value="batchForm.cpu_max" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="CPU 步进"><a-input-number v-model:value="batchForm.cpu_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="内存比率(GB/核)"><a-input-number v-model:value="batchForm.memory_ratio" :min="0.5" :step="0.5" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="内存最小"><a-input-number v-model:value="batchForm.memory_min" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="内存最大"><a-input-number v-model:value="batchForm.memory_max" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="存储最小(GB)"><a-input-number v-model:value="batchForm.disk_min" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="存储最大(GB)"><a-input-number v-model:value="batchForm.disk_max" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="存储步进(GB)"><a-input-number v-model:value="batchForm.disk_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="带宽最小(Mbps)"><a-input-number v-model:value="batchForm.bw_min" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="带宽最大(Mbps)"><a-input-number v-model:value="batchForm.bw_max" :min="1" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="带宽步进(Mbps)"><a-input-number v-model:value="batchForm.bw_step" :min="1" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="4">
+            <t-form-item name="price_multiplier" label="定价倍率">
+              <t-input-number v-model="batchForm.price_multiplier" :min="0.1" :step="0.1" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="4">
+            <t-form-item name="port_num" label="端口数">
+              <t-input-number v-model="batchForm.port_num" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="3">
+            <t-form-item name="total_cost" label="线路总成本">
+              <t-input-number v-model="batchForm.total_cost" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="3"><t-form-item name="cpu_model" label="CPU 型号"><t-input v-model="batchForm.cpu_model" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="active" label="启用"><t-switch v-model="batchForm.active" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="visible" label="可见"><t-switch v-model="batchForm.visible" /></t-form-item></t-col>
+        </t-row>
+        <t-divider>资源规则</t-divider>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="cpu_min" label="CPU 最小"><t-input-number v-model="batchForm.cpu_min" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="cpu_max" label="CPU 最大"><t-input-number v-model="batchForm.cpu_max" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="cpu_step" label="CPU 步进"><t-input-number v-model="batchForm.cpu_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="memory_ratio" label="内存比率(GB/核)"><t-input-number v-model="batchForm.memory_ratio" :min="0.5" :step="0.5" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="memory_min" label="内存最小"><t-input-number v-model="batchForm.memory_min" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="memory_max" label="内存最大"><t-input-number v-model="batchForm.memory_max" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="disk_min" label="存储最小(GB)"><t-input-number v-model="batchForm.disk_min" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="disk_max" label="存储最大(GB)"><t-input-number v-model="batchForm.disk_max" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="disk_step" label="存储步进(GB)"><t-input-number v-model="batchForm.disk_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="bw_min" label="带宽最小(Mbps)"><t-input-number v-model="batchForm.bw_min" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="bw_max" label="带宽最大(Mbps)"><t-input-number v-model="batchForm.bw_max" :min="1" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="bw_step" label="带宽步进(Mbps)"><t-input-number v-model="batchForm.bw_step" :min="1" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
 
-        <a-divider>容量计算</a-divider>
-        <a-row :gutter="12">
-          <a-col :span="6"><a-form-item label="CPU 总量"><a-input-number v-model:value="batchForm.total_cores" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="内存总量(GB)"><a-input-number v-model:value="batchForm.total_mem" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="存储总量(GB)"><a-input-number v-model:value="batchForm.total_disk" :min="0" style="width: 100%" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="带宽总量(Mbps)"><a-input-number v-model:value="batchForm.total_bw" :min="0" style="width: 100%" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="是否超开"><a-switch v-model:checked="batchForm.overcommit_enabled" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="超开倍率"><a-input-number v-model:value="batchForm.overcommit_ratio" :min="1" :step="0.1" style="width: 100%" :disabled="!batchForm.overcommit_enabled" /></a-form-item></a-col>
-          <a-col :span="8">
+        <t-divider>容量计算</t-divider>
+        <t-row :gutter="12">
+          <t-col :span="3"><t-form-item name="total_cores" label="CPU 总量"><t-input-number v-model="batchForm.total_cores" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="total_mem" label="内存总量(GB)"><t-input-number v-model="batchForm.total_mem" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="total_disk" label="存储总量(GB)"><t-input-number v-model="batchForm.total_disk" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="3"><t-form-item name="total_bw" label="带宽总量(Mbps)"><t-input-number v-model="batchForm.total_bw" :min="0" style="width: 100%" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="overcommit_enabled" label="是否超开"><t-switch v-model="batchForm.overcommit_enabled" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="overcommit_ratio" label="超开倍率"><t-input-number v-model="batchForm.overcommit_ratio" :min="1" :step="0.1" style="width: 100%" :disabled="!batchForm.overcommit_enabled" /></t-form-item></t-col>
+          <t-col :span="4">
             <div class="subtle" style="margin-top: 30px">用于计算余量，留空表示不限制</div>
-          </a-col>
-        </a-row>
+          </t-col>
+        </t-row>
 
-        <a-space style="margin-bottom: 16px">
-          <a-button type="primary" @click="generatePackages">生成套餐</a-button>
-          <a-button @click="clearGenerated">清空预览</a-button>
-        </a-space>
+        <t-space style="margin-bottom: 16px">
+          <t-button theme="primary" variant="base"  @click="generatePackages">生成套餐</t-button>
+          <t-button theme="default" variant="outline" @click="clearGenerated">清空预览</t-button>
+        </t-space>
 
-        <a-table :columns="batchColumns" :data-source="generatedPackages" row-key="key" :pagination="false" size="small">
+        <RecordTable :columns="batchColumns" :data-source="generatedPackages" row-key="key" :pagination="false" size="small">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'capacity_remaining'">
               {{ formatCapacity(record.capacity_remaining) }}
             </template>
           </template>
-        </a-table>
+        </RecordTable>
 
         <div style="margin-top: 16px; text-align: right">
-          <a-space>
-            <a-button :disabled="!generatedPackages.length" type="primary" @click="applyGenerated">应用生成</a-button>
-            <a-button @click="closeBatch">关闭</a-button>
-          </a-space>
+          <t-space>
+            <t-button theme="primary" variant="base" :disabled="!generatedPackages.length"  @click="applyGenerated">应用生成</t-button>
+            <t-button theme="default" variant="outline" @click="closeBatch">关闭</t-button>
+          </t-space>
         </div>
-      </a-form>
-    </a-modal>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import { CodeOutlined, WindowsOutlined } from "@ant-design/icons-vue";
+import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import JsonSchemaForm from "@/components/forms/JsonSchemaForm.vue";
 import {
   listRegions,
@@ -606,7 +604,7 @@ import {
   getAdminPluginInstanceConfig,
   updateAdminPluginInstanceConfig
 } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const regions = ref([]);
 const lines = ref([]);
@@ -1207,7 +1205,7 @@ const loadAutomationConfigTemplate = async () => {
       schemaObj.properties = schemaObj.properties || {};
       schemaObj.properties.goods_type_id = {
         type: "integer",
-        title: "Upstream Goods Type ID",
+        title: "上游商品类型 ID",
         description: "上游商品类型ID",
         minimum: 1
       };
@@ -1673,7 +1671,18 @@ const resetPackage = () =>
     capacity_remaining: -1
   });
 
+const packageFormRef = ref();
+const packageSaving = ref(false);
+const packageRules = {
+  name: [{ required: true, message: "请输入套餐名称" }, { whitespace: true, message: "名称不能为空格" }],
+  plan_group_id: [{ required: true, message: "请选择线路" }],
+  ...Object.fromEntries(["cores", "memory_gb", "disk_gb", "bandwidth_mbps", "monthly_price"].map(key =>
+    [key, [{ required: true, message: "请填写数值" }]]
+  ))
+};
 const submitPackage = async () => {
+  if (packageSaving.value || await packageFormRef.value?.validate() !== true) return;
+  packageSaving.value = true;
   try {
     if (packageForm.id) {
       await updatePackage(packageForm.id, packageForm);
@@ -1687,6 +1696,8 @@ const submitPackage = async () => {
     // 强一致——反写失败时后端返回 502
     const msg = extractUpstreamErrorMessage(e);
     message.error(msg);
+  } finally {
+    packageSaving.value = false;
   }
 };
 
