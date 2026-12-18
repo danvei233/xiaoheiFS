@@ -140,7 +140,7 @@
           ]"
         >
           <t-input
-            v-model:value.trim="profileForm.email"
+            v-model.trim="profileForm.email"
             placeholder="请输入邮箱地址"
             :maxlength="INPUT_LIMITS.EMAIL"
           >
@@ -155,7 +155,7 @@
           :rules="[{ validator: validationRule(validateQQ), trigger: 'blur' }]"
         >
           <t-input
-            v-model:value.trim="profileForm.qq"
+            v-model.trim="profileForm.qq"
             placeholder="请输入QQ号码"
             :maxlength="INPUT_LIMITS.QQ"
           >
