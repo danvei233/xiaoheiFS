@@ -1,124 +1,124 @@
 <template>
   <div class="probe-detail-page">
     <div class="page-header">
-      <a-breadcrumb>
-        <a-breadcrumb-item @click="$router.push(buildAdminUrl('probes'))" class="clickable">探针列表</a-breadcrumb-item>
-        <a-breadcrumb-item>{{ probe?.name || '详情' }}</a-breadcrumb-item>
-      </a-breadcrumb>
+      <t-breadcrumb>
+        <t-breadcrumb-item @click="$router.push(buildAdminUrl('probes'))" class="clickable">探针列表</t-breadcrumb-item>
+        <t-breadcrumb-item>{{ probe?.name || '详情' }}</t-breadcrumb-item>
+      </t-breadcrumb>
     </div>
 
-    <a-card :bordered="false" class="header-card">
-      <template #extra>
-        <a-space>
-          <a-tag color="blue">
+    <t-card :bordered="false" class="header-card">
+      <template #actions>
+        <t-space>
+          <StatusLabel color="blue">
             <template #icon><ClockCircleOutlined /></template>
             自动刷新 5s
-          </a-tag>
-          <a-button @click="refreshAll(true)" :loading="loading">
+          </StatusLabel>
+          <t-button theme="default" variant="outline" @click="refreshAll(true)" :loading="loading">
             <template #icon><ReloadOutlined /></template>
             手动刷新
-          </a-button>
-        </a-space>
+          </t-button>
+        </t-space>
       </template>
 
-      <a-row :gutter="24" align="middle">
-        <a-col :span="16">
+      <t-row :gutter="24" align="middle">
+        <t-col :span="8">
           <div class="probe-title">
             <div class="name">{{ probe?.name || '-' }}</div>
             <div class="meta">
-              <a-tag :color="probe?.status === 'online' ? 'success' : 'default'" size="small">
+              <StatusLabel :color="probe?.status === 'online' ? 'success' : 'default'" size="small">
                 {{ probe?.status === 'online' ? '在线' : '离线' }}
-              </a-tag>
+              </StatusLabel>
               <span class="subtle">ID: {{ probe?.id || '-' }}</span>
               <span class="subtle">Agent: {{ probe?.agent_id || '-' }}</span>
             </div>
           </div>
-        </a-col>
-        <a-col :span="8">
+        </t-col>
+        <t-col :span="4">
           <div class="last-refresh">
             <ClockCircleOutlined class="icon" />
             <span>上次刷新：{{ formatDate(lastRefreshAt) }}</span>
           </div>
-        </a-col>
-      </a-row>
-    </a-card>
+        </t-col>
+      </t-row>
+    </t-card>
 
-    <a-row :gutter="16" class="metrics-row">
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
+    <t-row :gutter="16" class="metrics-row">
+      <t-col :span="3">
+        <t-card :bordered="false" class="metric-card">
           <template #title>
             <span class="metric-title"><DesktopOutlined /> 系统运行时长</span>
           </template>
           <div class="metric-value">{{ formatUptime(snapshot?.system?.uptime) }}</div>
           <div class="metric-label">持续运行中</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
+        </t-card>
+      </t-col>
+      <t-col :span="3">
+        <t-card :bordered="false" class="metric-card">
           <template #title>
             <span class="metric-title"><HeartOutlined /> 7天 SLA</span>
           </template>
           <div class="metric-value">{{ Number(sla?.uptime_percent || 0).toFixed(2) }}%</div>
           <div class="metric-label">在线 {{ sla?.online_seconds || 0 }} 秒</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
+        </t-card>
+      </t-col>
+      <t-col :span="3">
+        <t-card :bordered="false" class="metric-card">
           <template #title>
             <span class="metric-title"><ClockCircleOutlined /> 最后心跳</span>
           </template>
           <div class="metric-value small">{{ formatDateShort(probe?.last_heartbeat_at) }}</div>
           <div class="metric-label">{{ fromNow(probe?.last_heartbeat_at) }}</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
+        </t-card>
+      </t-col>
+      <t-col :span="3">
+        <t-card :bordered="false" class="metric-card">
           <template #title>
             <span class="metric-title"><CloudOutlined /> 最后快照</span>
           </template>
           <div class="metric-value small">{{ formatDateShort(probe?.last_snapshot_at) }}</div>
           <div class="metric-label">{{ fromNow(probe?.last_snapshot_at) }}</div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="16" class="charts-row">
-      <a-col :span="6">
-        <a-card :bordered="false" title="CPU 使用率" size="small">
+    <t-row :gutter="16" class="charts-row">
+      <t-col :span="3">
+        <t-card :bordered="false" title="CPU 使用率" size="small">
           <GaugeChart :value="snapshot?.cpu?.usage_percent || 0" max="100" />
           <div class="info-text">型号：{{ snapshot?.cpu?.model || '-' }}</div>
           <div class="info-text">核心：{{ snapshot?.cpu?.cores || '-' }}</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" title="内存使用率" size="small">
+        </t-card>
+      </t-col>
+      <t-col :span="3">
+        <t-card :bordered="false" title="内存使用率" size="small">
           <GaugeChart :value="snapshot?.memory?.usage_percent || 0" max="100" />
           <div class="info-text">总量：{{ formatBytes(snapshot?.memory?.total) }}</div>
           <div class="info-text">已用：{{ formatBytes(snapshot?.memory?.used) }}</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6" v-for="(disk, idx) in topDisks" :key="disk.mount">
-        <a-card :bordered="false" :title="`磁盘: ${disk.mount}`" size="small">
+        </t-card>
+      </t-col>
+      <t-col :span="3" v-for="(disk, idx) in topDisks" :key="disk.mount">
+        <t-card :bordered="false" :title="`磁盘: ${disk.mount}`" size="small">
           <RingProgress :value="disk.usage_percent" :subtitle="`${formatBytes(disk.used)} / ${formatBytes(disk.total)}`" />
           <div class="info-text small">{{ disk.fs || '-' }}</div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="16" style="margin-top: 16px">
-      <a-col :span="12">
-        <a-card :bordered="false" title="系统信息" size="small">
-          <a-descriptions :column="2" size="small">
-            <a-descriptions-item label="主机名">{{ stringVal(snapshot?.system?.hostname) }}</a-descriptions-item>
-            <a-descriptions-item label="平台">{{ stringVal(snapshot?.system?.platform) }}</a-descriptions-item>
-            <a-descriptions-item label="内核">{{ stringVal(snapshot?.system?.kernel) }}</a-descriptions-item>
-            <a-descriptions-item label="OS 类型">{{ stringVal(probe?.os_type) }}</a-descriptions-item>
-          </a-descriptions>
-        </a-card>
-      </a-col>
-      <a-col :span="12">
-        <a-card :bordered="false" title="磁盘详情" size="small">
-          <a-table
+    <t-row :gutter="16" style="margin-top: 16px">
+      <t-col :span="6">
+        <t-card :bordered="false" title="系统信息" size="small">
+          <t-descriptions :column="2" size="small">
+            <t-descriptions-item label="主机名">{{ stringVal(snapshot?.system?.hostname) }}</t-descriptions-item>
+            <t-descriptions-item label="平台">{{ stringVal(snapshot?.system?.platform) }}</t-descriptions-item>
+            <t-descriptions-item label="内核">{{ stringVal(snapshot?.system?.kernel) }}</t-descriptions-item>
+            <t-descriptions-item label="OS 类型">{{ stringVal(probe?.os_type) }}</t-descriptions-item>
+          </t-descriptions>
+        </t-card>
+      </t-col>
+      <t-col :span="6">
+        <t-card :bordered="false" title="磁盘详情" size="small">
+          <RecordTable
             size="small"
             :pagination="false"
             :data-source="diskRows"
@@ -126,28 +126,28 @@
             :row-key="(_, idx) => idx"
             :scroll="{ y: 200 }"
           />
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="16" style="margin-top: 16px" v-if="portRows.length > 0">
-      <a-col :span="24">
-        <a-card :bordered="false" title="端口监听" size="small">
-          <a-table
+    <t-row :gutter="16" style="margin-top: 16px" v-if="portRows.length > 0">
+      <t-col :span="12">
+        <t-card :bordered="false" title="端口监听" size="small">
+          <RecordTable
             size="small"
             :pagination="{ pageSize: 10, size: 'small' }"
             :data-source="portRows"
             :columns="portColumns"
             :scroll="{ x: 600 }"
           />
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
-    <a-row :gutter="16" style="margin-top: 16px">
-      <a-col :span="24">
-        <a-card :bordered="false" title="日志查看" size="small">
-          <template #extra>
+    <t-row :gutter="16" style="margin-top: 16px">
+      <t-col :span="12">
+        <t-card :bordered="false" title="日志查看" size="small">
+          <template #actions>
             <Space>
               <span class="subtle">会话状态：</span>
               <StatusTag :status="logRunning ? 'running' : 'stopped'" />
@@ -157,23 +157,23 @@
 
           <div class="log-controls">
             <Space wrap>
-              <a-select v-model:value="logForm.source" style="width: 200px" size="small" :options="sourceOptions" />
-              <a-input v-model:value="logForm.keyword" placeholder="关键字过滤（可空）" style="width: 180px" size="small" allow-clear />
-              <a-input-number v-model:value="logForm.lines" :min="50" :max="2000" style="width: 110px" size="small" />
-              <a-switch v-model:checked="logForm.follow" checked-children="跟随" un-checked-children="一次性" size="small" />
-              <a-switch v-model:checked="autoScroll" checked-children="自动滚动" un-checked-children="手动滚动" size="small" />
-              <a-button type="primary" size="small" @click="startLog" :loading="logLoading">
+              <t-select v-model="logForm.source" style="width: 200px" size="small" :options="sourceOptions" />
+              <t-input v-model="logForm.keyword" placeholder="关键字过滤（可空）" style="width: 180px" size="small" clearable />
+              <t-input-number v-model="logForm.lines" :min="50" :max="2000" style="width: 110px" size="small" />
+              <t-switch :label="[' 跟随',' 一次性']" v-model="logForm.follow"   size="small" />
+              <t-switch :label="[' 自动滚动',' 手动滚动']" v-model="autoScroll"   size="small" />
+              <t-button theme="primary" variant="base"  size="small" @click="startLog" :loading="logLoading">
                 <template #icon><PlayCircleOutlined v-if="!logRunning" /><PauseCircleOutlined v-else /></template>
                 {{ logRunning ? '重新开始' : '开始' }}
-              </a-button>
-              <a-button size="small" @click="stopLog" :disabled="!logRunning">
+              </t-button>
+              <t-button theme="default" variant="outline" size="small" @click="stopLog" :disabled="!logRunning">
                 <template #icon><StopOutlined /></template>
                 停止
-              </a-button>
-              <a-button size="small" @click="clearLog">
+              </t-button>
+              <t-button theme="default" variant="outline" size="small" @click="clearLog">
                 <template #icon><ClearOutlined /></template>
                 清空
-              </a-button>
+              </t-button>
             </Space>
           </div>
 
@@ -188,9 +188,9 @@
               <span>暂无日志输出，点击"开始"按钮获取日志</span>
             </div>
           </div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
   </div>
 </template>
 
@@ -198,23 +198,14 @@
 import { adminPage } from "@/router/adminPage";
 import { buildAdminUrl } from "@/services/adminPath";
 import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { Badge, Space, Tag, message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
+import { Badge, Space } from "tdesign-vue-next";
+import { StatusLabel as Tag } from "@/ui/controls";
 import { useRoute } from "vue-router";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { createAdminProbeLogSession, getAdminProbeDetail, getAdminProbeSla } from "@/services/admin";
 import { createSseConnection } from "@/services/sse";
-import {
-  ClockCircleOutlined,
-  ReloadOutlined,
-  DesktopOutlined,
-  HeartOutlined,
-  CloudOutlined,
-  PlayCircleOutlined,
-  PauseCircleOutlined,
-  StopOutlined,
-  ClearOutlined,
-  FileTextOutlined
-} from "@ant-design/icons-vue";
+import { TimeIcon as ClockCircleOutlined, RefreshIcon as ReloadOutlined, DesktopIcon as DesktopOutlined, HeartIcon as HeartOutlined, CloudIcon as CloudOutlined, PlayCircleIcon as PlayCircleOutlined, PauseCircleIcon as PauseCircleOutlined, StopIcon as StopOutlined, ClearIcon as ClearOutlined, File1Icon as FileTextOutlined } from "tdesign-icons-vue-next";
 import GaugeChart from "@/components/Charts/GaugeChart.vue";
 import RingProgress from "@/components/Charts/RingProgress.vue";
 import StatusTag from "@/components/StatusTag.vue";
@@ -541,7 +532,7 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.metric-card :deep(.ant-card-head-title) {
+.metric-card :deep(.t-card__title) {
   .metric-title {
     font-size: 13px;
     color: #6b7280;
@@ -571,7 +562,7 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.charts-row :deep(.ant-card) {
+.charts-row :deep(.t-card) {
   height: 100%;
 }
 

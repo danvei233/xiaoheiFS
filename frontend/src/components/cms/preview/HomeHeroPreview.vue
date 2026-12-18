@@ -10,8 +10,8 @@
     </h2>
     <p class="hero-subtitle">{{ content.subtitle || '副标题文案' }}</p>
     <div class="hero-actions">
-      <a-button type="primary">{{ content.primary_button_text || '主按钮' }}</a-button>
-      <a-button>{{ content.secondary_button_text || '次按钮' }}</a-button>
+      <t-button theme="primary" variant="base" >{{ content.primary_button_text || '主按钮' }}</t-button>
+      <t-button theme="default" variant="outline">{{ content.secondary_button_text || '次按钮' }}</t-button>
     </div>
     <div class="hero-stats">
       <div class="stat-item" v-for="(stat, index) in content.stats || []" :key="index">
@@ -107,4 +107,4 @@ defineProps<{ content: HeroContent }>();
   font-size: 12px;
   color: #94a3b8;
 }
-</style>
+</style>

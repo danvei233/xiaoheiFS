@@ -1,21 +1,21 @@
 <template>
   <div class="variable-selector">
-    <a-dropdown :trigger="['click']" placement="bottomLeft">
-      <a-button type="text" size="small" class="variable-btn">
+    <ActionMenu  placement="bottom-left">
+      <t-button theme="default" variant="text"  size="small" class="variable-btn">
         <span class="variable-icon">{{ }}</span>
         <span>插入变量</span>
-      </a-button>
-      <template #overlay>
-        <a-menu @click="handleSelect">
-          <a-menu-item-group v-for="(group, category) in variableGroups" :key="category" :title="category">
-            <a-menu-item v-for="item in group" :key="item.key">
+      </t-button>
+      <template #content>
+        <div >
+          <section class="xh-variable-group" v-for="(group, category) in variableGroups" :key="category" ><strong>{{category}}</strong>
+            <t-button variant="text" theme="default" @click="handleSelect({key:item.key})" v-for="item in group" :key="item.key">
               <span class="variable-label">{{ item.label }}</span>
               <span class="variable-code">{{ item.code }}</span>
-            </a-menu-item>
-          </a-menu-item-group>
-        </a-menu>
+            </t-button>
+          </section>
+        </div>
       </template>
-    </a-dropdown>
+    </ActionMenu>
   </div>
 </template>
 

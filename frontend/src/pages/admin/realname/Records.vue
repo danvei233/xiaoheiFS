@@ -2,13 +2,13 @@
   <div class="realname-records-page">
     <div class="page-header">
       <h1 class="page-title">实名认证记录</h1>
-      <a-button @click="fetchData" :loading="loading">
+      <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">
         <template #icon><ReloadOutlined /></template>
         刷新
-      </a-button>
+      </t-button>
     </div>
 
-    <a-card :bordered="false">
+    <t-card :bordered="false">
       <ProTable
         :columns="columns"
         :data-source="records"
@@ -18,24 +18,24 @@
         row-key="id"
       >
         <template #toolbar>
-          <a-input
-            v-model:value="filters.user_id"
+          <t-input
+            v-model="filters.user_id"
             placeholder="用户ID"
             style="width: 120px"
             @change="handleFilterChange"
           />
-          <a-select
-            v-model:value="filters.status"
+          <t-select
+            v-model="filters.status"
             placeholder="状态筛选"
             style="width: 120px"
-            allow-clear
+            clearable
             @change="handleFilterChange"
           >
-            <a-select-option value="">全部</a-select-option>
-            <a-select-option value="pending">待审核</a-select-option>
-            <a-select-option value="verified">已通过</a-select-option>
-            <a-select-option value="failed">未通过</a-select-option>
-          </a-select>
+            <t-option label="全部" value="">全部</t-option>
+            <t-option label="待审核" value="pending">待审核</t-option>
+            <t-option label="已通过" value="verified">已通过</t-option>
+            <t-option label="未通过" value="failed">未通过</t-option>
+          </t-select>
         </template>
 
         <template #bodyCell="{ column, record }">
@@ -46,9 +46,9 @@
             {{ maskIdNumber(record.id_number) }}
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="getStatusColor(record.status)">
+            <StatusLabel :color="getStatusColor(record.status)">
               {{ getStatusText(record.status) }}
-            </a-tag>
+            </StatusLabel>
           </template>
           <template v-else-if="column.key === 'created_at'">
             {{ formatDate(record.created_at) }}
@@ -58,13 +58,13 @@
           </template>
         </template>
       </ProTable>
-    </a-card>
+    </t-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { ReloadOutlined } from "@ant-design/icons-vue";
+import { RefreshIcon as ReloadOutlined } from "tdesign-icons-vue-next";
 import ProTable from "@/components/ProTable.vue";
 import { listRealNameRecords } from "@/services/admin";
 

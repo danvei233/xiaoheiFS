@@ -6,83 +6,83 @@
         <div class="subtle">用于排查自动化请求与系统日志问题</div>
       </div>
       <div class="page-actions">
-        <a-button @click="fetchLogs" :loading="loading">
+        <t-button theme="default" variant="outline" :disabled="!debugEnabled" @click="fetchLogs()" :loading="loading">
           <template #icon><ReloadOutlined /></template>
           刷新日志
-        </a-button>
+        </t-button>
       </div>
     </div>
 
-    <a-alert
-      type="warning"
-      message="警告"
+    <NoticeBox
+      theme="warning"
+      title="警告"
       description="调试模式会记录详细的请求日志，仅用于问题排查，生产环境请谨慎使用。"
-      show-icon
+
       style="margin-bottom: 16px"
     />
 
-    <a-card :bordered="false" title="调试状态">
-      <a-form layout="vertical">
-        <a-form-item label="启用调试模式">
-          <a-switch v-model:checked="debugEnabled" @change="handleToggleDebug" />
+    <t-card :bordered="false" title="调试状态">
+      <t-form :data="{ debugEnabled }" reset-type="initial" label-align="top">
+        <t-form-item label="启用调试模式">
+          <t-switch v-model="debugEnabled" @change="handleToggleDebug" />
           <span class="hint">开启后将记录所有 API 请求的详细信息</span>
-        </a-form-item>
-      </a-form>
-    </a-card>
+        </t-form-item>
+      </t-form>
+    </t-card>
 
-    <a-card :bordered="false" title="日志保留策略（天）" style="margin-top: 16px">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :xs="24" :md="8">
-            <a-form-item label="自动化日志">
-              <a-input-number v-model:value="retention.automation" :min="1" :max="3650" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="审计日志">
-              <a-input-number v-model:value="retention.audit" :min="1" :max="3650" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="同步日志">
-              <a-input-number v-model:value="retention.sync" :min="1" :max="3650" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="计划任务运行日志">
-              <a-input-number v-model:value="retention.task_runs" :min="1" :max="3650" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="探针状态事件">
-              <a-input-number v-model:value="retention.probe_events" :min="1" :max="3650" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :md="8">
-            <a-form-item label="探针日志会话">
-              <a-input-number v-model:value="retention.probe_sessions" :min="1" :max="3650" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-      </a-form>
-      <a-space>
-        <a-button type="primary" :loading="savingRetention" @click="saveRetentionSettings">保存保留策略</a-button>
+    <t-card :bordered="false" title="日志保留策略（天）" style="margin-top: 16px">
+      <t-form :data="{ retention }" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :xs="12" :md="4">
+            <t-form-item label="自动化日志">
+              <t-input-number v-model="retention.automation" :min="1" :max="3650" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="审计日志">
+              <t-input-number v-model="retention.audit" :min="1" :max="3650" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="同步日志">
+              <t-input-number v-model="retention.sync" :min="1" :max="3650" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="计划任务运行日志">
+              <t-input-number v-model="retention.task_runs" :min="1" :max="3650" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="探针状态事件">
+              <t-input-number v-model="retention.probe_events" :min="1" :max="3650" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :xs="12" :md="4">
+            <t-form-item label="探针日志会话">
+              <t-input-number v-model="retention.probe_sessions" :min="1" :max="3650" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+      </t-form>
+      <t-space>
+        <t-button theme="primary" variant="base"  :loading="savingRetention" @click="saveRetentionSettings">保存保留策略</t-button>
         <span class="hint">设置后由系统任务每天自动清理过期日志</span>
-      </a-space>
-    </a-card>
+      </t-space>
+    </t-card>
 
-    <a-card :bordered="false" title="日志查询" style="margin-top: 16px">
-      <a-tabs v-model:activeKey="activeLogTab">
-        <a-tab-pane key="audit" tab="审计日志">
+    <t-card :bordered="false" title="日志查询" style="margin-top: 16px">
+      <t-tabs v-model="activeLogTab">
+        <t-tab-panel key="audit" value="audit" label="审计日志">
           <div class="tab-toolbar">
-            <a-input
-              v-model:value="auditFilter.keyword"
-              allow-clear
+            <t-input
+              v-model="auditFilter.keyword"
+              clearable
               placeholder="搜索操作/目标"
               style="width: 240px"
             />
           </div>
-          <a-table
+          <RecordTable
             :columns="logColumns"
             :data-source="filteredAuditLogs"
             :loading="loading"
@@ -96,22 +96,22 @@
                 {{ formatDate(record.created_at) }}
               </template>
               <template v-else-if="column.key === 'detail'">
-                <a-typography-text ellipsis :content="formatDetail(record.detail)" style="max-width: 320px" />
+                <t-typography-text ellipsis :content="formatDetail(record.detail)" style="max-width: 320px" />
               </template>
             </template>
-          </a-table>
-        </a-tab-pane>
+          </RecordTable>
+        </t-tab-panel>
 
-        <a-tab-pane key="automation" tab="自动化日志">
+        <t-tab-panel key="automation" value="automation" label="自动化日志">
           <div class="tab-toolbar">
-            <a-input
-              v-model:value="automationFilter.api"
-              allow-clear
+            <t-input
+              v-model="automationFilter.api"
+              clearable
               placeholder="按 API/动作筛选（模糊匹配）"
               style="width: 260px"
             />
           </div>
-          <a-table
+          <RecordTable
             :columns="automationColumns"
             :data-source="filteredAutomationLogs"
             :loading="loading"
@@ -125,41 +125,41 @@
                 {{ formatDate(record.created_at) }}
               </template>
               <template v-else-if="column.key === 'success'">
-                <a-tag :color="record.success ? 'success' : 'error'">
+                <StatusLabel :color="record.success ? 'success' : 'error'">
                   {{ record.success ? '成功' : '失败' }}
-                </a-tag>
+                </StatusLabel>
               </template>
               <template v-else-if="column.key === 'message'">
-                <a-typography-text ellipsis :content="record.message" style="max-width: 260px" />
+                <t-typography-text ellipsis :content="record.message" style="max-width: 260px" />
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-typography-text ellipsis :content="record.action" style="max-width: 200px" />
+                <t-typography-text ellipsis :content="record.action" style="max-width: 200px" />
               </template>
               <template v-else-if="column.key === 'protocol'">
-                <a-tag :color="automationProtocol(record) === 'GRPC' ? 'purple' : 'blue'">
+                <StatusLabel :color="automationProtocol(record) === 'GRPC' ? 'purple' : 'blue'">
                   {{ automationProtocol(record) }}
-                </a-tag>
+                </StatusLabel>
               </template>
               <template v-else-if="column.key === 'connection'">
-                <a-typography-text ellipsis :content="automationConnection(record)" style="max-width: 220px" />
+                <t-typography-text ellipsis :content="automationConnection(record)" style="max-width: 220px" />
               </template>
               <template v-else-if="column.key === 'detail'">
-                <a-button type="link" @click="openDetail(record)">查看详情</a-button>
+                <t-button theme="primary" variant="text"  @click="openDetail(record)">查看详情</t-button>
               </template>
             </template>
-          </a-table>
-        </a-tab-pane>
+          </RecordTable>
+        </t-tab-panel>
 
-        <a-tab-pane key="sync" tab="同步日志">
+        <t-tab-panel key="sync" value="sync" label="同步日志">
           <div class="tab-toolbar">
-            <a-input
-              v-model:value="syncFilter.keyword"
-              allow-clear
+            <t-input
+              v-model="syncFilter.keyword"
+              clearable
               placeholder="搜索目标/消息"
               style="width: 240px"
             />
           </div>
-          <a-table
+          <RecordTable
             :columns="syncColumns"
             :data-source="filteredSyncLogs"
             :loading="loading"
@@ -173,31 +173,31 @@
                 {{ formatDate(record.created_at) }}
               </template>
               <template v-else-if="column.key === 'status'">
-                <a-tag :color="record.status === 'success' ? 'success' : 'error'">
+                <StatusLabel :color="record.status === 'success' ? 'success' : 'error'">
                   {{ record.status }}
-                </a-tag>
+                </StatusLabel>
               </template>
               <template v-else-if="column.key === 'message'">
-                <a-typography-text ellipsis :content="record.message" style="max-width: 320px" />
+                <t-typography-text ellipsis :content="record.message" style="max-width: 320px" />
               </template>
             </template>
-          </a-table>
-        </a-tab-pane>
-      </a-tabs>
-    </a-card>
+          </RecordTable>
+        </t-tab-panel>
+      </t-tabs>
+    </t-card>
 
-    <a-modal
-      v-model:open="detailOpen"
-      title="自动化请求详情"
+    <t-dialog
+      v-model:visible="detailOpen"
+      header="自动化请求详情"
       :width="1200"
       :style="{ maxWidth: '95vw', top: '20px' }"
-      :footer="null"
+      :footer="false"
       :destroy-on-close="true"
     >
       <div v-if="detailRecord" class="debug-modal">
         <!-- 顶部信息栏 -->
         <div class="modal-header-info">
-          <a-space size="large">
+          <t-space size="large">
             <span class="info-item">
               <span class="info-label">动作:</span>
               <span class="info-value">{{ detailRecord.action }}</span>
@@ -208,26 +208,26 @@
             </span>
             <span class="info-item">
               <span class="info-label">协议:</span>
-              <a-tag :color="detailProtocol === 'GRPC' ? 'purple' : 'blue'">{{ detailProtocol }}</a-tag>
+              <StatusLabel :color="detailProtocol === 'GRPC' ? 'purple' : 'blue'">{{ detailProtocol }}</StatusLabel>
             </span>
             <span class="info-item">
               <span class="info-label">连接:</span>
               <span class="info-value">{{ detailConnection }}</span>
             </span>
-            <a-tag :color="detailRecord.success ? 'success' : 'error'">
+            <StatusLabel :color="detailRecord.success ? 'success' : 'error'">
               {{ detailRecord.success ? '成功' : '失败' }}
-            </a-tag>
+            </StatusLabel>
             <span class="info-item">
               <span class="info-value subtle">{{ formatDate(detailRecord.created_at) }}</span>
             </span>
-          </a-space>
+          </t-space>
         </div>
 
         <!-- 消息 -->
-        <a-alert
-          :type="detailRecord.success ? 'success' : 'error'"
-          :message="detailRecord.message || 'No message'"
-          show-icon
+        <NoticeBox
+          :theme="detailRecord.success ? 'success' : 'error'"
+          :title="detailRecord.message || 'No message'"
+
         />
 
         <!-- 左右布局：Request | Response -->
@@ -242,14 +242,14 @@
                 :method="detailRequest.method || 'GET'"
                 :url="detailRequest.url || '-'"
               />
-              <a-tabs type="card" size="small" v-model:activeKey="requestActiveTab">
-                <a-tab-pane key="headers" tab="Headers">
+              <t-tabs theme="card" size="small" v-model="requestActiveTab">
+                <t-tab-panel key="headers" value="headers" label="Headers">
                   <HttpHeadersTable :headers="detailRequest.headers" copyable />
-                </a-tab-pane>
-                <a-tab-pane key="body" tab="Body">
+                </t-tab-panel>
+                <t-tab-panel key="body" value="body" label="Body">
                   <pre class="code-block">{{ formatJson(detailRequest.body) }}</pre>
-                </a-tab-pane>
-              </a-tabs>
+                </t-tab-panel>
+              </t-tabs>
             </div>
           </div>
 
@@ -264,11 +264,11 @@
                 :status="detailResponse.status"
                 :duration="detailResponse.duration_ms"
               />
-              <a-tabs type="card" size="small" v-model:activeKey="responseActiveTab">
-                <a-tab-pane key="headers" tab="Headers">
+              <t-tabs theme="card" size="small" v-model="responseActiveTab">
+                <t-tab-panel key="headers" value="headers" label="Headers">
                   <HttpHeadersTable :headers="detailResponse.headers" copyable />
-                </a-tab-pane>
-                <a-tab-pane key="body" tab="Body">
+                </t-tab-panel>
+                <t-tab-panel key="body" value="body" label="Body">
                   <template v-if="responsePreview.type === 'json'">
                     <pre class="code-block">{{ responsePreview.content }}</pre>
                   </template>
@@ -280,31 +280,31 @@
                   <template v-else>
                     <pre class="code-block">{{ responsePreview.content }}</pre>
                   </template>
-                </a-tab-pane>
-              </a-tabs>
+                </t-tab-panel>
+              </t-tabs>
             </div>
           </div>
         </div>
 
         <!-- 底部操作 -->
         <div class="modal-footer">
-          <a-space>
-            <a-button @click="copyAllDetails">
+          <t-space>
+            <t-button theme="default" variant="outline" @click="copyAllDetails">
               <template #icon><CopyOutlined /></template>
               复制全部
-            </a-button>
-            <a-button type="primary" @click="detailOpen = false">关闭</a-button>
-          </a-space>
+            </t-button>
+            <t-button theme="primary" variant="base"  @click="detailOpen = false">关闭</t-button>
+          </t-space>
         </div>
       </div>
-    </a-modal>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed, watch } from "vue";
-import { message } from "ant-design-vue";
-import { ReloadOutlined, CopyOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { RefreshIcon as ReloadOutlined, CopyIcon as CopyOutlined } from "tdesign-icons-vue-next";
 import { getDebugStatus, getDebugLogs, listSettings, updateDebugStatus, updateSetting } from "@/services/admin";
 import HttpHeadersTable from "@/components/HttpHeadersTable.vue";
 import HttpRequestBar from "@/components/HttpRequestBar.vue";
@@ -550,6 +550,13 @@ const fetchStatus = async () => {
 const handleToggleDebug = async (checked: boolean) => {
   try {
     await updateDebugStatus({ enabled: checked });
+    if (checked) void fetchLogs();
+    else {
+      auditLogs.value = [];
+      syncLogs.value = [];
+      automationLogs.value = [];
+      automationPagination.total = syncPagination.total = auditPagination.total = 0;
+    }
     message.success(checked ? "调试模式已启用" : "调试模式已禁用");
   } catch (error: any) {
     message.error(error.response?.data?.error || "操作失败");
@@ -607,6 +614,7 @@ const saveRetentionSettings = async () => {
 };
 
 const fetchLogs = async (type = activeLogTab.value) => {
+  if (!debugEnabled.value) return;
   loading.value = true;
   try {
     let pager = auditPagination;
@@ -619,6 +627,7 @@ const fetchLogs = async (type = activeLogTab.value) => {
       page: pager.current,
       pages: pager.pageSize
     });
+    if (!debugEnabled.value) return;
     if (type === "audit") {
       auditLogs.value = res.data?.audit_logs?.items || [];
       auditPagination.total = res.data?.audit_logs?.total || auditLogs.value.length;
@@ -657,9 +666,9 @@ watch(activeLogTab, (tab) => {
 });
 
 onMounted(() => {
-  fetchStatus();
+  fetchStatus().then(() => fetchLogs());
   fetchRetentionSettings();
-  fetchLogs("audit");
+
 });
 </script>
 
@@ -779,23 +788,23 @@ onMounted(() => {
   border-radius: 6px;
 }
 
-.panel-body :deep(.ant-tabs) {
+.panel-body :deep(.t-tabs) {
   flex: 1;
   display: flex;
   flex-direction: column;
   margin: 0 12px 12px 12px;
 }
 
-.panel-body :deep(.ant-tabs-content-holder) {
+.panel-body :deep(.t-tabs__content) {
   flex: 1;
   overflow: hidden;
 }
 
-.panel-body :deep(.ant-tabs-content) {
+.panel-body :deep(.t-tabs__content) {
   height: 100%;
 }
 
-.panel-body :deep(.ant-tabs-tabpane) {
+.panel-body :deep(.t-tab-panel) {
   height: 100%;
 }
 
@@ -855,15 +864,15 @@ onMounted(() => {
 }
 
 /* Tabs 样式 - 现代简洁 */
-.panel-body :deep(.ant-tabs) {
+.panel-body :deep(.t-tabs) {
   background: transparent;
 }
 
-.panel-body :deep(.ant-tabs-nav) {
+.panel-body :deep(.t-tabs__nav) {
   margin-bottom: 0;
 }
 
-.panel-body :deep(.ant-tabs-tab) {
+.panel-body :deep(.t-tabs__nav-item) {
   padding: 10px 18px;
   margin: 0 4px 0 0;
   background: transparent;
@@ -875,27 +884,27 @@ onMounted(() => {
   transition: all 0.15s ease;
 }
 
-.panel-body :deep(.ant-tabs-tab:hover) {
+.panel-body :deep(.t-tabs__nav-item:hover) {
   color: rgba(0, 0, 0, 0.88);
   background: rgba(0, 0, 0, 0.03);
 }
 
-.panel-body :deep(.ant-tabs-tab-active) {
+.panel-body :deep(.t-tabs__nav-item.t-is-active) {
   color: #1677ff;
   background: #fff;
 }
 
-.panel-body :deep(.ant-tabs-ink-bar) {
+.panel-body :deep(.t-tabs__bar) {
   display: none;
 }
 
-.panel-body :deep(.ant-tabs-content) {
+.panel-body :deep(.t-tabs__content) {
   background: #fff;
   border-radius: 0 0 8px 8px;
   padding: 16px;
 }
 
-.panel-body :deep(.ant-tabs-tabpane) {
+.panel-body :deep(.t-tab-panel) {
   height: 100%;
 }
 

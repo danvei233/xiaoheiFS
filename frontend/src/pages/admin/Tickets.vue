@@ -5,59 +5,59 @@
         <div class="page-title">工单管理</div>
         <div class="page-subtitle">处理用户提交的技术支持与咨询工单</div>
       </div>
-      <a-space>
-        <a-button @click="resetFilters">重置筛选</a-button>
-        <a-button type="primary" @click="fetchData" :loading="loading">
+      <t-space>
+        <t-button theme="default" variant="outline" @click="resetFilters">重置筛选</t-button>
+        <t-button theme="primary" variant="base"  @click="fetchData" :loading="loading">
           <template #icon><ReloadOutlined /></template>
           刷新
-        </a-button>
-      </a-space>
+        </t-button>
+      </t-space>
     </div>
 
-    <a-card :bordered="false" class="filter-card">
-      <a-space wrap size="large">
+    <t-card :bordered="false" class="filter-card">
+      <t-space wrap size="large">
         <div class="filter-item">
           <span class="filter-label">状态</span>
-          <a-select
-            v-model:value="filters.status"
+          <t-select
+            v-model="filters.status"
             placeholder="全部"
             style="width: 140px"
-            allow-clear
+            clearable
             @change="handleFilterChange"
           >
-            <a-select-option value="">全部</a-select-option>
-            <a-select-option value="open">待处理</a-select-option>
-            <a-select-option value="waiting_user">等待回复</a-select-option>
-            <a-select-option value="waiting_admin">处理中</a-select-option>
-            <a-select-option value="closed">已关闭</a-select-option>
-          </a-select>
+            <t-option label="全部" value="">全部</t-option>
+            <t-option label="待处理" value="open">待处理</t-option>
+            <t-option label="等待回复" value="waiting_user">等待回复</t-option>
+            <t-option label="处理中" value="waiting_admin">处理中</t-option>
+            <t-option label="已关闭" value="closed">已关闭</t-option>
+          </t-select>
         </div>
         <div class="filter-item">
           <span class="filter-label">用户 ID</span>
-          <a-input
-            v-model:value="filters.user_id"
+          <t-input
+            v-model="filters.user_id"
             placeholder="输入用户 ID"
             style="width: 160px"
-            @pressEnter="handleFilterChange"
+            @enter="handleFilterChange"
             @blur="handleFilterChange"
           />
         </div>
         <div class="filter-item">
           <span class="filter-label">关键词</span>
-          <a-input
-            v-model:value="filters.q"
+          <t-input
+            v-model="filters.q"
             placeholder="搜索标题或内容"
             style="width: 200px"
-            @pressEnter="handleFilterChange"
+            @enter="handleFilterChange"
             @blur="handleFilterChange"
           >
-            <template #prefix><SearchOutlined /></template>
-          </a-input>
+            <template #prefixIcon><SearchOutlined /></template>
+          </t-input>
         </div>
-      </a-space>
-    </a-card>
+      </t-space>
+    </t-card>
 
-    <a-card :bordered="false" class="table-card">
+    <t-card :bordered="false" class="table-card">
       <ProTable
         :columns="columns"
         :data-source="tickets"
@@ -74,10 +74,10 @@
             </router-link>
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="getStatusColor(record.status)" class="status-tag">
+            <StatusLabel :color="getStatusColor(record.status)" class="status-tag">
               <component :is="getStatusIcon(record.status)" class="status-icon" />
               {{ getStatusText(record.status) }}
-            </a-tag>
+            </StatusLabel>
           </template>
           <template v-else-if="column.key === 'created_at'">
             <div class="time-cell">
@@ -92,13 +92,13 @@
             </div>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-button type="link" size="small" @click="goToDetail(record.id)">
+            <t-button theme="primary" variant="text"  size="small" @click="goToDetail(record.id)">
               查看详情 <ArrowRightOutlined />
-            </a-button>
+            </t-button>
           </template>
         </template>
       </ProTable>
-    </a-card>
+    </t-card>
   </div>
 </template>
 
@@ -106,18 +106,7 @@
 import { buildAdminUrl } from "@/services/adminPath";
 import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import {
-  ReloadOutlined,
-  SearchOutlined,
-  CommentOutlined,
-  ClockCircleOutlined,
-  CalendarOutlined,
-  ArrowRightOutlined,
-  CheckCircleOutlined,
-  SyncOutlined,
-  ExclamationCircleOutlined,
-  StopOutlined
-} from "@ant-design/icons-vue";
+import { RefreshIcon as ReloadOutlined, SearchIcon as SearchOutlined, ChatIcon as CommentOutlined, TimeIcon as ClockCircleOutlined, CalendarIcon as CalendarOutlined, ArrowRightIcon as ArrowRightOutlined, CheckCircleIcon as CheckCircleOutlined, RefreshIcon as SyncOutlined, ErrorCircleIcon as ExclamationCircleOutlined, StopIcon as StopOutlined } from "tdesign-icons-vue-next";
 import ProTable from "@/components/ProTable.vue";
 import { listAdminTickets } from "@/services/admin";
 
@@ -313,16 +302,16 @@ onMounted(() => {
   color: #8c8c8c;
 }
 
-.table-card :deep(.ant-table) {
+.table-card :deep(.t-table) {
   font-size: 13px;
 }
 
-.table-card :deep(.ant-table-thead > tr > th) {
+.table-card :deep(thead > tr > th) {
   font-weight: 600;
   background: #fafafa;
 }
 
-.table-card :deep(.ant-table-tbody > tr:hover) {
+.table-card :deep(tbody > tr:hover) {
   background: #f5f7fa;
 }
 </style>

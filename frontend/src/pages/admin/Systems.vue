@@ -6,12 +6,12 @@
         <div class="subtle">镜像库维护与同步</div>
       </div>
       <div class="page-header-actions">
-        <a-space>
-          <a-button danger :disabled="!selectedKeys.length" @click="bulkRemove">批量删除</a-button>
-          <a-button @click="openSync">同步镜像</a-button>
-          <a-button @click="openLineConfig">线路镜像配置</a-button>
-          <a-button type="primary" @click="openCreate">新增镜像</a-button>
-        </a-space>
+        <t-space>
+          <t-button theme="danger" variant="outline"  :disabled="!selectedKeys.length" @click="bulkRemove">批量删除</t-button>
+          <t-button theme="default" variant="outline" @click="openSync">同步镜像</t-button>
+          <t-button theme="default" variant="outline" @click="openLineConfig">线路镜像配置</t-button>
+          <t-button theme="primary" variant="base"  @click="openCreate">新增镜像</t-button>
+        </t-space>
       </div>
     </div>
     <div class="subtle" style="margin-bottom: 12px">
@@ -35,69 +35,69 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'type'">
-          <a-tag :color="typeTagColor(record.type)">
+          <StatusLabel :color="typeTagColor(record.type)">
             <WindowsOutlined v-if="isWindowsType(record.type)" />
             <CodeOutlined v-else-if="isLinuxType(record.type)" />
             <span style="margin-left: 6px">{{ formatImageType(record.type) }}</span>
-          </a-tag>
+          </StatusLabel>
         </template>
         <template v-else-if="column.key === 'enabled'">
-          <a-tag :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</a-tag>
+          <StatusLabel :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</StatusLabel>
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button size="small" @click="openEdit(record)">编辑</a-button>
-            <a-button size="small" danger @click="remove(record)">删除</a-button>
-          </a-space>
+          <t-space>
+            <t-button theme="default" variant="outline" size="small" @click="openEdit(record)">编辑</t-button>
+            <t-button theme="danger" variant="outline" size="small"  @click="remove(record)">删除</t-button>
+          </t-space>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="formOpen" title="系统镜像" @ok="submit">
-      <a-form layout="vertical">
-        <a-form-item label="镜像 ID">
-          <a-input-number v-model:value="form.image_id" :min="1" :precision="0" style="width: 100%" />
-        </a-form-item>
-        <a-form-item label="名称"><a-input v-model:value="form.name" /></a-form-item>
-        <a-form-item label="类型">
-          <a-select v-model:value="form.type" :options="imageTypeOptions" placeholder="请选择镜像类型" />
-        </a-form-item>
-        <a-form-item label="启用"><a-switch v-model:checked="form.enabled" /></a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="formOpen" header="系统镜像" @confirm="submit">
+      <t-form :data="form" reset-type="initial" label-align="top">
+        <t-form-item name="image_id" label="镜像 ID">
+          <t-input-number v-model="form.image_id" :min="1" :decimal-places="0" style="width: 100%" />
+        </t-form-item>
+        <t-form-item name="name" label="名称"><t-input v-model="form.name" /></t-form-item>
+        <t-form-item name="type" label="类型">
+          <t-select v-model="form.type" :options="imageTypeOptions" placeholder="请选择镜像类型" />
+        </t-form-item>
+        <t-form-item name="enabled" label="启用"><t-switch v-model="form.enabled" /></t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="configOpen" title="线路镜像配置" @ok="submitLineConfig">
-      <a-form layout="vertical">
-        <a-form-item label="线路">
-          <a-select v-model:value="configLineId" placeholder="选择线路">
-            <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+    <t-dialog v-model:visible="configOpen" header="线路镜像配置" @confirm="submitLineConfig">
+      <t-form :data="{ configLineId, configImageIds }" reset-type="initial" label-align="top">
+        <t-form-item label="线路">
+          <t-select v-model="configLineId" placeholder="选择线路">
+            <t-option :label="String(`${line.name} (${lineImageCountByLineId(line.id)})`)" v-for="line in lines" :key="line.id" :value="line.id">
               {{ `${line.name} (${lineImageCountByLineId(line.id)})` }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="启用镜像">
-          <a-select
-            v-model:value="configImageIds"
-            mode="multiple"
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item label="启用镜像">
+          <t-select
+            v-model="configImageIds"
+            multiple
             placeholder="选择启用的镜像"
             :options="imageOptions"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="syncOpen" title="同步镜像" @ok="submitSync">
-      <a-form layout="vertical">
-        <a-form-item label="线路">
-          <a-select v-model:value="syncLineId" placeholder="选择线路">
-            <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+    <t-dialog v-model:visible="syncOpen" header="同步镜像" @confirm="submitSync">
+      <t-form :data="{ syncLineId }" reset-type="initial" label-align="top">
+        <t-form-item label="线路">
+          <t-select v-model="syncLineId" placeholder="选择线路">
+            <t-option :label="String(`${line.name} (${lineImageCountByLineId(line.id)})`)" v-for="line in lines" :key="line.id" :value="line.id">
               {{ `${line.name} (${lineImageCountByLineId(line.id)})` }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
+            </t-option>
+          </t-select>
+        </t-form-item>
         <div class="subtle">同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系</div>
-      </a-form>
-    </a-modal>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
@@ -105,7 +105,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
-import { CodeOutlined, WindowsOutlined } from "@ant-design/icons-vue";
+import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import {
   listSystemImages,
   syncSystemImages,
@@ -116,7 +116,7 @@ import {
   setLineSystemImages,
   listLines
 } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const filters = reactive({ keyword: "", status: undefined, range: [] });
 const statusOptions = [

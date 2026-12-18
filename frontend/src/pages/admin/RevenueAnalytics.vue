@@ -5,128 +5,128 @@
         <div class="page-title">收入统计</div>
         <div class="subtle">企业经营视角：分层下钻、趋势洞察、用户贡献与明细复盘</div>
       </div>
-      <a-space>
-        <a-tag color="processing">口径：订单确认收入</a-tag>
-        <a-button :loading="exporting" @click="onExportAudit">导出审计CSV</a-button>
-        <a-button :loading="store.loading || userRankLoading" @click="reloadAll">刷新数据</a-button>
-      </a-space>
+      <t-space>
+        <StatusLabel color="processing">口径：订单确认收入</StatusLabel>
+        <t-button theme="default" variant="outline" :loading="exporting" @click="onExportAudit">导出审计CSV</t-button>
+        <t-button theme="default" variant="outline" :loading="store.loading || userRankLoading" @click="reloadAll">刷新数据</t-button>
+      </t-space>
     </div>
 
-    <a-alert
+    <NoticeBox
       v-if="!canView"
-      type="warning"
-      show-icon
-      message="当前账号缺少收入统计权限"
+      theme="warning"
+
+      title="当前账号缺少收入统计权限"
       style="margin-bottom: 12px"
     />
 
     <template v-else>
-      <a-card :bordered="false" class="filter-card">
-        <a-row :gutter="[12, 12]" align="middle">
-          <a-col flex="auto">
-            <a-space wrap>
-              <a-select
-                v-model:value="query.goods_type_id"
+      <t-card :bordered="false" class="filter-card">
+        <t-row :gutter="[12, 12]" align="middle">
+          <t-col flex="auto">
+            <t-space wrap>
+              <t-select
+                v-model="query.goods_type_id"
                 style="width: 180px"
                 placeholder="选择类型"
                 :options="goodsTypeOptions"
-                show-search
-                option-filter-prop="label"
-                allow-clear
+                filterable
+
+                clearable
                 @change="onGoodsTypeChange"
               />
 
-              <a-select
-                v-model:value="query.region_id"
+              <t-select
+                v-model="query.region_id"
                 style="width: 180px"
                 placeholder="选择地区"
                 :options="regionOptions"
                 :disabled="!query.goods_type_id"
-                show-search
-                option-filter-prop="label"
-                allow-clear
+                filterable
+
+                clearable
                 @change="onRegionChange"
               />
 
-              <a-select
-                v-model:value="query.line_id"
+              <t-select
+                v-model="query.line_id"
                 style="width: 180px"
                 placeholder="选择线路"
                 :options="lineOptions"
                 :disabled="!query.region_id"
-                show-search
-                option-filter-prop="label"
-                allow-clear
+                filterable
+
+                clearable
                 @change="onLineChange"
               />
 
-              <a-select
-                v-model:value="query.package_id"
+              <t-select
+                v-model="query.package_id"
                 style="width: 220px"
                 placeholder="选择套餐"
                 :options="packageOptions"
                 :disabled="!query.line_id"
-                show-search
-                option-filter-prop="label"
-                allow-clear
+                filterable
+
+                clearable
                 @change="onPackageChange"
               />
 
-              <a-input-number
-                v-model:value="query.user_id"
+              <t-input-number
+                v-model="query.user_id"
                 style="width: 160px"
                 :min="1"
-                :precision="0"
+                :decimal-places="0"
                 placeholder="用户ID"
                 @change="onUserFilterChange"
               />
 
-              <a-range-picker v-model:value="rangeValue" @change="onRangeChange" />
-            </a-space>
-          </a-col>
-          <a-col>
-            <a-space>
-              <a-button type="primary" :loading="store.loading" @click="reloadAll">查询</a-button>
-              <a-button @click="onResetFilters">重置</a-button>
-            </a-space>
-          </a-col>
-        </a-row>
+              <CalendarField kind="range" v-model="rangeValue" @change="onRangeChange" />
+            </t-space>
+          </t-col>
+          <t-col>
+            <t-space>
+              <t-button theme="primary" variant="base"  :loading="store.loading" @click="reloadAll">查询</t-button>
+              <t-button theme="default" variant="outline" @click="onResetFilters">重置</t-button>
+            </t-space>
+          </t-col>
+        </t-row>
 
-        <a-divider style="margin: 12px 0" />
+        <t-divider style="margin: 12px 0" />
 
-        <a-row justify="space-between" align="middle" :gutter="[12, 8]">
-          <a-col :xs="24" :md="14" :lg="12">
-            <a-space wrap>
+        <t-row justify="space-between" align="middle" :gutter="[12, 8]">
+          <t-col :xs="12" :md="7" :lg="6">
+            <t-space wrap>
               <span class="subtle">快捷时间：</span>
-              <a-segmented v-model:value="quickRangeKey" :options="quickRangeOptions" @change="onQuickRangeChange" />
-            </a-space>
-          </a-col>
-          <a-col v-if="hasActiveFilters" :xs="24" :md="10" :lg="12">
-            <a-space wrap class="active-filters">
+              <ChoiceBar v-model="quickRangeKey" :options="quickRangeOptions" @change="onQuickRangeChange" />
+            </t-space>
+          </t-col>
+          <t-col v-if="hasActiveFilters" :xs="12" :md="5" :lg="6">
+            <t-space wrap class="active-filters">
               <span class="subtle">当前筛选：</span>
-              <a-tag v-if="query.goods_type_id" color="blue">类型: {{ lookupLabel(goodsTypeOptions, query.goods_type_id) }}</a-tag>
-              <a-tag v-if="query.region_id" color="geekblue">地区: {{ lookupLabel(regionOptions, query.region_id) }}</a-tag>
-              <a-tag v-if="query.line_id" color="cyan">线路: {{ lookupLabel(lineOptions, query.line_id) }}</a-tag>
-              <a-tag v-if="query.package_id" color="purple">套餐: {{ lookupLabel(packageOptions, query.package_id) }}</a-tag>
-              <a-tag v-if="query.user_id" color="green">用户: {{ query.user_id }}</a-tag>
-            </a-space>
-          </a-col>
-        </a-row>
-      </a-card>
+              <StatusLabel v-if="query.goods_type_id" color="blue">类型: {{ lookupLabel(goodsTypeOptions, query.goods_type_id) }}</StatusLabel>
+              <StatusLabel v-if="query.region_id" color="geekblue">地区: {{ lookupLabel(regionOptions, query.region_id) }}</StatusLabel>
+              <StatusLabel v-if="query.line_id" color="cyan">线路: {{ lookupLabel(lineOptions, query.line_id) }}</StatusLabel>
+              <StatusLabel v-if="query.package_id" color="purple">套餐: {{ lookupLabel(packageOptions, query.package_id) }}</StatusLabel>
+              <StatusLabel v-if="query.user_id" color="green">用户: {{ query.user_id }}</StatusLabel>
+            </t-space>
+          </t-col>
+        </t-row>
+      </t-card>
 
-      <a-row :gutter="16" class="analytics-row analytics-row-kpi">
-        <a-col :xs="24" :sm="12" :lg="6">
-          <a-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-revenue">
-            <a-statistic title="总收入" :value="Number(centsToYuan(overview.summary?.total_revenue_cents))" prefix="¥" :precision="2" />
+      <t-row :gutter="16" class="analytics-row analytics-row-kpi">
+        <t-col :xs="12" :sm="6" :lg="3">
+          <t-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-revenue">
+            <MetricValue title="总收入" :value="Number(centsToYuan(overview.summary?.total_revenue_cents))" prefix="¥" :decimal-places="2" />
             <div class="kpi-sub-row">
               <span class="subtle">订单数：{{ overview.summary?.order_count || 0 }}</span>
-              <a-tag :color="periodCompare.color">{{ periodCompare.tag }}</a-tag>
+              <StatusLabel :color="periodCompare.color">{{ periodCompare.tag }}</StatusLabel>
             </div>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :sm="12" :lg="6">
-          <a-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-mom">
-            <a-statistic title="环比变化" :value="periodCompare.percentText || '0.00%'" />
+          </t-card>
+        </t-col>
+        <t-col :xs="12" :sm="6" :lg="3">
+          <t-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-mom">
+            <MetricValue title="环比变化" :value="periodCompare.percentText || '0.00%'" />
             <div class="kpi-trend-row" :class="periodCompare.className">
               <ArrowUpOutlined v-if="periodCompare.className === 'compare-up'" />
               <ArrowDownOutlined v-else-if="periodCompare.className === 'compare-down'" />
@@ -136,11 +136,11 @@
             <div class="compare-line" :class="periodCompare.className">
               {{ periodCompare.text }}
             </div>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :sm="12" :lg="6">
-          <a-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-yoy">
-            <a-statistic title="同比" :value="formatRatio(overview.summary?.yoy_ratio, overview.summary?.yoy_comparable)" />
+          </t-card>
+        </t-col>
+        <t-col :xs="12" :sm="6" :lg="3">
+          <t-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-yoy">
+            <MetricValue title="同比" :value="formatRatio(overview.summary?.yoy_ratio, overview.summary?.yoy_comparable)" />
             <div class="kpi-dual-row">
               <span :class="ratioClass(overview.summary?.yoy_ratio, overview.summary?.yoy_comparable)">
                 <ArrowUpOutlined v-if="ratioArrow(overview.summary?.yoy_ratio, overview.summary?.yoy_comparable) === 'up'" />
@@ -155,19 +155,19 @@
                 环比
               </span>
             </div>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :sm="12" :lg="6">
-          <a-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-net">
+          </t-card>
+        </t-col>
+        <t-col :xs="12" :sm="6" :lg="3">
+          <t-card :bordered="false" :loading="store.loading" class="kpi-card kpi-card-net">
             <template #title>
-              <a-space :size="6">
+              <t-space :size="6">
                 <span>当前页明细净额</span>
-                <a-tooltip title="仅统计当前明细表这一页（非全量筛选结果）">
+                <t-tooltip content="仅统计当前明细表这一页（非全量筛选结果）">
                   <InfoCircleOutlined class="kpi-help-icon" />
-                </a-tooltip>
-              </a-space>
+                </t-tooltip>
+              </t-space>
             </template>
-            <a-statistic :value="Number(centsToYuan(detailInsight.net_cents))" prefix="¥" :precision="2" />
+            <MetricValue :value="Number(centsToYuan(detailInsight.net_cents))" prefix="¥" :decimal-places="2" />
             <div class="kpi-trend-row" :class="netTrend.className">
               <ArrowUpOutlined v-if="netTrend.arrow === 'up'" />
               <ArrowDownOutlined v-else-if="netTrend.arrow === 'down'" />
@@ -175,13 +175,13 @@
               <span>{{ netTrend.text }}</span>
             </div>
             <div class="subtle">退款订单：{{ detailInsight.refund_count }}，活跃用户：{{ detailInsight.user_count }}</div>
-          </a-card>
-        </a-col>
-      </a-row>
+          </t-card>
+        </t-col>
+      </t-row>
 
-      <a-row :gutter="16" class="analytics-row">
-        <a-col :xs="24" :lg="12">
-          <a-card :bordered="false" title="收入占比（可点下钻）" class="chart-card">
+      <t-row :gutter="16" class="analytics-row">
+        <t-col :xs="12" :lg="6">
+          <t-card :bordered="false" title="收入占比（可点下钻）" class="chart-card">
             <PieChart :data="shareChartData" @slice-click="onShareSliceClick" />
             <div class="share-leader-board">
               <div class="leader-title">结构贡献 Top3</div>
@@ -191,79 +191,79 @@
                   <span>¥{{ centsToYuan(it.revenue_cents) }}</span>
                   <span>{{ (Number(it.ratio || 0) * 100).toFixed(2) }}%</span>
                 </div>
-                <a-progress :percent="Number((Number(it.ratio || 0) * 100).toFixed(2))" size="small" :show-info="false" />
+                <t-progress :percentage="Number((Number(it.ratio || 0) * 100).toFixed(2))" size="small" :label="false" />
               </div>
             </div>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :lg="12">
-          <a-card :bordered="false" title="收入趋势" class="chart-card">
+          </t-card>
+        </t-col>
+        <t-col :xs="12" :lg="6">
+          <t-card :bordered="false" title="收入趋势" class="chart-card">
             <LineChart
               :data="trendChartData"
               :y-axis-value-formatter="formatTrendYValue"
               :tooltip-value-formatter="formatTrendTooltipValue"
             />
-            <a-row :gutter="12" class="trend-insight-row">
-              <a-col :span="8">
-                <a-statistic title="峰值日" :value="trendInsight.peakLabel" />
+            <t-row :gutter="12" class="trend-insight-row">
+              <t-col :span="4">
+                <MetricValue title="峰值日" :value="trendInsight.peakLabel" />
                 <div class="subtle">¥{{ trendInsight.peakAmount }}</div>
-              </a-col>
-              <a-col :span="8">
-                <a-statistic title="低谷日" :value="trendInsight.lowLabel" />
+              </t-col>
+              <t-col :span="4">
+                <MetricValue title="低谷日" :value="trendInsight.lowLabel" />
                 <div class="subtle">¥{{ trendInsight.lowAmount }}</div>
-              </a-col>
-              <a-col :span="8">
-                <a-statistic title="最新日" :value="trendInsight.latestLabel" />
+              </t-col>
+              <t-col :span="4">
+                <MetricValue title="最新日" :value="trendInsight.latestLabel" />
                 <div class="subtle">¥{{ trendInsight.latestAmount }}</div>
-              </a-col>
-            </a-row>
-          </a-card>
-        </a-col>
-      </a-row>
+              </t-col>
+            </t-row>
+          </t-card>
+        </t-col>
+      </t-row>
 
-      <a-row :gutter="16" class="analytics-row data-row">
-        <a-col :xs="24" :lg="8">
-          <a-card :bordered="false" :loading="store.loading || userRankLoading" class="top-card">
-            <a-tabs v-model:activeKey="leftPanelTab" size="small">
-              <a-tab-pane key="dimension" tab="维度Top5">
-                <a-list :data-source="topList" size="small" :locale="{ emptyText: '暂无数据' }">
+      <t-row :gutter="16" class="analytics-row data-row">
+        <t-col :xs="12" :lg="4">
+          <t-card :bordered="false" :loading="store.loading || userRankLoading" class="top-card">
+            <t-tabs v-model="leftPanelTab" size="small">
+              <t-tab-panel key="dimension" value="dimension" label="维度Top5">
+                <RecordsList :data-source="topList" size="small" :locale="{ emptyText: '暂无数据' }">
                   <template #renderItem="{ item }">
-                    <a-list-item class="drill-item" @click="onDrillDown(item)">
+                    <t-list-item class="drill-item" @click="onDrillDown(item)">
                       <div class="top-item-left">
-                        <a-tag :color="item.rank <= 3 ? 'gold' : 'default'">#{{ item.rank }}</a-tag>
+                        <StatusLabel :color="item.rank <= 3 ? 'gold' : 'default'">#{{ item.rank }}</StatusLabel>
                         <span>{{ item.dimension_name }}</span>
                       </div>
                       <div class="top-item-right">
                         <strong>¥{{ centsToYuan(item.revenue_cents) }}</strong>
                         <span class="subtle">{{ ((Number(item.ratio || 0) * 100) || 0).toFixed(2) }}%</span>
                       </div>
-                    </a-list-item>
+                    </t-list-item>
                   </template>
-                </a-list>
-              </a-tab-pane>
-              <a-tab-pane key="user" tab="用户消费榜">
-                <a-list :data-source="userRankList" size="small" :locale="{ emptyText: '当前筛选下无用户消费数据' }">
+                </RecordsList>
+              </t-tab-panel>
+              <t-tab-panel key="user" value="user" label="用户消费榜">
+                <RecordsList :data-source="userRankList" size="small" :locale="{ emptyText: '当前筛选下无用户消费数据' }">
                   <template #renderItem="{ item }">
-                    <a-list-item class="drill-item" @click="openUserFinance(item.user_id)">
+                    <t-list-item class="drill-item" @click="openUserFinance(item.user_id)">
                       <div class="top-item-left">
-                        <a-tag :color="item.rank <= 3 ? 'gold' : 'default'">#{{ item.rank }}</a-tag>
-                        <a-avatar :size="22" :src="userAvatar(item.user_id)">{{ String(item.user_id || "").slice(-2) }}</a-avatar>
+                        <StatusLabel :color="item.rank <= 3 ? 'gold' : 'default'">#{{ item.rank }}</StatusLabel>
+                        <t-avatar size="22px" :src="userAvatar(item.user_id)">{{ String(item.user_id || "").slice(-2) }}</t-avatar>
                         <span>{{ formatUserLabel(item.user_id) }}</span>
                       </div>
                       <div class="top-item-right">
                         <strong>¥{{ centsToYuan(item.revenue_cents) }}</strong>
                         <span class="subtle">{{ item.order_count }} 单</span>
                       </div>
-                    </a-list-item>
+                    </t-list-item>
                   </template>
-                </a-list>
-              </a-tab-pane>
-            </a-tabs>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :lg="16">
-          <a-card :bordered="false" title="明细表" :loading="store.loading" class="detail-card">
-            <a-table
+                </RecordsList>
+              </t-tab-panel>
+            </t-tabs>
+          </t-card>
+        </t-col>
+        <t-col :xs="12" :lg="8">
+          <t-card :bordered="false" title="明细表" :loading="store.loading" class="detail-card">
+            <RecordTable
               :data-source="details"
               :columns="columns"
               :pagination="pagination"
@@ -274,13 +274,13 @@
             >
               <template #bodyCell="{ column, text, record }">
                 <template v-if="column.key === 'order_no'">
-                  <a-typography-text class="order-no-text" :copyable="!!text">{{ text || "-" }}</a-typography-text>
+                  <t-typography-text class="order-no-text" :copyable="!!text">{{ text || "-" }}</t-typography-text>
                 </template>
                 <template v-else-if="column.key === 'user_id'">
-                  <a-space size="small">
-                    <a-avatar :size="22" :src="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</a-avatar>
-                    <a-button type="link" size="small" @click="openUserFinance(Number(text || 0))">{{ formatUserLabel(Number(text || 0)) }}</a-button>
-                  </a-space>
+                  <t-space size="small">
+                    <t-avatar size="22px" :src="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</t-avatar>
+                    <t-button theme="primary" variant="text"  size="small" @click="openUserFinance(Number(text || 0))">{{ formatUserLabel(Number(text || 0)) }}</t-button>
+                  </t-space>
                 </template>
                 <template v-else-if="column.key === 'amount_cents'">
                   <span :class="amountClass(Number(text || 0))">
@@ -288,47 +288,47 @@
                   </span>
                 </template>
                 <template v-else-if="column.key === 'status'">
-                  <a-badge :status="statusMeta(record.status).badge" :text="statusMeta(record.status).text" />
+                  <StatusLabel :color="statusMeta(record.status).badge" :text="statusMeta(record.status).text" />
                 </template>
                 <template v-else-if="column.key === 'paid_at'">
                   <span class="subtle">{{ formatDateTime(String(text || '')) }}</span>
                 </template>
               </template>
-            </a-table>
-          </a-card>
-        </a-col>
-      </a-row>
+            </RecordTable>
+          </t-card>
+        </t-col>
+      </t-row>
 
-      <a-drawer
-        v-model:open="userFinanceOpen"
-        width="760"
-        :title="`用户财务详情 #${selectedUserId || '-'}`"
+      <t-drawer :footer="false"
+        v-model:visible="userFinanceOpen"
+        size="760px"
+        :header="`用户财务详情 #${selectedUserId || '-'}`"
         @close="onCloseUserFinance"
       >
-        <a-spin :spinning="userFinanceLoading">
-          <a-descriptions :column="2" bordered size="small">
-            <a-descriptions-item label="用户">
-              <a-space size="small">
-                <a-avatar :size="24" :src="userAvatar(selectedUserId)">{{ String(selectedUserId || "").slice(-2) }}</a-avatar>
+        <t-loading :loading="userFinanceLoading">
+          <t-descriptions :column="2" bordered size="small">
+            <t-descriptions-item label="用户">
+              <t-space size="small">
+                <t-avatar size="24px" :src="userAvatar(selectedUserId)">{{ String(selectedUserId || "").slice(-2) }}</t-avatar>
                 <span>{{ formatUserLabel(selectedUserId) }}</span>
-              </a-space>
-            </a-descriptions-item>
-            <a-descriptions-item label="邮箱">{{ userFinanceProfile?.email || "-" }}</a-descriptions-item>
-            <a-descriptions-item label="总收入贡献">¥{{ centsToYuan(userFinanceSummary.total_revenue_cents) }}</a-descriptions-item>
-            <a-descriptions-item label="订单数">{{ userFinanceSummary.order_count }}</a-descriptions-item>
-            <a-descriptions-item label="净收入订单">{{ userFinanceSummary.positive_order_count }}</a-descriptions-item>
-            <a-descriptions-item label="退款/负数订单">{{ userFinanceSummary.negative_order_count }}</a-descriptions-item>
-            <a-descriptions-item label="客单价">¥{{ centsToYuan(userFinanceSummary.avg_order_cents) }}</a-descriptions-item>
-            <a-descriptions-item label="最近支付时间">{{ userFinanceSummary.last_paid_at || "-" }}</a-descriptions-item>
-          </a-descriptions>
+              </t-space>
+            </t-descriptions-item>
+            <t-descriptions-item label="邮箱">{{ userFinanceProfile?.email || "-" }}</t-descriptions-item>
+            <t-descriptions-item label="总收入贡献">¥{{ centsToYuan(userFinanceSummary.total_revenue_cents) }}</t-descriptions-item>
+            <t-descriptions-item label="订单数">{{ userFinanceSummary.order_count }}</t-descriptions-item>
+            <t-descriptions-item label="净收入订单">{{ userFinanceSummary.positive_order_count }}</t-descriptions-item>
+            <t-descriptions-item label="退款/负数订单">{{ userFinanceSummary.negative_order_count }}</t-descriptions-item>
+            <t-descriptions-item label="客单价">¥{{ centsToYuan(userFinanceSummary.avg_order_cents) }}</t-descriptions-item>
+            <t-descriptions-item label="最近支付时间">{{ userFinanceSummary.last_paid_at || "-" }}</t-descriptions-item>
+          </t-descriptions>
 
-          <a-divider />
+          <t-divider />
 
-          <a-space style="margin-bottom: 12px">
-            <a-button type="primary" @click="applyUserFilterFromDrawer">按此用户筛选主视图</a-button>
-          </a-space>
+          <t-space style="margin-bottom: 12px">
+            <t-button theme="primary" variant="base"  @click="applyUserFilterFromDrawer">按此用户筛选主视图</t-button>
+          </t-space>
 
-          <a-table
+          <RecordTable
             :data-source="userFinanceRows"
             :columns="columns"
             :pagination="false"
@@ -338,13 +338,13 @@
           >
             <template #bodyCell="{ column, text, record }">
               <template v-if="column.key === 'order_no'">
-                <a-typography-text class="order-no-text" :copyable="!!text">{{ text || "-" }}</a-typography-text>
+                <t-typography-text class="order-no-text" :copyable="!!text">{{ text || "-" }}</t-typography-text>
               </template>
               <template v-else-if="column.key === 'user_id'">
-                <a-space size="small">
-                  <a-avatar :size="20" :src="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</a-avatar>
+                <t-space size="small">
+                  <t-avatar size="20px" :src="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</t-avatar>
                   <span>{{ formatUserLabel(Number(text || 0)) }}</span>
-                </a-space>
+                </t-space>
               </template>
               <template v-else-if="column.key === 'amount_cents'">
                 <span :class="amountClass(Number(text || 0))">
@@ -352,15 +352,15 @@
                 </span>
               </template>
               <template v-else-if="column.key === 'status'">
-                <a-badge :status="statusMeta(record.status).badge" :text="statusMeta(record.status).text" />
+                <StatusLabel :color="statusMeta(record.status).badge" :text="statusMeta(record.status).text" />
               </template>
               <template v-else-if="column.key === 'paid_at'">
                 <span class="subtle">{{ formatDateTime(String(text || '')) }}</span>
               </template>
             </template>
-          </a-table>
-        </a-spin>
-      </a-drawer>
+          </RecordTable>
+        </t-loading>
+      </t-drawer>
     </template>
   </div>
 </template>
@@ -368,8 +368,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import dayjs, { Dayjs } from "dayjs";
-import { message, type TablePaginationConfig } from "ant-design-vue";
-import { ArrowDownOutlined, ArrowUpOutlined, InfoCircleOutlined, MinusOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import type { TablePaginationConfig } from "@/ui/contracts";
+import { ArrowDownIcon as ArrowDownOutlined, ArrowUpIcon as ArrowUpOutlined, InfoCircleIcon as InfoCircleOutlined, MinusIcon as MinusOutlined } from "tdesign-icons-vue-next";
 import PieChart from "@/components/Charts/PieChart.vue";
 import LineChart from "@/components/Charts/LineChart.vue";
 import { useRevenueAnalyticsStore } from "@/stores/revenueAnalytics";
@@ -1066,11 +1067,11 @@ watch(
   margin-top: 8px;
 }
 
-.filter-card :deep(.ant-segmented) {
+.filter-card :deep(.t-radio-group) {
   background: #f7f9fc;
 }
 
-.filter-card :deep(.ant-card-body) {
+.filter-card :deep(.t-card__body) {
   padding: 16px 20px;
 }
 
@@ -1154,9 +1155,9 @@ watch(
   transform: translateX(2px);
 }
 
-.analytics-row-kpi .ant-col,
-.analytics-row .ant-col,
-.data-row .ant-col {
+.analytics-row-kpi .t-col,
+.analytics-row .t-col,
+.data-row .t-col {
   display: flex;
 }
 
@@ -1198,20 +1199,20 @@ watch(
   border-radius: 12px;
 }
 
-.kpi-card :deep(.ant-card-body) {
+.kpi-card :deep(.t-card__body) {
   padding-top: 18px;
 }
 
-.top-card :deep(.ant-card-body) {
+.top-card :deep(.t-card__body) {
   padding-bottom: 8px;
 }
 
-.detail-card :deep(.ant-table-wrapper) {
+.detail-card :deep(.t-table) {
   min-height: 320px;
 }
 
-.detail-card :deep(.ant-table-thead > tr > th),
-.detail-card :deep(.ant-table-tbody > tr > td) {
+.detail-card :deep(thead > tr > th),
+.detail-card :deep(tbody > tr > td) {
   white-space: nowrap;
 }
 

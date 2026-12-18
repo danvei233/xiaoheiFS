@@ -6,26 +6,26 @@
         <div class="page-subtitle">设置门户顶部导航的名称、链接和显示顺序</div>
       </div>
 
-      <a-space>
-        <a-button @click="resetToDefault" :disabled="loading || saving">
+      <t-space>
+        <t-button theme="default" variant="outline" @click="resetToDefault" :disabled="loading || saving">
           恢复默认
-        </a-button>
-        <a-button @click="fetchData" :loading="loading">
+        </t-button>
+        <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">
           刷新
-        </a-button>
-        <a-button type="primary" @click="save" :loading="saving">
+        </t-button>
+        <t-button theme="primary" variant="base"  @click="save" :loading="saving">
           保存
-        </a-button>
-      </a-space>
+        </t-button>
+      </t-space>
     </div>
 
-    <a-row :gutter="16">
-      <a-col :xs="24" :lg="9">
-        <a-card :bordered="false" class="card">
+    <t-row :gutter="16">
+      <t-col :xs="12" :lg="4">
+        <t-card :bordered="false" class="card">
           <template #title>
             <div class="card-title">
               <span>预览</span>
-              <a-tag color="blue">{{ previewLang }}</a-tag>
+              <StatusLabel color="blue">{{ previewLang }}</StatusLabel>
             </div>
           </template>
 
@@ -52,51 +52,51 @@
             </div>
           </div>
 
-          <a-divider style="margin: 16px 0" />
+          <t-divider style="margin: 16px 0" />
 
-          <a-form layout="vertical">
-            <a-form-item label="预览语言">
-              <a-select v-model:value="previewLang" :options="langOptions" style="width: 100%" />
-            </a-form-item>
-            <a-form-item label="说明">
+          <t-form :data="{ previewLang }" reset-type="initial" label-align="top">
+            <t-form-item label="预览语言">
+              <t-select v-model="previewLang" :options="langOptions" style="width: 100%" />
+            </t-form-item>
+            <t-form-item label="说明">
               <div class="help">
                 首页固定显示。列表为空时使用默认菜单，关闭所有开关可只显示首页。<br />
                 - 语言会按 <code>lang</code> 精确匹配；为空则对所有语言生效。
               </div>
-            </a-form-item>
-          </a-form>
-        </a-card>
+            </t-form-item>
+          </t-form>
+        </t-card>
 
-        <a-card :bordered="false" class="card json-card" title="高级：JSON">
-          <a-textarea
-            v-model:value="rawJson"
-            :rows="10"
+        <t-card :bordered="false" class="card json-card" title="高级：JSON">
+          <t-textarea
+            v-model="rawJson"
+            :autosize="{minRows:10,maxRows:Math.max(12,10)}"
             placeholder='[{"label":"产品","url":"/products","target":"_self","lang":"zh-CN"}]'
           />
           <div class="json-actions">
-            <a-button @click="applyRawJson" :disabled="saving || loading">应用 JSON 到表格</a-button>
-            <a-button @click="syncRawJson" :disabled="saving || loading">从表格生成 JSON</a-button>
+            <t-button theme="default" variant="outline" @click="applyRawJson" :disabled="saving || loading">应用 JSON 到表格</t-button>
+            <t-button theme="default" variant="outline" @click="syncRawJson" :disabled="saving || loading">从表格生成 JSON</t-button>
           </div>
-        </a-card>
-      </a-col>
+        </t-card>
+      </t-col>
 
-      <a-col :xs="24" :lg="15">
-        <a-card :bordered="false" class="card">
+      <t-col :xs="12" :lg="8">
+        <t-card :bordered="false" class="card">
           <template #title>
             <div class="card-title">
               <span>导航项</span>
-              <a-space size="small">
-                <a-button type="dashed" @click="addItem">
+              <t-space size="small">
+                <t-button theme="default" variant="dashed"  @click="addItem">
                   新增
-                </a-button>
-                <a-button @click="syncRawJson">
+                </t-button>
+                <t-button theme="default" variant="outline" @click="syncRawJson">
                   生成 JSON
-                </a-button>
-              </a-space>
+                </t-button>
+              </t-space>
             </div>
           </template>
 
-          <a-table
+          <RecordTable
             :data-source="items"
             :columns="columns" :scroll="{x:1150}"
             :pagination="false"
@@ -106,23 +106,23 @@
           >
             <template #bodyCell="{ column, record, index }">
               <template v-if="column.key === 'sort'">
-                <a-space>
-                  <a-button size="small" @click="moveUp(index)" :disabled="index === 0">上移</a-button>
-                  <a-button size="small" @click="moveDown(index)" :disabled="index === items.length - 1">下移</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="default" variant="outline" size="small" @click="moveUp(index)" :disabled="index === 0">上移</t-button>
+                  <t-button theme="default" variant="outline" size="small" @click="moveDown(index)" :disabled="index === items.length - 1">下移</t-button>
+                </t-space>
               </template>
 
               <template v-else-if="column.key === 'label'">
-                <a-input v-model:value="record.label" placeholder="例如：产品" />
+                <t-input v-model="record.label" placeholder="例如：产品" />
               </template>
 
               <template v-else-if="column.key === 'url'">
-                <a-input v-model:value="record.url" placeholder="/products 或 https://..." />
+                <t-input v-model="record.url" placeholder="/products 或 https://..." />
               </template>
 
               <template v-else-if="column.key === 'target'">
-                <a-select
-                  v-model:value="record.target"
+                <t-select
+                  v-model="record.target"
                   style="width: 110px"
                   :options="[
                     { label: '本页', value: '_self' },
@@ -132,9 +132,9 @@
               </template>
 
               <template v-else-if="column.key === 'lang'">
-                <a-select
-                  v-model:value="record.lang"
-                  allow-clear
+                <t-select
+                  v-model="record.lang"
+                  clearable
                   style="width: 120px"
                   :options="langOptionsWithAll"
                   placeholder="全部语言"
@@ -142,38 +142,38 @@
               </template>
 
               <template v-else-if="column.key === 'enabled'">
-                <a-switch v-model:checked="record.enabled" />
+                <t-switch v-model="record.enabled" />
               </template>
 
               <template v-else-if="column.key === 'actions'">
-                <a-space>
-                  <a-button size="small" @click="duplicate(record)">复制</a-button>
-                  <a-button size="small" danger @click="remove(record.id)">删除</a-button>
-                </a-space>
+                <t-space>
+                  <t-button theme="default" variant="outline" size="small" @click="duplicate(record)">复制</t-button>
+                  <t-button theme="danger" variant="outline" size="small"  @click="remove(record.id)">删除</t-button>
+                </t-space>
               </template>
             </template>
-          </a-table>
+          </RecordTable>
 
           <div class="table-foot">
             <div class="foot-left">
               <span class="muted">保存后，前台将从 <code>/api/v1/site/settings</code> 读取并渲染。</span>
             </div>
             <div class="foot-right">
-              <a-space>
-                <a-button @click="addItem">新增</a-button>
-                <a-button type="primary" @click="save" :loading="saving">保存</a-button>
-              </a-space>
+              <t-space>
+                <t-button theme="default" variant="outline" @click="addItem">新增</t-button>
+                <t-button theme="primary" variant="base"  @click="save" :loading="saving">保存</t-button>
+              </t-space>
             </div>
           </div>
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 import { v4 as uuidv4 } from "uuid";
 import { listSettings, updateSetting } from "@/services/admin";
 
@@ -517,7 +517,7 @@ onMounted(() => {
   margin-top: 10px;
 }
 
-.nav-table :deep(.ant-table) {
+.nav-table :deep(.t-table) {
   background: transparent;
 }
 

@@ -1,25 +1,25 @@
 <template>
   <AccessLayout title="重置密码" admin>
-    <a-form :model="form" layout="vertical" @finish="handleSubmit">
-      <a-form-item label="新密码" name="new_password" :rules="[{ required: true, min: 6, message: '密码至少6位' }]">
-        <a-input-password v-model:value="form.new_password" placeholder="请输入新密码" size="large" />
-      </a-form-item>
-      <a-form-item
+    <t-form reset-type="initial" :data="form" label-align="top" @submit="({ validateResult }) => validateResult === true && handleSubmit()">
+      <t-form-item label="新密码" name="new_password" :rules="[{ required: true, min: 6, message: '密码至少6位' }]">
+        <t-input type="password" v-model="form.new_password" placeholder="请输入新密码" size="large" />
+      </t-form-item>
+      <t-form-item
         label="确认密码"
         name="confirm_password"
         :rules="[
           { required: true, message: '请确认新密码' },
-          { validator: validateConfirmPassword }
+          { validator: validationRule(validateConfirmPassword) }
         ]"
       >
-        <a-input-password v-model:value="form.confirm_password" placeholder="请再次输入新密码" size="large" />
-      </a-form-item>
-      <a-form-item>
+        <t-input type="password" v-model="form.confirm_password" placeholder="请再次输入新密码" size="large" />
+      </t-form-item>
+      <t-form-item>
         <TButton theme="primary" type="submit" size="large" :loading="loading" block>
           重置密码
         </TButton>
-      </a-form-item>
-    </a-form>
+      </t-form-item>
+    </t-form>
 
     <div class="auth-footer">
       <a href="#" @click.prevent="goToLogin">返回登录</a>
@@ -28,11 +28,12 @@
 </template>
 
 <script setup>
+import { validationRule } from "@/ui/contracts";
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, onMounted } from "vue";
 import { resetPassword } from "@/services/user";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useRouter, useRoute } from "vue-router";
 import { buildAdminUrl } from "@/services/adminPath";
 

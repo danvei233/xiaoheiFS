@@ -6,113 +6,113 @@
         <div class="subtle">短信插件选择、模板管理、预览与测试发送</div>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="saveConfig" :loading="saving">保存配置</a-button>
+        <t-button theme="primary" variant="base"  @click="saveConfig" :loading="saving">保存配置</t-button>
       </div>
     </div>
 
-    <a-card class="card">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="8">
-            <a-form-item label="启用短信模块">
-              <a-switch v-model:checked="config.enabled" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="8">
-            <a-form-item label="短信插件实例">
-              <a-select v-model:value="selectedBinding" allow-clear placeholder="请选择短信插件实例" @change="onBindingChange">
-                <a-select-option v-for="opt in smsPluginOptions" :key="opt.value" :value="opt.value">
+    <t-card class="card">
+      <t-form :data="config" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="4">
+            <t-form-item name="enabled" label="启用短信模块">
+              <t-switch v-model="config.enabled" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="4">
+            <t-form-item label="短信插件实例">
+              <t-select v-model="selectedBinding" clearable placeholder="请选择短信插件实例" @change="onBindingChange">
+                <t-option :label="String(opt.label)" v-for="opt in smsPluginOptions" :key="opt.value" :value="opt.value">
                   {{ opt.label }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="8">
-            <a-form-item label="供应商模板ID（可选）">
-              <a-input v-model:value="config.provider_template_id" placeholder="如阿里云 TemplateCode" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8">
-            <a-form-item label="默认内容模板">
-              <a-select v-model:value="config.default_template_id" allow-clear placeholder="选择默认模板">
-                <a-select-option v-for="item in templates" :key="String(item.id)" :value="String(item.id)">
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="4">
+            <t-form-item name="provider_template_id" label="供应商模板ID（可选）">
+              <t-input v-model="config.provider_template_id" placeholder="如阿里云 TemplateCode" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4">
+            <t-form-item label="默认内容模板">
+              <t-select v-model="config.default_template_id" clearable placeholder="选择默认模板">
+                <t-option :label="String(item.name)" v-for="item in templates" :key="String(item.id)" :value="String(item.id)">
                   {{ item.name }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="16">
-            <a-form-item label="快速测试手机号（支持逗号分隔）">
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="8">
+            <t-form-item label="快速测试手机号（支持逗号分隔）">
               <div class="test-row">
-                <a-input v-model:value="quickTestPhone" placeholder="13800138000" />
-                <a-button @click="quickTest" type="primary">发送测试</a-button>
+                <t-input v-model="quickTestPhone" placeholder="13800138000" />
+                <t-button theme="primary" variant="base" @click="quickTest" >发送测试</t-button>
               </div>
-            </a-form-item>
-          </a-col>
-        </a-row>
-      </a-form>
-    </a-card>
+            </t-form-item>
+          </t-col>
+        </t-row>
+      </t-form>
+    </t-card>
 
-    <a-card class="card" style="margin-top: 16px">
+    <t-card class="card" style="margin-top: 16px">
       <div class="page-header" style="margin-bottom: 12px">
         <div class="section-title">短信模板</div>
-        <a-button type="primary" @click="openTemplate()">新增模板</a-button>
+        <t-button theme="primary" variant="base"  @click="openTemplate()">新增模板</t-button>
       </div>
-      <a-table :columns="columns" :data-source="templates" row-key="id" :pagination="false" :scroll="{ x: 980 }">
+      <RecordTable :columns="columns" :data-source="templates" row-key="id" :pagination="false" :scroll="{ x: 980 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'enabled'">
-            <a-tag :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</a-tag>
+            <StatusLabel :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'content'">
             <div class="ellipsis">{{ record.content }}</div>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button size="small" @click="openTemplate(record)">编辑</a-button>
-              <a-button size="small" danger @click="removeTemplate(record)">删除</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="default" variant="outline" size="small" @click="openTemplate(record)">编辑</t-button>
+              <t-button theme="danger" variant="outline" size="small"  @click="removeTemplate(record)">删除</t-button>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
-    <a-modal v-model:open="templateOpen" title="短信模板" width="860px" @ok="saveTemplate">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="16"><a-form-item label="名称"><a-input v-model:value="templateForm.name" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="启用"><a-switch v-model:checked="templateForm.enabled" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="内容模板">
-          <a-textarea v-model:value="templateForm.content" :rows="6" placeholder="例如：您的验证码是 {{code}}，请勿泄露。" />
+    <t-dialog v-model:visible="templateOpen" header="短信模板" width="860px" @confirm="saveTemplate">
+      <t-form :data="templateForm" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="8"><t-form-item name="name" label="名称"><t-input v-model="templateForm.name" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="enabled" label="启用"><t-switch v-model="templateForm.enabled" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="content" label="内容模板">
+          <t-textarea v-model="templateForm.content" :autosize="{minRows:6,maxRows:Math.max(12,6)}" placeholder="例如：您的验证码是 {{code}}，请勿泄露。" />
           <div class="subtle" style="margin-top: 6px">支持变量：{{code}} / {{phone}} / {{now}}</div>
-        </a-form-item>
+        </t-form-item>
 
-        <a-collapse ghost>
-          <a-collapse-panel key="preview" header="预览">
+        <t-collapse :borderless="true">
+          <t-collapse-panel key="preview" value="preview" header="预览">
             <div class="test-row">
-              <a-input v-model:value="previewPhone" placeholder="用于预览的手机号" />
-              <a-input v-model:value="previewCode" placeholder="用于预览的验证码" />
-              <a-button @click="previewTemplate">生成预览</a-button>
+              <t-input v-model="previewPhone" placeholder="用于预览的手机号" />
+              <t-input v-model="previewCode" placeholder="用于预览的验证码" />
+              <t-button theme="default" variant="outline" @click="previewTemplate">生成预览</t-button>
             </div>
             <pre class="preview-block">{{ previewContent }}</pre>
-          </a-collapse-panel>
-          <a-collapse-panel key="test" header="测试发送">
+          </t-collapse-panel>
+          <t-collapse-panel key="test" value="test" header="测试发送">
             <div class="test-row">
-              <a-input v-model:value="templateTestPhone" placeholder="测试手机号，支持逗号分隔" />
-              <a-button type="primary" @click="testTemplate">发送测试</a-button>
+              <t-input v-model="templateTestPhone" placeholder="测试手机号，支持逗号分隔" />
+              <t-button theme="primary" variant="base"  @click="testTemplate">发送测试</t-button>
             </div>
-          </a-collapse-panel>
-        </a-collapse>
-      </a-form>
-    </a-modal>
+          </t-collapse-panel>
+        </t-collapse>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 import {
   deleteSmsTemplate,
   getSmsConfig,
@@ -338,7 +338,7 @@ onMounted(async () => {
   gap: 12px;
 }
 
-.test-row :deep(.ant-input) {
+.test-row :deep(.t-input) {
   flex: 1;
 }
 

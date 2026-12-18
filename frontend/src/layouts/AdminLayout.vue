@@ -1,5 +1,5 @@
 <template>
-  <a-config-provider :locale="zhCN" :theme="{ algorithm: theme.defaultAlgorithm }">
+  <t-config-provider  >
     <ConsoleFrame
       admin
       :brand="brandTitle"
@@ -9,97 +9,92 @@
       @toggle="toggleMenu"
     >
       <template #nav
-        ><a-menu
-          mode="inline"
-          :inline-collapsed="collapsed"
+        ><t-menu
+
+          :collapsed="collapsed"
           theme="dark"
-          :selectedKeys="[selectedKey]"
-          v-model:openKeys="openKeys"
-          @click="onMenu"
+          :value="selectedKey"
+          :expanded="openKeys" @expand="keys => openKeys = keys"
+          @change="key => onMenu({key})"
         >
           <AdminMenuNode v-for="node in visibleMenuTree" :key="node.key" :node="node" />
-        </a-menu>
+        </t-menu>
       </template>
       <template #actions
         ><div v-if="!isMobile" class="header-search-wrapper">
-          <a-auto-complete
-            v-model:value="searchValue"
+          <t-auto-complete
+            v-model="searchValue"
             class="header-search"
             placeholder="搜索功能..."
             :options="searchOptions"
             @select="handleSelect"
-            @search="handleSearch"
+            :filterable="false"
+            @enter="handleEnterSearch"
           >
-            <template #default>
-              <a-input @pressEnter="handleEnterSearch">
-                <template #prefix>
-                  <SearchOutlined />
-                </template>
-              </a-input>
-            </template>
-          </a-auto-complete>
+            <template #prefixIcon><SearchOutlined /></template>
+          </t-auto-complete>
         </div>
-        <a-space :size="12">
+        <t-space :size="12">
           <router-link class="xh-user-link" to="/console">用户控制台</router-link>
-          <a-tooltip title="帮助中心">
-            <a-button type="text" shape="circle" @click="goHelp">
+          <t-tooltip content="帮助中心">
+            <t-button theme="default" variant="text"  shape="circle" @click="goHelp">
               <QuestionCircleOutlined />
-            </a-button>
-          </a-tooltip>
-          <a-dropdown>
+            </t-button>
+          </t-tooltip>
+          <ActionMenu>
             <div class="user-info">
-              <a-avatar size="small" :src="adminAvatar" style="background-color: #1268ee">
+              <t-avatar size="small" :src="adminAvatar" style="background-color: #1268ee">
                 <UserOutlined />
-              </a-avatar>
+              </t-avatar>
               <span class="user-name">{{ adminName }}</span>
             </div>
-            <template #overlay>
-              <a-menu>
-                <a-menu-item @click="goToProfile">个人资料</a-menu-item>
-                <a-menu-item @click="logout">退出登录</a-menu-item>
-              </a-menu>
+            <template #content>
+              <div>
+                <t-button variant="text" theme="default" @click="goToProfile">个人资料</t-button>
+                <t-button variant="text" theme="default" @click="logout">退出登录</t-button>
+              </div>
             </template>
-          </a-dropdown>
-        </a-space>
+          </ActionMenu>
+        </t-space>
       </template>
       <slot v-if="ready && !mfaModalOpen" />
-      <a-result v-else-if="failed && !mfaModalOpen" status="warning" title="无法获取管理员资料">
-        <template #extra><a-button @click="loadProfile">重试</a-button></template>
-      </a-result>
-      <a-skeleton v-else active />
+      <t-empty v-else-if="failed && !mfaModalOpen" theme="warning" title="无法获取管理员资料">
+        <template #default><t-button theme="default" variant="outline" @click="loadProfile">重试</t-button></template>
+      </t-empty>
+      <t-skeleton v-else animation="gradient" />
     </ConsoleFrame>
-    <a-drawer
-      v-model:open="drawerOpen"
+    <t-drawer :footer="false" :header="false"
+      v-model:visible="drawerOpen"
       placement="left"
-      width="230"
-      :body-style="{ padding: 0 }"
-      :mask-style="{ backgroundColor: 'rgba(0, 0, 0, 0.45)' }"
-      :wrap-style="{ position: 'absolute' }"
+      size="230px"
+
+
+
       :z-index="1001"
-      root-class-name="xh-drawer"
+      class="xh-drawer"
     >
       <div class="drawer-content">
-        <a-menu
-          mode="inline"
+        <t-menu
+
           theme="dark"
-          :selectedKeys="[selectedKey]"
-          v-model:openKeys="openKeys"
-          @click="onMenu"
+          :value="selectedKey"
+          :expanded="openKeys" @expand="keys => openKeys = keys"
+          @change="key => onMenu({key})"
           class="drawer-menu"
         >
           <AdminMenuNode v-for="node in visibleMenuTree" :key="node.key" :node="node" variant="drawer" />
-        </a-menu>
+        </t-menu>
       </div>
-    </a-drawer>
+    </t-drawer>
 
-    <a-modal
-      :open="mfaModalOpen"
-      :title="null"
-      :closable="false"
-      :maskClosable="false"
-      :footer="null"
+    <t-dialog
+      :visible="mfaModalOpen"
+      :header="null"
+      :close-btn="false"
+      :close-on-overlay-click="false" :close-on-esc-keydown="false"
+      :footer="false"
       width="460px"
-      wrap-class-name="admin-mfa-modal-wrap"
+      dialog-class-name="admin-mfa-modal-wrap"
       class="admin-mfa-modal"
     >
       <div class="mfa-modal-head">
@@ -115,23 +110,23 @@
           </div>
         </div>
       </div>
-      <a-alert
+      <NoticeBox
         v-if="admin.mfaBindRequired"
-        type="warning"
-        show-icon
-        message="需要绑定 2FA 才能继续使用后台功能"
+        theme="warning"
+
+        title="需要绑定 2FA 才能继续使用后台功能"
         class="mfa-alert"
       />
-      <a-alert v-else type="info" show-icon message="请输入 2FA 验证码以解锁后台操作" class="mfa-alert" />
-      <a-form layout="vertical" class="mfa-form">
-        <a-form-item v-if="admin.mfaBindRequired" label="登录密码">
-          <a-input-password v-model:value="mfaForm.password" placeholder="用于生成绑定信息" class="mfa-input" />
-        </a-form-item>
-        <a-form-item v-if="admin.mfaBindRequired" label="生成绑定信息">
-          <a-button type="default" :loading="mfaLoading.setup" block class="mfa-setup-btn" @click="handleSetup2FA">
+      <NoticeBox v-else theme="info"  title="请输入 2FA 验证码以解锁后台操作" class="mfa-alert" />
+      <t-form :data="mfaForm" reset-type="initial" label-align="top" class="mfa-form">
+        <t-form-item name="password" v-if="admin.mfaBindRequired" label="登录密码">
+          <t-input type="password" v-model="mfaForm.password" placeholder="用于生成绑定信息" class="mfa-input" />
+        </t-form-item>
+        <t-form-item v-if="admin.mfaBindRequired" label="生成绑定信息">
+          <t-button theme="default" variant="outline"  :loading="mfaLoading.setup" block class="mfa-setup-btn" @click="handleSetup2FA">
             生成 2FA 绑定信息
-          </a-button>
-        </a-form-item>
+          </t-button>
+        </t-form-item>
         <div v-if="mfaSecret" class="twofa-setup">
           <div class="twofa-qr">
             <img v-if="mfaQRCode" :src="mfaQRCode" alt="2FA QRCode" />
@@ -141,33 +136,33 @@
             <div class="twofa-secret">{{ mfaSecret }}</div>
           </div>
         </div>
-        <a-form-item label="2FA 验证码">
-          <a-input
-            v-model:value="mfaForm.totpCode"
+        <t-form-item name="totpCode" label="2FA 验证码">
+          <t-input
+            v-model="mfaForm.totpCode"
             placeholder="请输入 6 位验证码"
             maxlength="6"
             inputmode="numeric"
             class="mfa-code-input"
-            @input="handleTotpInput"
+            @change="handleTotpInput"
           />
-        </a-form-item>
+        </t-form-item>
         <div class="mfa-helper">验证码每 30 秒更新，请使用最新口令。</div>
-        <a-button
-          type="primary"
+        <t-button theme="primary" variant="base"
+
           block
           class="mfa-confirm-btn"
           :loading="mfaLoading.confirm"
           @click="handleConfirmOrUnlock"
         >
           {{ admin.mfaBindRequired ? '完成绑定并解锁' : '解锁' }}
-        </a-button>
-      </a-form>
-    </a-modal>
-  </a-config-provider>
+        </t-button>
+      </t-form>
+    </t-dialog>
+  </t-config-provider>
 </template>
 
 <script setup>
-import zhCN from 'ant-design-vue/es/locale/zh_CN';
+
 import ConsoleFrame from '@/components/ConsoleFrame.vue';
 import { computed, ref, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -177,44 +172,15 @@ import { admin2FAUnlock } from '@/services/admin';
 import { adminSetupTwoFA, adminConfirmTwoFA } from '@/services/admin';
 
 import AdminMenuNode from '@/components/admin/AdminMenuNode.vue';
-import { Grid, theme, message } from 'ant-design-vue';
+import { message, useBreakpoints } from "@/ui/feedback";
 import QRCode from 'qrcode';
-import {
-  BellOutlined,
-  QuestionCircleOutlined,
-  UserOutlined,
-  SearchOutlined,
-  DashboardOutlined,
-  CloudServerOutlined,
-  ShoppingCartOutlined,
-  WalletOutlined,
-  TeamOutlined,
-  AppstoreOutlined,
-  FileTextOutlined,
-  LayoutOutlined,
-  CloudUploadOutlined,
-  ApiOutlined,
-  MailOutlined,
-  MessageOutlined,
-  KeyOutlined,
-  LinkOutlined,
-  SettingOutlined,
-  CustomerServiceOutlined,
-  CreditCardOutlined,
-  DollarOutlined,
-  ToolOutlined,
-  MenuOutlined,
-  SafetyCertificateOutlined,
-  FileSearchOutlined,
-  BugOutlined,
-  ClockCircleOutlined,
-} from '@ant-design/icons-vue';
+import { NotificationIcon as BellOutlined, HelpCircleIcon as QuestionCircleOutlined, UserIcon as UserOutlined, SearchIcon as SearchOutlined, DashboardIcon as DashboardOutlined, ServerIcon as CloudServerOutlined, CartIcon as ShoppingCartOutlined, WalletIcon as WalletOutlined, UsergroupIcon as TeamOutlined, ViewModuleIcon as AppstoreOutlined, File1Icon as FileTextOutlined, LayoutIcon as LayoutOutlined, CloudUploadIcon as CloudUploadOutlined, ApiIcon as ApiOutlined, MailIcon as MailOutlined, ChatMessageIcon as MessageOutlined, KeyIcon as KeyOutlined, LinkIcon as LinkOutlined, SettingIcon as SettingOutlined, ServiceIcon as CustomerServiceOutlined, CreditcardIcon as CreditCardOutlined, MoneyIcon as DollarOutlined, ToolsIcon as ToolOutlined, MenuIcon as MenuOutlined, SecuredIcon as SafetyCertificateOutlined, FileSearchIcon as FileSearchOutlined, BugIcon as BugOutlined, TimeIcon as ClockCircleOutlined } from "tdesign-icons-vue-next";
 
 const route = useRoute();
 const router = useRouter();
 const admin = useAdminAuthStore();
 const site = useSiteStore();
-const screens = Grid.useBreakpoint();
+const screens = useBreakpoints();
 
 const collapsed = ref(false);
 const drawerOpen = ref(false);
@@ -691,10 +657,6 @@ const goToProfile = () => {
   router.push(`/${adminPath}/profile`);
 };
 
-const handleSearch = () => {
-  // AutoComplete only updates options via v-model
-};
-
 const handleEnterSearch = () => {
   const keyword = searchValue.value.trim();
   if (!keyword) {
@@ -788,7 +750,7 @@ onUnmounted(() => {
   word-break: break-all;
 }
 
-:deep(.admin-mfa-modal-wrap .ant-modal-content) {
+:deep(.admin-mfa-modal-wrap .t-dialog) {
   border-radius: 18px;
   padding: 0;
   overflow: hidden;
@@ -799,7 +761,7 @@ onUnmounted(() => {
   box-shadow: 0 20px 42px rgba(12, 39, 80, 0.24);
 }
 
-:deep(.admin-mfa-modal-wrap .ant-modal-body) {
+:deep(.admin-mfa-modal-wrap .t-dialog__body) {
   padding: 24px;
 }
 
@@ -846,27 +808,27 @@ onUnmounted(() => {
   border-radius: 12px;
 }
 
-.mfa-form :deep(.ant-form-item-label > label) {
+.mfa-form :deep(.t-form__label > label) {
   color: #334155;
   font-weight: 600;
 }
 
-.mfa-form :deep(.ant-input),
-.mfa-form :deep(.ant-input-password) {
+.mfa-form :deep(.t-input),
+.mfa-form :deep(.t-input) {
   border-radius: 10px;
   min-height: 42px;
   border-color: #cdd8ea;
   background: #ffffff;
 }
 
-.mfa-form :deep(.ant-input:hover),
-.mfa-form :deep(.ant-input-password:hover) {
+.mfa-form :deep(.t-input:hover),
+.mfa-form :deep(.t-input:hover) {
   border-color: #9cb4db;
 }
 
-.mfa-form :deep(.ant-input:focus),
-.mfa-form :deep(.ant-input-focused),
-.mfa-form :deep(.ant-input-password-focused) {
+.mfa-form :deep(.t-input:focus),
+.mfa-form :deep(.t-input--focused),
+.mfa-form :deep(.t-input--focused) {
   border-color: #1677ff;
   box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
 }
@@ -900,11 +862,11 @@ onUnmounted(() => {
 }
 
 @media (max-width: 640px) {
-  :deep(.admin-mfa-modal-wrap .ant-modal) {
+  :deep(.admin-mfa-modal-wrap .t-dialog) {
     max-width: calc(100vw - 20px);
   }
 
-  :deep(.admin-mfa-modal-wrap .ant-modal-body) {
+  :deep(.admin-mfa-modal-wrap .t-dialog__body) {
     padding: 18px;
   }
 

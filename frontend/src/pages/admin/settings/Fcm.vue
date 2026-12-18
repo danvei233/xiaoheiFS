@@ -2,53 +2,53 @@
   <div class="fcm-settings-page">
     <div class="page-header">
       <h1 class="page-title">FCM 推送设置</h1>
-      <a-button type="primary" :loading="saving" @click="handleSave">保存更改</a-button>
+      <t-button theme="primary" variant="base"  :loading="saving" @click="handleSave">保存更改</t-button>
     </div>
 
-    <a-card :bordered="false">
-      <a-form layout="vertical">
-        <a-form-item label="启用 FCM 推送">
-          <a-switch v-model:checked="form.fcm_enabled" />
+    <t-card :bordered="false">
+      <t-form :data="form" reset-type="initial" label-align="top">
+        <t-form-item name="fcm_enabled" label="启用 FCM 推送">
+          <t-switch v-model="form.fcm_enabled" />
           <span class="switch-tip">关闭后不会向管理员设备发送推送通知</span>
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="FCM Server Key">
-          <a-textarea
-            v-model:value="form.fcm_server_key"
-            :rows="3"
+        <t-form-item name="fcm_server_key" label="FCM Server Key">
+          <t-textarea
+            v-model="form.fcm_server_key"
+            :autosize="{minRows:3,maxRows:Math.max(12,3)}"
             placeholder="（可选）旧版 Legacy Server Key，建议留空"
           />
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="FCM Project ID">
-          <a-input
-            v-model:value="form.fcm_project_id"
+        <t-form-item name="fcm_project_id" label="FCM Project ID">
+          <t-input
+            v-model="form.fcm_project_id"
             placeholder="your-firebase-project-id"
           />
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="Service Account JSON">
-          <a-textarea
-            v-model:value="form.fcm_service_account_json"
-            :rows="8"
+        <t-form-item name="fcm_service_account_json" label="Service Account JSON">
+          <t-textarea
+            v-model="form.fcm_service_account_json"
+            :autosize="{minRows:8,maxRows:Math.max(12,8)}"
             placeholder='{"type":"service_account","project_id":"...","private_key":"..."}'
           />
-        </a-form-item>
+        </t-form-item>
 
-        <a-alert
-          type="info"
-          show-icon
-          message="说明"
+        <NoticeBox
+          theme="info"
+
+          title="说明"
           description="优先使用 HTTP v1（Project ID + Service Account JSON）。管理员设备需先调用 /admin/api/v1/push-tokens 注册 token。"
         />
-      </a-form>
-    </a-card>
+      </t-form>
+    </t-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { listSettings, updateSetting } from "@/services/admin";
 
 const saving = ref(false);

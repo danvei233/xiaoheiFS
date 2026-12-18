@@ -16,10 +16,10 @@
       :show-export="false"
     >
       <template #advanced>
-        <a-space direction="vertical" style="width: 260px">
-          <a-input v-model:value="filters.action" placeholder="操作类型" />
-          <a-input v-model:value="filters.user" placeholder="操作者" />
-        </a-space>
+        <t-space direction="vertical" style="width: 260px">
+          <t-input v-model="filters.action" placeholder="操作类型" />
+          <t-input v-model="filters.user" placeholder="操作者" />
+        </t-space>
       </template>
     </FilterBar>
 

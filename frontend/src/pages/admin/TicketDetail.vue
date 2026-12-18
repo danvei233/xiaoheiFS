@@ -35,7 +35,7 @@
     <div class="content-grid">
       <!-- Messages Panel -->
       <div class="messages-panel">
-        <a-spin :spinning="loading" size="large">
+        <t-loading :loading="loading" size="large">
           <div class="messages-container">
             <!-- Messages -->
             <div v-if="messages.length > 0" class="messages-list">
@@ -46,8 +46,8 @@
               >
                 <div class="message-main">
                   <div class="message-avatar">
-                    <a-avatar
-                      :size="42"
+                    <t-avatar
+                      size="42px"
                       :src="getUserAvatar(msg)"
                       :class="msg.sender_role === 'admin' ? 'avatar-admin' : 'avatar-user'"
                     >
@@ -55,7 +55,7 @@
                         <UserOutlined v-if="msg.sender_role !== 'admin'" />
                         <span v-else>A</span>
                       </template>
-                    </a-avatar>
+                    </t-avatar>
                   </div>
                   <div class="message-body">
                     <div class="message-meta">
@@ -94,13 +94,13 @@
               <span class="reply-hint">Enter 发送，Shift + Enter 换行</span>
             </div>
             <div class="reply-input-wrapper">
-              <a-textarea
-                v-model:value="replyContent"
+              <t-textarea
+                v-model="replyContent"
                 placeholder="输入您的回复内容..."
-                :rows="4"
-                :max-length="INPUT_LIMITS.TICKET_CONTENT"
-                :bordered="false"
-                show-count
+                :autosize="{minRows:4,maxRows:Math.max(12,4)}"
+                :maxlength="INPUT_LIMITS.TICKET_CONTENT"
+
+                show-limit-number
                 class="reply-textarea"
                 @keydown.ctrl="handleReply"
                 @keydown.meta="handleReply"
@@ -109,33 +109,33 @@
             <div class="reply-footer">
               <div class="status-selector">
                 <span class="selector-label">更新状态:</span>
-                <a-select
-                  v-model:value="newStatus"
+                <t-select
+                  v-model="newStatus"
                   size="large"
                   class="status-select"
                 >
-                  <a-select-option value="open">
+                  <t-option label="待处理" value="open">
                     <div class="select-option">
                       <span class="option-dot dot-open"></span>
                       <span>待处理</span>
                     </div>
-                  </a-select-option>
-                  <a-select-option value="waiting_user">
+                  </t-option>
+                  <t-option label="等待回复" value="waiting_user">
                     <div class="select-option">
                       <span class="option-dot dot-waiting"></span>
                       <span>等待回复</span>
                     </div>
-                  </a-select-option>
-                  <a-select-option value="closed">
+                  </t-option>
+                  <t-option label="关闭工单" value="closed">
                     <div class="select-option">
                       <span class="option-dot dot-closed"></span>
                       <span>关闭工单</span>
                     </div>
-                  </a-select-option>
-                </a-select>
+                  </t-option>
+                </t-select>
               </div>
-              <a-button
-                type="primary"
+              <t-button theme="primary" variant="base"
+
                 @click="handleReply"
                 :loading="replying"
                 :disabled="!replyContent.trim()"
@@ -143,7 +143,7 @@
               >
                 <SendOutlined />
                 <span>发送回复</span>
-              </a-button>
+              </t-button>
             </div>
           </div>
 
@@ -154,16 +154,16 @@
               <span class="closed-title">工单已关闭</span>
               <span class="closed-description">如需重新处理，请更改工单状态</span>
             </div>
-            <a-button
-              type="primary"
+            <t-button theme="primary" variant="base"
+
               @click="reopenTicket"
               :loading="replying"
               class="reopen-btn"
             >
               重新打开工单
-            </a-button>
+            </t-button>
           </div>
-        </a-spin>
+        </t-loading>
       </div>
 
       <!-- Sidebar -->
@@ -232,15 +232,8 @@ import { adminPage } from "@/router/adminPage";
 import { buildAdminUrl } from "@/services/adminPath";
 import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { message } from "ant-design-vue";
-import {
-  ArrowRightOutlined,
-  MessageOutlined,
-  CheckCircleOutlined,
-  CloudServerOutlined,
-  SendOutlined,
-  UserOutlined
-} from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { ArrowRightIcon as ArrowRightOutlined, ChatMessageIcon as MessageOutlined, CheckCircleIcon as CheckCircleOutlined, ServerIcon as CloudServerOutlined, SendIcon as SendOutlined, UserIcon as UserOutlined } from "tdesign-icons-vue-next";
 import { getAdminTicketDetail, addAdminTicketMessage, updateAdminTicket } from "@/services/admin";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
@@ -652,11 +645,11 @@ onMounted(() => {
   border: 2px solid #6ee7b7;
 }
 
-.message-avatar :deep(.ant-avatar) {
+.message-avatar :deep(.t-avatar) {
   transition: all 0.2s ease;
 }
 
-.message-avatar :deep(.ant-avatar:hover) {
+.message-avatar :deep(.t-avatar:hover) {
   transform: scale(1.08);
 }
 
@@ -849,7 +842,7 @@ onMounted(() => {
   font-family: var(--font-sans);
 }
 
-.reply-textarea :deep(.ant-input) {
+.reply-textarea :deep(.t-input) {
   border: none;
   box-shadow: none;
   background: transparent;
@@ -858,11 +851,11 @@ onMounted(() => {
   line-height: 1.5;
 }
 
-.reply-textarea :deep(.ant-input:focus) {
+.reply-textarea :deep(.t-input:focus) {
   box-shadow: none;
 }
 
-.reply-textarea :deep(.ant-input-data-count) {
+.reply-textarea :deep(.t-input__limit-number) {
   color: var(--color-text-tertiary);
   font-size: 12px;
   padding: 8px 16px;
@@ -895,12 +888,12 @@ onMounted(() => {
   min-width: 150px;
 }
 
-.status-select :deep(.ant-select-selector) {
+.status-select :deep(.t-select-input) {
   border-radius: var(--radius-md);
   border-color: var(--color-border);
 }
 
-.status-select :deep(.ant-select-focused .ant-select-selector) {
+.status-select :deep(.t-select-focused .t-select-input) {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.1);
 }
@@ -1254,14 +1247,14 @@ onMounted(() => {
 /* ============================================
    SPINNER OVERRIDE
    ============================================ */
-:deep(.ant-spin) {
+:deep(.t-loading) {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 400px;
 }
 
-:deep(.ant-spin-dot-item) {
+:deep(.t-loading__gradient) {
   background-color: var(--color-primary);
 }
 </style>
