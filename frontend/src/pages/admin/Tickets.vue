@@ -7,7 +7,7 @@
       </div>
       <t-space>
         <t-button theme="default" variant="outline" @click="resetFilters">重置筛选</t-button>
-        <t-button theme="primary" variant="base"  @click="fetchData" :loading="loading">
+        <t-button theme="primary" variant="base" @click="fetchData" :loading="loading">
           <template #icon><ReloadOutlined /></template>
           刷新
         </t-button>
@@ -27,8 +27,8 @@
           >
             <t-option label="全部" value="">全部</t-option>
             <t-option label="待处理" value="open">待处理</t-option>
-            <t-option label="等待回复" value="waiting_user">等待回复</t-option>
-            <t-option label="处理中" value="waiting_admin">处理中</t-option>
+            <t-option label="待用户回复" value="waiting_user">待用户回复</t-option>
+            <t-option label="待管理员回复" value="waiting_admin">待管理员回复</t-option>
             <t-option label="已关闭" value="closed">已关闭</t-option>
           </t-select>
         </div>
@@ -46,7 +46,7 @@
           <span class="filter-label">关键词</span>
           <t-input
             v-model="filters.q"
-            placeholder="搜索标题或内容"
+            placeholder="搜索工单标题"
             style="width: 200px"
             @enter="handleFilterChange"
             @blur="handleFilterChange"
@@ -57,7 +57,7 @@
       </t-space>
     </t-card>
 
-    <t-card :bordered="false" class="table-card">
+    <div class="table-card">
       <ProTable
         :columns="columns"
         :data-source="tickets"
@@ -88,17 +88,17 @@
           <template v-else-if="column.key === 'updated_at'">
             <div class="time-cell">
               <ClockCircleOutlined class="time-icon" />
-              <span>{{ formatDate(record.updated_at) }}</span>
+              <span>{{ formatDate(record.last_reply_at || record.updated_at) }}</span>
             </div>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <t-button theme="primary" variant="text"  size="small" @click="goToDetail(record.id)">
+            <t-button theme="primary" variant="text" size="small" @click="goToDetail(record.id)">
               查看详情 <ArrowRightOutlined />
             </t-button>
           </template>
         </template>
       </ProTable>
-    </t-card>
+    </div>
   </div>
 </template>
 
@@ -106,14 +106,24 @@
 import { buildAdminUrl } from "@/services/adminPath";
 import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { RefreshIcon as ReloadOutlined, SearchIcon as SearchOutlined, ChatIcon as CommentOutlined, TimeIcon as ClockCircleOutlined, CalendarIcon as CalendarOutlined, ArrowRightIcon as ArrowRightOutlined, CheckCircleIcon as CheckCircleOutlined, RefreshIcon as SyncOutlined, ErrorCircleIcon as ExclamationCircleOutlined, StopIcon as StopOutlined } from "tdesign-icons-vue-next";
+import {
+  RefreshIcon as ReloadOutlined,
+  SearchIcon as SearchOutlined,
+  ChatIcon as CommentOutlined,
+  TimeIcon as ClockCircleOutlined,
+  CalendarIcon as CalendarOutlined,
+  ArrowRightIcon as ArrowRightOutlined,
+  CheckCircleIcon as CheckCircleOutlined,
+  ErrorCircleIcon as ExclamationCircleOutlined
+} from "tdesign-icons-vue-next";
 import ProTable from "@/components/ProTable.vue";
 import { listAdminTickets } from "@/services/admin";
+import type { Ticket } from "@/services/types";
 
 const router = useRouter();
 
 const loading = ref(false);
-const tickets = ref<any[]>([]);
+const tickets = ref<Ticket[]>([]);
 
 const filters = reactive({
   status: "",
@@ -131,10 +141,10 @@ const columns = [
   { title: "ID", dataIndex: "id", key: "id", width: 80 },
   { title: "用户ID", dataIndex: "user_id", key: "user_id", width: 100 },
   { title: "工单标题", dataIndex: "subject", key: "subject", ellipsis: true },
-  { title: "状态", dataIndex: "status", key: "status", width: 100 },
+  { title: "状态", dataIndex: "status", key: "status", width: 142 },
   { title: "创建时间", dataIndex: "created_at", key: "created_at", width: 180 },
   { title: "最后回复", dataIndex: "updated_at", key: "updated_at", width: 180 },
-  { title: "操作", key: "actions", width: 100 }
+  { title: "操作", key: "actions", width: 118 }
 ];
 
 const getStatusColor = (status: string) => {
@@ -151,7 +161,7 @@ const getStatusIcon = (status: string) => {
   switch (status) {
     case "open": return ExclamationCircleOutlined;
     case "waiting_user": return ClockCircleOutlined;
-    case "waiting_admin": return SyncOutlined;
+    case "waiting_admin": return ReloadOutlined;
     case "closed": return CheckCircleOutlined;
     default: return ExclamationCircleOutlined;
   }
@@ -160,8 +170,8 @@ const getStatusIcon = (status: string) => {
 const getStatusText = (status: string) => {
   switch (status) {
     case "open": return "待处理";
-    case "waiting_user": return "等待回复";
-    case "waiting_admin": return "处理中";
+    case "waiting_user": return "待用户回复";
+    case "waiting_admin": return "待管理员回复";
     case "closed": return "已关闭";
     default: return status;
   }
@@ -184,10 +194,12 @@ const goToDetail = (id: number) => {
   router.push(buildAdminUrl(`tickets/${id}`));
 };
 
+let request = 0;
 const fetchData = async () => {
+  const id = ++request;
   loading.value = true;
   try {
-    const params: any = {
+    const params: Record<string, unknown> = {
       limit: pagination.pageSize,
       offset: (pagination.current - 1) * pagination.pageSize
     };
@@ -195,15 +207,21 @@ const fetchData = async () => {
     if (filters.user_id) params.user_id = filters.user_id;
     if (filters.q) params.q = filters.q;
     const res = await listAdminTickets(params);
+    if (id !== request) return;
     tickets.value = res.data?.items || [];
     pagination.total = res.data?.total || 0;
+  } catch {
+    if (id !== request) return;
+    tickets.value = [];
+    pagination.total = 0;
   } finally {
-    loading.value = false;
+    if (id === request) loading.value = false;
   }
 };
 
-const handleTableChange = (pag: any) => {
+const handleTableChange = (pag: { current: number; pageSize: number }) => {
   pagination.current = pag.current;
+  pagination.pageSize = pag.pageSize;
   fetchData();
 };
 
@@ -251,6 +269,7 @@ onMounted(() => {
 }
 
 .filter-label {
+  white-space: nowrap;
   color: #8c8c8c;
   font-size: 13px;
 }
@@ -259,12 +278,17 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--primary);
+  color: var(--blue);
   text-decoration: none;
   font-weight: 500;
   transition: all 0.2s ease;
 }
 
+.subject-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .subject-link:hover {
   text-decoration: none;
   color: #1677ff;
