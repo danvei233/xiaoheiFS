@@ -1,181 +1,141 @@
 <template>
-  <div class="billing-page">
-    <!-- Balance Card -->
-    <div class="balance-card">
-      <div class="balance-info">
-        <div class="balance-icon">
-          <WalletOutlined />
-        </div>
-        <div class="balance-details">
-          <div class="balance-label">当前余额</div>
-          <div class="balance-amount">{{ formatMoney(wallet.balance) }}</div>
-        </div>
+  <div class="yc-stack">
+    <div class="yc-card">
+      <div class="yc-title">
+        <h2>我的钱包</h2>
+        <router-link to="/console/orders">订单管理</router-link>
       </div>
-      <div class="balance-actions">
-        <t-button theme="primary" variant="base"  size="large" @click="openRechargeModal">
-          <TransactionOutlined />
-          充值
-        </t-button>
-        <t-button theme="default" variant="outline" size="large" @click="openWithdrawModal">
-          <ExportOutlined />
-          提现
-        </t-button>
-        <t-button theme="default" variant="outline" size="large" @click="fetchAll" :loading="loading">
-          <ReloadOutlined />
-        </t-button>
+      <div class="yc-funds">
+        <div>可用余额（元）<strong>{{ money(wallet.balance) }}</strong></div>
+        <div>本月消费（元）<strong>{{ money(expense) }}</strong></div>
       </div>
     </div>
-
-    <!-- Stats Cards -->
-    <div class="stats-grid">
-      <div class="stat-card recharge-stat">
-        <div class="stat-icon">
-          <TransactionOutlined />
-        </div>
-        <div class="stat-info">
-          <div class="stat-label">本月充值</div>
-          <div class="stat-value">{{ formatMoney(monthStats.recharge) }}</div>
-        </div>
+    <section class="yc-card">
+      <div class="yc-tabs">
+        <button v-for="t in ['收支明细', '充值', '钱包订单']" :class="{ on: t === tab }" :key="t"
+          :aria-pressed="t === tab" @click="tab = t">{{ t }}</button>
+        <button @click="withdrawModalVisible = true">提现</button>
+        <button class="yc-link refresh-wallet" :disabled="loading" aria-label="刷新钱包" title="刷新钱包" @click="fetchAll">
+          <RefreshIcon />
+        </button>
       </div>
-      <div class="stat-card withdraw-stat">
-        <div class="stat-icon">
-          <ExportOutlined />
+      <template v-if="tab === '充值'">
+        <div class="yc-notice"><InfoCircleIcon />请核对充值账号和金额，下一步选择支付方式。</div>
+        <div class="yc-configrow">
+          <span>充值账号</span>
+          <div>{{ auth.profile?.username }}　ID {{ auth.profile?.id ?? wallet.user_id ?? '—' }}</div>
         </div>
-        <div class="stat-info">
-          <div class="stat-label">本月提现</div>
-          <div class="stat-value">{{ formatMoney(monthStats.withdraw) }}</div>
+        <div class="yc-configrow">
+          <span>充值金额</span>
+          <div class="yc-options">
+            <button v-for="x in [50, 100, 200, 500, 1000]" :class="{ on: recharge.amount === x }"
+              @click="recharge.amount = x" :key="x">¥ {{ x }}</button>
+          </div>
         </div>
-      </div>
-      <div class="stat-card pending-stat">
-        <div class="stat-icon">
-          <ClockCircleOutlined />
+        <div class="yc-configrow">
+          <span>自定义金额</span>
+          <div>
+            <input aria-label="自定义金额" type="number" min="0.01" step=".01" v-model.number="recharge.amount" />
+            元 <small v-if="!validAmount(recharge.amount)">请输入至少 0.01 元，最多保留两位小数</small>
+          </div>
         </div>
-        <div class="stat-info">
-          <div class="stat-label">待审核</div>
-          <div class="stat-value">{{ monthStats.pending }}</div>
+        <div class="yc-configrow">
+          <span></span>
+          <div><t-button :disabled="!validAmount(recharge.amount)" @click="openRechargeModal">立即充值</t-button></div>
         </div>
-      </div>
-      <div class="stat-card total-stat">
-        <div class="stat-icon">
-          <OrderedListOutlined />
+      </template>
+      <template v-else-if="tab === '收支明细'">
+        <div class="yc-overflow">
+          <table class="p-ledger">
+            <thead>
+              <tr><th>交易时间</th><th>类型</th><th>关联订单</th><th>变动金额（元）</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="x in ledger" :key="x.id">
+                <td>{{ formatTime(x.created_at) }}</td>
+                <td>{{ transactionName(x) }}</td>
+                <td>
+                  <router-link v-if="x.ref_id && ['order','resize_refund','vps_refund'].includes(x.ref_type)"
+                    class="yc-link" :to="'/console/orders/' + x.ref_id">#{{ x.ref_id }}</router-link>
+                  <span v-else-if="x.ref_type === 'wallet_order'">钱包订单 #{{ x.ref_id }}</span>
+                  <span v-else>—</span>
+                </td>
+                <td :class="{ 'yc-green': x.amount > 0 }">{{ x.amount > 0 ? '+' : '' }}{{ money(x.amount) }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <div class="stat-info">
-          <div class="stat-label">总交易</div>
-          <div class="stat-value">{{ monthStats.total }}</div>
+        <div v-if="!ledger.length" class="yc-empty">{{ loading ? '正在加载…' : ledgerError ? '流水加载失败，请刷新重试' : '暂无收支明细' }}</div>
+        <t-pagination v-if="ledgerTotal > 10" class="yc-muted" :current="ledgerPage" :page-size="10"
+          :total="ledgerTotal" :disabled="loading" :theme="screens.md ? 'default' : 'simple'"
+          :total-content="screens.md" :show-page-size="false" @change="loadPage" />
+      </template>
+      <template v-else>
+        <div class="yc-tools yc-dim">
+          <span>本月充值 ¥{{ money(monthStats.recharge) }}</span>
+          <span>本月提现 ¥{{ money(monthStats.withdraw) }}</span>
+          <span>本月待处理 {{ monthStats.pending }} 笔</span>
+          <span>本月共 {{ monthStats.total }} 笔</span>
         </div>
-      </div>
-    </div>
-
-    <!-- Transaction Table -->
-    <div class="table-section">
-      <div class="table-header">
-        <h3 class="table-title">交易记录</h3>
-        <t-space>
-          <t-select v-model="filterStatus" placeholder="状态" style="width: 110px" clearable @change="handleFilterChange">
-            <t-option label="全部" value="">全部</t-option>
-            <t-option label="待处理" value="pending_review">待处理</t-option>
-            <t-option label="已通过" value="approved">已通过</t-option>
-            <t-option label="已拒绝" value="rejected">已拒绝</t-option>
-          </t-select>
-          <t-select v-model="filterType" placeholder="类型" style="width: 100px" clearable @change="handleFilterChange">
-            <t-option label="全部" value="">全部</t-option>
-            <t-option label="充值" value="recharge">充值</t-option>
-            <t-option label="提现" value="withdraw">提现</t-option>
-          </t-select>
-        </t-space>
-      </div>
-
-      <RecordTable
-        :columns="columns"
-        :data-source="filteredOrders"
-        :loading="loading"
-        :scroll="{ x: 780 }"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `共 ${total} 条`
-        }"
-        @change="handleTableChange"
-        class="billing-table"
-      >
-        <template #bodyCell="{ column, record }">
-          <!-- Type -->
-          <template v-if="column.key === 'type'">
-            <div class="type-cell">
-              <TransactionOutlined v-if="record.type === 'recharge'" class="type-icon recharge-icon" />
-              <ExportOutlined v-else-if="record.type === 'withdraw'" class="type-icon withdraw-icon" />
-              <SwapOutlined v-else-if="record.type === 'refund'" class="type-icon refund-icon" />
-              <span>{{ typeLabel(record.type) }}</span>
-            </div>
-          </template>
-
-          <!-- Amount -->
-          <template v-else-if="column.key === 'amount'">
-            <span :class="['amount-cell', record.type === 'recharge' ? 'amount-plus' : 'amount-minus']">
-              {{ record.type === 'recharge' ? '+' : '-' }}{{ formatMoney(record.amount) }}
-            </span>
-          </template>
-
-          <!-- Status -->
-          <template v-else-if="column.key === 'status'">
-            <StatusLabel v-if="record.status === 'pending' || record.status === 'pending_review'" color="processing">
-              <ClockCircleOutlined />
-              {{ isPendingPayRecharge(record) ? "待支付" : "待审核" }}
-            </StatusLabel>
-            <StatusLabel v-else-if="record.status === 'approved'" color="success">
-              <CheckCircleFilled />
-              已通过
-            </StatusLabel>
-            <StatusLabel v-else-if="record.status === 'rejected'" color="error">
-              <CloseCircleFilled />
-              已拒绝
-            </StatusLabel>
-            <StatusLabel v-else>
-              <InfoCircleOutlined />
-              {{ record.status }}
-            </StatusLabel>
-          </template>
-
-          <!-- Note -->
-          <template v-else-if="column.key === 'note'">
-            <span class="note-cell">{{ record.note || '-' }}</span>
-          </template>
-
-          <!-- Time -->
-          <template v-else-if="column.key === 'created_at'">
-            <div class="time-cell">
-              <CalendarOutlined class="time-icon" />
-              <span>{{ formatTime(record.created_at) }}</span>
-            </div>
-          </template>
-          <template v-else-if="column.key === 'actions'">
-            <t-space v-if="isCancelableWalletOrder(record)">
-              <t-button theme="primary" variant="text" v-if="isPendingPayRecharge(record)"  size="small" @click="continuePay(record)">继续支付</t-button>
-              <t-popconfirm :content="cancelConfirmText(record)" @confirm="cancelPendingOrder(record)">
-                <t-button theme="danger" variant="text"  size="small" >取消</t-button>
-              </t-popconfirm>
-            </t-space>
-            <span v-else>-</span>
-          </template>
-        </template>
-      </RecordTable>
-    </div>
-
+        <div class="yc-tools">
+          <select v-model="filterStatus" aria-label="订单状态" @change="current = 1">
+            <option value="">全部状态</option>
+            <option value="pending_review">待处理</option>
+            <option value="approved">已通过</option>
+            <option value="rejected">已拒绝</option>
+          </select>
+          <select v-model="filterType" aria-label="订单类型" @change="current = 1">
+            <option value="">全部类型</option>
+            <option v-for="(label, key) in typeLabels" :key="key" :value="key">{{ label }}</option>
+          </select>
+        </div>
+        <div class="yc-overflow">
+          <table class="yc-order-table">
+            <thead>
+              <tr><th>订单编号</th><th>类型 / 备注</th><th>金额</th><th>状态</th><th>创建时间</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="x in visibleOrders" :key="x.id">
+                <td>#{{ x.id }}</td>
+                <td class="wallet-note">{{ typeLabels[x.type] || x.type }}<small>{{ x.note }}</small></td>
+                <td>{{ x.type === 'withdraw' ? '-' : '+' }}¥{{ money(x.amount) }}</td>
+                <td>
+                  <OrderState :status="canPay(x) ? 'pending_payment' : x.status" />
+                  <small v-if="x.review_reason">{{ x.review_reason }}</small>
+                </td>
+                <td>{{ formatTime(x.created_at) }}</td>
+                <td>
+                  <template v-if="canCancel(x)">
+                    <button class="yc-link" v-if="canPay(x)" :disabled="!!payingId" @click="continuePay(x)">继续支付</button>
+                    <t-popconfirm :content="'确认取消该' + typeLabels[x.type] + '订单？'" @confirm="cancelPendingOrder(x)">
+                      <button class="yc-link" :disabled="payingId === x.id">取消</button>
+                    </t-popconfirm>
+                  </template>
+                  <span v-else>—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="!visibleOrders.length" class="yc-empty">{{ loading ? '正在加载…' : orderError ? '订单加载失败，请刷新重试' : '暂无相关订单' }}</div>
+        <t-pagination v-if="filteredOrders.length > 10" class="yc-muted" :current="current" :page-size="pageSize"
+          :total="filteredOrders.length" :theme="screens.md ? 'default' : 'simple'" :show-page-size="screens.md"
+          :total-content="screens.md" @change="changePage" />
+      </template>
+      <router-link v-if="returnOrder" class="yc-more" :to="'/console/orders/' + returnOrder">返回订单继续支付</router-link>
+    </section>
     <!-- Recharge Modal -->
     <t-dialog
       v-model:visible="rechargeModalVisible"
-      header="账户充值"
+      header="账户充值" confirm-btn="确认充值"
       :width="440"
       :confirm-loading="rechargeLoading"
       @confirm="submitRecharge"
       @close="resetRechargeForm"
     >
       <NoticeBox
-        title="充值将在审核通过后到账"
+        :title='recharge.method === "approval" ? "充值将在审核通过后到账" : "提交后请按支付渠道提示完成付款"'
         theme="info"
-
         class="modal-alert"
       />
       <t-form reset-type="initial" ref="rechargeFormRef" :data="recharge" label-align="top" class="modal-form">
@@ -183,7 +143,6 @@
           <t-select
             v-model="recharge.method"
             placeholder="请选择支付方式"
-            size="large"
             style="width: 100%"
             :options="rechargeMethodOptions"
           />
@@ -193,9 +152,8 @@
             v-model="recharge.amount"
             :min="0.01"
             :decimal-places="2"
-            :step="100"
+            :step="1"
             placeholder="请输入充值金额"
-            size="large"
             style="width: 100%"
           >
             <template #label>¥</template>
@@ -205,18 +163,17 @@
           <t-textarea
             v-model="recharge.note"
             placeholder="选填，可填写付款信息"
-            :autosize="{minRows:3,maxRows:Math.max(12,3)}"
+            :autosize="{minRows:3,maxRows:12}"
             :maxlength="200"
             show-limit-number
           />
         </t-form-item>
       </t-form>
     </t-dialog>
-
     <!-- Withdraw Modal -->
     <t-dialog
       v-model:visible="withdrawModalVisible"
-      header="申请提现"
+      header="申请提现" confirm-btn="提交申请"
       :width="440"
       :confirm-loading="withdrawLoading"
       @confirm="submitWithdraw"
@@ -225,7 +182,6 @@
       <NoticeBox
         title="提现将在审核通过后打款"
         theme="warning"
-
         class="modal-alert"
       />
       <div class="balance-info">
@@ -239,9 +195,8 @@
             :min="0.01"
             :max="wallet.balance"
             :decimal-places="2"
-            :step="100"
+            :step="1"
             placeholder="请输入提现金额"
-            size="large"
             style="width: 100%"
           >
             <template #label>¥</template>
@@ -251,178 +206,123 @@
           <t-textarea
             v-model="withdraw.note"
             placeholder="请填写收款方式（微信/支付宝/银行卡等）"
-            :autosize="{minRows:3,maxRows:Math.max(12,3)}"
+            :autosize="{minRows:3,maxRows:12}"
             :maxlength="200"
             show-limit-number
           />
         </t-form-item>
       </t-form>
     </t-dialog>
+    <ProviderPayment ref="providerPayment" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
-import { message } from "@/ui/feedback";
-import { RefreshIcon as ReloadOutlined, WalletIcon as WalletOutlined, SwapIcon as TransactionOutlined, FileExportIcon as ExportOutlined, ListNumberedIcon as OrderedListOutlined, InfoCircleIcon as InfoCircleOutlined, CheckCircleFilledIcon as CheckCircleFilled, CloseCircleFilledIcon as CloseCircleFilled, TimeIcon as ClockCircleOutlined, CalendarIcon as CalendarOutlined, SwapIcon as SwapOutlined } from "tdesign-icons-vue-next";
-import { cancelWalletOrder, createWalletRecharge, createWalletWithdraw, getWallet, listPaymentProviders, listWalletOrders, payWalletOrder } from "@/services/user";
-import { normalizeWallet } from "@/utils/wallet";
+import { computed, inject, onMounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import dayjs from "dayjs";
+import { RefreshIcon, InfoCircleIcon } from "tdesign-icons-vue-next";
+import { useAuthStore } from "@/stores/auth";
+import { message, useBreakpoints } from "@/ui/feedback";
+import {
+  cancelWalletOrder, createWalletRecharge, createWalletWithdraw, getWallet, listPaymentProviders,
+  listWalletOrders, listWalletTransactions, payWalletOrder
+} from "@/services/user";
+import OrderState from "./OrderState.vue";
+import ProviderPayment from "./ProviderPayment.vue";
 
+const auth = useAuthStore();
+const screens = useBreakpoints();
+const route = useRoute();
+const overview = inject("overview", null);
+const tab = ref(route.query.tab === "recharge" ? "充值" : "收支明细");
+watch(() => route.query.tab, value => {
+  tab.value = value === "recharge" ? "充值" : "收支明细";
+});
+const returnOrder = computed(() => /^[1-9]\d*$/.test(route.query.order) ? route.query.order : "");
 const loading = ref(false);
+const wallet = ref({});
+const orders = ref([]);
+const ledger = ref([]);
+const ledgerPage = ref(1);
+const ledgerTotal = ref(0);
+const expense = ref(null);
+const ledgerError = ref(false);
+const orderError = ref(false);
+const filterStatus = ref("");
+const filterType = ref("");
+const current = ref(1);
+const pageSize = ref(10);
+const providerPayment = ref();
+const payingId = ref(null);
+
 const rechargeLoading = ref(false);
 const withdrawLoading = ref(false);
-const wallet = ref({ balance: 0, currency: "CNY" });
-const orders = ref([]);
-
 const rechargeModalVisible = ref(false);
 const withdrawModalVisible = ref(false);
 const rechargeFormRef = ref();
 const withdrawFormRef = ref();
 const rechargeMethods = ref([]);
-
-const filterStatus = ref("");
-const filterType = ref("");
-
-const pagination = reactive({
-  current: 1,
-  pageSize: 10,
-  total: 0
-});
-
-const recharge = reactive({ method: "approval", amount: null, note: "" });
+const recharge = reactive({ method: "approval", amount: 100, note: "" });
 const withdraw = reactive({ amount: null, note: "" });
+const rechargeMethodOptions = computed(() => rechargeMethods.value.map(item => ({
+  label: item.name || item.key,
+  value: item.key
+})));
 
-const rechargeMethodOptions = computed(() =>
-  rechargeMethods.value.map((item) => ({
-    label: item.name || item.key,
-    value: item.key
-  }))
-);
-
-const columns = [
-  { title: '类型', dataIndex: 'type', key: 'type', width: 100 },
-  { title: '金额', dataIndex: 'amount', key: 'amount', width: 140 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 120 },
-  { title: '备注', dataIndex: 'note', key: 'note', width: 240, ellipsis: true },
-  { title: '时间', dataIndex: 'created_at', key: 'created_at', width: 180 },
-  { title: '操作', dataIndex: 'actions', key: 'actions', width: 180 }
-];
+const validAmount = value => Number.isFinite(value) && value >= 0.01 &&
+  Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+const money = value => value == null ? "—" : Number(value).toFixed(2);
+const formatMoney = value => "¥" + money(value);
+const formatTime = value => value ? dayjs(value).format("YYYY-MM-DD HH:mm:ss") : "—";
+const typeLabels = { recharge: "充值", withdraw: "提现", refund: "退款" };
+function transactionName(x) {
+  const labels = { order: "余额支付", resize_refund: "变配退款", vps_refund: "实例退款", admin_adjust: "余额调整" };
+  return labels[x.ref_type] || typeLabels[x.note] || x.note || (x.amount > 0 ? "收入" : "支出");
+}
 
 const monthStats = computed(() => {
-  const now = new Date();
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-
-  const monthOrders = orders.value.filter(order => {
-    const orderDate = new Date(order.created_at);
-    return orderDate.getMonth() === currentMonth && orderDate.getFullYear() === currentYear;
-  });
-
+  const items = orders.value.filter(o => dayjs(o.created_at).isSame(dayjs(), "month"));
+  const sum = type => items.filter(o => o.type === type && o.status === "approved")
+    .reduce((total, o) => total + Number(o.amount), 0);
   return {
-    recharge: monthOrders.filter(o => o.type === 'recharge' && o.status === 'approved').reduce((sum, o) => sum + Number(o.amount || 0), 0),
-    withdraw: monthOrders.filter(o => o.type === 'withdraw' && o.status === 'approved').reduce((sum, o) => sum + Number(o.amount || 0), 0),
-    pending: monthOrders.filter(o => o.status === 'pending' || o.status === 'pending_review').length,
-    total: monthOrders.length
+    recharge: sum("recharge"),
+    withdraw: sum("withdraw"),
+    pending: items.filter(o => o.status === "pending" || o.status === "pending_review").length,
+    total: items.length
   };
 });
 
-const filteredOrders = computed(() => {
-  let result = [...orders.value];
-  if (filterStatus.value) {
-    result = result.filter(order => order.status === filterStatus.value);
-  }
-  if (filterType.value) {
-    result = result.filter(order => order.type === filterType.value);
-  }
-  return result;
-});
+const filteredOrders = computed(() => orders.value.filter(o =>
+  (!filterStatus.value || o.status === filterStatus.value) && (!filterType.value || o.type === filterType.value)
+));
+const visibleOrders = computed(() => filteredOrders.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value));
+function changePage(page) {
+  current.value = page.current;
+  pageSize.value = page.pageSize;
+}
 
-const formatMoney = (amount) => {
-  const value = Number(amount ?? 0);
-  if (Number.isNaN(value)) return "-";
-  return `¥${value.toFixed(2)}`;
-};
+function canPay(record) {
+  const method = record.meta?.payment_method;
+  return record.type === "recharge" && record.status === "pending_review" &&
+    !!method && !["approval", "balance"].includes(method);
+}
+const canCancel = x => x.status === "pending_review" && ["recharge", "refund"].includes(x.type);
 
-const typeLabel = (value) => {
-  const t = String(value || '').trim().toLowerCase();
-  if (t === "recharge") return "充值";
-  if (t === "withdraw") return "提现";
-  if (t === "refund") return "退款";
-  return t || "其他";
-};
-
-const formatTime = (value) => {
-  if (!value) return "-";
-  const dt = new Date(value);
-  if (Number.isNaN(dt.getTime())) return value;
-  return dt.toLocaleString("zh-CN", { hour12: false });
-};
-
-const isPendingPayRecharge = (record) => {
-  const type = String(record?.type || "").trim().toLowerCase();
-  const status = String(record?.status || "").trim().toLowerCase();
-  if (type !== "recharge" || status !== "pending_review") {
-    return false;
-  }
-  const method = String(record?.meta?.payment_method || "").trim();
-  return method !== "" && method !== "approval" && method !== "balance";
-};
-
-const isCancelableWalletOrder = (record) => {
-  const type = String(record?.type || "").trim().toLowerCase();
-  if (type !== "recharge" && type !== "refund") {
-    return false;
-  }
-  return String(record?.status || "").trim().toLowerCase() === "pending_review";
-};
-
-const cancelConfirmText = (record) =>
-  String(record?.type || "").trim().toLowerCase() === "refund"
-    ? "确认取消该退款订单？"
-    : "确认取消该充值订单？";
-
-const resolvePayMethod = (record) => {
-  const method = String(record?.meta?.payment_method || "").trim();
-  if (method !== "" && method !== "approval" && method !== "balance") {
-    return method;
-  }
-  return "";
-};
-
-const isPendingRecharge = (record) =>
-  String(record?.type || "").trim().toLowerCase() === "recharge"
-  && String(record?.status || "").trim().toLowerCase() === "pending_review";
-
-const continuePay = async (record) => {
+async function continuePay(record) {
+  if (payingId.value || !canPay(record)) return;
+  payingId.value = record.id;
   try {
-    if (!isPendingRecharge(record)) {
-      message.warning("该订单状态不支持继续支付");
-      return;
-    }
-    if (rechargeMethods.value.length === 0) {
-      await fetchRechargeMethods();
-    }
-    const method = resolvePayMethod(record);
-    if (!method) {
-      message.warning("该订单未绑定可继续支付的支付方式");
-      return;
-    }
-    const res = await payWalletOrder(record.id, {
-      method,
-    });
-    const payURL = res.data?.payment?.pay_url || res.data?.payment?.payURL || "";
-    if (payURL) {
-      window.open(payURL, "_blank");
-      message.success("已拉起支付");
-    } else {
-      message.warning("未获取到支付链接");
-    }
+    const res = await payWalletOrder(record.id, { method: record.meta.payment_method });
+    if (!(await providerPayment.value.open(res.data?.payment))) message.warning("未获取到可用的支付链接");
   } catch (error) {
     message.error(error.response?.data?.error || "拉起支付失败");
+  } finally {
+    payingId.value = null;
   }
-};
+}
 
-const cancelPendingOrder = async (record) => {
+async function cancelPendingOrder(record) {
   try {
     await cancelWalletOrder(record.id, { reason: "user_cancel" });
     message.success("已取消");
@@ -430,42 +330,92 @@ const cancelPendingOrder = async (record) => {
   } catch (error) {
     message.error(error.response?.data?.error || "取消失败");
   }
-};
+}
 
-const fetchAll = async () => {
+async function loadPage({ current }) {
   loading.value = true;
+  ledgerError.value = false;
   try {
-    const [walletRes, ordersRes] = await Promise.all([
-      getWallet(),
-      listWalletOrders({ limit: 100, offset: 0 })
-    ]);
-    wallet.value = normalizeWallet(walletRes.data) || wallet.value;
-    orders.value = (ordersRes.data?.items || []).map((item) => ({
-      ...item,
-      type: String(item.type || '').trim().toLowerCase()
-    }));
-    pagination.total = orders.value.length;
-    await fetchRechargeMethods();
+    const { data } = await listWalletTransactions({ limit: 10, offset: (current - 1) * 10 });
+    ledger.value = data.items || [];
+    ledgerTotal.value = data.total ?? ledger.value.length;
+    ledgerPage.value = current;
+  } catch {
+    ledgerError.value = true;
+    ledger.value = [];
   } finally {
     loading.value = false;
   }
-};
+}
 
-const openRechargeModal = () => {
-  void fetchRechargeMethods();
+// Both endpoints return newest first. Count order debits only, excluding withdrawals.
+async function loadLedger() {
+  const start = dayjs().startOf("month");
+  let offset = 0;
+  let cents = 0;
+  while (true) {
+    const { data } = await listWalletTransactions({ limit: 100, offset });
+    const items = data.items || [];
+    if (!offset) {
+      ledger.value = items.slice(0, 10);
+      ledgerTotal.value = data.total ?? items.length;
+      ledgerPage.value = 1;
+    }
+    for (const item of items) {
+      if (dayjs(item.created_at).isBefore(start)) return cents / 100;
+      if (item.ref_type === "order" && item.amount < 0) cents += Math.round(-item.amount * 100);
+    }
+    offset += items.length;
+    if (!items.length || offset >= ledgerTotal.value) return cents / 100;
+  }
+}
+
+async function loadOrders() {
+  // Wallet orders have no server-side status/type filters.
+  const result = [];
+  while (true) {
+    const { data } = await listWalletOrders({ limit: 100, offset: result.length });
+    const items = data.items || [];
+    result.push(...items);
+    if (!items.length || result.length >= (data.total ?? items.length)) break;
+  }
+  orders.value = result;
+  current.value = 1;
+}
+
+async function fetchAll() {
+  loading.value = true;
+  ledgerError.value = orderError.value = false;
+  await Promise.allSettled([
+    getWallet().then(({ data }) => {
+      wallet.value = data.wallet || data;
+      if (overview) overview.db.balance = wallet.value.balance;
+    }),
+    loadLedger().then(total => { expense.value = total; }).catch(() => {
+      expense.value = null;
+      ledgerError.value = true;
+    }),
+    loadOrders().catch(() => { orderError.value = true; }),
+    fetchRechargeMethods()
+  ]);
+  loading.value = false;
+}
+
+function showRequests() {
+  filterStatus.value = filterType.value = "";
+  current.value = 1;
+  tab.value = "钱包订单";
+  fetchAll();
+}
+
+function openRechargeModal() {
+  fetchRechargeMethods();
   rechargeModalVisible.value = true;
-};
+}
 
-const openWithdrawModal = () => {
-  withdrawModalVisible.value = true;
-};
-
-const resetRechargeForm = () => {
-  recharge.method = "approval";
-  recharge.amount = null;
-  recharge.note = "";
+function resetRechargeForm() {
   rechargeFormRef.value?.clearValidate();
-};
+}
 
 const fetchRechargeMethods = async () => {
   try {
@@ -490,60 +440,46 @@ const fetchRechargeMethods = async () => {
   }
 };
 
-const resetWithdrawForm = () => {
+function resetWithdrawForm() {
   withdraw.amount = null;
   withdraw.note = "";
   withdrawFormRef.value?.clearValidate();
-};
+}
 
-const submitRecharge = async () => {
-  try {
-    if (await rechargeFormRef.value?.validate() !== true) return;
-  } catch { return; }
-
-  if (!recharge.amount || recharge.amount <= 0) {
-    message.warning("请填写有效的充值金额");
+async function submitRecharge() {
+  if (await rechargeFormRef.value?.validate() !== true || rechargeLoading.value) return;
+  if (!validAmount(recharge.amount) || !recharge.method) {
+    message.warning("请确认充值金额和支付方式");
     return;
   }
-  if (!recharge.method) {
-    message.warning("请选择支付方式");
-    return;
-  }
-
   rechargeLoading.value = true;
   try {
-    const res = await createWalletRecharge({
-      amount: recharge.amount,
-      note: recharge.note,
-      meta: {},
-      method: recharge.method,
-    });
+    const res = await createWalletRecharge({ ...recharge, meta: {} });
     message.success("充值订单已创建");
-    const payURL = res.data?.payment?.pay_url || res.data?.payment?.payURL || "";
-    if (payURL) {
-      window.open(payURL, "_blank");
-    }
     rechargeModalVisible.value = false;
+    Object.assign(recharge, { method: "approval", amount: 100, note: "" });
     resetRechargeForm();
-    fetchAll();
+    showRequests();
+    if (res.data?.payment) await providerPayment.value?.open(res.data.payment);
   } catch (error) {
     message.error(error.response?.data?.error || "充值失败");
   } finally {
     rechargeLoading.value = false;
   }
-};
+}
 
 const submitWithdraw = async () => {
+  if (withdrawLoading.value) return;
   try {
-    if (await withdrawFormRef.value?.validate() !== true) return;
+    if (await withdrawFormRef.value?.validate() !== true || withdrawLoading.value) return;
   } catch { return; }
 
-  if (!withdraw.amount || withdraw.amount <= 0) {
+  if (!validAmount(withdraw.amount)) {
     message.warning("请填写有效的提现金额");
     return;
   }
 
-  if (withdraw.amount > wallet.value.balance) {
+  if (wallet.value.balance == null || withdraw.amount > wallet.value.balance) {
     message.warning("提现金额不能超过可用余额");
     return;
   }
@@ -554,7 +490,7 @@ const submitWithdraw = async () => {
     message.success("提现订单已提交");
     withdrawModalVisible.value = false;
     resetWithdrawForm();
-    fetchAll();
+    showRequests();
   } catch (error) {
     message.error(error.response?.data?.error || "提现失败");
   } finally {
@@ -562,363 +498,16 @@ const submitWithdraw = async () => {
   }
 };
 
-const handleFilterChange = () => {
-  pagination.current = 1;
-};
-
-const handleTableChange = (pag) => {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
-};
-
 onMounted(fetchAll);
 </script>
 
 <style scoped>
-.billing-page {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* Balance Card */
-.balance-card {
-  background: var(--primary-gradient);
-  border-radius: var(--radius-xl);
-  padding: 32px;
-  margin-bottom: 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: var(--shadow-lg), var(--shadow-glow-sm);
-  color: #fff;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-
-.balance-info {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 20px 28px;
-  background: rgba(0, 0, 0, 0.15) !important;
-  backdrop-filter: blur(10px);
-  border-radius: var(--radius-xl);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.balance-icon {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 32px;
-  color: #fff;
-}
-
-.balance-details {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.balance-label {
-  font-size: 15px;
-  color: rgba(255, 255, 255, 0.9);
-  font-weight: 500;
-}
-
-.balance-amount {
-  font-size: 48px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #fff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.balance-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.balance-actions :deep(.t-button) {
-  height: 48px;
-  padding: 0 24px;
-  font-weight: 600;
-  border-radius: var(--radius-md);
-}
-
-.balance-actions :deep(.t-button--theme-primary) {
-  background: #fff;
-  color: var(--primary);
-  border: none;
-}
-
-.balance-actions :deep(.t-button--theme-primary:hover) {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.balance-actions :deep(.t-button:not(.t-button--theme-primary)) {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: #fff;
-}
-
-.balance-actions :deep(.t-button:not(.t-button--theme-primary):hover) {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.5);
-}
-
-/* Stats Grid */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.stat-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  transition: all var(--transition-base);
-}
-
-.stat-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  color: #fff;
-  flex-shrink: 0;
-}
-
-.recharge-stat .stat-icon {
-  background: var(--success);
-}
-
-.withdraw-stat .stat-icon {
-  background: var(--warning);
-}
-
-.pending-stat .stat-icon {
-  background: var(--info);
-}
-
-.total-stat .stat-icon {
-  background: var(--primary);
-}
-
-.stat-info {
-  flex: 1;
-}
-
-.stat-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-}
-
-.stat-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-/* Table Section */
-.table-section {
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.table-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.table-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.billing-table :deep(.t-table) {
-  background: transparent;
-}
-
-.billing-table :deep(thead > tr > th) {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 16px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.billing-table :deep(tbody > tr > td) {
-  padding: 16px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.billing-table :deep(tbody > tr:hover > td) {
-  background: var(--bg-secondary);
-}
-
-.billing-table :deep(tbody > tr:last-child > td) {
-  border-bottom: none;
-}
-
-/* Table Cells */
-.type-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.type-icon {
-  font-size: 16px;
-}
-
-.recharge-icon {
-  color: var(--success);
-}
-
-.withdraw-icon {
-  color: var(--warning);
-}
-
-.refund-icon {
-  color: var(--info);
-}
-
-.amount-cell {
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.amount-plus {
-  color: var(--success);
-}
-
-.amount-minus {
-  color: var(--text-primary);
-}
-
-.note-cell {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.time-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.time-icon {
-  font-size: 14px;
-  color: var(--text-tertiary);
-}
-
-/* Modal */
-.modal-alert {
-  margin-bottom: 20px;
-}
-
-.balance-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md);
-  margin-bottom: 20px;
-  font-size: 14px;
-}
-
-.balance-amount {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.modal-form {
-  margin-top: 16px;
-}
-
-/* Responsive */
-@media (max-width: 1024px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .billing-page {
-    padding: 16px;
-  }
-
-  .balance-card {
-    padding: 24px;
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .balance-icon {
-    width: 56px;
-    height: 56px;
-    font-size: 24px;
-  }
-
-  .balance-amount {
-    font-size: 36px;
-  }
-
-  .balance-actions {
-    flex-wrap: wrap;
-  }
-
-  .balance-actions :deep(.t-button) {
-    flex: 1;
-    min-width: calc(50% - 6px);
-    justify-content: center;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .table-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
+.refresh-wallet { margin-left: auto; }
+.wallet-note { max-width: 240px; white-space: normal; }
+.wallet-note small:empty { display: none; }
+.yc-order-table button + button { margin-left: 12px; }
+.modal-alert, .balance-info { margin-bottom: 14px; }
+@media (max-width: 420px) {
+  .yc-tabs { gap: 14px; }
 }
 </style>

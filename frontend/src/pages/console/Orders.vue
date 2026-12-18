@@ -1,500 +1,151 @@
 <template>
-  <div class="orders-page">
-    <!-- Header -->
-    <div class="page-header">
-      <div class="header-content">
-        <h1 class="page-title">我的订单</h1>
-        <p class="page-subtitle">{{ pagination.total }} 个订单</p>
-      </div>
-      <div class="header-actions">
-        <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">
-          <ReloadOutlined />
-          刷新
-        </t-button>
-      </div>
+  <section class="yc-card">
+    <div class="yc-tabs order-tabs">
+      <button v-for="(label, value) in tabs" :key="value" :class="{ on: status === value }"
+        :aria-pressed="status === value" @click="selectStatus(value)">
+        {{ label }}
+      </button>
+      <button class="yc-link" aria-label="刷新订单" title="刷新订单" :disabled="store.loading" @click="fetchData">
+        <RefreshIcon />
+      </button>
     </div>
-
-    <!-- Status Tabs -->
-    <div class="status-tabs">
-      <ChoiceBar
-        v-model="activeTab"
-        :options="tabOptions"
-        @change="onTabChange"
-        size="large"
-      />
+    <div class="yc-overflow" :aria-busy="store.loading">
+      <table class="yc-order-table">
+        <thead>
+          <tr>
+            <th>订单编号</th>
+            <th>类型</th>
+            <th>金额</th>
+            <th>状态</th>
+            <th>创建时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody v-if="!failed">
+          <tr v-for="o in orders" :key="o.id" @click="router.push('/console/orders/' + o.id)">
+            <td>#{{ o.id }}<small v-if="o.order_no">{{ o.order_no }}</small></td>
+            <td>{{ orderType(o.order_no) }}</td>
+            <td>¥{{ Number(o.total_amount).toFixed(2) }}</td>
+            <td><OrderState :status="o.status" /></td>
+            <td>{{ dayjs(o.created_at).format('YYYY-MM-DD HH:mm:ss') }}</td>
+            <td>
+              <router-link class="yc-link" :to="'/console/orders/' + o.id" @click.stop>
+                {{ o.status === 'pending_payment' ? '去支付' : '查看详情' }}
+              </router-link>
+              <button v-if="['pending_payment', 'pending_review'].includes(o.status)"
+                class="yc-link" @click.stop="cancelItem(o)">撤销</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-
-    <!-- Table -->
-    <div class="table-section">
-      <RecordTable
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showQuickJumper: true,
-          showTotal: (total) => `共 ${total} 条`
-        }"
-        @change="onTableChange"
-        class="orders-table"
-      >
-        <template #bodyCell="{ column, record }">
-          <!-- Order ID -->
-          <template v-if="column.key === 'id'">
-            <div class="order-id-cell">
-              <FileTextOutlined class="cell-icon" />
-              <div>
-                <div class="order-id">#{{ record.id }}</div>
-                <div class="order-no">{{ record.order_no || '-' }}</div>
-              </div>
-            </div>
-          </template>
-
-          <!-- Status -->
-          <template v-else-if="column.key === 'status'">
-            <OrderStatusBadge :status="record.status" />
-          </template>
-
-          <!-- Amount -->
-          <template v-else-if="column.key === 'amount'">
-            <div class="amount-cell">
-              <span class="amount-symbol">¥</span>
-              <span class="amount-value">{{ record.total_amount }}</span>
-            </div>
-          </template>
-
-          <!-- Created At -->
-          <template v-else-if="column.key === 'created_at'">
-            <div class="date-cell">
-              <CalendarOutlined class="date-icon" />
-              <span>{{ record.created_at }}</span>
-            </div>
-          </template>
-
-          <!-- Actions -->
-          <template v-else-if="column.key === 'actions'">
-            <t-space>
-              <t-button theme="primary" variant="text"  @click="goDetail(record)">
-                <EyeOutlined />
-                详情
-              </t-button>
-              <t-button theme="danger" variant="text"
-                v-if="canCancel(record)"
-
-
-                @click="cancelItem(record)"
-              >
-                <CloseCircleOutlined />
-                撤销
-              </t-button>
-            </t-space>
-          </template>
-        </template>
-      </RecordTable>
-    </div>
-
-    <!-- Mobile Cards -->
-    <div class="mobile-cards">
-      <t-card
-        v-for="item in dataSource"
-        :key="item.id"
-        class="order-card"
-      >
-        <template #title>
-          <div class="card-title-row">
-            <FileTextOutlined class="card-title-icon" />
-            <span class="card-order-id">#{{ item.id }}</span>
-            <OrderStatusBadge :status="item.status" />
-          </div>
-        </template>
-
-        <div class="card-body">
-          <div class="card-row">
-            <span class="card-label">订单号</span>
-            <span class="card-value">{{ item.order_no || '-' }}</span>
-          </div>
-          <div class="card-row">
-            <span class="card-label">金额</span>
-            <span class="card-value card-amount">¥{{ item.total_amount }}</span>
-          </div>
-          <div class="card-row">
-            <span class="card-label">创建时间</span>
-            <span class="card-value">{{ item.created_at }}</span>
-          </div>
-          <div class="card-actions">
-            <t-button theme="default" variant="outline" size="small" @click="goDetail(item)">
-              <EyeOutlined />
-              详情
-            </t-button>
-            <t-button theme="danger" variant="outline"
-              v-if="canCancel(item)"
-              size="small"
-
-              @click="cancelItem(item)"
-            >
-              <CloseCircleOutlined />
-              撤销
-            </t-button>
-          </div>
-        </div>
-      </t-card>
-    </div>
-  </div>
+    <div v-if="failed" class="yc-empty">订单加载失败　<button class="yc-link" @click="fetchData">重试</button></div>
+    <div v-else-if="!orders.length" class="yc-empty">{{ store.loading ? '正在加载订单…' : '没有该状态的订单' }}</div>
+    <t-pagination v-if="!failed && (store.total > 10 || pageSize > 10)" class="yc-muted"
+      :current="current" :page-size="pageSize" :total="store.total" :disabled="store.loading"
+      :theme="screens.md ? 'default' : 'simple'" :total-content="screens.md" :show-page-size="screens.md"
+      :show-jumper="screens.lg" @change="changePage" />
+  </section>
 </template>
 
 <script setup>
-import { reactive, computed, ref } from "vue";
-import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
-import { useRouter } from "vue-router";
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import dayjs from "dayjs";
+import { RefreshIcon } from "tdesign-icons-vue-next";
 import { useOrdersStore } from "@/stores/orders";
 import { cancelOrder } from "@/services/user";
-import { message, Modal } from "@/ui/feedback";
-import { RefreshIcon as ReloadOutlined, File1Icon as FileTextOutlined, BrowseIcon as EyeOutlined, CloseCircleIcon as CloseCircleOutlined, CalendarIcon as CalendarOutlined } from "tdesign-icons-vue-next";
+import { message, Modal, useBreakpoints } from "@/ui/feedback";
+import OrderState from "./OrderState.vue";
+
+const tabs = {
+  all: "全部订单",
+  pending_payment: "待支付",
+  pending_review: "待审核",
+  provisioning: "开通中",
+  active: "已完成",
+  rejected: "已驳回",
+  canceled: "已取消",
+  failed: "失败",
+  approved: "已通过",
+  draft: "草稿"
+};
 
 const router = useRouter();
 const store = useOrdersStore();
+const screens = useBreakpoints();
+const route = useRoute();
+const initialStatus = route.query.status;
+const status = ref(Object.hasOwn(tabs, initialStatus) ? initialStatus : "all");
+const current = ref(1);
+const pageSize = ref(10);
+const failed = ref(false);
+const orders = computed(() => store.items.map(row => ({
+  id: row.id ?? row.ID,
+  order_no: row.order_no ?? row.OrderNo,
+  status: row.status ?? row.Status,
+  total_amount: row.total_amount ?? row.TotalAmount,
+  created_at: row.created_at ?? row.CreatedAt
+})));
 
-const activeTab = ref('all');
-const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+// The list API returns the generated order number. Item actions are only included in detail.
+function orderType(orderNo) {
+  const kind = { ORD: "新购", UPG: "变配", REN: "续费", EMR: "紧急续费", REF: "退款" };
+  const action = kind[orderNo?.split("-")[0]];
+  return action ? "云服务器" + action : "云服务器";
+}
 
-const tabOptions = [
-  { label: '全部', value: 'all' },
-  { label: '待支付', value: 'pending_payment' },
-  { label: '待审核', value: 'pending_review' },
-  { label: '开通中', value: 'provisioning' },
-  { label: '已完成', value: 'active' }
-];
-
-const columns = [
-  { title: '订单', dataIndex: 'id', key: 'id', width: 200 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 140 },
-  { title: '金额', dataIndex: 'total_amount', key: 'amount', width: 140 },
-  { title: '创建时间', dataIndex: 'created_at', key: 'created_at' },
-  { title: '操作', key: 'actions', width: 180, align: 'right' }
-];
-
-const dataSource = computed(() =>
-  store.items.map((row) => ({
-    id: row.id ?? row.ID,
-    order_no: row.order_no ?? row.OrderNo,
-    status: row.status ?? row.Status,
-    total_amount: row.total_amount ?? row.TotalAmount,
-    created_at: row.created_at ?? row.CreatedAt
-  }))
-);
-
-const loading = computed(() => store.loading);
-
-const fetchData = () => {
-  const status = activeTab.value === 'all' ? undefined : activeTab.value;
-  store
-    .fetchOrders({
-      limit: pagination.pageSize,
-      offset: (pagination.current - 1) * pagination.pageSize,
-      status
-    })
-    .then(() => {
-      pagination.total = store.total;
+async function fetchData() {
+  try {
+    await store.fetchOrders({
+      status: status.value === "all" ? undefined : status.value,
+      limit: pageSize.value,
+      offset: (current.value - 1) * pageSize.value
     });
-};
+    failed.value = false;
+    if (current.value > 1 && !store.items.length && (current.value - 1) * pageSize.value >= store.total) {
+      current.value = Math.max(1, Math.ceil(store.total / pageSize.value));
+      await fetchData();
+    }
+  } catch {
+    failed.value = true;
+  }
+}
 
-const onTableChange = (pager) => {
-  pagination.current = pager.current;
-  pagination.pageSize = pager.pageSize;
+function changePage(page) {
+  current.value = page.current;
+  pageSize.value = page.pageSize;
   fetchData();
-};
+}
 
-const onTabChange = (value) => {
-  activeTab.value = value;
-  pagination.current = 1;
+function selectStatus(value) {
+  if (value === status.value || store.loading) return;
+  status.value = value;
+  current.value = 1;
   fetchData();
-};
+}
 
-const goDetail = (record) => router.push(`/console/orders/${record.id}`);
-
-const canCancel = (record) => ["pending_payment", "pending_review"].includes(record?.status);
-
-const cancelItem = (record) => {
-  if (!record?.id) return;
+function cancelItem(record) {
   Modal.confirm({
-    title: "撤销订单",
+    title: "撤销订单 #" + record.id,
     content: "撤销后订单将变为已取消，无法继续支付。确认撤销吗？",
     okText: "确认撤销",
-    okButtonProps: { danger: true },
+    okType: "danger",
     cancelText: "暂不撤销",
     onOk: async () => {
       await cancelOrder(record.id);
       message.success("订单已撤销");
-      fetchData();
+      await fetchData();
     }
   });
-};
+}
 
+watch(() => route.query.status, value => selectStatus(Object.hasOwn(tabs, value) ? value : "all"));
 fetchData();
 </script>
 
 <style scoped>
-.orders-page {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.header-content {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.header-actions :deep(.t-button) {
-  height: 40px;
-  padding: 0 20px;
-  font-weight: 500;
-}
-
-/* Status Tabs */
-.status-tabs {
-  margin-bottom: 24px;
-  display: flex;
-}
-
-.status-tabs :deep(.t-radio-group) {
-  padding: 4px;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md);
-}
-
-.status-tabs :deep(.t-segmented-item) {
-  border-radius: var(--radius-sm);
-  padding: 8px 20px;
-  font-weight: 500;
-  transition: all var(--transition-base);
-}
-
-/* Table Section */
-.table-section {
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.orders-table :deep(.t-table) {
-  background: transparent;
-}
-
-.orders-table :deep(thead > tr > th) {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 16px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.orders-table :deep(tbody > tr > td) {
-  padding: 16px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.orders-table :deep(tbody > tr:hover > td) {
-  background: var(--bg-secondary);
-}
-
-.orders-table :deep(tbody > tr:last-child > td) {
-  border-bottom: none;
-}
-
-/* Order ID Cell */
-.order-id-cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.cell-icon {
-  font-size: 18px;
-  color: var(--primary);
-}
-
-.order-id {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--text-primary);
-}
-
-.order-no {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-/* Amount Cell */
-.amount-cell {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-start;
-  gap: 2px;
-}
-
-.amount-symbol {
-  font-size: 14px;
-  color: var(--text-tertiary);
-}
-
-.amount-value {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--primary);
-}
-
-/* Date Cell */
-.date-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-}
-
-.date-icon {
-  font-size: 14px;
-  color: var(--text-tertiary);
-}
-
-/* Mobile Cards */
-.mobile-cards {
-  display: none;
-}
-
-.order-card {
-  margin-bottom: 16px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.order-card :deep(.t-card__header) {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 16px;
-}
-
-.order-card :deep(.t-card__body) {
-  padding: 16px;
-}
-
-.card-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.card-title-icon {
-  color: var(--primary);
-  font-size: 16px;
-}
-
-.card-order-id {
-  flex: 1;
-  color: var(--text-primary);
-}
-
-.card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.card-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-}
-
-.card-label {
-  color: var(--text-secondary);
-}
-
-.card-value {
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.card-value.card-amount {
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.card-actions {
-  display: flex;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-light);
-}
-
-.card-actions :deep(.t-button) {
-  flex: 1;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .orders-page {
-    padding: 16px;
-  }
-
-  .page-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .header-content {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .page-title {
-    font-size: 22px;
-  }
-
-  .table-section {
-    display: none;
-  }
-
-  .mobile-cards {
-    display: block;
-  }
-
-  .status-tabs :deep(.t-segmented-item) {
-    padding: 6px 12px;
-    font-size: 13px;
-  }
-}
+.order-tabs { gap: 16px; }
+.order-tabs .yc-link { margin-left: auto; }
+.yc-order-table button { margin-left: 12px; }
 </style>
