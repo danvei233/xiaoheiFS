@@ -1,0 +1,8 @@
+云寻互联 · xiaoheiFS 公开演示
+管理端页面及相关组件来自 https://github.com/danvei233/xiaoheiFS 的 frontend/src ，保留上游 GPLv3 许可证，见 LICENSE。2026-12-18 修改版集成了站点路由、管理页面移动布局和本地预览适配器。本站源代码按 GPLv3 提供，第三方依赖依各自许可。
+使用 Node.js 24 运行 npm ci 后可使用 npm run dev 或 npm run build。管理端入口为 /#/admin/console。原始 API 定义在 src/original/services/admin.ts，本版本的 http.js 仅处理演示会话。不能将此演示站作为真实鉴权入口。
+2026-12-18 管理界面迁移至 TDesign Vue Next。重做导航、运营总览、工单时间线与移动端交互，并保留 xiaoheiFS 的业务页面、服务定义和本地演示数据。未连接生产后台。
+2026-12-18 首页首屏更新为玻璃云模型。建模脚本和资源生成说明见 tools/hero.py 与 tools/hero.md。
+2026-12-18 统一两端 TDesign 布局，改进插件实例管理、导航和页面模块预览，引入 Tiptap 文章编辑器与 DOMPurify。草稿和发布内容仅保存在当前标签页。
+2026-12-18 首页增加分层芯片模型与实时投影地球。海陆轮廓来自 Natural Earth，经 world-atlas 2.0.2 提供，许可见 public/hero/world-atlas-LICENSE.txt。建模及复现步骤见 tools/hero.md。
+GitHub Pages 部署版使用项目子路径，保留第 12 版演示行为。打开 #/console 和 #/admin/console 可分别查看两端。

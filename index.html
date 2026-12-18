@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>云寻互联 - 云服务器与弹性计算</title>
+    <meta
+      name="description"
+      content="了解云寻互联的云服务器、弹性计算和 GPU 实例，按业务场景选择合适的云配置。"
+    />
+    <link rel="icon" href="./mark.svg" />
+    <script>if (!location.hash || location.hash === '#/') {
+      const link = document.createElement('link')
+      Object.assign(link, {rel:'preload',as:'image',href:'./hero/cloud.webp'})
+      document.head.append(link)
+    }</script>
+    <script type="module" crossorigin src="./assets/index-7Hc5gAO9.js"></script>
+  </head>
+  <body style="margin: 0">
+    <style>@keyframes revealStartup{from{opacity:0}to{opacity:1}}#startup{animation:revealStartup .14s .32s backwards}</style>
+    <div id="startup" role="status" style="position:fixed;z-index:15000;top:14px;left:50%;transform:translateX(-50%);box-shadow:0 3px 14px #15223816;background:white;color:#253248;font:14px/24px system-ui;padding:10px 18px;border-radius:4px;white-space:nowrap">
+      <span>正在加载云寻互联…</span>
+      <button hidden style="margin-left:10px;background:#0052d9;padding:5px 10px;color:white;border:none;border-radius:3px;cursor:pointer">重新加载</button>
+    </div>
+    <script>
+      {
+        const startup = document.getElementById('startup')
+        startup.querySelector('button').onclick = () => location.reload()
+        setTimeout(() => {
+          if (startup.isConnected) startup.querySelector('button').hidden = false
+        }, 8000)
+      }
+    </script>
+    <div id="app"></div>
+  </body>
+</html>
