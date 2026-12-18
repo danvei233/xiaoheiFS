@@ -20,8 +20,8 @@
               </span>
               <span class="meta-separator">•</span>
               <span class="meta-item">
-                <span class="meta-label">用户 ID</span>
-                <span class="meta-value mono">{{ ticket?.user_id }}</span>
+                <span class="meta-label">用户</span>
+                <span class="meta-value mono"><AdminUserIdentity :id="ticket?.user_id" /></span>
               </span>
               <span class="meta-separator">•</span>
               <span class="meta-item">
@@ -66,7 +66,7 @@
                   <div class="message-avatar">
                     <t-avatar
                       size="28px"
-                      :src="getUserAvatar(msg)"
+                      :image="getUserAvatar(msg)"
                       :class="msg.sender_role === 'admin' ? 'avatar-admin' : 'avatar-user'"
                     >
                       <template #icon>
@@ -201,8 +201,8 @@
               <span class="info-value mono">{{ ticket?.id }}</span>
             </div>
             <div class="info-row">
-              <span class="info-label">用户 ID</span>
-              <span class="info-value mono">{{ ticket?.user_id }}</span>
+              <span class="info-label">用户</span>
+              <span class="info-value mono"><AdminUserIdentity :id="ticket?.user_id" /></span>
             </div>
             <div class="info-row">
               <span class="info-label">当前状态</span>
@@ -253,6 +253,7 @@
 </template>
 
 <script setup lang="ts">
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { adminPage } from '@/router/adminPage';
 import { buildAdminUrl } from '@/services/adminPath';
 import { ref, computed, onMounted } from 'vue';

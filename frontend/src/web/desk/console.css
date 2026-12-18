@@ -18,8 +18,8 @@
   font-size: 1.15em;
   vertical-align: -0.18em;
 }
-.yc .t-button,
-.t-dialog .t-button {
+.yc .t-button:not(.t-button--icon-only),
+.t-dialog .t-button:not(.t-button--icon-only) {
   font-size: 14px;
   height: 34px;
   padding: 0 17px;
@@ -671,6 +671,8 @@
 }
 .yc-form > label {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
 }
 .yc-checks {

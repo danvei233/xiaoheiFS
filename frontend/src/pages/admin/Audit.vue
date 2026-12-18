@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">审计日志</div>
-        <div class="subtle">系统操作与安全审计</div>
+        <div class="page-title">审计日志<InfoHint label="页面说明" text="系统操作与安全审计" /></div>
       </div>
     </div>
 
@@ -36,6 +35,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
 import FilterBar from "@/components/FilterBar.vue";

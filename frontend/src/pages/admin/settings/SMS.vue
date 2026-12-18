@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">短信设置</div>
-        <div class="subtle">短信插件选择、模板管理、预览与测试发送</div>
+        <div class="page-title">短信设置<InfoHint label="页面说明" text="短信插件选择、模板管理、预览与测试发送" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="saveConfig" :loading="saving">保存配置</t-button>
@@ -111,6 +110,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref } from "vue";
 import { message, Modal } from "@/ui/feedback";
 import {

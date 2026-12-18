@@ -2,8 +2,7 @@
   <div class="debug-page">
     <div class="page-header">
       <div>
-        <div class="page-title">调试模式</div>
-        <div class="subtle">用于排查自动化请求与系统日志问题</div>
+        <div class="page-title">调试模式<InfoHint label="页面说明" text="用于排查自动化请求与系统日志问题" /></div>
       </div>
       <div class="page-actions">
         <t-button theme="default" variant="outline" :disabled="!debugEnabled" @click="fetchLogs()" :loading="loading">
@@ -302,6 +301,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { ref, reactive, onMounted, computed, watch } from "vue";
 import { message } from "@/ui/feedback";
 import { RefreshIcon as ReloadOutlined, CopyIcon as CopyOutlined } from "tdesign-icons-vue-next";

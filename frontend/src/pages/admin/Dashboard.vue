@@ -1,4 +1,5 @@
 <script setup>
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { computed, inject, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import {
   RefreshIcon,
@@ -576,7 +577,7 @@ onBeforeUnmount(() => {
             <thead>
               <tr>
                 <th>{{ selected.labels[0] }}</th>
-                <th>用户 ID</th>
+                <th>用户</th>
                 <th>{{ selected.labels[1] }}</th>
                 <th>{{ selected.labels[2] }}</th>
                 <th>操作</th>
@@ -585,7 +586,7 @@ onBeforeUnmount(() => {
             <tbody>
               <tr v-for="x in selected.rows" :key="x.id">
                 <td>{{ x.name }}</td>
-                <td>{{ x.user }}</td>
+                <td><AdminUserIdentity :id="x.user" /></td>
                 <td>{{ x.detail }}</td>
                 <td>{{ x.value }}</td>
                 <td>

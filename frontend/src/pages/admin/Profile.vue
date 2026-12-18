@@ -5,7 +5,7 @@
       <t-col :xs="12" :sm="12" :md="4" :lg="3" :xl="3">
         <t-card :bordered="false" class="profile-card">
           <div class="profile-avatar-section">
-            <t-avatar :src="getAvatarUrl(profile.qq)" size="88px">
+            <t-avatar :image="getAvatarUrl(profile.qq)" size="88px">
               {{ profile.username?.charAt(0)?.toUpperCase() }}
             </t-avatar>
             <div class="profile-username">{{ profile.username }}</div>

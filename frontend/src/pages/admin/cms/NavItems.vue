@@ -2,8 +2,7 @@
   <div class="cms-nav-items-page page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">导航菜单</h1>
-        <p class="subtle">管理官网顶部链接，首页始终保留在第一位。</p>
+        <h1 class="page-title">导航菜单<InfoHint label="页面说明" text="管理官网顶部链接，首页始终保留在第一位。" /></h1>
       </div>
       <t-space break-line>
         <t-button variant="outline" theme="default" @click="resetToDefault">恢复默认</t-button>
@@ -97,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { JumpIcon, ChevronUpIcon, ChevronDownIcon } from 'tdesign-icons-vue-next';
 import { defaults, validLink, menuFor } from '@/web/navigation';
 import { computed, onMounted, ref, nextTick } from 'vue';

@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">系统镜像</div>
-        <div class="subtle">镜像库维护与同步</div>
+        <div class="page-title">系统镜像<InfoHint label="页面说明" text="镜像库维护与同步" /></div>
       </div>
       <div class="page-header-actions">
         <t-space>
@@ -105,6 +104,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref, watch } from "vue";
 import FilterBar from "@/components/FilterBar.vue";

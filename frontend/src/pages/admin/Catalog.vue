@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">售卖配置</div>
-        <div class="subtle">地区、线路、套餐与计费策略维护</div>
+        <div class="page-title">售卖配置<InfoHint label="页面说明" text="地区、线路、套餐与计费策略维护" /></div>
       </div>
       <div class="page-header-actions" style="justify-content: flex-end">
         <t-space>
@@ -559,6 +558,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import JsonSchemaForm from "@/components/forms/JsonSchemaForm.vue";

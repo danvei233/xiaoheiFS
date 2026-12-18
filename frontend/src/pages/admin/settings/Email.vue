@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">邮件与模板</div>
-        <div class="subtle">SMTP 配置与模板管理</div>
+        <div class="page-title">邮件与模板<InfoHint label="页面说明" text="SMTP 配置与模板管理" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="save">保存配置</t-button>
@@ -143,6 +142,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref } from "vue";
 import RichTextEditor from "@/components/RichTextEditor/RichTextEditor.vue";
 import {

@@ -2,8 +2,7 @@
   <div class="admin-tickets-page">
     <div class="page-header">
       <div>
-        <div class="page-title">工单管理</div>
-        <div class="page-subtitle">处理用户提交的技术支持与咨询工单</div>
+        <div class="page-title">工单管理<InfoHint label="页面说明" text="处理用户提交的技术支持与咨询工单" /></div>
       </div>
       <t-space>
         <t-button theme="default" variant="outline" @click="resetFilters">重置筛选</t-button>
@@ -33,7 +32,7 @@
           </t-select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">用户 ID</span>
+          <span class="filter-label">用户</span>
           <t-input
             v-model="filters.user_id"
             placeholder="输入用户 ID"
@@ -67,7 +66,8 @@
         row-key="id"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'subject'">
+          <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+          <template v-else-if="column.key === 'subject'">
             <router-link :to="buildAdminUrl(`tickets/${record.id}`)" class="subject-link">
               <CommentOutlined class="subject-icon" />
               <span>{{ record.subject }}</span>
@@ -103,6 +103,8 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { buildAdminUrl } from "@/services/adminPath";
 import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
@@ -139,7 +141,7 @@ const pagination = reactive({
 
 const columns = [
   { title: "ID", dataIndex: "id", key: "id", width: 80 },
-  { title: "用户ID", dataIndex: "user_id", key: "user_id", width: 100 },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "工单标题", dataIndex: "subject", key: "subject", ellipsis: true },
   { title: "状态", dataIndex: "status", key: "status", width: 142 },
   { title: "创建时间", dataIndex: "created_at", key: "created_at", width: 180 },

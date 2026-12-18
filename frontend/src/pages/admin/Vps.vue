@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">VPS 管理</div>
-        <div class="subtle">管理实例状态与生命周期</div>
+        <div class="page-title">VPS 管理<InfoHint label="页面说明" text="管理实例状态与生命周期" /></div>
       </div>
       <t-button theme="primary" variant="base"  @click="openCreateRecord">一键添加记录</t-button>
     </div>
@@ -28,7 +27,8 @@
       @change="onTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'status'">
+        <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+        <template v-else-if="column.key === 'status'">
           <VpsStatusTag :status="record.status" />
         </template>
         <template v-else-if="column.key === 'admin_status'">
@@ -63,7 +63,7 @@
       <template v-if="instance">
         <t-descriptions :column="1" bordered size="small">
           <t-descriptions-item label="实例名称">{{ instance.name }} (#{{ instance.id }})</t-descriptions-item>
-          <t-descriptions-item label="用户 ID">{{ instance.user_id }}</t-descriptions-item>
+          <t-descriptions-item label="用户"><AdminUserIdentity :id="instance.user_id" /></t-descriptions-item>
           <t-descriptions-item label="运行状态"><VpsStatusTag :status="instance.status" /></t-descriptions-item>
           <t-descriptions-item label="管理状态"><StatusTag :status="instance.admin_status" /></t-descriptions-item>
           <t-descriptions-item label="地域">{{ instance.region || '—' }}</t-descriptions-item>
@@ -331,6 +331,8 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -427,7 +429,7 @@ const editForm = reactive({
 
 const columns = [
   { title: "实例 ID", dataIndex: "id", key: "id" },
-  { title: "用户", dataIndex: "user_id", key: "user_id" },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "地区", dataIndex: "region", key: "region" },
   { title: "套餐", dataIndex: "package_name", key: "package_name" },
   { title: "月费", dataIndex: "monthly_price", key: "monthly_price" },

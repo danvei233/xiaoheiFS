@@ -31,6 +31,7 @@ test('all TDesign tags resolve and form submissions respect the validation resul
   for (const file of readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.vue'))) {
     const { descriptor } = parse(readFileSync('src/' + file, 'utf8'));
     const template = descriptor.template?.content || '';
+    assert.doesNotMatch(template, /<t-avatar\b[^>]*\s(?::|v-bind:)?src=/, file + " must use the TDesign Avatar image prop");
     for (const [, tag] of template.matchAll(/<(t-[a-z-]+)(?=[\s/>])/g)) {
       const name = tag.replace(/(^|-)([a-z])/g, (_, __, ch) => ch.toUpperCase());
       assert.ok(registered.has(name), file + ' uses unregistered ' + tag);

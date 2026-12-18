@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">API Keys</div>
-        <div class="subtle">创建与管理 API Key</div>
+        <div class="page-title">API Keys<InfoHint label="页面说明" text="创建与管理 API Key" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="openCreate">创建 API Key</t-button>
@@ -57,6 +56,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref } from "vue";
 import FilterBar from "@/components/FilterBar.vue";

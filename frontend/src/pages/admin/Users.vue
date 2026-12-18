@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">用户管理</div>
-        <div class="subtle">管理用户账号与状态</div>
+        <div class="page-title">用户管理<InfoHint label="页面说明" text="管理用户账号与状态" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="openCreate">创建用户</t-button>
@@ -30,7 +29,7 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'avatar'">
-          <t-avatar :src="record.avatar" size="32px">
+          <t-avatar :image="record.avatar" size="32px">
             <template #icon><UserOutlined /></template>
           </t-avatar>
         </template>
@@ -191,6 +190,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
 import { UserIcon as UserOutlined } from "tdesign-icons-vue-next";

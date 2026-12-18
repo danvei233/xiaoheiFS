@@ -116,7 +116,18 @@
 .t-form .t-input-number {
   width: 100%;
 }
-.t-form .t-input-number .t-input__suffix {
+.t-input-number {
+  max-width: 100%;
+  min-width: 0;
+}
+.t-input-number > .t-input__wrap {
+  min-width: 0;
+}
+.t-input-number .t-button--icon-only {
+  flex-shrink: 0;
+  padding: 0;
+}
+.t-input-number .t-input__suffix {
   white-space: nowrap;
 }
 .xh-list-meta {

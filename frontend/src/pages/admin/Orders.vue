@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">订单审核</div>
-        <div class="subtle">待审核订单与开通进度跟踪</div>
+        <div class="page-title">订单审核<InfoHint label="页面说明" text="待审核订单与开通进度跟踪" /></div>
       </div>
     </div>
 
@@ -35,7 +34,8 @@
       @change="onTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'status'">
+        <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+        <template v-else-if="column.key === 'status'">
           <OrderStatusBadge :status="record.status" />
         </template>
         <template v-else-if="column.key === 'total_amount'">¥{{ Number(record.total_amount || 0).toFixed(2) }}</template>
@@ -57,7 +57,7 @@
               <strong>#{{ item.order_no || item.id }}</strong>
               <OrderStatusBadge :status="item.status" />
             </div>
-            <div class="subtle">用户: {{ item.user_id }}</div>
+            <AdminUserIdentity :id="item.user_id" />
             <div class="subtle">金额 ¥{{ Number(item.total_amount || 0).toFixed(2) }}</div>
             <t-space style="margin-top: 8px">
               <t-button theme="default" variant="outline" size="small" @click="openDetail(item)">详情</t-button>
@@ -75,8 +75,7 @@
         <t-descriptions-item label="订单 ID">{{ detail?.order?.id || '-' }}</t-descriptions-item>
         <t-descriptions-item label="订单号">{{ detail?.order?.order_no || '-' }}</t-descriptions-item>
         <t-descriptions-item label="用户">
-          {{ detail?.order?.user_id || '-' }}
-          <span v-if="userInfo?.username" class="user-name">（{{ userInfo.username }}）</span>
+          <AdminUserIdentity :id="detail?.order?.user_id" />
         </t-descriptions-item>
         <t-descriptions-item label="状态">
           <OrderStatusBadge :status="detail?.order?.status || ''" />
@@ -146,8 +145,7 @@
               </div>
               <div v-if="ev.data.user_id && !ev.data.admin_id" class="event-operator">
                 <StatusLabel>
-                  用户 {{ ev.data.user_id }}
-                  <span v-if="ev.data.user_id === detail?.order?.user_id && userInfo?.username" class="user-name-inline">（{{ userInfo.username }}）</span>
+                  <AdminUserIdentity :id="ev.data.user_id" />
                 </StatusLabel>
               </div>
               <div v-if="ev.data.reason" class="event-reason">
@@ -184,13 +182,15 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref, computed, h, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
-import { listAdminOrders, approveAdminOrder, rejectAdminOrder, retryAdminOrder, deleteAdminOrder, getAdminOrderDetail, getAdminUserDetail } from "@/services/admin";
+import { listAdminOrders, approveAdminOrder, rejectAdminOrder, retryAdminOrder, deleteAdminOrder, getAdminOrderDetail } from "@/services/admin";
 import { message, Modal, useBreakpoints } from "@/ui/feedback";
 import { TimeIcon as ClockCircleOutlined, CheckCircleIcon as CheckCircleOutlined, CloseCircleIcon as CloseCircleOutlined, LoadingIcon as LoadingOutlined, ErrorCircleIcon as ExclamationCircleOutlined, MoneyIcon as DollarOutlined, RefreshIcon as SyncOutlined, RocketIcon as RocketOutlined } from "tdesign-icons-vue-next";
 import dayjs from "dayjs";
@@ -233,7 +233,7 @@ const canDelete = computed(() => {
 
 const columns = [
   { title: "订单 ID", dataIndex: "id", key: "id", sorter: true, width: 80 },
-  { title: "用户 ID", dataIndex: "user_id", key: "user_id", width: 80 },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "订单号", dataIndex: "order_no", key: "order_no", width: 150 },
   { title: "状态", dataIndex: "status", key: "status", width: 100 },
   { title: "总金额", dataIndex: "total_amount", key: "total_amount", width: 100 },
@@ -359,7 +359,7 @@ const removeOrder = (record) => {
 
 const detailOpen = ref(false);
 const detail = ref({});
-const userInfo = ref(null);
+
 const detailItems = computed(() => detail.value?.items || []);
 const detailPayments = computed(() => detail.value?.payments || []);
 const detailEvents = computed(() => {
@@ -403,17 +403,6 @@ const loadDetail = async (id) => {
   if (!id) return;
   const res = await getAdminOrderDetail(id);
   detail.value = res.data || {};
-
-  // 获取用户信息
-  const userId = detail.value?.order?.user_id;
-  if (userId) {
-    try {
-      const userRes = await getAdminUserDetail(userId);
-      userInfo.value = userRes.data || {};
-    } catch (e) {
-      userInfo.value = null;
-    }
-  }
 };
 
 const startPolling = (id) => {

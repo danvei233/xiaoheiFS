@@ -439,6 +439,27 @@ func (h *Handler) Admin2FAConfirm(c *gin.Context) {
 }
 
 func (h *Handler) AdminUsers(c *gin.Context) {
+	// Keep customer lookups under the existing user.list permission.
+	if c.Request.URL.Query().Has("identity_id") {
+		var query struct {
+			IDs []int64 `form:"identity_id" binding:"required,min=1,max=100,dive,gt=0"`
+		}
+		if err := c.ShouldBindQuery(&query); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidId.Error()})
+			return
+		}
+		users, err := h.adminSvc.ListUserIdentities(c, query.IDs)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrListError.Error()})
+			return
+		}
+		items := make([]gin.H, 0, len(users))
+		for _, u := range users {
+			items = append(items, gin.H{"id": u.ID, "username": u.Username, "avatar_url": resolveAvatarURL(u)})
+		}
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": len(items)})
+		return
+	}
 	limit, offset := paging(c)
 	users, total, err := h.adminSvc.ListUsers(c, limit, offset)
 	if err != nil {

@@ -234,3 +234,16 @@ func (r *GormRepo) DeleteVerificationCodes(ctx context.Context, channel, receive
 	return r.gdb.WithContext(ctx).Where("channel = ? AND receiver = ? AND purpose = ?", channel, receiver, purpose).Delete(&verificationCodeRow{}).Error
 
 }
+
+func (r *GormRepo) ListUserIdentities(ctx context.Context, ids []int64) ([]domain.User, error) {
+	var rows []userRow
+	if err := r.gdb.WithContext(ctx).Select("id", "username", "avatar", "qq").
+		Where("role = ? AND id IN ?", domain.UserRoleUser, ids).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	users := make([]domain.User, 0, len(rows))
+	for _, row := range rows {
+		users = append(users, fromUserRow(row))
+	}
+	return users, nil
+}

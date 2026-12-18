@@ -3,8 +3,7 @@
     <div class="page-header">
       <div>
         <div class="page-kicker">账号与安全</div>
-        <h1 class="page-title">注册与登录设置</h1>
-        <p class="page-subtitle">统一管理注册入口、密码规则与登录风控。</p>
+        <h1 class="page-title">注册与登录设置<InfoHint label="页面说明" text="统一管理注册入口、密码规则与登录风控。" /></h1>
       </div>
       <t-button theme="primary" variant="base"  @click="handleSave" :loading="saving">保存设置</t-button>
     </div>
@@ -169,6 +168,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { reactive, ref, onMounted, computed } from "vue";
 import { message } from "@/ui/feedback";
 import { listSettings, updateSetting } from "@/services/admin";

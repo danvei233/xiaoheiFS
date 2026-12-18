@@ -2,13 +2,14 @@
 import ConsoleLayout from '@/components/ConsoleLayout.vue';
 import {
   listAdminOrders,
+  listUserIdentities,
   listAdminTickets,
   admin2FAUnlock,
   adminSetupTwoFA,
   adminConfirmTwoFA,
 } from '@/services/admin';
 import QRCode from 'qrcode';
-import { computed, provide, ref, watch, onMounted, onUnmounted } from 'vue';
+import { computed, provide, ref, shallowReactive, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAdminAuthStore } from '@/stores/adminAuth';
 import { useSiteStore } from '@/stores/site';
@@ -531,7 +532,39 @@ watch([ready, active], ([loaded]) => {
     refreshQueues();
   }
 });
-provide('adminConsole', { hasPermission, buildAdminUrl, review, support, refreshQueues });
+// Collect the identities rendered in this tick, including repeated rows and dialogs.
+const identities = shallowReactive(new Map());
+const pending = new Set();
+let generation = 0;
+watch([() => route.path, () => admin.profile?.id, () => hasPermission('user.list')], () => {
+  generation++;
+  identities.clear();
+  pending.clear();
+}, { flush: 'sync' });
+function requestIdentity(id) {
+  if (identities.has(id)) return;
+  identities.set(id, null);
+  pending.add(id);
+  if (pending.size > 1) return;
+  const current = generation;
+  queueMicrotask(async () => {
+    if (current !== generation) return;
+    const ids = Array.from(pending);
+    pending.clear();
+    for (let i = 0; i < ids.length; i += 100) {
+      if (current !== generation) return;
+      const batch = ids.slice(i, i + 100);
+      try {
+        const { data } = await listUserIdentities(batch);
+        if (current !== generation) return;
+        for (const user of data.items) identities.set(user.id, user);
+      } catch {
+        if (current === generation) batch.forEach(id => identities.delete(id));
+      }
+    }
+  });
+}
+provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdminUrl, review, support, refreshQueues });
 </script>
 <template>
   <ConsoleLayout admin class="ops" :class="{ 'show-menu': open, 'hide-menu': fold && !mobile }">
@@ -590,7 +623,7 @@ provide('adminConsole', { hasPermission, buildAdminUrl, review, support, refresh
             account = !account;
           "
         >
-          <t-avatar :src="adminAvatar" size="28px" style="background: #1668ec">管</t-avatar
+          <t-avatar :image="adminAvatar" size="28px" style="background: #1668ec">管</t-avatar
           ><template v-if="!mobile">{{ adminName }} <ChevronDownIcon /></template>
         </button>
       </div>

@@ -1,11 +1,9 @@
 ﻿<template>
   <div class="plugins-page">
     <!-- payment-method toggles are host-managed -->
-    <div class="hero">
-      <div class="hero-left">
-        <div class="hero-subtle">管理支付、短信、实名认证及自动化插件的配置与运行状态</div>
-      </div>
-      <div class="hero-actions">
+    <div class="page-header">
+      <div class="page-title">插件管理<InfoHint label="页面说明" text="管理支付、短信、实名认证及自动化插件的配置与运行状态。" /></div>
+      <div class="page-header-actions">
         <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">刷新</t-button>
         <t-button theme="default" variant="outline" @click="openDiscover" :loading="discoverLoading">发现磁盘插件</t-button>
         <FilePicker :upload-file="onInstallUpload"  accept=".zip,.tar.gz,.tgz">
@@ -245,6 +243,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { buildAdminUrl } from "@/services/adminPath";
 import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
@@ -689,14 +688,14 @@ const toggleMethod = async (method: string, enabled: boolean) => {
 </script>
 
 <style scoped>
-.hero, .filters, .hero-actions {
+.filters {
   display:flex;
   align-items:center;
   gap:10px;
   flex-wrap:wrap;
 }
-.hero,.filters { justify-content:space-between; margin-bottom:16px }
-.hero-subtle { color:#526582 }
+.filters { justify-content:space-between; margin-bottom:16px }
+
 .filters :deep(.t-radio-group) { max-width:100%; overflow-x:auto }
 .plugin-meta span:first-child {
   flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;

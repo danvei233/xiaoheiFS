@@ -309,6 +309,7 @@ body.admin-theme {
   border: none !important;
   box-shadow: none !important;
 }
+.ops-main .page-header .page-title { display: flex; align-items: center; }
 .ops .page-title,
 .ov-title h1 {
   font-size: 20px !important;
@@ -1303,4 +1304,37 @@ body.admin-theme {
   .ov-head .ov-tabs {
     row-gap: 12px;
   }
+}
+
+@media (max-width: 768px) {
+  .ops-main .page-header {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+  }
+  .ops-main .page-header > * { min-width: 0; max-width: 100%; }
+  .ops-main .page-header > .t-space,
+  .ops-main .page-header > .page-header-actions {
+    align-items: center;
+    gap: 6px !important;
+    flex-wrap: wrap;
+  }
+  .ops-main .page-header .t-button:not(.t-button--icon-only) { padding-inline: 10px; }
+  .ops-main .page-header :is(.page-title, h1) { margin: 0; }
+  .ops-main .ov-title { gap: 8px; }
+  .ops-main :is(.wallet-orders-page, .admin-tickets-page) .filter-card .t-space {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+  }
+  .ops-main :is(.wallet-orders-page, .admin-tickets-page) .filter-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .ops-main .admin-tickets-page .filter-card .t-space-item:last-child { grid-column: 1 / -1; }
+  .ops-main .filter-item :is(.t-input__wrap, .t-select__wrap) { width: 100% !important; }
+  .ops-main .ov-tasks .customer { flex-wrap: wrap; gap: 4px; }
 }

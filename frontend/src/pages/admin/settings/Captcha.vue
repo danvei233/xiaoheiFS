@@ -3,8 +3,7 @@
     <div class="page-header">
       <div>
         <div class="page-kicker">SECURITY</div>
-        <h1 class="page-title">验证码设置</h1>
-        <p class="page-subtitle">独立管理登录/注册验证码与极验方案。</p>
+        <h1 class="page-title">验证码设置<InfoHint label="页面说明" text="独立管理登录/注册验证码与极验方案。" /></h1>
       </div>
       <t-button theme="primary" variant="base"  :loading="saving" @click="handleSave">保存设置</t-button>
     </div>
@@ -70,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { onMounted, reactive, ref } from "vue";
 import { message } from "@/ui/feedback";
 import { listSettings, updateSetting } from "@/services/admin";
