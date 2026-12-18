@@ -1,30 +1,13 @@
 ﻿
 <template>
-  <div class="page vps-list-page">
-    <div class="page-header-gradient">
-      <div class="page-header-content">
-        <div class="page-title-section">
-          <div class="page-title-wrapper">
-            <CloudServerOutlined class="page-title-icon" />
-            <div>
-              <h1 class="page-title">VPS 实例</h1>
-              <p class="page-desc">管理你的云主机资源与生命周期</p>
-            </div>
-          </div>
-        </div>
-        <div class="page-header-actions">
-          <a-button @click="fetchData" class="action-btn">
-            <template #icon><ReloadOutlined /></template>
-            刷新
-          </a-button>
-          <a-button type="primary" @click="goBuy" class="action-btn-primary">
-            <template #icon><PlusOutlined /></template>
-            购买 VPS
-          </a-button>
-        </div>
-      </div>
+  <div class="vps-list-page">
+    <div class="instance-toolbar">
+      <TButton @click="goBuy"><template #icon><PlusOutlined/></template>新建实例</TButton>
+      <a-radio-group v-model:value="display" button-style="solid" aria-label="实例展示方式">
+        <a-radio-button value="grid">卡片</a-radio-button>
+        <a-radio-button value="list">列表</a-radio-button>
+      </a-radio-group>
     </div>
-
     <div class="stats-container">
       <div class="stat-card stat-running">
         <div class="stat-icon-wrapper">
@@ -34,7 +17,6 @@
           <div class="stat-value">{{ stats.running }}</div>
           <div class="stat-label">运行中</div>
         </div>
-        <div class="stat-decoration"></div>
       </div>
       <div class="stat-card stat-stopped">
         <div class="stat-icon-wrapper">
@@ -44,17 +26,15 @@
           <div class="stat-value">{{ stats.stopped }}</div>
           <div class="stat-label">已关机</div>
         </div>
-        <div class="stat-decoration"></div>
       </div>
       <div class="stat-card stat-provisioning">
         <div class="stat-icon-wrapper">
-          <SyncOutlined spin class="stat-icon" />
+          <SyncOutlined class="stat-icon" />
         </div>
         <div class="stat-content">
           <div class="stat-value">{{ stats.provisioning }}</div>
           <div class="stat-label">开通中</div>
         </div>
-        <div class="stat-decoration"></div>
       </div>
       <div class="stat-card stat-expiring">
         <div class="stat-icon-wrapper">
@@ -64,17 +44,17 @@
           <div class="stat-value">{{ stats.expiring }}</div>
           <div class="stat-label">即将到期</div>
         </div>
-        <div class="stat-decoration"></div>
       </div>
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters" live-status :show-range="false"
+      @update:filters="updateFilters"
       :status-options="statusOptions"
       :status-tabs="statusTabs"
-      @search="fetchData"
+
       @refresh="fetchData"
-      @reset="fetchData"
+
       @export="exportCsv"
     >
       <template #advanced>
@@ -90,11 +70,11 @@
     </FilterBar>
 
     <ProTable
+      :cards="display==='grid'"
       :columns="columns"
       :data-source="dataSource"
       :loading="loading"
       :pagination="pagination"
-      selectable
       @change="onTableChange"
     >
       <template #bodyCell="{ column, record }">
@@ -123,7 +103,7 @@
           <div>
             <span :class="{ expiring: isExpiring(record.expire_at) }">{{ formatLocalDateTime(record.expire_at) }}</span>
             <div v-if="record.destroy_in_days !== undefined && record.destroy_in_days !== null" class="destroy-hint">
-              Auto delete in {{ record.destroy_in_days }} days
+              将在 {{ record.destroy_in_days }} 天后自动删除
             </div>
           </div>
         </template>
@@ -170,8 +150,10 @@
       </template>
 
       <template #mobile>
-        <div class="vps-mobile-list">
-          <div v-for="item in dataSource" :key="item.id" class="vps-mobile-card" @click="goDetail(item)">
+        <a-skeleton active v-if="loading" />
+        <a-empty v-else-if="!pageItems.length" description="暂无匹配的实例" />
+        <div v-else class="vps-mobile-list">
+          <div v-for="item in pageItems" :key="item.id" class="vps-mobile-card" tabindex="0" @keydown.enter.self="goDetail(item)" @click="goDetail(item)">
             <div class="vps-card-header">
               <div class="vps-card-title">
                 <CloudOutlined class="vps-card-icon" />
@@ -253,6 +235,8 @@
             </div>
           </div>
         </div>
+        <a-pagination class="instance-pagination" v-if="pagination.total>pagination.pageSize"
+          v-model:current="pagination.current" :total="pagination.total" :page-size="pagination.pageSize" :show-size-changer="false" />
       </template>
     </ProTable>
 
@@ -412,23 +396,25 @@
     </a-modal>
 
     <a-drawer v-model:open="mobileActionsOpen" title="操作" placement="bottom" :height="320">
-      <a-grid :col="4" :gutter="[12, 12]">
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('detail')"><EyeOutlined class="action-icon" /><span>详情</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('panel')"><ControlOutlined class="action-icon" /><span>面板</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('vnc')"><DesktopOutlined class="action-icon" /><span>VNC</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('start')"><PlayCircleOutlined class="action-icon start" /><span>开机</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('shutdown')"><StopOutlined class="action-icon stop" /><span>关机</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('reboot')"><ReloadOutlined class="action-icon reboot" /><span>重启</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('renew')"><CalendarOutlined class="action-icon renew" /><span>续费</span></div></a-grid-item>
-        <a-grid-item v-if="emergencyRenewEligible(mobileActionRecord)"><div class="action-grid-item danger" @click="handleMobileAction('urgent-renew')"><CalendarOutlined class="action-icon renew" /><span>紧急续费</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('resize')"><ApartmentOutlined class="action-icon resize" /><span>升降配</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item" @click="handleMobileAction('refresh')"><SyncOutlined class="action-icon" /><span>刷新</span></div></a-grid-item>
-        <a-grid-item><div class="action-grid-item danger" @click="handleMobileAction('refund')"><RollbackOutlined class="action-icon" /><span>退款</span></div></a-grid-item>
-      </a-grid>
+      <div class="instance-tools">
+        <div><div class="action-grid-item" @click="handleMobileAction('detail')"><EyeOutlined class="action-icon" /><span>详情</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('panel')"><ControlOutlined class="action-icon" /><span>面板</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('vnc')"><DesktopOutlined class="action-icon" /><span>VNC</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('start')"><PlayCircleOutlined class="action-icon start" /><span>开机</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('shutdown')"><StopOutlined class="action-icon stop" /><span>关机</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('reboot')"><ReloadOutlined class="action-icon reboot" /><span>重启</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('renew')"><CalendarOutlined class="action-icon renew" /><span>续费</span></div></div>
+        <div v-if="emergencyRenewEligible(mobileActionRecord)"><div class="action-grid-item danger" @click="handleMobileAction('urgent-renew')"><CalendarOutlined class="action-icon renew" /><span>紧急续费</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('resize')"><ApartmentOutlined class="action-icon resize" /><span>升降配</span></div></div>
+        <div><div class="action-grid-item" @click="handleMobileAction('refresh')"><SyncOutlined class="action-icon" /><span>刷新</span></div></div>
+        <div><div class="action-grid-item danger" @click="handleMobileAction('refund')"><RollbackOutlined class="action-icon" /><span>退款</span></div></div>
+      </div>
     </a-drawer>
   </div>
 </template>
 <script setup>
+import { vpsSpec } from "@/utils/vpsSpec";
+import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, computed, watch } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
@@ -479,6 +465,11 @@ const auth = useAuthStore();
 const catalog = useCatalogStore();
 const site = useSiteStore();
 
+const display = ref("grid");
+const updateFilters = (value) => {
+  Object.assign(filters, {region:"",expire_days:""}, value);
+  pagination.current=1;
+};
 const filters = reactive({
   keyword: "",
   status: undefined,
@@ -542,20 +533,7 @@ const getSettingBool = (key) => {
   return undefined;
 };
 
-const normalizeSpec = (spec, fallback = {}) => {
-  if (!spec) spec = fallback;
-  if (!spec) return "-";
-  if (typeof spec === "string") {
-    try {
-      return normalizeSpec(JSON.parse(spec), fallback);
-    } catch {
-      return spec;
-    }
-  }
-  const cpu = spec.cpu ?? spec.cores ?? spec.CPU ?? spec.Cores ?? fallback.cpu ?? fallback.CPU ?? 0;
-  const mem = spec.memory_gb ?? spec.mem_gb ?? spec.MemoryGB ?? fallback.memory_gb ?? fallback.MemoryGB ?? 0;
-  const disk = spec.disk_gb ?? spec.DiskGB ?? fallback.disk_gb ?? fallback.DiskGB ?? 0;
-  const bw = spec.bandwidth_mbps ?? spec.BandwidthMB ?? spec.bandwidth ?? fallback.bandwidth_mbps ?? fallback.BandwidthMB ?? null;
+const formatSpec = ({ cpu, memory_gb: mem, disk_gb: disk, bandwidth_mbps: bw }) => {
   const parts = [`CPU ${cpu}核`, `内存 ${mem}G`, `磁盘 ${disk}G`];
   if (bw != null) parts.push(`带宽 ${bw}M`);
   return parts.join(" / ");
@@ -604,6 +582,7 @@ const dataSource = computed(() => {
     const ip = access.remote_ip ?? access.ip ?? access.public_ip ?? access.ipv4 ?? access.Ip ?? "-";
     const region = row.region ?? row.Region ?? "-";
     const line = row.line ?? row.Line ?? row.line_name ?? row.LineName ?? access.line ?? "";
+    const specFields = vpsSpec(row);
     const rawStatus = row.status ?? row.Status ?? "";
     const rawAutomationState = row.automation_state ?? row.AutomationState ?? null;
     const baseStatus =
@@ -621,14 +600,15 @@ const dataSource = computed(() => {
           last_emergency_renew_at: row.last_emergency_renew_at ?? row.LastEmergencyRenewAt ?? null,
           package_id: row.package_id ?? row.PackageID ?? 0,
         spec_raw: row.spec ?? row.Spec ?? row.spec_json ?? row.SpecJSON,
-        specText: normalizeSpec(row.spec ?? row.Spec ?? row.spec_json ?? row.SpecJSON, row),
+        ...specFields,
+        specText: formatSpec(specFields),
         ip,
       monthly_price: row.monthly_price ?? row.MonthlyPrice ?? 0
     };
   });
 
   if (filters.keyword) {
-    const key = filters.keyword.toLowerCase();
+    const key = filters.keyword.trim().toLowerCase();
     items = items.filter((item) =>
       String(item.id).includes(key) ||
       String(item.name || "").toLowerCase().includes(key) ||
@@ -654,9 +634,13 @@ const dataSource = computed(() => {
     }
   }
 
-  pagination.total = items.length;
   return items;
 });
+watch(()=>dataSource.value.length, length=>{
+  pagination.total = length;
+  pagination.current = Math.min(pagination.current, Math.max(1,Math.ceil(length/pagination.pageSize)));
+}, {immediate:true});
+const pageItems = computed(()=>dataSource.value.slice((pagination.current-1)*pagination.pageSize,pagination.current*pagination.pageSize));
 
 const currentAddons = computed(() => {
   const spec = parseJson(activeRecord.value?.spec_raw);
@@ -1266,292 +1250,24 @@ fetchData();
 if (!catalog.packages.length || !catalog.planGroups.length) {
   catalog.fetchCatalog();
 }
-site.fetchSettings();
 </script>
 <style scoped>
-.vps-list-page {
-  padding: 0;
-  min-height: 100vh;
-  background: var(--bg-primary);
-}
-
-/* Page Header with Gradient */
-.page-header-gradient {
-  background: linear-gradient(135deg, var(--primary) 0%, #0958d9 100%);
-  padding: 32px 24px;
-  position: relative;
-  overflow: hidden;
-}
-
-.page-header-gradient::before {
-  content: "";
-  position: absolute;
-  top: -50%;
-  right: -10%;
-  width: 500px;
-  height: 500px;
-  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.page-header-gradient::after {
-  content: "";
-  position: absolute;
-  bottom: -30%;
-  left: -5%;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.page-header-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.page-title-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.page-title-icon {
-  font-size: 42px;
-  color: rgba(255, 255, 255, 0.95);
-  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.15));
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #ffffff;
-  margin: 0;
-  letter-spacing: -0.5px;
-  text-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-
-.page-desc {
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
-  margin: 4px 0 0 0;
-  font-weight: 400;
-}
-
-.page-header-actions {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.action-btn {
-  height: 40px;
-  padding: 0 20px;
-  border-radius: 10px;
-  font-weight: 500;
-  border: 1px solid rgba(255,255,255,0.3);
-  background: rgba(255,255,255,0.15);
-  color: #ffffff;
-  backdrop-filter: blur(10px);
-  transition: all 0.3s ease;
-}
-
-.action-btn:hover {
-  background: rgba(255,255,255,0.25);
-  border-color: rgba(255,255,255,0.5);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  color: #ffffff;
-}
-
-.action-btn-primary {
-  height: 40px;
-  padding: 0 20px;
-  border-radius: 10px;
-  font-weight: 600;
-  background: #ffffff;
-  color: var(--primary);
-  border: none;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  transition: all 0.3s ease;
-}
-
-.action-btn-primary:hover {
-  background: #f8f9fa;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0,0,0,0.2);
-  color: var(--primary);
-}
-
-/* Statistics Cards */
-.stats-container {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.stat-card {
-  position: relative;
-  background: var(--card);
-  border-radius: 16px;
-  padding: 20px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-  transition: all 0.3s ease;
-  cursor: default;
-}
-
-.stat-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-}
-
-.stat-card:hover::before {
-  opacity: 1;
-}
-
-.stat-icon-wrapper {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 1;
-}
-
-.stat-icon {
-  font-size: 26px;
-  color: #ffffff;
-}
-
-.stat-decoration {
-  position: absolute;
-  right: -10px;
-  bottom: -10px;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  opacity: 0.1;
-  pointer-events: none;
-}
-
-.stat-content {
-  flex: 1;
-  position: relative;
-  z-index: 1;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1;
-  margin-bottom: 4px;
-  background: linear-gradient(135deg, currentColor 0%, currentColor 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.stat-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text2);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-/* Stat Card Variants */
-.stat-running {
-  color: #52c41a;
-}
-
-.stat-running .stat-icon-wrapper {
-  background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
-  box-shadow: 0 4px 12px rgba(82, 196, 26, 0.3);
-}
-
-.stat-running .stat-decoration {
-  background: #52c41a;
-}
-
-.stat-stopped {
-  color: #8c8c8c;
-}
-
-.stat-stopped .stat-icon-wrapper {
-  background: linear-gradient(135deg, #8c8c8c 0%, #595959 100%);
-  box-shadow: 0 4px 12px rgba(140, 140, 140, 0.3);
-}
-
-.stat-stopped .stat-decoration {
-  background: #8c8c8c;
-}
-
-.stat-provisioning {
-  color: #1677ff;
-}
-
-.stat-provisioning .stat-icon-wrapper {
-  background: linear-gradient(135deg, #1677ff 0%, #0958d9 100%);
-  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.3);
-}
-
-.stat-provisioning .stat-decoration {
-  background: #1677ff;
-}
-
-.stat-expiring {
-  color: #ff4d4f;
-}
-
-.stat-expiring .stat-icon-wrapper {
-  background: linear-gradient(135deg, #ff4d4f 0%, #cf1322 100%);
-  box-shadow: 0 4px 12px rgba(255, 77, 79, 0.3);
-}
-
-.stat-expiring .stat-decoration {
-  background: #ff4d4f;
-}
-
-/* Filter Bar Card Override */
-.stats-container + :deep(.card) {
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.stats-container + :deep(.card .card-body) {
-  padding: 16px;
-}
-
+.instance-toolbar,.stats-container{display:flex;gap:12px;align-items:center;margin-bottom:14px;background:var(--xh-surface);padding:16px;border-radius:3px;flex-wrap:wrap}
+.instance-toolbar .ant-radio-group{margin-left:auto}
+.instance-pagination{margin-top:14px}
+.stats-container{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat-card{display:flex;gap:16px;justify-content:center;align-items:center}
+.stat-card + .stat-card{border-left:1px solid var(--xh-line)}
+.stat-icon-wrapper{font-size:22px;color:#1268ee}
+.stat-running .stat-icon-wrapper{color:#078c6a}
+.stat-expiring .stat-icon-wrapper{color:#d46b08}
+.stat-stopped .stat-icon-wrapper{color:#75859d}
+.stat-label{color:var(--text-secondary);font-size:13px}
+.stat-value{font-size:23px;font-weight:600}
+.instance-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.vps-list-page :deep(.filter-bar){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vps-list-page :deep(.status-tabs){max-width:100%;overflow-x:auto}
+.vps-list-page :deep(.card){margin-bottom:12px}
 /* Table Styles */
 :deep(.ant-table) {
   background: transparent;
@@ -1640,28 +1356,15 @@ site.fetchSettings();
 
 /* Mobile Cards */
 .vps-mobile-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 0 24px 24px;
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px;
 }
-
 .vps-mobile-card {
-  background: #ffffff;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-  transition: all 0.3s ease;
-  cursor: pointer;
-  border: 1px solid #f0f2f5;
+ min-width:0;cursor:pointer;border:1px solid var(--xh-line);border-radius:4px;background:var(--xh-surface);
 }
-
-.vps-mobile-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-  border-color: #d9d9d9;
-}
-
+.vps-mobile-card:hover {border-color:#85b9ff;box-shadow:0 4px 18px #165bb414}
+.vps-card-title {min-width:0}
+.vps-mobile-list .vps-info-value,.vps-mobile-list .vps-spec-tag {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.vps-card-name {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .vps-card-header {
   display: flex;
   align-items: center;
@@ -1874,51 +1577,14 @@ site.fetchSettings();
 }
 
 /* Responsive */
-@media (max-width: 768px) {
-  .page-header-content {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .page-title-icon {
-    font-size: 32px;
-  }
-
-  .page-title {
-    font-size: 22px;
-  }
-
-  .stats-container {
-    grid-template-columns: repeat(2, 1fr);
-    padding: 16px;
-    gap: 12px;
-  }
-
-  .stat-card {
-    padding: 16px;
-  }
-
-  .stat-icon-wrapper {
-    width: 48px;
-    height: 48px;
-  }
-
-  .stat-icon {
-    font-size: 22px;
-  }
-
-  .stat-value {
-    font-size: 24px;
-  }
-
-  .vps-mobile-list {
-    padding: 0 16px 16px;
-  }
-}
-
-@media (max-width: 480px) {
-  .stats-container {
-    grid-template-columns: 1fr;
-  }
+@media(max-width:767px){
+ .instance-toolbar{padding:12px}
+ .instance-toolbar .ant-radio-group {display:none}
+ .stats-container{padding:10px 2px;gap:0}
+ .stat-card {text-align:center}
+ .stat-icon-wrapper{display:none}
+ .stat-value{font-size:18px}
+ .stat-label{font-size:12px}
+ .instance-tools .action-grid-item{padding:12px 0}
 }
 </style>
