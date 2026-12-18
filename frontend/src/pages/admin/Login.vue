@@ -1,14 +1,37 @@
 <template>
-  <AccessLayout title="管理员登录" admin>
-    <t-form reset-type="initial" :data="form" label-align="top" @submit="({ validateResult }) => validateResult === true && onSubmit()">
+  <AccessLayout title="管理员登录" admin description="请使用管理员账号登录">
+    <t-form
+      reset-type="initial"
+      :data="form"
+      :label-width="0"
+      @submit="({ validateResult }) => validateResult === true && onSubmit()"
+    >
       <t-form-item label="用户名" name="username" :rules="[{ required: true, message: '请输入用户名' }]">
-        <t-input v-model="form.username" />
+        <t-input
+          v-model="form.username"
+          placeholder="请输入用户名"
+          size="large"
+          name="username"
+          autocomplete="username"
+        >
+          <template #prefix-icon><UserIcon /></template>
+        </t-input>
       </t-form-item>
       <t-form-item label="密码" name="password" :rules="[{ required: true, message: '请输入密码' }]">
-        <t-input type="password" v-model="form.password" />
+        <t-input
+          type="password"
+          v-model="form.password"
+          placeholder="请输入密码"
+          size="large"
+          name="password"
+          autocomplete="current-password"
+        >
+          <template #prefix-icon><LockOnIcon /></template>
+        </t-input>
       </t-form-item>
-      <div style="text-align: right; margin-bottom: 16px;">
-        <a href="#" @click.prevent="goToForgotPassword">忘记密码？</a>
+      <div class="access-links">
+        <router-link :to="buildAdminUrl('forgot-password')">忘记密码？</router-link>
+        <router-link to="/login">用户登录</router-link>
       </div>
       <TButton theme="primary" type="submit" block :loading="admin.loading">登录</TButton>
     </t-form>
@@ -16,6 +39,7 @@
 </template>
 
 <script setup>
+import { LockOnIcon, UserIcon } from "tdesign-icons-vue-next";
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
 import { reactive } from "vue";
@@ -71,9 +95,5 @@ const onSubmit = async () => {
       message.error(errorMsg || "登录失败");
     }
   }
-};
-
-const goToForgotPassword = () => {
-  router.push(buildAdminUrl("forgot-password"));
 };
 </script>
