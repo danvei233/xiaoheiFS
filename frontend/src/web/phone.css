@@ -223,15 +223,6 @@
   .products {
     gap: 12px;
   }
-  .products article,
-  .scene-content,
-  .resources,
-  .featured,
-  .catalog > *,
-  .featured-post,
-  .promotions a {
-    border-radius: 2px;
-  }
   .products article {
     padding: 19px;
   }
@@ -359,7 +350,7 @@
   .t-dialog {
     max-width: calc(100vw - 28px);
     padding: 20px;
-    border-radius: 12px;
+    border-radius: 0;
   }
   .t-dialog .t-dialog__body {
     max-height: calc(90dvh - 126px);
@@ -383,7 +374,6 @@
   }
   .access .access-panel {
     padding: 26px 22px 22px;
-    border-radius: 2px;
     gap: 16px;
   }
   .access .access-nav {

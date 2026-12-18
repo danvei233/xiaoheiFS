@@ -136,7 +136,7 @@ const site = useSiteStore();
 .access-panel {
   --access-gap: 20px;
   background: #fff;
-  border-radius: 9px;
+  border-radius: 0;
   padding: 42px;
   width: min(440px, 100%);
   box-shadow: 0 14px 52px #174c941c;
@@ -279,7 +279,6 @@ const site = useSiteStore();
   .access-panel {
     --access-gap: 16px;
     padding: 26px 22px 22px;
-    border-radius: 2px;
   }
   .access-nav {
     height: 54px;

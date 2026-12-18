@@ -1,12 +1,12 @@
 <script setup>
+import serverImage from '@/assets/services/vps.webp';
+import taskImage from '@/assets/services/orders.webp';
+import walletImage from '@/assets/services/billing.webp';
+import ticketImage from '@/assets/services/tickets.webp';
+import keyImage from '@/assets/services/api-keys.webp';
+import cartImage from '@/assets/services/cart.webp';
 import { computed, ref, onMounted } from 'vue';
 import {
-  ServerIcon,
-  WalletIcon,
-  TicketIcon,
-  CartIcon,
-  TaskIcon,
-  KeyIcon,
   ChevronRightIcon,
   BrowseIcon,
   BrowseOffIcon,
@@ -26,12 +26,12 @@ const hide = ref(false),
   notice = ref(true);
 const run = computed(() => db.vps.filter((v) => v.status === 'running').length);
 const shortcuts = [
-  ['vps', '云服务器', ServerIcon],
-  ['orders', '订单管理', TaskIcon],
-  ['billing', '费用中心', WalletIcon],
-  ['tickets', '我的工单', TicketIcon],
-  ['api-keys', 'API 密钥', KeyIcon],
-  ['cart', '购物车', CartIcon],
+  ['vps', '云服务器', serverImage],
+  ['orders', '订单管理', taskImage],
+  ['billing', '费用中心', walletImage],
+  ['tickets', '我的工单', ticketImage],
+  ['api-keys', 'API 密钥', keyImage],
+  ['cart', '购物车', cartImage],
 ];
 </script>
 <template>
@@ -95,9 +95,10 @@ const shortcuts = [
           <router-link to="/products">全部产品 <ChevronRightIcon /></router-link>
         </div>
         <div class="yc-short">
-          <router-link v-for="[p, t, I] in shortcuts" :key="p" :to="'/console/' + p"
-            ><component :is="I" />{{ t }}</router-link
-          >
+          <router-link v-for="[path, label, image] in shortcuts" :key="path" :to="'/console/' + path">
+            <img :src="image" alt="" width="44" height="44" />
+            {{ label }}
+          </router-link>
         </div>
       </section>
     </div>

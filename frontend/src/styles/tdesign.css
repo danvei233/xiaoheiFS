@@ -3,7 +3,20 @@
   --td-brand-color: #0052d9;
   --td-brand-color-hover: #266fe8;
   --td-radius-default: 3px;
-  --xh-button-radius: 2px;
+  --xh-button-radius: 0;
+}
+.t-card,
+.t-dialog,
+.t-table,
+.t-drawer {
+  --td-radius-medium: 0;
+  --td-radius-large: 0;
+}
+.t-input,
+.t-textarea,
+.t-input-number,
+.t-select-input {
+  --td-radius-default: 0;
 }
 /* Keep the TDesign shape and grouped-button rules intact across breakpoints. */
 .t-button,
@@ -29,7 +42,7 @@
   min-width: 0;
 }
 .xh-page .t-card {
-  border-radius: 4px;
+  border-radius: 0;
   box-shadow: none;
 }
 .xh-page .t-card__title {
@@ -156,7 +169,7 @@
   padding: 0 9px;
 }
 :is(.xh-side, .xh-drawer) .t-menu__item {
-  border-radius: 3px;
+  border-radius: 0;
   height: 40px;
   margin: 2px 0;
   color: #d6deec;

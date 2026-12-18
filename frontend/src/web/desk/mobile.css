@@ -99,7 +99,6 @@
   }
   .yc .yc-pop {
     overscroll-behavior: contain;
-    border-radius: 0 0 12px 12px;
   }
   .yc .yc-pop > a,
   .yc .yc-pop > button {
@@ -131,7 +130,6 @@
   .yc .case-view section,
   .yc .vm-box,
   .yc .fleet-guide {
-    border-radius: 2px;
     border: 0;
     box-shadow: 0 2px 9px #163f7507;
   }
@@ -275,7 +273,6 @@
   .yc .yc-welcome + .yc-stack > .yc-notice {
     background: #ffffffed;
     border: 0;
-    border-radius: 2px;
     padding: 7px 10px;
   }
   .yc .yc-overview .yc-card:first-child {
@@ -355,9 +352,9 @@
     font-size: 14px;
     gap: 6px;
   }
-  .yc .yc-short .t-icon {
-    width: 42px;
-    height: 42px;
+  .yc .yc-short img {
+    width: 48px;
+    height: 48px;
   }
   .yc .yc-legend {
     justify-content: space-between;
@@ -412,7 +409,6 @@
   }
   .yc .fleet-alert {
     margin-top: 0;
-    border-radius: 2px;
     align-items: center;
     gap: 6px;
     padding: 8px 10px;
@@ -446,7 +442,6 @@
   }
   .yc :is(.case-filter, .fleet-toolbar) .t-input {
     height: 42px;
-    border-radius: 6px;
   }
   .yc :is(.case-filter, .fleet-toolbar) .t-button {
     grid-area: 2/1;
@@ -491,7 +486,6 @@
     padding-top: 15px;
   }
   .yc .vm-exp {
-    border-radius: 0 0 2px 2px;
     min-height: 44px;
     padding-block: 3px;
   }
@@ -515,7 +509,7 @@
   .yc .vm-menu {
     width: 148px;
     padding: 6px;
-    border-radius: 8px;
+    border-radius: 0;
   }
   .yc .vm-menu > * {
     min-height: 42px;
@@ -553,7 +547,6 @@
     font-size: 20px;
   }
   .yc .case-list .yc-stats {
-    border-radius: 2px;
     overflow: hidden;
   }
   .yc .yc-ticket-table tr {
@@ -638,7 +631,6 @@
   }
   .yc .fleet-table {
     padding: 0 15px;
-    border-radius: 2px;
   }
   .yc .fleet-table td:first-child {
     grid-row: span 2;
@@ -773,7 +765,6 @@
     gap: 8px 4px;
     border: 1px solid #dbe1ea;
     margin-bottom: 9px;
-    border-radius: 2px;
     outline: 0;
   }
   .yc .yc-specs tr.selected {

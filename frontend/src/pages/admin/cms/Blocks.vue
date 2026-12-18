@@ -1567,7 +1567,7 @@ onMounted(() => {
   gap: 10px;
   flex-wrap: wrap;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: #fff;
 }
@@ -1583,7 +1583,7 @@ onMounted(() => {
 .form-list-item.column-group {
   align-items: flex-start;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 12px;
   background: #fafafa;
 }
@@ -1622,7 +1622,7 @@ onMounted(() => {
 .editor-form .form-list-item {
   padding: 12px;
   background: #f7f9fc;
-  border-radius: 4px;
+  border-radius: 0;
 }
 .editor-preview {
   border: 1px solid #e1e7ef;
@@ -1630,7 +1630,7 @@ onMounted(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 5px;
+  border-radius: 0;
   overflow: hidden;
 }
 .preview-head {

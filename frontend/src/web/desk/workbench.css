@@ -31,7 +31,7 @@ html:has(.yc) {
 .fleet-guide,
 .vm-box {
   border: none;
-  border-radius: 2px;
+  border-radius: 0;
   box-shadow: 0 1px 4px #26344e05;
   background: #fff;
 }
@@ -167,7 +167,7 @@ html:has(.yc) {
   color: #222c3a;
   font-size: 13px;
   white-space: nowrap;
-  border-radius: 2px;
+  border-radius: 0;
 }
 .case-btn:hover {
   color: var(--blue);
@@ -372,7 +372,7 @@ html:has(.yc) {
   background: url('/scenes.webp') 0 50%/200% 300%;
   aspect-ratio: 1.45;
   flex: 0 0 29%;
-  border-radius: 2px;
+  border-radius: 0;
 }
 .case-pic.pic-1 {
   background-position: 100% 50%;

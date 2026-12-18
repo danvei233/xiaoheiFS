@@ -192,7 +192,7 @@ article,
   border: 1px solid #e3eaf4;
   padding: 18px;
   background: white;
-  border-radius: 5px;
+  border-radius: 0;
 }
 .lookup {
   padding: 10px;

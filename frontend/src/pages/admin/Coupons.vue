@@ -436,7 +436,7 @@ onMounted(fetchAll);
 
 <style scoped>
 .coupon-page { padding: 4px; }
-.panel { border-radius: 12px; }
+.panel { border-radius: 0; }
 .toolbar { margin-bottom: 12px; display: flex; justify-content: flex-end; }
 .rule-header {
   display: flex;
@@ -447,7 +447,7 @@ onMounted(fetchAll);
 }
 .rule-card {
   border: 1px solid var(--border, #e5e7eb);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 12px;
   margin-bottom: 10px;
 }

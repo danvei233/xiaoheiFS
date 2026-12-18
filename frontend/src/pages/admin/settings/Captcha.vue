@@ -194,7 +194,7 @@ onMounted(fetchData);
 }
 
 .section-card {
-  border-radius: 16px;
+  border-radius: 0;
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
   padding: 6px 6px 10px;
 }

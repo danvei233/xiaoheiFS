@@ -1172,7 +1172,7 @@ watch(
 .kpi-card {
   min-height: 192px;
   border: 1px solid #f0f3f8;
-  border-radius: 12px;
+  border-radius: 0;
 }
 .kpi-card-revenue {
   background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 58%);
@@ -1190,14 +1190,14 @@ watch(
 .chart-card {
   min-height: 388px;
   border: 1px solid #f0f3f8;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .top-card,
 .detail-card {
   min-height: 420px;
   border: 1px solid #f0f3f8;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .kpi-card :deep(.t-card__body) {
@@ -1226,7 +1226,7 @@ watch(
   padding: 10px 12px;
   background: #fafcff;
   border: 1px solid #eef3fb;
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .leader-title {

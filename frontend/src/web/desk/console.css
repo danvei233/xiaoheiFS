@@ -139,7 +139,7 @@
   color: #aebcd5;
   height: 33px;
   position: relative;
-  border-radius: 3px;
+  border-radius: 0;
 }
 .yc-search.opened {
   border-color: #2679ff;
@@ -167,7 +167,7 @@
   background: white;
   color: #182134;
   box-shadow: 0 10px 30px #02184424;
-  border-radius: 4px;
+  border-radius: 0;
   padding: 16px;
   min-width: 245px;
   white-space: normal;
@@ -324,7 +324,7 @@
 .yc-card {
   background: white;
   border: 1px solid #e8edf4;
-  border-radius: 6px;
+  border-radius: 0;
   padding: var(--pad);
   box-shadow: 0 2px 5px #13264e04;
   min-width: 0;
@@ -359,7 +359,7 @@
   border: 1px solid #dbe9ff;
   color: #28486f;
   font-size: 13px;
-  border-radius: 4px;
+  border-radius: 0;
 }
 .yc-welcome + .yc-stack > .yc-notice {
   background: #ffffffed;
@@ -428,24 +428,17 @@
   align-items: center;
   gap: 10px;
 }
-.yc-short .t-icon {
-  font-size: 40px;
-  padding: 9px;
-  border-radius: var(--xh-button-radius);
-  color: #095ff0;
-  background: #eaf2ff;
-  transition: transform 0.2s;
+.yc-short img {
+  flex: none;
+  filter: drop-shadow(0 3px 3px #1049be20);
 }
-.yc-short a:hover .t-icon {
-  transform: translateY(-3px);
-}
-.yc-short a:nth-child(2n) .t-icon {
-  color: #018993;
-  background: #e0f9f7;
-}
-.yc-short a:nth-child(3n) .t-icon {
-  color: #6358ed;
-  background: #f1eeff;
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .yc-short img {
+    transition: transform 0.2s;
+  }
+  .yc-short a:hover img {
+    transform: translateY(-3px);
+  }
 }
 .yc-record,
 .yc-support {
@@ -597,7 +590,7 @@
   font: inherit;
   font-size: 14px;
   outline-color: var(--blue);
-  border-radius: 3px;
+  border-radius: 0;
   max-width: 100%;
   min-width: 0;
 }
@@ -752,7 +745,7 @@
   transform: translateX(-50%);
   background: white;
   box-shadow: 0 4px 24px #0b265a29;
-  border-radius: 5px;
+  border-radius: 0;
   padding: 12px 22px;
   max-width: 94vw;
   color: #1458ce;
