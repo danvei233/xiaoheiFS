@@ -230,7 +230,7 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), 7*24*time.Hour, "refresh", 0)
+	refreshToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), refreshTokenTTL(c), "refresh", 0)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -290,7 +290,7 @@ func (h *Handler) AdminRefresh(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	newRefreshToken, err := h.signAuthTokenWithMFA(userID, role, 7*24*time.Hour, "refresh", mfa)
+	newRefreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", mfa)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -365,7 +365,7 @@ func (h *Handler) Admin2FAUnlock(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthTokenWithMFA(userID, role, 7*24*time.Hour, "refresh", 1)
+	refreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", 1)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
