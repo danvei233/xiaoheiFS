@@ -280,7 +280,7 @@ const site = useSiteStore();
   .access-panel {
     --access-gap: 16px;
     padding: 26px 22px 22px;
-    border-radius: 13px;
+    border-radius: 2px;
   }
   .access-nav {
     height: 54px;

@@ -225,8 +225,16 @@
   .products {
     gap: 12px;
   }
+  .products article,
+  .scene-content,
+  .resources,
+  .featured,
+  .catalog > *,
+  .featured-post,
+  .promotions a {
+    border-radius: 2px;
+  }
   .products article {
-    border-radius: 8px;
     padding: 19px;
   }
   .products article .sprite {
@@ -377,7 +385,7 @@
   }
   .access .access-panel {
     padding: 26px 22px 22px;
-    border-radius: 13px;
+    border-radius: 2px;
     gap: 16px;
   }
   .access .access-nav {

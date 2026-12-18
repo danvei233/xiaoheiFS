@@ -131,7 +131,7 @@
   .yc .case-view section,
   .yc .vm-box,
   .yc .fleet-guide {
-    border-radius: 10px;
+    border-radius: 2px;
     border: 0;
     box-shadow: 0 2px 9px #163f7507;
   }
@@ -275,7 +275,7 @@
   .yc .yc-welcome + .yc-stack > .yc-notice {
     background: #ffffffed;
     border: 0;
-    border-radius: 9px;
+    border-radius: 2px;
     padding: 7px 10px;
   }
   .yc .yc-overview .yc-card:first-child {
@@ -414,7 +414,7 @@
   }
   .yc .fleet-alert {
     margin-top: 0;
-    border-radius: 8px;
+    border-radius: 2px;
     align-items: center;
     gap: 6px;
     padding: 8px 10px;
@@ -493,7 +493,7 @@
     padding-top: 15px;
   }
   .yc .vm-exp {
-    border-radius: 0 0 10px 10px;
+    border-radius: 0 0 2px 2px;
     min-height: 44px;
     padding-block: 3px;
   }
@@ -555,7 +555,7 @@
     font-size: 20px;
   }
   .yc .case-list .yc-stats {
-    border-radius: 9px;
+    border-radius: 2px;
     overflow: hidden;
   }
   .yc .yc-ticket-table tr {
@@ -640,7 +640,7 @@
   }
   .yc .fleet-table {
     padding: 0 15px;
-    border-radius: 9px;
+    border-radius: 2px;
   }
   .yc .fleet-table td:first-child {
     grid-row: span 2;
@@ -776,7 +776,7 @@
     gap: 8px 4px;
     border: 1px solid #dbe1ea;
     margin-bottom: 9px;
-    border-radius: 6px;
+    border-radius: 2px;
     outline: 0;
   }
   .yc .yc-specs tr.selected {
