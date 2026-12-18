@@ -1,181 +1,115 @@
 <template>
-  <div class="profile-page">
-    <!-- Page Header -->
-    <div class="page-header">
-      <div class="header-content">
-        <h1 class="page-title">个人资料</h1>
-        <p class="page-subtitle">管理您的账户信息和偏好设置</p>
+  <div class="yc-stack">
+    <section class="yc-card">
+      <div class="yc-title"><h2>基本信息</h2></div>
+      <div class="yc-profile">
+        <span class="yc-avatar">
+          <img v-if="avatarSrc && !avatarError" :src="avatarSrc" alt="" @error="avatarError = true" />
+          <template v-else>{{ profile?.username?.slice(0, 1) || "U" }}</template>
+        </span>
+        <div class="yc-info">
+          <div>
+            <span>用户名</span>
+            {{ profile?.username || "—" }}　
+            <button class="yc-link" @click="openProtectedFlow('edit')">
+              <EditIcon />
+              编辑
+            </button>
+          </div>
+          <div>
+            <span>认证状态</span>
+            <router-link :class="realname?.verified ? 'yc-green' : 'yc-link'" to="/console/realname">
+              <SecuredIcon />
+              {{ realnameTag }} ›
+            </router-link>
+          </div>
+          <div>
+            <span>账号 ID</span>
+            {{ profile?.id || "—" }}
+          </div>
+          <div>
+            <span>QQ 号码</span>
+            {{ profile?.qq || "—" }}
+          </div>
+        </div>
       </div>
-      <div class="header-actions">
-        <t-button theme="primary" variant="base"  @click="openProtectedFlow('edit')">
-          <EditOutlined />
-          编辑资料
-        </t-button>
+    </section>
+    <section class="yc-card">
+      <div class="yc-title"><h2>登录与安全</h2></div>
+      <div class="yc-notice">
+        <InfoCircleIcon />
+        {{
+          twoFAEnabled
+            ? "已启用两步验证，修改安全设置时需要验证器中的动态验证码。"
+            : "建议启用两步验证，保护账号和云资源安全。"
+        }}
       </div>
-    </div>
+      <div class="yc-record">
+        <span>
+          登录邮箱　{{ securityContacts.email_bound ? securityContacts.email_masked || "已绑定" : "未绑定" }}
+        </span>
+        <button class="yc-link" @click="openProtectedFlow('email')">
+          {{ securityContacts.email_bound ? "换绑" : "绑定" }}
+        </button>
+      </div>
+      <div class="yc-record">
+        <span>
+          手机号码　{{ securityContacts.phone_bound ? securityContacts.phone_masked || "已绑定" : "未绑定" }}
+        </span>
+        <button class="yc-link" @click="openProtectedFlow('phone')">
+          {{ securityContacts.phone_bound ? "换绑" : "绑定" }}
+        </button>
+      </div>
+      <div class="yc-record">
+        登录密码
+        <button class="yc-link" @click="openProtectedFlow('password')">修改密码</button>
+      </div>
+      <div class="yc-record">
+        两步验证　{{ twoFAEnabled ? "已启用" : "未启用" }}
+        <button class="yc-link" @click="openProtectedFlow('twofa')">
+          {{ twoFAEnabled ? "更换验证器" : "启用" }}
+        </button>
+      </div>
+      <div class="yc-record">
+        API 密钥　{{ keySummary }}
+        <router-link to="/console/api-keys" class="yc-link">管理密钥</router-link>
+      </div>
+    </section>
+    <section class="yc-card">
+      <div class="yc-title"><h2>账号信息</h2></div>
+      <div class="yc-info">
+        <div>
+          <span>账号状态</span>
+          {{ profile?.status === "active" ? "正常" : profile?.status || "—" }}
+        </div>
+        <div>
+          <span>账号角色</span>
+          {{ profile?.role || "—" }}
+        </div>
+        <div>
+          <span>用户组</span>
+          <b :style="{ color: myTier.group_color || undefined }">
+            <component v-if="tierIconComp" :is="tierIconComp" />
+            {{ myTier.group_name || "—" }}
+          </b>
+        </div>
+        <div>
+          <span>用户组到期</span>
+          {{ formatTime(myTier.expire_at) }}
+        </div>
+        <div>
+          <span>注册时间</span>
+          {{ formatTime(profile?.created_at) }}
+        </div>
+        <div>
+          <span>钱包余额</span>
+          {{ balanceText }}
+        </div>
+      </div>
+    </section>
 
-    <!-- Profile Header Card -->
-    <div class="profile-header-card">
-      <div class="profile-banner">
-        <div class="banner-bg"></div>
-        <div class="banner-content">
-          <div class="avatar-section">
-            <div class="avatar-wrapper">
-              <t-avatar size="100px" :src="avatarSrc" class="user-avatar">
-                {{ profile?.username?.slice(0, 1) || "U" }}
-              </t-avatar>
-              <div class="avatar-badge">
-                <CheckCircleFilled v-if="profile?.status === 'active'" class="badge-icon active" />
-                <LockFilled v-else class="badge-icon inactive" />
-              </div>
-            </div>
-          </div>
-          <div class="user-section">
-            <div class="user-name-row">
-              <h2 class="user-name">{{ profile?.username || "用户" }}</h2>
-              <div class="user-tags">
-                <StatusLabel color="blue">{{ profile?.role || "user" }}</StatusLabel>
-                <StatusLabel :color="realnameTagColor">
-                  <component :is="realnameTagIcon" />
-                  {{ realnameTag }}
-                </StatusLabel>
-              </div>
-            </div>
-            <div class="user-stats">
-              <div class="stat-item">
-                <WalletOutlined class="stat-icon" />
-                <div class="stat-content">
-                  <span class="stat-label">钱包余额</span>
-                  <span class="stat-value stat-value-balance">{{ balanceText }}</span>
-                </div>
-              </div>
-              <div class="stat-divider"></div>
-              <div class="stat-item">
-                <IdcardOutlined class="stat-icon" />
-                <div class="stat-content">
-                  <span class="stat-label">用户ID</span>
-                  <span class="stat-value">#{{ profile?.id || "-" }}</span>
-                </div>
-              </div>
-              <div class="stat-divider"></div>
-              <div class="stat-item">
-                <CalendarOutlined class="stat-icon" />
-                <div class="stat-content">
-                  <span class="stat-label">注册时间</span>
-                  <span class="stat-value">{{ formatTime(profile?.created_at) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Info Cards Grid -->
-    <div class="info-grid">
-      <!-- Contact Info -->
-      <div class="info-card">
-        <div class="card-header">
-          <MailOutlined class="card-icon" />
-          <h3 class="card-title">联系信息</h3>
-        </div>
-        <div class="info-list">
-          <div class="info-item">
-            <QqOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">QQ</span>
-              <span class="info-value">{{ profile?.qq || "-" }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Account Status -->
-      <div class="info-card">
-        <div class="card-header">
-          <SafetyOutlined class="card-icon" />
-          <h3 class="card-title">账户状态</h3>
-        </div>
-        <div class="info-list">
-          <div class="info-item">
-            <CheckCircleOutlined class="item-icon" :class="profile?.status === 'active' ? 'success' : 'default'" />
-            <div class="info-content">
-              <span class="info-label">状态</span>
-              <StatusLabel :color="profile?.status === 'active' ? 'success' : 'default'" :text="profile?.status === 'active' ? '正常' : (profile?.status || '-')" />
-            </div>
-          </div>
-          <div class="info-item">
-            <UserOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">角色</span>
-              <span class="info-value">{{ profile?.role || "-" }}</span>
-            </div>
-          </div>
-          <div class="info-item">
-            <IdcardOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">用户组</span>
-              <StatusLabel :color="myTier.group_color || 'default'" class="tier-tag">
-                <component :is="tierIconComp" v-if="tierIconComp" class="tier-tag-icon" />
-                {{ myTier.group_name || "-" }}
-              </StatusLabel>
-            </div>
-          </div>
-          <div class="info-item">
-            <CalendarOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">用户组到期</span>
-              <span class="info-value">{{ formatTime(myTier.expire_at) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Security Settings -->
-      <div class="info-card">
-        <div class="card-header">
-          <LockOutlined class="card-icon" />
-          <h3 class="card-title">安全设置</h3>
-        </div>
-        <div class="info-list">
-          <div class="info-item">
-            <KeyOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">密码</span>
-              <span class="info-value">已设置</span>
-            </div>
-            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('password')">修改</t-button>
-          </div>
-          <div class="info-item">
-            <SafetyOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">双因素认证</span>
-              <StatusLabel :color="twoFAEnabled ? 'success' : 'default'" :text="twoFAEnabled ? '已启用' : '未启用'" />
-            </div>
-            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('twofa')">设置</t-button>
-          </div>
-          <div class="info-item">
-            <MailOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">邮箱绑定</span>
-              <StatusLabel :color="securityContacts.email_bound ? 'success' : 'default'" :text="securityContacts.email_bound ? '已绑定' : '未绑定'" />
-            </div>
-            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('email')">{{ securityContacts.email_bound ? '更新' : '绑定' }}</t-button>
-          </div>
-          <div class="info-item">
-            <PhoneOutlined class="item-icon" />
-            <div class="info-content">
-              <span class="info-label">手机绑定</span>
-              <StatusLabel :color="securityContacts.phone_bound ? 'success' : 'default'" :text="securityContacts.phone_bound ? '已绑定' : '未绑定'" />
-            </div>
-            <t-button theme="default" variant="text"  size="small" @click="openProtectedFlow('phone')">{{ securityContacts.phone_bound ? '更新' : '绑定' }}</t-button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Edit Profile Modal -->
     <t-dialog
+      placement="center"
       v-model:visible="editModalVisible"
       header="编辑个人资料"
       :width="500"
@@ -183,35 +117,18 @@
       @close="resetForm"
       :confirm-loading="submitting"
     >
-      <NoticeBox
-        theme="info"
-        title="提示"
-        description="更新个人资料后，相关信息将在所有页面同步更新"
-
-        class="modal-alert"
-      />
-      <t-form reset-type="initial" ref="formRef" label-align="top" :data="form" :rules="rules" class="edit-form">
+      <t-form reset-type="initial" ref="formRef" label-align="top" :data="form" :rules="rules">
         <t-form-item label="用户名" name="username">
-          <t-input
-            v-model="form.username"
-            placeholder="请输入用户名"
-            size="large"
-            :maxlength="INPUT_LIMITS.USERNAME"
-          >
+          <t-input v-model="form.username" placeholder="请输入用户名" :maxlength="INPUT_LIMITS.USERNAME">
             <template #prefixIcon>
-              <UserOutlined />
+              <UserIcon />
             </template>
           </t-input>
         </t-form-item>
         <t-form-item label="QQ号码" name="qq">
-          <t-input
-            v-model="form.qq"
-            placeholder="请输入QQ号码"
-            size="large"
-            :maxlength="INPUT_LIMITS.QQ"
-          >
+          <t-input v-model="form.qq" placeholder="请输入QQ号码" :maxlength="INPUT_LIMITS.QQ">
             <template #prefixIcon>
-              <QqOutlined />
+              <LogoQqIcon />
             </template>
           </t-input>
         </t-form-item>
@@ -219,6 +136,7 @@
     </t-dialog>
 
     <t-dialog
+      placement="center"
       v-model:visible="passwordModalVisible"
       header="修改登录密码"
       :width="460"
@@ -226,23 +144,32 @@
       @close="resetPasswordForm"
       :confirm-loading="securityLoading.password"
     >
-      <t-form reset-type="initial" ref="passwordFormRef" label-align="top" :data="securityForm" :rules="passwordRules">
+      <t-form
+        reset-type="initial"
+        ref="passwordFormRef"
+        label-align="top"
+        :data="securityForm"
+        :rules="passwordRules"
+      >
         <t-form-item label="当前密码" name="current_password">
-          <t-input type="password"
+          <t-input
+            type="password"
             v-model="securityForm.current_password"
             placeholder="请输入当前密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           />
         </t-form-item>
         <t-form-item label="新密码" name="new_password">
-          <t-input type="password"
+          <t-input
+            type="password"
             v-model="securityForm.new_password"
             placeholder="请输入新密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           />
         </t-form-item>
         <t-form-item label="确认新密码" name="confirm_new_password">
-          <t-input type="password"
+          <t-input
+            type="password"
             v-model="securityForm.confirm_new_password"
             placeholder="请再次输入新密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
@@ -255,37 +182,46 @@
       </div>
     </t-dialog>
 
-    <t-dialog v-model:visible="securityModalVisible" :header="securityModalTitle" :width="720" :footer="false">
-      <div v-if="securityModalType === 'twofa'" class="security-dialog">
+    <t-dialog
+      placement="center"
+      v-model:visible="securityModalVisible"
+      :header="securityModalTitle"
+      :width="500"
+      :footer="false"
+    >
+      <div v-if="securityModalType === 'twofa'" class="yc-form">
         <NoticeBox
           :theme="twoFAEnabled ? 'success' : 'info'"
-
           :title="twoFAEnabled ? '当前已启用 2FA' : '当前未启用 2FA'"
-          :description="twoFAEnabled ? '换绑流程：验证当前 2FA 后生成新绑定信息，再用新设备验证码确认。' : '首次绑定流程：验证登录密码后生成绑定信息，再输入验证码确认。'"
+          :description="
+            twoFAEnabled
+              ? '换绑流程：验证当前 2FA 后生成新绑定信息，再用新设备验证码确认。'
+              : '首次绑定流程：验证登录密码后生成绑定信息，再输入验证码确认。'
+          "
         />
-        <div class="security-block">
-          <div class="twofa-flow">
-            <div>1. 验证身份并生成二维码</div>
-            <div>2. 打开验证器 App 扫描二维码</div>
-            <div>3. 输入 6 位动态验证码完成绑定</div>
-          </div>
-          <div class="field-grid single">
-            <t-input type="password"
-              v-if="!twoFAEnabled"
-              v-model="securityForm.twofa_password"
-              placeholder="当前登录密码"
-              :maxlength="INPUT_LIMITS.PASSWORD"
-            />
-            <t-input
-              v-else
-              v-model="securityForm.twofa_current_code"
-              placeholder="当前 2FA 验证码（6 位）"
-              :maxlength="6"
-            />
-            <t-button theme="primary" variant="base"  :disabled="!canSubmitTwoFASetup" :loading="securityLoading.setup" @click="submitTwoFASetup">
-              {{ twoFAEnabled ? "重新生成绑定信息" : "生成绑定信息" }}
-            </t-button>
-          </div>
+        <div class="yc-form">
+          <t-input
+            type="password"
+            v-if="!twoFAEnabled"
+            v-model="securityForm.twofa_password"
+            placeholder="当前登录密码"
+            :maxlength="INPUT_LIMITS.PASSWORD"
+          />
+          <t-input
+            v-else
+            v-model="securityForm.twofa_current_code"
+            placeholder="当前 2FA 验证码（6 位）"
+            :maxlength="6"
+          />
+          <t-button
+            theme="primary"
+            variant="base"
+            :disabled="!canSubmitTwoFASetup"
+            :loading="securityLoading.setup"
+            @click="submitTwoFASetup"
+          >
+            {{ twoFAEnabled ? "重新生成绑定信息" : "生成绑定信息" }}
+          </t-button>
         </div>
         <div v-if="twoFASecret" class="twofa-setup">
           <div class="twofa-qr">
@@ -294,121 +230,133 @@
           </div>
           <div class="twofa-meta">
             <div class="twofa-meta-title">请用 Google / Microsoft Authenticator 扫码</div>
-            <div class="twofa-meta-subtitle">仅支持扫码绑定，不提供手动密钥兜底。</div>
+            <div class="twofa-meta-subtitle">请勿将二维码分享给他人。</div>
           </div>
         </div>
-        <div v-if="twoFASecret" class="security-block confirm-block">
+        <div v-if="twoFASecret" class="confirm-row">
+          <t-input v-model="securityForm.twofa_code" placeholder="输入验证器中的 6 位验证码" :maxlength="6" />
+          <t-button
+            theme="primary"
+            variant="base"
+            :disabled="!canSubmitTwoFAConfirm"
+            :loading="securityLoading.confirm"
+            @click="submitTwoFAConfirm"
+          >
+            完成绑定
+          </t-button>
+        </div>
+      </div>
+
+      <div v-else-if="securityModalType === 'email'" class="yc-form">
+        <NoticeBox
+          :theme="securityContacts.email_bound ? 'success' : 'info'"
+          :title="
+            securityContacts.email_bound ? `当前绑定：${securityContacts.email_masked || '-'}` : '当前未绑定邮箱'
+          "
+          description="先完成一次身份校验，再发送邮箱验证码并确认绑定。"
+        />
+        <div class="yc-form">
+          <t-input
+            v-model="securityForm.bind_email_value"
+            placeholder="请输入要绑定的新邮箱"
+            :maxlength="INPUT_LIMITS.EMAIL"
+          />
+          <NoticeBox v-if="twoFAEnabled" theme="success" title="已完成 2FA 身份校验，可继续绑定流程" />
+          <t-input
+            type="password"
+            v-else
+            v-model="securityForm.bind_email_password"
+            placeholder="当前登录密码"
+            :maxlength="INPUT_LIMITS.PASSWORD"
+          />
+          <t-input v-model="securityForm.bind_email_code" placeholder="输入邮箱验证码（4-8 位）" :maxlength="8" />
           <div class="confirm-row">
-            <t-input
-              v-model="securityForm.twofa_code"
-              placeholder="输入验证器中的 6 位验证码"
-              :maxlength="6"
-            />
-            <t-button theme="primary" variant="base"  :disabled="!canSubmitTwoFAConfirm" :loading="securityLoading.confirm" @click="submitTwoFAConfirm">
-              完成绑定
+            <t-button
+              theme="default"
+              variant="outline"
+              :disabled="!canSendEmailCode"
+              :loading="securityLoading.emailSend"
+              @click="sendEmailBindCode"
+            >
+              {{ emailCodeCooldown > 0 ? `${emailCodeCooldown}s 后重发` : "发送验证码" }}
+            </t-button>
+            <t-button
+              theme="primary"
+              variant="base"
+              :disabled="!canConfirmEmailBind"
+              :loading="securityLoading.emailConfirm"
+              @click="submitEmailBind"
+            >
+              确认绑定
             </t-button>
           </div>
         </div>
       </div>
 
-      <div v-else-if="securityModalType === 'email'" class="security-dialog">
-        <NoticeBox
-          :theme="securityContacts.email_bound ? 'success' : 'info'"
-
-          :title="securityContacts.email_bound ? `当前绑定：${securityContacts.email_masked || '-'}` : '当前未绑定邮箱'"
-          description="先完成一次身份校验，再发送邮箱验证码并确认绑定。"
-        />
-        <div class="security-block">
-          <div class="field-grid single">
-            <t-input
-              v-model="securityForm.bind_email_value"
-              placeholder="请输入要绑定的新邮箱"
-              :maxlength="INPUT_LIMITS.EMAIL"
-            />
-            <NoticeBox v-if="twoFAEnabled" theme="success"  title="已完成 2FA 身份校验，可继续绑定流程" />
-            <t-input type="password"
-              v-else
-              v-model="securityForm.bind_email_password"
-              placeholder="当前登录密码"
-              :maxlength="INPUT_LIMITS.PASSWORD"
-            />
-            <t-input
-              v-model="securityForm.bind_email_code"
-              placeholder="输入邮箱验证码（4-8 位）"
-              :maxlength="8"
-            />
-            <div class="confirm-row">
-              <t-button theme="default" variant="outline"  :disabled="!canSendEmailCode" :loading="securityLoading.emailSend" @click="sendEmailBindCode">
-                {{ emailCodeCooldown > 0 ? `${emailCodeCooldown}s 后重发` : "发送验证码" }}
-              </t-button>
-              <t-button theme="primary" variant="base"  :disabled="!canConfirmEmailBind" :loading="securityLoading.emailConfirm" @click="submitEmailBind">
-                确认绑定
-              </t-button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-else class="security-dialog">
+      <div v-else class="yc-form">
         <NoticeBox
           :theme="securityContacts.phone_bound ? 'success' : 'info'"
-
-          :title="securityContacts.phone_bound ? `当前绑定：${securityContacts.phone_masked || '-'}` : '当前未绑定手机号'"
+          :title="
+            securityContacts.phone_bound ? `当前绑定：${securityContacts.phone_masked || '-'}` : '当前未绑定手机号'
+          "
           description="先完成一次身份校验，再发送短信验证码并确认绑定。"
         />
-        <div class="security-block">
-          <div class="field-grid single">
-            <t-input
-              v-model="securityForm.bind_phone_value"
-              placeholder="请输入要绑定的新手机号"
-              :maxlength="INPUT_LIMITS.PHONE"
-            />
-            <NoticeBox v-if="twoFAEnabled" theme="success"  title="已完成 2FA 身份校验，可继续绑定流程" />
-            <t-input type="password"
-              v-else
-              v-model="securityForm.bind_phone_password"
-              placeholder="当前登录密码"
-              :maxlength="INPUT_LIMITS.PASSWORD"
-            />
-            <t-input
-              v-model="securityForm.bind_phone_code"
-              placeholder="输入短信验证码（4-8 位）"
-              :maxlength="8"
-            />
-            <div class="confirm-row">
-              <t-button theme="default" variant="outline"  :disabled="!canSendPhoneCode" :loading="securityLoading.phoneSend" @click="sendPhoneBindCode">
-                {{ phoneCodeCooldown > 0 ? `${phoneCodeCooldown}s 后重发` : "发送验证码" }}
-              </t-button>
-              <t-button theme="primary" variant="base"  :disabled="!canConfirmPhoneBind" :loading="securityLoading.phoneConfirm" @click="submitPhoneBind">
-                确认绑定
-              </t-button>
-            </div>
+        <div class="yc-form">
+          <t-input
+            v-model="securityForm.bind_phone_value"
+            placeholder="请输入要绑定的新手机号"
+            :maxlength="INPUT_LIMITS.PHONE"
+          />
+          <NoticeBox v-if="twoFAEnabled" theme="success" title="已完成 2FA 身份校验，可继续绑定流程" />
+          <t-input
+            type="password"
+            v-else
+            v-model="securityForm.bind_phone_password"
+            placeholder="当前登录密码"
+            :maxlength="INPUT_LIMITS.PASSWORD"
+          />
+          <t-input v-model="securityForm.bind_phone_code" placeholder="输入短信验证码（4-8 位）" :maxlength="8" />
+          <div class="confirm-row">
+            <t-button
+              theme="default"
+              variant="outline"
+              :disabled="!canSendPhoneCode"
+              :loading="securityLoading.phoneSend"
+              @click="sendPhoneBindCode"
+            >
+              {{ phoneCodeCooldown > 0 ? `${phoneCodeCooldown}s 后重发` : "发送验证码" }}
+            </t-button>
+            <t-button
+              theme="primary"
+              variant="base"
+              :disabled="!canConfirmPhoneBind"
+              :loading="securityLoading.phoneConfirm"
+              @click="submitPhoneBind"
+            >
+              确认绑定
+            </t-button>
           </div>
         </div>
       </div>
     </t-dialog>
 
     <t-dialog
+      placement="center"
       v-model:visible="precheckVisible"
       :header="precheckTitle"
       :confirm-loading="precheckLoading"
-      confirm-btn="验证并继续"
+      confirm-btn="继续"
       cancel-btn="取消"
       @confirm="submitPrecheck"
       @close="resetPrecheck"
     >
       <NoticeBox
         theme="info"
-
-        title="先验证 2FA，再进入下一步"
+        title="两步验证"
         description="请输入当前验证器中的 6 位动态验证码。"
         class="modal-alert"
       />
-      <t-input
-        v-model="precheckCode"
-        :maxlength="6"
-        placeholder="请输入 6 位 2FA 验证码"
-      />
+      <t-input v-model="precheckCode" :maxlength="6" placeholder="请输入 6 位 2FA 验证码" />
     </t-dialog>
   </div>
 </template>
@@ -418,7 +366,20 @@ import { validationRule } from "@/ui/contracts";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import QRCode from "qrcode";
-import { EditIcon as EditOutlined, MailIcon as MailOutlined, SecuredIcon as SafetyOutlined, WalletIcon as WalletOutlined, CheckCircleFilledIcon as CheckCircleFilled, LockOnFilledIcon as LockFilled, UserBusinessIcon as IdcardOutlined, CalendarIcon as CalendarOutlined, UserIcon as UserOutlined, CheckCircleIcon as CheckCircleOutlined, LogoQqIcon as QqOutlined, CallIcon as PhoneOutlined, SwapIcon as TransactionOutlined, MoneyIcon as DollarOutlined, RefreshIcon as SyncOutlined, CloseCircleIcon as CloseCircleOutlined, InfoCircleIcon as InfoCircleOutlined, KeyIcon as KeyOutlined, LockOnIcon as LockOutlined, ActivityIcon as FireOutlined, GiftIcon as GiftOutlined, HeartIcon as HeartOutlined, StarIcon as StarOutlined, MemberIcon as CrownOutlined, RocketIcon as RocketOutlined, ActivityIcon as ThunderboltOutlined, CertificateIcon as TrophyOutlined, SecuredIcon as SafetyCertificateOutlined } from "tdesign-icons-vue-next";
+import {
+  EditIcon,
+  SecuredIcon,
+  InfoCircleIcon,
+  UserIcon,
+  LogoQqIcon,
+  ActivityIcon,
+  GiftIcon,
+  HeartIcon,
+  StarIcon,
+  MemberIcon,
+  RocketIcon,
+  CertificateIcon
+} from "tdesign-icons-vue-next";
 import { useAuthStore } from "@/stores/auth";
 import {
   changeMyPassword,
@@ -430,6 +391,7 @@ import {
   getRealNameStatus,
   getTwoFAStatus,
   getWallet,
+  listUserApiKeys,
   sendMyEmailBindCode,
   sendMyPhoneBindCode,
   verifyMyEmailBind2FA,
@@ -455,7 +417,8 @@ const extractPayload = (res) => {
 
 const auth = useAuthStore();
 const profile = computed(() => auth.profile);
-const wallet = ref({ balance: 0, currency: "CNY" });
+const wallet = ref(null);
+const keySummary = ref("");
 const realname = ref(null);
 const myTier = ref({
   group_id: 0,
@@ -466,18 +429,21 @@ const myTier = ref({
 });
 
 const tierIconComp = computed(() => {
-  const icon = String(myTier.value?.group_icon || "").trim().toLowerCase();
+  const icon = String(myTier.value?.group_icon || "")
+    .trim()
+    .toLowerCase();
   if (!icon) return null;
-  if (icon === "fire") return FireOutlined;
-  if (icon === "gift") return GiftOutlined;
-  if (icon === "heart") return HeartOutlined;
-  if (icon === "star") return StarOutlined;
-  if (icon === "crown") return CrownOutlined;
-  if (icon === "rocket") return RocketOutlined;
-  if (icon === "thunder") return ThunderboltOutlined;
-  if (icon === "trophy") return TrophyOutlined;
-  if (icon === "badge") return SafetyCertificateOutlined;
-  return SafetyCertificateOutlined;
+  const icons = new Map([
+    ["fire", ActivityIcon],
+    ["gift", GiftIcon],
+    ["heart", HeartIcon],
+    ["star", StarIcon],
+    ["crown", MemberIcon],
+    ["rocket", RocketIcon],
+    ["thunder", ActivityIcon],
+    ["trophy", CertificateIcon]
+  ]);
+  return icons.get(icon) || SecuredIcon;
 });
 const editModalVisible = ref(false);
 const passwordModalVisible = ref(false);
@@ -547,15 +513,18 @@ const otpPattern = /^\d{6}$/;
 const rules = {
   username: [
     { required: true, message: "请输入用户名", trigger: "blur" },
-    { min: 2, max: INPUT_LIMITS.USERNAME, message: `用户名长度应为2-${INPUT_LIMITS.USERNAME}个字符`, trigger: "blur" }
+    {
+      min: 2,
+      max: INPUT_LIMITS.USERNAME,
+      message: `用户名长度应为2-${INPUT_LIMITS.USERNAME}个字符`,
+      trigger: "blur"
+    }
   ],
   qq: []
 };
 
 const passwordRules = {
-  current_password: [
-    { required: true, message: "请输入当前密码", trigger: "blur" }
-  ],
+  current_password: [{ required: true, message: "请输入当前密码", trigger: "blur" }],
   new_password: [
     { required: true, message: "请输入新密码", trigger: "blur" },
     { min: 6, max: INPUT_LIMITS.PASSWORD, message: `密码长度应为6-${INPUT_LIMITS.PASSWORD}位`, trigger: "blur" }
@@ -753,7 +722,6 @@ const openSecurityModal = async (type, options = {}) => {
   securityModalVisible.value = true;
   if (type === "twofa") {
     resetTwoFAState();
-    await fetchTwoFAStatus();
     return;
   }
   if (type === "email") {
@@ -786,10 +754,11 @@ const resetPrecheck = () => {
 
 const openProtectedFlow = async (target) => {
   await fetchTwoFAStatus();
+  if (target === "twofa") return openSecurityModal(target);
   if (!twoFAEnabled.value) {
     if (target === "edit") return openEditModal();
     if (target === "password") return openPasswordModal();
-    if (target === "twofa" || target === "email" || target === "phone") return openSecurityModal(target);
+    if (target === "email" || target === "phone") return openSecurityModal(target);
     return;
   }
   precheckTarget.value = target;
@@ -825,20 +794,17 @@ const submitPrecheck = async () => {
       securityForm.profile_totp = code;
     } else if (precheckTarget.value === "password") {
       securityForm.password_totp = code;
-    } else if (precheckTarget.value === "twofa") {
-      securityForm.twofa_current_code = code;
     }
 
     const target = precheckTarget.value;
     precheckVisible.value = false;
     precheckCode.value = "";
     precheckTarget.value = "";
-    message.success("2FA 验证通过");
+    if (target === "email" || target === "phone") message.success("2FA 验证通过");
 
     if (target === "edit") return openEditModal();
     if (target === "password") return openPasswordModal();
     if (target === "email" || target === "phone") return openSecurityModal(target, { keepTicket: true });
-    if (target === "twofa") return openSecurityModal(target);
   } catch (e) {
     message.error(e?.response?.data?.error || "2FA 校验失败");
   } finally {
@@ -855,8 +821,10 @@ watch(securityModalVisible, (open) => {
 
 const handleSubmit = async () => {
   try {
-    if (await formRef.value?.validate() !== true) return;
-  } catch { return; }
+    if ((await formRef.value?.validate()) !== true) return;
+  } catch {
+    return;
+  }
 
   const currentUsername = String(profile.value?.username || "").trim();
   const nextUsername = String(form.username || "").trim();
@@ -884,16 +852,25 @@ const handleSubmit = async () => {
   }
 };
 
-const fetchExtras = async () => {
-  try {
-    const [walletRes, realnameRes, tierRes] = await Promise.all([getWallet(), getRealNameStatus(), getMyUserTier()]);
-    wallet.value = normalizeWallet(walletRes.data) || wallet.value;
-    realname.value = realnameRes.data || realname.value;
-    myTier.value = tierRes.data || myTier.value;
-  } catch {
-    // ignore
-  }
-};
+const fetchExtras = () =>
+  Promise.allSettled([
+    getWallet().then(({ data }) => {
+      wallet.value = normalizeWallet(data);
+    }),
+    getRealNameStatus().then(({ data }) => {
+      realname.value = data;
+    }),
+    getMyUserTier().then(({ data }) => {
+      if (data) myTier.value = data;
+    }),
+    listUserApiKeys({ limit: 100, offset: 0 }).then(({ data }) => {
+      const keys = data?.items || [];
+      keySummary.value =
+        data?.total > keys.length
+          ? `共 ${data.total} 个`
+          : `${keys.filter((key) => key.status === "active").length} 个已启用`;
+    })
+  ]);
 
 const fetchTwoFAStatus = async () => {
   try {
@@ -967,7 +944,7 @@ const fetchSecurityContacts = async () => {
 
 const submitPasswordChange = async () => {
   try {
-    if (await passwordFormRef.value?.validate() !== true) return;
+    if ((await passwordFormRef.value?.validate()) !== true) return;
   } catch {
     return;
   }
@@ -1056,7 +1033,8 @@ const submitTwoFAConfirm = async () => {
     twoFAUrl.value = "";
     twoFAQRCode.value = "";
     await fetchTwoFAStatus();
-    message.success("2FA 已开启");
+    securityModalVisible.value = false;
+    message.success("两步验证已启用");
   } catch (e) {
     const raw = String(e?.response?.data?.error || "").toLowerCase();
     if (raw.includes("unauthorized")) {
@@ -1112,6 +1090,7 @@ const submitEmailBind = async () => {
       security_ticket: twoFAEnabled.value ? String(securityForm.bind_email_ticket || "").trim() : undefined
     });
     resetEmailBindState();
+    securityModalVisible.value = false;
     message.success("邮箱绑定已更新");
     await Promise.all([auth.fetchMe(), fetchSecurityContacts()]);
   } catch (e) {
@@ -1164,6 +1143,7 @@ const submitPhoneBind = async () => {
       security_ticket: twoFAEnabled.value ? String(securityForm.bind_phone_ticket || "").trim() : undefined
     });
     resetPhoneBindState();
+    securityModalVisible.value = false;
     message.success("手机号绑定已更新");
     await Promise.all([auth.fetchMe(), fetchSecurityContacts()]);
   } catch (e) {
@@ -1174,7 +1154,8 @@ const submitPhoneBind = async () => {
 };
 
 const balanceText = computed(() => {
-  const value = Number(wallet.value?.balance ?? 0);
+  if (!wallet.value) return "—";
+  const value = Number(wallet.value.balance ?? 0);
   const currency = wallet.value?.currency || "CNY";
   if (Number.isNaN(value)) return "-";
   const prefix = currency === "CNY" ? "¥" : `${currency} `;
@@ -1182,34 +1163,25 @@ const balanceText = computed(() => {
 });
 
 const realnameTag = computed(() => {
-  if (realname.value?.verified) return "已认证";
+  if (!realname.value) return "—";
+  if (realname.value.verified) return "个人已认证";
+  if (!realname.value.enabled) return "未启用";
   const status = realname.value?.verification?.status;
   if (status === "pending") return "审核中";
   if (status === "failed") return "未通过";
   return "未认证";
 });
 
-const realnameTagColor = computed(() => {
-  if (realname.value?.verified) return "success";
-  const status = realname.value?.verification?.status;
-  if (status === "pending") return "processing";
-  if (status === "failed") return "error";
-  return "default";
-});
-
-const realnameTagIcon = computed(() => {
-  if (realname.value?.verified) return CheckCircleOutlined;
-  const status = realname.value?.verification?.status;
-  if (status === "pending") return SyncOutlined;
-  if (status === "failed") return CloseCircleOutlined;
-  return InfoCircleOutlined;
-});
-
+const avatarError = ref(false);
 const avatarSrc = computed(() => {
   if (profile.value?.avatar) return profile.value.avatar;
   const qq = profile.value?.qq;
   if (!qq) return "";
   return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
+});
+
+watch(avatarSrc, () => {
+  avatarError.value = false;
 });
 
 const securityModalTitle = computed(() => {
@@ -1220,553 +1192,35 @@ const securityModalTitle = computed(() => {
 </script>
 
 <style scoped>
-.profile-page {
-  padding: 24px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-/* Page Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.header-content {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.header-actions :deep(.t-button) {
-  height: 40px;
-  padding: 0 20px;
-  font-weight: 500;
-}
-
-/* Profile Header Card */
-.profile-header-card {
-  margin-bottom: 24px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-lg);
-}
-
-.profile-banner {
-  position: relative;
-  background: var(--primary-gradient);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.banner-bg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg,
-    rgba(255, 255, 255, 0.1) 0%,
-    rgba(255, 255, 255, 0.05) 50%,
-    rgba(0, 0, 0, 0.05) 100%);
-  backdrop-filter: blur(10px);
-}
-
-.banner-content {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  padding: 40px;
-  color: #fff;
-}
-
-.avatar-section {
-  flex-shrink: 0;
-}
-
-.avatar-wrapper {
-  position: relative;
-  display: inline-block;
-}
-
-.user-avatar {
-  border: 4px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  background: rgba(255, 255, 255, 0.95);
-  font-size: 42px;
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.avatar-badge {
-  position: absolute;
-  bottom: 4px;
-  right: 4px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.badge-icon {
-  font-size: 16px;
-}
-
-.badge-icon.active {
-  color: var(--success);
-}
-
-.badge-icon.inactive {
-  color: var(--text-tertiary);
-}
-
-.user-section {
-  flex: 1;
-}
-
-.user-name-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-
-.user-name {
-  font-size: 28px;
-  font-weight: 700;
-  color: #fff;
-  margin: 0;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.user-tags {
-  display: flex;
-  gap: 8px;
-}
-
-.user-tags :deep(.t-tag) {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #fff;
-  backdrop-filter: blur(10px);
-  font-weight: 500;
-}
-
-.user-stats {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.stat-icon {
-  font-size: 20px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-value {
-  font-size: 16px;
-  font-weight: 600;
-  color: #fff;
-}
-
-.stat-value-balance {
-  font-size: 20px;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.stat-divider {
-  width: 1px;
-  height: 32px;
-  background: rgba(255, 255, 255, 0.3);
-}
-
-/* Info Cards Grid */
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-}
-
-.info-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  transition: all var(--transition-base);
-}
-
-.info-card:hover {
-  border-color: var(--primary);
-  box-shadow: var(--shadow-md);
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-secondary);
-}
-
-.card-icon {
-  font-size: 18px;
-  color: var(--primary);
-}
-
-.card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.info-list {
-  padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.info-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.info-item:last-child {
-  border-bottom: none;
-}
-
-.item-icon {
-  font-size: 16px;
-  color: var(--text-tertiary);
-  width: 20px;
-  flex-shrink: 0;
-}
-
-.item-icon.success {
-  color: var(--success);
-}
-
-.item-icon.default {
-  color: var(--text-tertiary);
-}
-
-.info-content {
-  flex: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.info-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.info-value {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.info-value-balance {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.wallet-card {
-  border: 1px solid rgba(0, 102, 255, 0.15);
-  background: linear-gradient(135deg,
-    rgba(0, 102, 255, 0.03) 0%,
-    rgba(0, 102, 255, 0.01) 100%);
-}
-
-.wallet-card .card-icon {
-  color: var(--success);
-}
-
-.info-item :deep(.t-button--variant-text) {
-  padding: 0 8px;
-  height: auto;
-  font-size: 12px;
-}
-
-.security-dialog {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.security-block {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
-}
-
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
-.field-grid.single {
-  gap: 12px;
-}
-
-.twofa-flow {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 12px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.confirm-row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.confirm-row :deep(.t-input),
-.confirm-row :deep(.t-input) {
-  flex: 1;
-}
-
-.twofa-setup {
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  padding: 12px;
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 14px;
-  align-items: start;
-}
-
-.confirm-block {
-  margin-top: 0;
-}
-
-.twofa-qr {
-  width: 180px;
-  height: 180px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.twofa-qr img {
+.yc-avatar img {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }
-
-.twofa-qr-placeholder {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.twofa-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.twofa-meta-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
+.subtle,
 .twofa-meta-subtitle {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.twofa-meta code {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: rgba(15, 23, 42, 0.04);
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border-light);
-}
-
-.info-item-balance {
-  background: var(--success-bg);
-  margin: 0 -16px;
-  padding: 16px !important;
-  border-radius: var(--radius-md);
-  border: none !important;
-}
-
-.info-item-balance .item-icon {
-  color: var(--success);
-  font-size: 20px;
-}
-
-.tier-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tier-tag-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-/* Modal */
-.modal-alert {
-  margin-bottom: 20px;
-}
-
-.edit-form {
-  margin-top: 16px;
-}
-
-.edit-form :deep(.t-form__item) {
-  margin-bottom: 20px;
-}
-
-.edit-form :deep(.t-form__label > label) {
-  font-weight: 500;
-}
-
-.form-divider {
-  margin: 20px 0;
+  color: #748098;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
 }
-
-.divider-icon {
-  margin-right: 6px;
+.subtle a {
+  color: var(--td-brand-color);
 }
-
-/* Responsive */
-@media (max-width: 768px) {
-  .profile-page {
-    padding: 16px;
-  }
-
-  .page-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .header-content {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .page-title {
-    font-size: 22px;
-  }
-
-  .banner-content {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
-    padding: 24px;
-  }
-
-  .user-name {
-    font-size: 22px;
-  }
-
-  .user-stats {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
-  .stat-divider {
-    display: none;
-  }
-
-  .info-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .info-item {
-    flex-wrap: wrap;
-  }
-
-  .info-content {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-
-  .confirm-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .twofa-setup {
-    grid-template-columns: 1fr;
-  }
-
-  .twofa-qr {
-    margin: 0 auto;
-  }
+.modal-alert {
+  margin-bottom: 16px;
+}
+.twofa-setup {
+  text-align: center;
+}
+.confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.confirm-row :deep(.t-input__wrap) {
+  flex: 1 1 190px;
+  min-width: 0;
 }
 </style>
