@@ -1,64 +1,66 @@
 <template>
-  <div class="forgot-page">
-    <a-card class="forgot-card" title="找回密码">
-      <a-steps :current="step - 1" size="small" style="margin-bottom: 16px">
-        <a-step title="账号" />
-        <a-step title="验证" />
-        <a-step title="新密码" />
-      </a-steps>
+  <AccessLayout title="找回密码">
+    <a-steps :current="step - 1" size="small" style="margin-bottom: 16px">
+      <a-step title="账号" />
+      <a-step title="验证" />
+      <a-step title="新密码" />
+    </a-steps>
 
-      <div v-if="step === 1">
-        <a-form ref="step1Ref" layout="vertical" :model="step1Form" :rules="step1Rules" @finish="loadOptions">
-          <a-form-item label="账户名/邮箱/手机号" name="account">
-            <a-input v-model:value="step1Form.account" :maxlength="INPUT_LIMITS.EMAIL" />
-          </a-form-item>
-          <a-button type="primary" html-type="submit" :loading="loading" block>下一步</a-button>
-        </a-form>
-      </div>
+    <div v-if="step === 1">
+      <a-form ref="step1Ref" layout="vertical" :model="step1Form" :rules="step1Rules" @finish="loadOptions">
+        <a-form-item label="账户名/邮箱/手机号" name="account">
+          <a-input v-model:value="step1Form.account" :maxlength="INPUT_LIMITS.EMAIL" />
+        </a-form-item>
+        <TButton theme="primary" type="submit" :loading="loading" block>下一步</TButton>
+      </a-form>
+    </div>
 
-      <div v-else-if="step === 2">
-        <a-form ref="step2Ref" layout="vertical" :model="step2Form" :rules="step2Rules" @finish="verifyCode">
-          <a-form-item label="重置方式">
-            <a-radio-group v-model:value="step2Form.channel">
-              <a-radio v-for="item in channels" :key="item" :value="item">{{ item === "email" ? "邮箱" : "手机号" }}</a-radio>
-            </a-radio-group>
-          </a-form-item>
-          <a-alert
-            v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull"
-            type="info"
-            show-icon
-            :message="`您的手机号是${maskedPhone || '已绑定号码'}，请补全后发送验证码`"
-            style="margin-bottom: 12px"
-          />
-          <a-form-item v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull" label="完整手机号（用于校验）" name="phone_full">
-            <a-input v-model:value="step2Form.phone_full" placeholder="请输入完整手机号" :maxlength="INPUT_LIMITS.PHONE" />
-          </a-form-item>
-          <a-form-item label="验证码" name="code">
-            <a-input v-model:value="step2Form.code" :maxlength="12" />
-          </a-form-item>
-          <div style="display:flex; gap:8px">
-            <a-button @click="sendCode" :loading="sending">{{ sendText }}</a-button>
-            <a-button type="primary" html-type="submit" :loading="loading">验证并继续</a-button>
-          </div>
-        </a-form>
-      </div>
+    <div v-else-if="step === 2">
+      <a-form ref="step2Ref" layout="vertical" :model="step2Form" :rules="step2Rules" @finish="verifyCode">
+        <a-form-item label="重置方式">
+          <a-radio-group v-model:value="step2Form.channel">
+            <a-radio v-for="item in channels" :key="item" :value="item">{{ item === "email" ? "邮箱" : "手机号" }}</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-alert
+          v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull"
+          type="info"
+          show-icon
+          :message="`您的手机号是${maskedPhone || '已绑定号码'}，请补全后发送验证码`"
+          style="margin-bottom: 12px"
+        />
+        <a-form-item v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull" label="完整手机号（用于校验）" name="phone_full">
+          <a-input v-model:value="step2Form.phone_full" placeholder="请输入完整手机号" :maxlength="INPUT_LIMITS.PHONE" />
+        </a-form-item>
+        <a-form-item label="验证码" name="code">
+          <a-input v-model:value="step2Form.code" :maxlength="12" />
+        </a-form-item>
+        <div style="display:flex; gap:8px">
+          <a-button @click="sendCode" :loading="sending">{{ sendText }}</a-button>
+          <TButton theme="primary" type="submit" :loading="loading">验证并继续</TButton>
+        </div>
+      </a-form>
+    </div>
 
-      <div v-else>
-        <a-form ref="step3Ref" layout="vertical" :model="step3Form" :rules="step3Rules" @finish="submitReset">
-          <a-form-item label="新密码" name="new_password">
-            <a-input-password v-model:value="step3Form.new_password" :maxlength="INPUT_LIMITS.PASSWORD" />
-          </a-form-item>
-          <a-form-item label="确认密码" name="confirm_password">
-            <a-input-password v-model:value="step3Form.confirm_password" :maxlength="INPUT_LIMITS.PASSWORD" />
-          </a-form-item>
-          <a-button type="primary" html-type="submit" :loading="loading" block>重置密码</a-button>
-        </a-form>
-      </div>
-    </a-card>
-  </div>
+    <div v-else>
+      <a-form ref="step3Ref" layout="vertical" :model="step3Form" :rules="step3Rules" @finish="submitReset">
+        <a-form-item label="新密码" name="new_password">
+          <a-input-password v-model:value="step3Form.new_password" :maxlength="INPUT_LIMITS.PASSWORD" />
+        </a-form-item>
+        <a-form-item label="确认密码" name="confirm_password">
+          <a-input-password v-model:value="step3Form.confirm_password" :maxlength="INPUT_LIMITS.PASSWORD" />
+        </a-form-item>
+        <TButton theme="primary" type="submit" :loading="loading" block>重置密码</TButton>
+      </a-form>
+    </div>
+
+    <div class="auth-footer"><router-link to="/login">返回登录</router-link></div>
+  </AccessLayout>
 </template>
 
 <script setup lang="ts">
+import AccessLayout from "@/components/AccessLayout.vue";
+import { Button as TButton } from "tdesign-vue-next";
 import { computed, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 import { useRouter } from "vue-router";
@@ -233,17 +235,3 @@ const submitReset = async () => {
   }
 };
 </script>
-
-<style scoped>
-.forgot-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-.forgot-card {
-  width: 100%;
-  max-width: 520px;
-}
-</style>
