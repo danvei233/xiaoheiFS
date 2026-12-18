@@ -54,7 +54,7 @@ defineProps({ admin: Boolean });
   transition:
     background-color 0.14s,
     color 0.14s;
-  border-radius: 4px;
+  border-radius: var(--xh-button-radius);
 }
 .cloud-shell .shell-aside :is(a, button):hover {
   background: var(--nav-hover);

@@ -163,7 +163,6 @@ const site = useSiteStore();
 }
 .access-panel :deep(.t-button) {
   padding: 0 24px;
-  border-radius: 3px;
 }
 .access-panel :deep(.t-button--theme-primary.t-button--variant-base:not(:disabled)) {
   background: linear-gradient(110deg, #0055ef, #0876ff);

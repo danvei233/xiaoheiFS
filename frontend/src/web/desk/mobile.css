@@ -329,7 +329,6 @@
     height: 32px;
     min-width: 52px;
     font-size: 13px;
-    border-radius: 5px;
   }
   .yc-overview .yc-tasks {
     margin-top: 15px;
@@ -357,7 +356,6 @@
     gap: 6px;
   }
   .yc .yc-short .t-icon {
-    border-radius: 12px;
     width: 42px;
     height: 42px;
   }
@@ -403,7 +401,7 @@
     padding: 0 11px;
     height: 40px;
     border: 1px solid #d4dce9;
-    border-radius: 5px;
+    border-radius: var(--xh-button-radius);
     background: #fff;
   }
   .yc .p-filter.applied,
@@ -765,7 +763,6 @@
     line-height: 1.4;
     height: auto;
     min-height: 42px;
-    border-radius: 5px;
     min-width: 0;
     margin: 0;
     overflow-wrap: normal;
@@ -845,7 +842,6 @@
     font-size: 14px;
     padding: 0 11px;
     min-height: 42px;
-    border-radius: 5px;
   }
 }
 @media (max-width: 375px) {

@@ -209,7 +209,7 @@ body.admin-theme {
   gap: 11px;
   padding: 0 15px;
   line-height: 40px;
-  border-radius: 3px;
+  border-radius: var(--xh-button-radius);
   margin: 2px 0;
   color: #dae1ee;
   transition: background 0.15s;

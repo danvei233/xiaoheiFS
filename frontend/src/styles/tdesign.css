@@ -3,6 +3,12 @@
   --td-brand-color: #0052d9;
   --td-brand-color-hover: #266fe8;
   --td-radius-default: 3px;
+  --xh-button-radius: 2px;
+}
+/* Keep the TDesign shape and grouped-button rules intact across breakpoints. */
+.t-button,
+.t-radio-group {
+  --td-radius-default: var(--xh-button-radius);
 }
 :where(body) {
   margin: 0;

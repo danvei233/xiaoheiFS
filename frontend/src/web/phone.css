@@ -110,7 +110,6 @@
   .nav-right .console {
     display: inline-flex;
     background: var(--blue);
-    border-radius: 5px;
     color: white;
     align-items: center;
     justify-content: center;
@@ -155,7 +154,6 @@
   }
   .hero .actions .t-button {
     width: min(37vw, 155px);
-    border-radius: 5px;
     min-height: 42px;
   }
   .hero .art-stage,

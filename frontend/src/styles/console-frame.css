@@ -91,7 +91,7 @@
   border: 0;
   color: #fff;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: var(--xh-button-radius);
   height: 34px;
   padding: 0 7px;
   font-size: 14px;
@@ -306,7 +306,6 @@
 }
 .xh-page .t-card,
 .xh-page .t-table__content,
-.xh-page .t-button,
 .xh-page .t-select-input {
   border-radius: 3px;
 }

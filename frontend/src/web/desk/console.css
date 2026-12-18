@@ -23,7 +23,6 @@
   font-size: 14px;
   height: 34px;
   padding: 0 17px;
-  border-radius: 3px;
 }
 .yc .t-button__text {
   display: inline-flex;
@@ -225,7 +224,7 @@
 .yc-side button {
   padding: 11px 14px;
   width: 100%;
-  border-radius: 4px;
+  border-radius: var(--xh-button-radius);
   white-space: nowrap;
   margin: 2px 0;
 }
@@ -432,7 +431,7 @@
 .yc-short .t-icon {
   font-size: 40px;
   padding: 9px;
-  border-radius: 6px;
+  border-radius: var(--xh-button-radius);
   color: #095ff0;
   background: #eaf2ff;
   transition: transform 0.2s;
@@ -723,6 +722,7 @@
   gap: 10px;
 }
 .yc-configrow .yc-options button {
+  border-radius: var(--xh-button-radius);
   min-width: 124px;
   min-height: 39px;
 }
