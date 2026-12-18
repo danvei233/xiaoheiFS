@@ -1,116 +1,71 @@
 <template>
   <div class="tickets-page">
-    <!-- Header -->
-    <div class="page-header">
-      <div class="header-content">
-        <h1 class="page-title">我的工单</h1>
-        <p class="page-subtitle">技术支持与问题反馈</p>
-      </div>
-      <div class="header-actions">
-        <a-button type="primary" @click="showCreateModal">
-          <PlusOutlined />
-          新建工单
-        </a-button>
-      </div>
-    </div>
-
-    <!-- Status Tabs -->
-    <div class="status-tabs">
-      <a-segmented
-        v-model:value="activeTab"
-        :options="tabOptions"
-        @change="handleTabChange"
-        size="large"
-      />
-    </div>
-
-    <!-- Table -->
-    <div class="table-section">
-      <a-table
-        :columns="columns"
-        :data-source="tickets"
-        :loading="loading"
-        :scroll="{ x: 900 }"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `共 ${total} 条`
-        }"
-        row-key="id"
-        @change="handleTableChange"
-        class="tickets-table"
+    <nav aria-label="工单状态" class="ticket-stats">
+      <button
+        type="button"
+        v-for="item in tabOptions"
+        :key="item.value"
+        :aria-pressed="activeTab === item.value"
+        @click="handleTabChange(item.value)"
       >
-        <template #bodyCell="{ column, record }">
-          <!-- Subject -->
-          <template v-if="column.key === 'subject'">
-            <div class="subject-cell">
-              <CustomerServiceOutlined class="subject-icon" />
-              <div class="subject-content">
-                <a-tag size="small" class="ticket-id">#{{ record.id }}</a-tag>
-                <span class="subject-text">{{ record.subject }}</span>
-              </div>
-            </div>
-          </template>
-
-          <!-- Status -->
-          <template v-else-if="column.key === 'status'">
-            <a-tag v-if="record.status === 'open'" color="processing">
-              <ClockCircleOutlined />
-              待处理
-            </a-tag>
-            <a-tag v-else-if="record.status === 'waiting_user'" color="warning">
-              <ExclamationCircleOutlined />
-              等待回复
-            </a-tag>
-            <a-tag v-else-if="record.status === 'waiting_admin'" color="purple">
-              <SyncOutlined spin />
-              处理中
-            </a-tag>
-            <a-tag v-else-if="record.status === 'closed'" color="default">
-              <CheckCircleOutlined />
-              已关闭
-            </a-tag>
-            <a-tag v-else>
-              {{ record.status }}
-            </a-tag>
-          </template>
-
-          <!-- Last Message -->
-          <template v-else-if="column.key === 'last_message'">
-            <div class="message-cell">
-              <CommentOutlined class="message-icon" />
-              <span class="message-text">{{ record.last_message || '-' }}</span>
-            </div>
-          </template>
-
-          <!-- Resources -->
-          <template v-else-if="column.key === 'resources'">
-            <div class="resources-cell">
-              <CloudServerOutlined class="resource-icon" />
-              <span>{{ record.resource_count || 0 }}</span>
-            </div>
-          </template>
-
-          <!-- Created At -->
-          <template v-else-if="column.key === 'created_at'">
-            <div class="time-cell">
-              <CalendarOutlined class="time-icon" />
-              <span>{{ formatDate(record.created_at) }}</span>
-            </div>
-          </template>
-
-          <!-- Actions -->
-          <template v-else-if="column.key === 'actions'">
-            <a-button type="link" @click="router.push(`/console/tickets/${record.id}`)">
-              <EyeOutlined />
-              查看
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </div>
+        <strong>{{ counts[item.value] ?? '—' }}</strong>
+        {{ item.label }}
+      </button>
+    </nav>
+    <section class="ticket-panel">
+      <div class="ticket-toolbar">
+        <TButton theme="primary" @click="showCreateModal"
+          ><template #icon><PlusIcon /></template>提交工单</TButton
+        >
+        <TButton variant="outline" theme="default" :loading="loading" @click="refreshList"
+          ><template #icon><RefreshIcon /></template>刷新</TButton
+        >
+      </div>
+      <TTable v-if="!mobile" row-key="id" :columns="columns" :data="tickets" :loading="loading" hover>
+        <template #id="{ row }">#{{ row.id }}</template>
+        <template #subject="{ row }"
+          ><router-link :to="'/console/tickets/' + row.id">{{ row.subject }}</router-link></template
+        >
+        <template #status="{ row }"
+          ><span class="ticket-status" :data-status="row.status">{{ statusText(row.status) }}</span></template
+        >
+        <template #resources="{ row }">{{ row.resource_count || '—' }}</template>
+        <template #created_at="{ row }">{{ formatDate(row.created_at) }}</template>
+        <template #updated_at="{ row }">{{ formatDate(row.last_reply_at || row.updated_at) }}</template>
+        <template #actions="{ row }"
+          ><router-link :to="'/console/tickets/' + row.id">查看详情</router-link></template
+        >
+      </TTable>
+      <div v-else>
+        <a-skeleton v-if="loading" active />
+        <a-empty v-else-if="!tickets.length" description="暂无工单" />
+        <router-link
+          v-else
+          class="ticket-item"
+          v-for="row in tickets"
+          :key="row.id"
+          :to="'/console/tickets/' + row.id"
+        >
+          <div>
+            #{{ row.id }} <span class="ticket-status" :data-status="row.status">{{ statusText(row.status) }}</span>
+          </div>
+          <b>{{ row.subject }}</b>
+          <small>最近更新　{{ formatDate(row.last_reply_at || row.updated_at) }}</small>
+        </router-link>
+      </div>
+      <div class="ticket-footer">
+        <span>共 {{ pagination.total }} 条记录</span>
+        <a-pagination
+          v-if="pagination.total > pagination.pageSize || pagination.pageSize > 10"
+          :current="pagination.current"
+          :total="pagination.total"
+          :page-size="pagination.pageSize"
+          :simple="mobile"
+          :show-size-changer="!mobile"
+          @change="(current, pageSize) => handleTableChange({ current, pageSize })"
+        />
+      </div>
+    </section>
 
     <!-- Create Modal -->
     <a-modal
@@ -175,23 +130,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from "vue";
-import { useRouter } from "vue-router";
-import { message } from "ant-design-vue";
-import {
-  PlusOutlined,
-  CloudServerOutlined,
-  CustomerServiceOutlined,
-  ClockCircleOutlined,
-  ExclamationCircleOutlined,
-  SyncOutlined,
-  CheckCircleOutlined,
-  CommentOutlined,
-  CalendarOutlined,
-  EyeOutlined
-} from "@ant-design/icons-vue";
-import { listTickets, createTicket, listVps } from "@/services/user";
-import { INPUT_LIMITS } from "@/constants/inputLimits";
+import { ref, reactive, onMounted, computed } from 'vue';
+import { useRouter } from 'vue-router';
+import { message, Grid } from 'ant-design-vue';
+import { Button as TButton, Table as TTable } from 'tdesign-vue-next';
+import { PlusIcon, RefreshIcon } from 'tdesign-icons-vue-next';
+import { listTickets, createTicket, listVps } from '@/services/user';
+import { INPUT_LIMITS } from '@/constants/inputLimits';
 
 const router = useRouter();
 const formRef = ref();
@@ -199,7 +144,7 @@ const formRef = ref();
 const loading = ref(false);
 const creating = ref(false);
 const createModalVisible = ref(false);
-const activeTab = ref("all");
+const activeTab = ref('all');
 
 const tickets = ref<any[]>([]);
 const vpsList = ref<any[]>([]);
@@ -207,49 +152,51 @@ const vpsList = ref<any[]>([]);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
-  total: 0
+  total: 0,
 });
 
 const form = ref({
-  subject: "",
-  content: "",
-  resources: [] as number[]
+  subject: '',
+  content: '',
+  resources: [] as number[],
 });
 
+const screens = Grid.useBreakpoint();
+const mobile = computed(() => !screens.value?.md);
 const columns = [
-  { title: '工单', dataIndex: 'subject', key: 'subject', width: 280 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 140 },
-  { title: '最后回复', dataIndex: 'last_message', key: 'last_message', width: 280, ellipsis: true },
-  { title: '关联资源', dataIndex: 'resources', key: 'resources', width: 100 },
-  { title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 180 },
-  { title: '操作', key: 'actions', width: 100 }
+  { colKey: 'id', title: '工单号', width: 95 },
+  { colKey: 'subject', title: '问题描述', minWidth: 175, ellipsis: true },
+  { colKey: 'status', title: '状态', width: 120 },
+  { colKey: 'resources', title: '关联资源数', width: 108 },
+  { colKey: 'created_at', title: '提交时间', width: 162 },
+  { colKey: 'updated_at', title: '最近更新', width: 162 },
+  { colKey: 'actions', title: '操作', width: 94 },
 ];
-
-const tabOptions = computed(() => [
-  { label: '全部', value: 'all' },
-  { label: '待处理', value: 'open' },
-  { label: '处理中', value: 'waiting_admin' },
-  { label: '已关闭', value: 'closed' }
-]);
+const tabOptions = [
+  { label: '全部工单', value: 'all' },
+  { label: '已提交', value: 'open' },
+  { label: '待我回复', value: 'waiting_user' },
+  { label: '待客服回复', value: 'waiting_admin' },
+  { label: '已关闭', value: 'closed' },
+];
+const counts = reactive<Record<string, number>>({});
+const statusText = (status: string) => tabOptions.find((item) => item.value === status)?.label || status;
 
 const vpsOptions = computed(() =>
-  vpsList.value.map(v => ({
+  vpsList.value.map((v) => ({
     label: v.name,
     value: v.id,
     region: v.region || '-',
     cpu: v.cpu || 0,
     memory: v.memory_gb || 0,
     disk: v.disk_gb || 0,
-    bandwidth: v.bandwidth_mbps || 0
-  }))
+    bandwidth: v.bandwidth_mbps || 0,
+  })),
 );
 
 const filterOption = (input: string, option: any) => {
   const searchText = input.toLowerCase();
-  return (
-    option.label?.toLowerCase().includes(searchText) ||
-    option.region?.toLowerCase().includes(searchText)
-  );
+  return option.label?.toLowerCase().includes(searchText) || option.region?.toLowerCase().includes(searchText);
 };
 
 const formatDate = (date: string) => {
@@ -259,28 +206,53 @@ const formatDate = (date: string) => {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   });
 };
 
+let requestId = 0;
 const fetchTickets = async () => {
+  const id = ++requestId;
+  const status = activeTab.value;
   loading.value = true;
   try {
-    const params: any = {
+    const res = await listTickets({
       limit: pagination.pageSize,
-      offset: (pagination.current - 1) * pagination.pageSize
-    };
-    if (activeTab.value !== 'all') {
-      params.status = activeTab.value;
-    }
-    const res = await listTickets(params);
+      offset: (pagination.current - 1) * pagination.pageSize,
+      status: status === 'all' ? undefined : status,
+    });
+    if (id !== requestId) return;
     tickets.value = res.data?.items || [];
     pagination.total = res.data?.total || 0;
+    counts[status] = pagination.total;
+  } catch {
+    if (id === requestId) {
+      tickets.value = [];
+      pagination.total = 0;
+      message.error('获取工单失败，请刷新重试');
+    }
   } finally {
-    loading.value = false;
+    if (id === requestId) loading.value = false;
   }
 };
-
+// The API returns a per-filter total. Do not infer this from one page of tickets.
+let refreshId = 0;
+const refreshList = () => {
+  const id = ++refreshId;
+  const active = activeTab.value;
+  fetchTickets();
+  for (const { value } of tabOptions) {
+    if (value === active) continue;
+    delete counts[value];
+    listTickets({ status: value === 'all' ? undefined : value, limit: 1, offset: 0 })
+      .then(({ data }) => {
+        if (id === refreshId && activeTab.value !== value) counts[value] = data.total;
+      })
+      .catch(() => {
+        /* unknown counts stay blank; the list remains usable */
+      });
+  }
+};
 const fetchVps = async () => {
   try {
     const res = await listVps();
@@ -303,6 +275,7 @@ const handleTableChange = (pag: any) => {
 };
 
 const showCreateModal = () => {
+  fetchVps();
   createModalVisible.value = true;
 };
 
@@ -314,28 +287,30 @@ const resetForm = () => {
 const handleCreate = async () => {
   try {
     await formRef.value.validate();
-  } catch { return; }
+  } catch {
+    return;
+  }
 
   creating.value = true;
   try {
-    if (String(form.value.subject || "").length > INPUT_LIMITS.TICKET_SUBJECT) {
+    if (String(form.value.subject || '').length > INPUT_LIMITS.TICKET_SUBJECT) {
       message.error(`工单标题长度不能超过 ${INPUT_LIMITS.TICKET_SUBJECT} 个字符`);
       return;
     }
-    if (String(form.value.content || "").length > INPUT_LIMITS.TICKET_CONTENT) {
+    if (String(form.value.content || '').length > INPUT_LIMITS.TICKET_CONTENT) {
       message.error(`工单内容长度不能超过 ${INPUT_LIMITS.TICKET_CONTENT} 个字符`);
       return;
     }
     const payload: any = {
       subject: form.value.subject,
-      content: form.value.content
+      content: form.value.content,
     };
     if (form.value.resources.length > 0) {
       const nameMap = new Map(vpsList.value.map((item: any) => [item.id, item.name]));
       payload.resources = form.value.resources.map((id) => ({
-        resource_type: "vps",
+        resource_type: 'vps',
         resource_id: id,
-        resource_name: nameMap.get(id) || `VPS-${id}`
+        resource_name: nameMap.get(id) || `VPS-${id}`,
       }));
     }
     const res = await createTicket(payload);
@@ -350,182 +325,150 @@ const handleCreate = async () => {
   }
 };
 
-onMounted(() => {
-  fetchTickets();
-  fetchVps();
-});
+onMounted(refreshList);
 </script>
 
 <style scoped>
-.tickets-page {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+.ticket-stats,
+.ticket-panel {
+  background: var(--xh-surface);
+  border-radius: 3px;
 }
-
-/* Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
+.ticket-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 16px;
 }
-
-.header-content {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.header-actions :deep(.ant-btn) {
-  height: 40px;
-  padding: 0 20px;
-  font-weight: 500;
-}
-
-/* Status Tabs */
-.status-tabs {
-  margin-bottom: 24px;
-}
-
-.status-tabs :deep(.ant-segmented) {
-  padding: 4px;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md);
-}
-
-.status-tabs :deep(.ant-segmented-item) {
-  border-radius: var(--radius-sm);
-  padding: 8px 20px;
-  font-weight: 500;
-}
-
-/* Table Section */
-.table-section {
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.tickets-table :deep(.ant-table) {
+.ticket-stats button {
+  font: inherit;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 19px 0;
   background: transparent;
+  color: var(--xh-text);
+  cursor: pointer;
+  position: relative;
 }
-
-.tickets-table :deep(.ant-table-thead > tr > th) {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 16px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--text-secondary);
+.ticket-stats button + button:before {
+  content: '';
+  position: absolute;
+  top: 24%;
+  height: 52%;
+  left: 0;
+  border-left: 1px solid var(--xh-line);
 }
-
-.tickets-table :deep(.ant-table-tbody > tr > td) {
-  padding: 16px;
-  border-bottom: 1px solid var(--border-light);
+.ticket-stats button:hover,
+.ticket-stats button[aria-pressed='true'] {
+  color: #1268ee;
+  background: linear-gradient(transparent, #1268ee09);
 }
-
-.tickets-table :deep(.ant-table-tbody > tr:hover > td) {
-  background: var(--bg-secondary);
+.ticket-stats button[aria-pressed='true'] {
+  border-color: #1268ee;
 }
-
-.tickets-table :deep(.ant-table-tbody > tr:last-child > td) {
-  border-bottom: none;
+.ticket-stats button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-bottom-color: #1268ee;
 }
-
-/* Subject Cell */
-.subject-cell {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+.ticket-stats strong {
+  display: block;
+  font:
+    bold 28px/1.5 Arial,
+    sans-serif;
 }
-
-.subject-icon {
-  font-size: 18px;
-  color: var(--primary);
-  margin-top: 2px;
+.ticket-panel {
+  padding: 22px;
+  --td-bg-color-container: var(--xh-surface);
+  --td-text-color-primary: var(--xh-text);
+  --td-bg-color-secondarycontainer: var(--xh-bg);
+  --td-border-level-1-color: var(--xh-line);
 }
-
-.subject-content {
-  flex: 1;
+.ticket-panel :deep(.t-table th) {
+  background: var(--xh-bg);
+  color: var(--xh-text);
+}
+.ticket-panel :deep(.t-table td) {
+  height: 48px;
+}
+.ticket-panel a {
+  color: #005ddd;
+}
+.ticket-toolbar,
+.ticket-footer,
+.ticket-item div {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  justify-content: space-between;
+}
+.ticket-toolbar {
+  margin-bottom: 18px;
+}
+.ticket-footer {
+  margin-top: 14px;
+  font-size: 13px;
+  opacity: 0.8;
   flex-wrap: wrap;
 }
-
-.ticket-id {
+.ticket-status {
+  color: #1268ee;
+}
+.ticket-status:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 2px;
+}
+.ticket-status[data-status='waiting_user'] {
+  color: #d56b00;
+}
+.ticket-status[data-status='closed'] {
+  color: #8591a5;
+}
+.ticket-panel .ticket-item {
+  display: block;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--xh-line);
+  color: var(--xh-text);
+  font-size: 13px;
+}
+.ticket-item b {
+  display: block;
+  font-size: 15px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.ticket-item small {
   font-size: 12px;
-  padding: 2px 8px;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  border: none;
-  border-radius: var(--radius-sm);
+  opacity: 0.72;
 }
-
-.subject-text {
-  font-weight: 500;
-  color: var(--text-primary);
+@media (max-width: 650px) {
+  .ticket-stats button {
+    font-size: 12px;
+    padding: 12px 0;
+  }
+  .ticket-stats strong {
+    font-size: 21px;
+  }
+  .ticket-panel {
+    padding: 14px;
+  }
+  .ticket-toolbar {
+    margin-bottom: 4px;
+  }
+  .ticket-stats {
+    margin-bottom: 10px;
+    overflow-x: auto;
+    grid-template-columns: repeat(5, minmax(64px, 1fr));
+  }
 }
-
-/* Message Cell */
-.message-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.message-icon {
-  font-size: 14px;
-  color: var(--text-tertiary);
-}
-
-.message-text {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-/* Resources Cell */
-.resources-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.resource-icon {
-  font-size: 16px;
-  color: var(--info);
-}
-
-/* Time Cell */
-.time-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.time-icon {
-  font-size: 14px;
-  color: var(--text-tertiary);
-}
-
-/* VPS Option */
 .vps-option {
   display: flex;
   flex-direction: column;
@@ -564,29 +507,4 @@ onMounted(() => {
 }
 
 /* Responsive */
-@media (max-width: 768px) {
-  .tickets-page {
-    padding: 16px;
-  }
-
-  .page-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .header-content {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .page-title {
-    font-size: 22px;
-  }
-
-  .status-tabs :deep(.ant-segmented-item) {
-    padding: 6px 12px;
-    font-size: 13px;
-  }
-}
 </style>
