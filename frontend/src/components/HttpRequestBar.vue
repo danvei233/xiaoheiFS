@@ -5,7 +5,7 @@
     </div>
     <div class="url">{{ url || '-' }}</div>
     <div v-if="status !== undefined" class="status-info">
-      <a-tag :color="getStatusColor(status)">{{ status }}</a-tag>
+      <StatusLabel :color="getStatusColor(status)">{{ status }}</StatusLabel>
       <span v-if="duration !== undefined && duration !== null" class="duration">{{ duration }}ms</span>
     </div>
   </div>
@@ -105,7 +105,7 @@ const getStatusColor = (status: number) => {
   flex-shrink: 0;
 }
 
-.status-info :deep(.ant-tag) {
+.status-info :deep(.t-tag) {
   font-size: 12px;
   margin: 0;
   border-radius: 4px;
