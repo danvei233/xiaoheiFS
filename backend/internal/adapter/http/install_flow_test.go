@@ -34,8 +34,9 @@ func TestInstallRun_SQLite_FullFlow(t *testing.T) {
 			"path": sqlitePath,
 		},
 		"site": map[string]any{
-			"name": "Install Test",
-			"url":  "http://localhost:8080",
+			"admin_path": "portaltest054",
+			"name":       "Install Test",
+			"url":        "http://localhost:8080",
 		},
 		"admin": map[string]any{
 			"username": "installer_admin",
@@ -66,8 +67,8 @@ func TestInstallRun_SQLite_FullFlow(t *testing.T) {
 	if !resp.OK {
 		t.Fatalf("install response not ok: %s", rec.Body.String())
 	}
-	if resp.RestartNeed {
-		t.Fatalf("sqlite should not require restart")
+	if !resp.RestartNeed {
+		t.Fatalf("sqlite should report the required restart")
 	}
 	if strings.TrimSpace(resp.ConfigFile) == "" {
 		t.Fatalf("install response missing config_file")
@@ -102,6 +103,10 @@ func TestInstallRun_SQLite_FullFlow(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.SQL.Close() })
 	r := repo.NewGormRepo(conn.Gorm)
+	setting, err := r.GetSetting(context.Background(), "admin_path")
+	if err != nil || setting.ValueJSON != "portaltest054" {
+		t.Fatalf("custom admin path not persisted: %v, got %q", err, setting.ValueJSON)
+	}
 	admin, err := r.GetUserByUsernameOrEmail(context.Background(), "installer_admin")
 	if err != nil {
 		t.Fatalf("query admin: %v", err)
@@ -144,8 +149,9 @@ func TestInstallRun_MySQL_FullFlow(t *testing.T) {
 			"dsn":  dsn,
 		},
 		"site": map[string]any{
-			"name": "Install Test MySQL",
-			"url":  "http://localhost:8080",
+			"admin_path": "portaltest054",
+			"name":       "Install Test MySQL",
+			"url":        "http://localhost:8080",
 		},
 		"admin": map[string]any{
 			"username": "installer_admin_mysql",
