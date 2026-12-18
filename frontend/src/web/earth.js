@@ -158,7 +158,7 @@ function bead(c, x, y, r, color) {
     ]),
   );
 }
-import encoded from './land.txt?raw';
+import encoded from '../components/portal/land.txt?raw';
 export function globe(canvas) {
   const buffer = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer;
   const dots = land(buffer);
