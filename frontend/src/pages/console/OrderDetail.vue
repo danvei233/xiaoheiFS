@@ -3,10 +3,10 @@
     <!-- Page Header -->
     <div class="page-header">
       <div class="header-left">
-        <a-button @click="$router.push('/console/orders')" class="back-btn">
+        <t-button theme="default" variant="outline" @click="$router.push('/console/orders')" class="back-btn">
           <ArrowLeftOutlined />
           返回列表
-        </a-button>
+        </t-button>
         <div class="header-title-section">
           <div class="title-row">
             <ShoppingCartOutlined class="title-icon" />
@@ -41,21 +41,21 @@
         <ClockCircleOutlined class="stat-icon" />
         <div class="stat-content">
           <span class="stat-label">创建时间</span>
-          <span class="stat-value">{{ order?.created_at || '-' }}</span>
+          <span class="stat-value">{{ formatOrderTime(order?.created_at) }}</span>
         </div>
       </div>
     </div>
 
     <!-- Progress Steps -->
     <div class="progress-section">
-      <a-steps :current="stepIndex" size="small" class="order-steps">
-        <a-step title="草稿" />
-        <a-step title="待支付" />
-        <a-step title="待审核" />
-        <a-step title="已通过" />
-        <a-step title="开通中" />
-        <a-step title="已完成" />
-      </a-steps>
+      <t-steps readonly :layout="screens.md ? 'horizontal' : 'vertical'" :current="stepIndex" size="small" class="order-steps">
+        <t-step-item title="草稿" />
+        <t-step-item title="待支付" />
+        <t-step-item title="待审核" />
+        <t-step-item title="已通过" />
+        <t-step-item title="开通中" />
+        <t-step-item title="已完成" />
+      </t-steps>
     </div>
 
     <!-- Main Content Grid -->
@@ -67,10 +67,10 @@
           <div class="card-header">
             <UnorderedListOutlined class="card-icon" />
             <h3 class="card-title">订单明细</h3>
-            <a-tag class="items-count">{{ orderItems.length }} 件商品</a-tag>
+            <StatusLabel class="items-count">{{ orderItems.length }} 件商品</StatusLabel>
           </div>
           <div class="card-body">
-            <a-table
+            <RecordTable
               :columns="itemColumns"
               :data-source="orderItems"
               :pagination="false"
@@ -98,10 +98,10 @@
                   </div>
                 </template>
                 <template v-else-if="column.key === 'status'">
-                  <a-tag :color="getItemStatusColor(record.status)">{{ record.status }}</a-tag>
+                  <StatusTag :status="record.status" :text-map="{ pending: '待处理' }" />
                 </template>
               </template>
-            </a-table>
+            </RecordTable>
           </div>
         </div>
 
@@ -112,7 +112,7 @@
             <h3 class="card-title">历史付款</h3>
           </div>
           <div class="card-body">
-            <a-table
+            <RecordTable
               :columns="paymentColumns"
               :data-source="orderPayments"
               :pagination="false"
@@ -123,17 +123,17 @@
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'method'">
-                  <a-tag color="blue">{{ record.method }}</a-tag>
+                  <StatusLabel color="blue">{{ record.method }}</StatusLabel>
                 </template>
                 <template v-else-if="column.key === 'amount'">
-                  <a-tag color="green">{{ record.amount }}</a-tag>
+                  <StatusLabel color="green">{{ record.amount }}</StatusLabel>
                 </template>
                 <template v-else-if="column.key === 'status'">
-                  <a-tag :color="getPaymentStatusColor(record.status)">{{ record.status }}</a-tag>
+                  <StatusTag :status="record.status" :text-map="{ pending: '待处理' }" />
                 </template>
               </template>
-            </a-table>
-            <a-empty v-if="!orderPayments.length" description="暂无付款记录" />
+            </RecordTable>
+            <t-empty v-if="!orderPayments.length" description="暂无付款记录" />
           </div>
         </div>
       </div>
@@ -145,17 +145,17 @@
           <div class="card-header">
             <SyncOutlined class="card-icon" :class="{ spin: events.length > 0 }" />
             <h3 class="card-title">开通进度</h3>
-            <a-tag :color="events.length > 0 ? 'processing' : 'default'">
+            <StatusLabel :color="events.length > 0 ? 'processing' : 'default'">
               {{ events.length > 0 ? '实时更新' : '等待中' }}
-            </a-tag>
+            </StatusLabel>
           </div>
           <div class="card-body">
-            <a-timeline v-if="events.length" class="progress-timeline">
-              <a-timeline-item v-for="(ev, idx) in events" :key="idx" :color="idx === 0 ? 'green' : 'blue'">
+            <t-timeline v-if="events.length" class="progress-timeline">
+              <t-timeline-item v-for="(ev, idx) in events" :key="idx" :color="idx === 0 ? 'green' : 'blue'">
                 {{ ev }}
-              </a-timeline-item>
-            </a-timeline>
-            <a-empty v-else description="等待事件推送" />
+              </t-timeline-item>
+            </t-timeline>
+            <t-empty v-else description="等待事件推送" />
           </div>
         </div>
 
@@ -164,24 +164,24 @@
           <div class="card-header">
             <CloudServerOutlined class="card-icon" />
             <h3 class="card-title">VPS 信息</h3>
-            <a-button type="link" size="small" @click="copyVpsInfo" class="copy-btn">
+            <t-button theme="primary" variant="text"  size="small" @click="copyVpsInfo" class="copy-btn">
               <CopyOutlined />
-            </a-button>
+            </t-button>
           </div>
           <div class="card-body">
-            <a-descriptions :column="1" bordered size="small" class="vps-descriptions">
-              <a-descriptions-item v-for="(val, key) in vpsInfo" :key="key" :label="key">
-                <a-typography-text copyable>{{ val }}</a-typography-text>
-              </a-descriptions-item>
-            </a-descriptions>
+            <t-descriptions :column="1" bordered size="small" class="vps-descriptions">
+              <t-descriptions-item v-for="(val, key) in vpsInfo" :key="key" :label="key">
+                <t-typography-text copyable>{{ val }}</t-typography-text>
+              </t-descriptions-item>
+            </t-descriptions>
           </div>
         </div>
 
         <!-- Action Card -->
         <div class="action-card">
-          <a-button
+          <t-button theme="primary" variant="base"
             v-if="order?.status === 'pending_payment'"
-            type="primary"
+
             size="large"
             block
             @click="showPaymentModal"
@@ -189,175 +189,175 @@
           >
             <PayCircleOutlined />
             立即支付
-          </a-button>
-          <a-button @click="refresh" size="large" block class="action-btn">
+          </t-button>
+          <t-button theme="default" variant="outline" @click="refresh" size="large" block class="action-btn">
             <ReloadOutlined />
             刷新订单
-          </a-button>
-          <a-button v-if="canCancel" danger size="large" block @click="cancelCurrent" class="action-btn">
+          </t-button>
+          <t-button theme="danger" variant="outline" v-if="canCancel"  size="large" block @click="cancelCurrent" class="action-btn">
             <CloseCircleOutlined />
             撤销订单
-          </a-button>
+          </t-button>
         </div>
       </div>
     </div>
 
     <!-- Payment Modal -->
-    <a-modal
-      v-model:open="paymentModalVisible"
-      title="发起支付"
+    <t-dialog
+      v-model:visible="paymentModalVisible"
+      header="发起支付"
       :width="540"
-      @cancel="closePaymentModal"
-      :footer="null"
+      @close="closePaymentModal"
+      :footer="false"
     >
-      <a-form layout="vertical" :model="formModel" ref="paymentFormRef" @finish="submitPayment">
-        <a-form-item label="付款方式" name="method" :rules="[{ required: true, message: '请选择付款方式' }]">
-          <a-select v-model:value="formModel.method" placeholder="请选择付款方式" size="large">
-            <a-select-option v-for="item in providers" :key="item.key" :value="item.key">
+      <t-form reset-type="initial" label-align="top" :data="formModel" ref="paymentFormRef" @submit="({ validateResult }) => validateResult === true && submitPayment()">
+        <t-form-item label="付款方式" name="method" :rules="[{ required: true, message: '请选择付款方式' }]">
+          <t-select v-model="formModel.method" placeholder="请选择付款方式" size="large">
+            <t-option :label="item.name || item.key" v-for="item in providers" :key="item.key" :value="item.key">
               <template #default>
                 <span style="display: inline-flex; align-items: center; gap: 8px;">
                   <CreditCardOutlined />
                   {{ item.name || item.key }}
                 </span>
               </template>
-            </a-select-option>
-          </a-select>
-        </a-form-item>
+            </t-option>
+          </t-select>
+        </t-form-item>
 
-        <a-alert
+        <NoticeBox
           v-if="selectedProvider?.key === 'balance'"
-          type="info"
-          show-icon
+          theme="info"
+
           class="payment-alert"
-          :message="`钱包余额：¥${selectedProvider?.balance ?? '-'}`"
+          :title="`钱包余额：¥${selectedProvider?.balance ?? '-'}`"
         >
           <template #icon><WalletOutlined /></template>
-        </a-alert>
+        </NoticeBox>
 
-        <a-alert
+        <NoticeBox
           v-if="paymentHint"
-          type="success"
-          show-icon
+          theme="success"
+
           class="payment-alert"
-          :message="paymentHint"
+          :title="paymentHint"
         >
           <template #icon><InfoCircleOutlined /></template>
-        </a-alert>
+        </NoticeBox>
 
-        <a-alert
+        <NoticeBox
           v-if="selectedInstructions"
-          type="warning"
-          show-icon
+          theme="warning"
+
           class="payment-alert"
-          :message="selectedInstructions"
+          :title="selectedInstructions"
         >
           <template #icon><BellOutlined /></template>
-        </a-alert>
+        </NoticeBox>
 
         <!-- Approval Payment Form -->
         <template v-if="selectedProvider?.key === 'approval'">
-          <a-divider class="form-divider">
+          <t-divider class="form-divider">
             <DollarOutlined class="divider-icon" />
             人工付款信息
-          </a-divider>
-          <a-form-item label="付款金额" name="amount" :rules="[{ required: true, message: '请输入金额' }]">
-            <a-input-number v-model:value="formModel.amount" :min="0" :precision="2" style="width: 100%" size="large" :prefix="h(DollarOutlined)" />
-          </a-form-item>
-          <a-form-item label="交易号">
-            <a-input v-model:value="formModel.trade_no" placeholder="请输入交易号" size="large" :maxlength="INPUT_LIMITS.PAYMENT_TRADE_NO" />
-          </a-form-item>
-          <a-form-item label="截图 URL">
-            <a-input v-model:value="formModel.screenshot_url" placeholder="请输入付款截图链接" size="large" :maxlength="INPUT_LIMITS.URL" />
-          </a-form-item>
-          <a-form-item label="备注">
-            <a-textarea v-model:value="formModel.note" :rows="3" placeholder="请输入备注信息" :maxlength="INPUT_LIMITS.PAYMENT_NOTE" show-count />
-          </a-form-item>
-          <a-button type="primary" html-type="submit" :loading="paying" size="large" block class="submit-btn">
+          </t-divider>
+          <t-form-item label="付款金额" name="amount" :rules="[{ required: true, message: '请输入金额' }]">
+            <t-input-number v-model="formModel.amount" :min="0" :decimal-places="2" style="width: 100%" size="large" :label="h(DollarOutlined)" />
+          </t-form-item>
+          <t-form-item label="交易号">
+            <t-input v-model="formModel.trade_no" placeholder="请输入交易号" size="large" :maxlength="INPUT_LIMITS.PAYMENT_TRADE_NO" />
+          </t-form-item>
+          <t-form-item label="截图 URL">
+            <t-input v-model="formModel.screenshot_url" placeholder="请输入付款截图链接" size="large" :maxlength="INPUT_LIMITS.URL" />
+          </t-form-item>
+          <t-form-item label="备注">
+            <t-textarea v-model="formModel.note" :autosize="{minRows:3,maxRows:Math.max(12,3)}" placeholder="请输入备注信息" :maxlength="INPUT_LIMITS.PAYMENT_NOTE" show-limit-number />
+          </t-form-item>
+          <t-button theme="primary" variant="base"  type="submit" :loading="paying" size="large" block class="submit-btn">
             <CheckOutlined />
             提交付款信息
-          </a-button>
+          </t-button>
         </template>
 
         <!-- Dynamic Schema Form -->
         <template v-else>
-          <a-divider class="form-divider">
+          <t-divider class="form-divider">
             <PayCircleOutlined class="divider-icon" />
             支付信息
-          </a-divider>
+          </t-divider>
           <template v-for="field in schemaFields" :key="field.key">
-            <a-form-item
+            <t-form-item
               :label="field.label"
               :name="field.key"
               :rules="field.required ? [{ required: true, message: `请输入${field.label}` }] : []"
             >
-              <a-input
+              <t-input
                 v-if="field.type === 'text'"
-                v-model:value="formModel[field.key]"
+                v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
                 size="large"
               />
-              <a-input-password
+              <t-input type="password"
                 v-else-if="field.type === 'password'"
-                v-model:value="formModel[field.key]"
+                v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
                 size="large"
               />
-              <a-input-number
+              <t-input-number
                 v-else-if="field.type === 'number'"
-                v-model:value="formModel[field.key]"
+                v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
                 style="width: 100%"
                 size="large"
               />
-              <a-switch v-else-if="field.type === 'boolean'" v-model:checked="formModel[field.key]" />
-              <a-textarea
+              <t-switch v-else-if="field.type === 'boolean'" v-model="formModel[field.key]" />
+              <t-textarea
                 v-else-if="field.type === 'textarea'"
-                v-model:value="formModel[field.key]"
+                v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
-                :rows="3"
+                :autosize="{minRows:3,maxRows:Math.max(12,3)}"
               />
-              <a-select v-else-if="field.type === 'select'" v-model:value="formModel[field.key]" :placeholder="field.placeholder" size="large">
-                <a-select-option v-for="opt in field.options || []" :key="opt.value" :value="opt.value">
+              <t-select v-else-if="field.type === 'select'" v-model="formModel[field.key]" :placeholder="field.placeholder" size="large">
+                <t-option :label="String(opt.label)" v-for="opt in field.options || []" :key="opt.value" :value="opt.value">
                   {{ opt.label }}
-                </a-select-option>
-              </a-select>
-              <a-input v-else v-model:value="formModel[field.key]" :placeholder="field.placeholder" size="large" />
-            </a-form-item>
+                </t-option>
+              </t-select>
+              <t-input v-else v-model="formModel[field.key]" :placeholder="field.placeholder" size="large" />
+            </t-form-item>
           </template>
-          <a-button type="primary" html-type="submit" :loading="paying" size="large" block class="submit-btn">
+          <t-button theme="primary" variant="base"  type="submit" :loading="paying" size="large" block class="submit-btn">
             <PayCircleOutlined />
             发起支付
-          </a-button>
+          </t-button>
         </template>
-      </a-form>
-    </a-modal>
+      </t-form>
+    </t-dialog>
 
     <!-- WeChat QR Code Modal (wechat_native) -->
-    <a-modal v-model:open="wechatQrOpen" title="微信扫码支付" :footer="null" :width="420">
+    <t-dialog v-model:visible="wechatQrOpen" header="微信扫码支付" :footer="false" :width="420">
       <div style="display:flex; flex-direction:column; align-items:center; gap: 12px;">
-        <a-spin :spinning="wechatQrLoading">
+        <t-loading :loading="wechatQrLoading">
           <img v-if="wechatQrDataUrl" :src="wechatQrDataUrl" alt="wechat-qrcode" style="width: 260px; height: 260px;" />
-        </a-spin>
+        </t-loading>
         <div style="color: rgba(0,0,0,0.65); font-size: 12px; text-align:center;">
           请使用微信扫描二维码完成支付；支付完成后返回此页点击“刷新订单”。
         </div>
-        <a-typography-text v-if="wechatQrUrl" copyable>{{ wechatQrUrl }}</a-typography-text>
+        <t-typography-text v-if="wechatQrUrl" copyable>{{ wechatQrUrl }}</t-typography-text>
       </div>
-    </a-modal>
+    </t-dialog>
 
     <!-- WeChat JSAPI Modal (wechat_jsapi) -->
-    <a-modal v-model:open="wechatJsapiOpen" title="微信支付（JSAPI）" :footer="null" :width="560">
-      <a-alert
-        type="info"
-        show-icon
-        message="JSAPI 仅在微信内置浏览器可直接调起；如果你在普通浏览器中，请复制参数并在微信内打开页面发起支付。"
+    <t-dialog v-model:visible="wechatJsapiOpen" header="微信支付（JSAPI）" :footer="false" :width="560">
+      <NoticeBox
+        theme="info"
+
+        title="JSAPI 仅在微信内置浏览器可直接调起；如果你在普通浏览器中，请复制参数并在微信内打开页面发起支付。"
         style="margin-bottom: 12px"
       />
-      <a-button type="primary" :disabled="!wechatJsapiParams" @click="invokeWeChatJsapi" style="margin-bottom: 12px;">
+      <t-button theme="primary" variant="base"  :disabled="!wechatJsapiParams" @click="invokeWeChatJsapi" style="margin-bottom: 12px;">
         在微信内调起支付
-      </a-button>
-      <a-textarea :value="wechatJsapiParamsJson" :rows="10" readonly />
-    </a-modal>
+      </t-button>
+      <t-textarea :value="wechatJsapiParamsJson" :autosize="{minRows:10,maxRows:Math.max(12,10)}" readonly />
+    </t-dialog>
   </div>
 </template>
 
@@ -368,36 +368,16 @@ import { useOrdersStore } from "@/stores/orders";
 import { useCatalogStore } from "@/stores/catalog";
 import { useAuthStore } from "@/stores/auth";
 import { submitOrderPayment, listPaymentProviders, createOrderPayment, cancelOrder, listVps } from "@/services/user";
-import { message, Modal } from "ant-design-vue";
+import dayjs from "dayjs";
+import StatusTag from "@/components/StatusTag.vue";
+import { message, Modal, useBreakpoints } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
 import { createSseConnection } from "@/services/sse";
 import QRCode from "qrcode";
 
 // Icons
-import {
-  ShoppingCartOutlined,
-  FileTextOutlined,
-  PayCircleOutlined,
-  ClockCircleOutlined,
-  CheckCircleOutlined,
-  SyncOutlined,
-  ExclamationCircleOutlined,
-  ReloadOutlined,
-  CreditCardOutlined,
-  WalletOutlined,
-  InfoCircleOutlined,
-  BellOutlined,
-  DollarOutlined,
-  CheckOutlined,
-  HistoryOutlined,
-  CopyOutlined,
-  ArrowLeftOutlined,
-  UnorderedListOutlined,
-  ApiOutlined,
-  CloudServerOutlined,
-  CloseCircleOutlined
-} from "@ant-design/icons-vue";
+import { CartIcon as ShoppingCartOutlined, File1Icon as FileTextOutlined, WalletIcon as PayCircleOutlined, TimeIcon as ClockCircleOutlined, CheckCircleIcon as CheckCircleOutlined, RefreshIcon as SyncOutlined, ErrorCircleIcon as ExclamationCircleOutlined, RefreshIcon as ReloadOutlined, CreditcardIcon as CreditCardOutlined, WalletIcon as WalletOutlined, InfoCircleIcon as InfoCircleOutlined, NotificationIcon as BellOutlined, MoneyIcon as DollarOutlined, CheckIcon as CheckOutlined, HistoryIcon as HistoryOutlined, CopyIcon as CopyOutlined, ArrowLeftIcon as ArrowLeftOutlined, ViewListIcon as UnorderedListOutlined, ApiIcon as ApiOutlined, ServerIcon as CloudServerOutlined, CloseCircleIcon as CloseCircleOutlined } from "tdesign-icons-vue-next";
 
 const route = useRoute();
 const router = useRouter();
@@ -451,8 +431,11 @@ const orderPayments = computed(() =>
   }))
 );
 
+const screens = useBreakpoints();
+const formatOrderTime = (raw) => raw && dayjs(raw).isValid() ? dayjs(raw).format("YYYY-MM-DD HH:mm:ss") : raw || "-";
+
 const itemColumns = [
-  { title: "Item ID", dataIndex: "id", key: "id", width: 90 },
+  { title: "明细 ID", dataIndex: "id", key: "id", width: 90 },
   { title: "套餐 ID", dataIndex: "package_id", key: "package_id", width: 110 },
   { title: "系统 ID", dataIndex: "system_id", key: "system_id", width: 110 },
   { title: "规格", dataIndex: "specText", key: "specText", width: 280 },
@@ -818,7 +801,7 @@ watch(
 const submitPayment = async () => {
   // Validate form before submission
   try {
-    await paymentFormRef.value?.validate();
+    if (await paymentFormRef.value?.validate() !== true) return;
   } catch (e) {
     return;
   }
@@ -1161,25 +1144,6 @@ const getItemsCountColor = () => {
   return 'purple';
 };
 
-const getItemStatusColor = (status) => {
-  const colors = {
-    pending: 'orange',
-    active: 'green',
-    canceled: 'red',
-    failed: 'red'
-  };
-  return colors[status] || 'default';
-};
-
-const getPaymentStatusColor = (status) => {
-  const colors = {
-    pending: 'orange',
-    success: 'green',
-    failed: 'red',
-    canceled: 'default'
-  };
-  return colors[status] || 'default';
-};
 </script>
 
 <style scoped>
@@ -1306,23 +1270,16 @@ const getPaymentStatusColor = (status) => {
   margin-bottom: 24px;
 }
 
-.order-steps :deep(.ant-steps-item-process .ant-steps-item-icon),
-.order-steps :deep(.ant-steps-item-finish .ant-steps-item-icon) {
-  background: var(--primary);
-  border-color: var(--primary);
-}
 
-.order-steps :deep(.ant-steps-item-process .ant-steps-item-title),
-.order-steps :deep(.ant-steps-item-finish .ant-steps-item-title) {
+.order-steps :deep(.t-steps-item--process .t-steps-item__title),
+.order-steps :deep(.t-steps-item--finish .t-steps-item__title) {
   color: var(--primary);
 }
-.order-steps :deep(.ant-steps-icon) {
-  color: white !important;
-}
+.left-column, .right-column {min-width: 0;}
 /* Content Grid */
 .content-grid {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
   gap: 24px;
   align-items: start;
 }
@@ -1384,11 +1341,11 @@ const getPaymentStatusColor = (status) => {
 }
 
 /* Items Table */
-.items-table :deep(.ant-table) {
+.items-table :deep(.t-table) {
   background: transparent;
 }
 
-.items-table :deep(.ant-table-thead > tr > th) {
+.items-table :deep(thead > tr > th) {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   padding: 12px 16px;
@@ -1397,12 +1354,12 @@ const getPaymentStatusColor = (status) => {
   color: var(--text-secondary);
 }
 
-.items-table :deep(.ant-table-tbody > tr > td) {
+.items-table :deep(tbody > tr > td) {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border-light);
 }
 
-.items-table :deep(.ant-table-tbody > tr:hover > td) {
+.items-table :deep(tbody > tr:hover > td) {
   background: var(--bg-secondary);
 }
 
@@ -1481,18 +1438,18 @@ const getPaymentStatusColor = (status) => {
 }
 
 /* Payment History Table */
-.history-table :deep(.ant-table) {
+.history-table :deep(.t-table) {
   background: var(--bg-secondary);
   border-radius: var(--radius-md);
 }
 
-.history-table :deep(.ant-table-thead > tr > th) {
+.history-table :deep(thead > tr > th) {
   background: transparent;
   font-weight: 600;
   font-size: 12px;
 }
 
-.history-table :deep(.ant-table-tbody > tr > td) {
+.history-table :deep(tbody > tr > td) {
   padding: 10px 12px;
   font-size: 13px;
 }
@@ -1521,12 +1478,12 @@ const getPaymentStatusColor = (status) => {
 }
 
 /* VPS Descriptions */
-.vps-descriptions :deep(.ant-descriptions-item-label) {
+.vps-descriptions :deep(.t-descriptions__label) {
   font-weight: 500;
   background: var(--bg-secondary);
 }
 
-.vps-descriptions :deep(.ant-descriptions-item-content) {
+.vps-descriptions :deep(.t-descriptions__content) {
   background: transparent;
 }
 
@@ -1563,7 +1520,7 @@ const getPaymentStatusColor = (status) => {
 /* Responsive */
 @media (max-width: 1024px) {
   .content-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1611,12 +1568,8 @@ const getPaymentStatusColor = (status) => {
     padding: 20px 16px;
   }
 
-  :deep(.ant-steps) {
-    flex-direction: column;
-  }
-
-  :deep(.ant-steps-item) {
-    flex-direction: row;
+  .order-steps :deep(.t-steps-item) {
+    min-height: 38px;
   }
 }
 </style>

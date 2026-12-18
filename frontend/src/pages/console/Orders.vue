@@ -7,17 +7,17 @@
         <p class="page-subtitle">{{ pagination.total }} 个订单</p>
       </div>
       <div class="header-actions">
-        <a-button @click="fetchData" :loading="loading">
+        <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">
           <ReloadOutlined />
           刷新
-        </a-button>
+        </t-button>
       </div>
     </div>
 
     <!-- Status Tabs -->
     <div class="status-tabs">
-      <a-segmented
-        v-model:value="activeTab"
+      <ChoiceBar
+        v-model="activeTab"
         :options="tabOptions"
         @change="onTabChange"
         size="large"
@@ -26,7 +26,7 @@
 
     <!-- Table -->
     <div class="table-section">
-      <a-table
+      <RecordTable
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
@@ -76,29 +76,29 @@
 
           <!-- Actions -->
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" @click="goDetail(record)">
+            <t-space>
+              <t-button theme="primary" variant="text"  @click="goDetail(record)">
                 <EyeOutlined />
                 详情
-              </a-button>
-              <a-button
+              </t-button>
+              <t-button theme="danger" variant="text"
                 v-if="canCancel(record)"
-                type="link"
-                danger
+
+
                 @click="cancelItem(record)"
               >
                 <CloseCircleOutlined />
                 撤销
-              </a-button>
-            </a-space>
+              </t-button>
+            </t-space>
           </template>
         </template>
-      </a-table>
+      </RecordTable>
     </div>
 
     <!-- Mobile Cards -->
     <div class="mobile-cards">
-      <a-card
+      <t-card
         v-for="item in dataSource"
         :key="item.id"
         class="order-card"
@@ -125,22 +125,22 @@
             <span class="card-value">{{ item.created_at }}</span>
           </div>
           <div class="card-actions">
-            <a-button size="small" @click="goDetail(item)">
+            <t-button theme="default" variant="outline" size="small" @click="goDetail(item)">
               <EyeOutlined />
               详情
-            </a-button>
-            <a-button
+            </t-button>
+            <t-button theme="danger" variant="outline"
               v-if="canCancel(item)"
               size="small"
-              danger
+
               @click="cancelItem(item)"
             >
               <CloseCircleOutlined />
               撤销
-            </a-button>
+            </t-button>
           </div>
         </div>
-      </a-card>
+      </t-card>
     </div>
   </div>
 </template>
@@ -151,14 +151,8 @@ import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
 import { useRouter } from "vue-router";
 import { useOrdersStore } from "@/stores/orders";
 import { cancelOrder } from "@/services/user";
-import { message, Modal } from "ant-design-vue";
-import {
-  ReloadOutlined,
-  FileTextOutlined,
-  EyeOutlined,
-  CloseCircleOutlined,
-  CalendarOutlined
-} from "@ant-design/icons-vue";
+import { message, Modal } from "@/ui/feedback";
+import { RefreshIcon as ReloadOutlined, File1Icon as FileTextOutlined, BrowseIcon as EyeOutlined, CloseCircleIcon as CloseCircleOutlined, CalendarIcon as CalendarOutlined } from "tdesign-icons-vue-next";
 
 const router = useRouter();
 const store = useOrdersStore();
@@ -276,7 +270,7 @@ fetchData();
   margin: 0;
 }
 
-.header-actions :deep(.ant-btn) {
+.header-actions :deep(.t-button) {
   height: 40px;
   padding: 0 20px;
   font-weight: 500;
@@ -288,13 +282,13 @@ fetchData();
   display: flex;
 }
 
-.status-tabs :deep(.ant-segmented) {
+.status-tabs :deep(.t-radio-group) {
   padding: 4px;
   background: var(--bg-secondary);
   border-radius: var(--radius-md);
 }
 
-.status-tabs :deep(.ant-segmented-item) {
+.status-tabs :deep(.t-segmented-item) {
   border-radius: var(--radius-sm);
   padding: 8px 20px;
   font-weight: 500;
@@ -309,11 +303,11 @@ fetchData();
   overflow: hidden;
 }
 
-.orders-table :deep(.ant-table) {
+.orders-table :deep(.t-table) {
   background: transparent;
 }
 
-.orders-table :deep(.ant-table-thead > tr > th) {
+.orders-table :deep(thead > tr > th) {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   padding: 14px 16px;
@@ -322,16 +316,16 @@ fetchData();
   color: var(--text-secondary);
 }
 
-.orders-table :deep(.ant-table-tbody > tr > td) {
+.orders-table :deep(tbody > tr > td) {
   padding: 16px;
   border-bottom: 1px solid var(--border-light);
 }
 
-.orders-table :deep(.ant-table-tbody > tr:hover > td) {
+.orders-table :deep(tbody > tr:hover > td) {
   background: var(--bg-secondary);
 }
 
-.orders-table :deep(.ant-table-tbody > tr:last-child > td) {
+.orders-table :deep(tbody > tr:last-child > td) {
   border-bottom: none;
 }
 
@@ -403,13 +397,13 @@ fetchData();
   overflow: hidden;
 }
 
-.order-card :deep(.ant-card-head) {
+.order-card :deep(.t-card__header) {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   padding: 14px 16px;
 }
 
-.order-card :deep(.ant-card-body) {
+.order-card :deep(.t-card__body) {
   padding: 16px;
 }
 
@@ -465,7 +459,7 @@ fetchData();
   border-top: 1px solid var(--border-light);
 }
 
-.card-actions :deep(.ant-btn) {
+.card-actions :deep(.t-button) {
   flex: 1;
 }
 
@@ -498,7 +492,7 @@ fetchData();
     display: block;
   }
 
-  .status-tabs :deep(.ant-segmented-item) {
+  .status-tabs :deep(.t-segmented-item) {
     padding: 6px 12px;
     font-size: 13px;
   }

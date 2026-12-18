@@ -32,13 +32,13 @@
         <template #resources="{ row }">{{ row.resource_count || '—' }}</template>
         <template #created_at="{ row }">{{ formatDate(row.created_at) }}</template>
         <template #updated_at="{ row }">{{ formatDate(row.last_reply_at || row.updated_at) }}</template>
-        <template #actions="{ row }"
+        <template #action="{ row }"
           ><router-link :to="'/console/tickets/' + row.id">查看详情</router-link></template
         >
       </TTable>
       <div v-else>
-        <a-skeleton v-if="loading" active />
-        <a-empty v-else-if="!tickets.length" description="暂无工单" />
+        <t-skeleton v-if="loading" animation="gradient" />
+        <t-empty v-else-if="!tickets.length" description="暂无工单" />
         <router-link
           v-else
           class="ticket-item"
@@ -55,64 +55,63 @@
       </div>
       <div class="ticket-footer">
         <span>共 {{ pagination.total }} 条记录</span>
-        <a-pagination
+        <t-pagination
           v-if="pagination.total > pagination.pageSize || pagination.pageSize > 10"
           :current="pagination.current"
           :total="pagination.total"
           :page-size="pagination.pageSize"
-          :simple="mobile"
-          :show-size-changer="!mobile"
-          @change="(current, pageSize) => handleTableChange({ current, pageSize })"
+          :theme="mobile ? 'simple' : 'default'" :total-content="false"
+          :show-page-size="!mobile"
+          @change="handleTableChange"
         />
       </div>
     </section>
 
     <!-- Create Modal -->
-    <a-modal
-      v-model:open="createModalVisible"
-      title="新建工单"
+    <t-dialog
+      v-model:visible="createModalVisible"
+      header="新建工单"
       :confirm-loading="creating"
-      @ok="handleCreate"
-      @cancel="resetForm"
+      @confirm="handleCreate"
+      @close="resetForm"
       width="540px"
     >
-      <a-form ref="formRef" :model="form" layout="vertical">
-        <a-form-item label="标题" name="subject" :rules="[{ required: true, message: '请输入工单标题' }]">
-          <a-input
-            v-model:value="form.subject"
+      <t-form reset-type="initial" ref="formRef" :data="form" label-align="top">
+        <t-form-item label="标题" name="subject" :rules="[{ required: true, message: '请输入工单标题' }]">
+          <t-input
+            v-model="form.subject"
             placeholder="简要描述您的问题"
             size="large"
             :maxlength="INPUT_LIMITS.TICKET_SUBJECT"
-            show-count
+            show-limit-number
           />
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="描述" name="content" :rules="[{ required: true, message: '请输入问题描述' }]">
-          <a-textarea
-            v-model:value="form.content"
+        <t-form-item label="描述" name="content" :rules="[{ required: true, message: '请输入问题描述' }]">
+          <t-textarea
+            v-model="form.content"
             placeholder="详细描述您的问题"
-            :rows="5"
+            :autosize="{minRows:5,maxRows:Math.max(12,5)}"
             :maxlength="INPUT_LIMITS.TICKET_CONTENT"
-            show-count
+            show-limit-number
           />
-        </a-form-item>
+        </t-form-item>
 
-        <a-form-item label="关联资源" name="resources">
-          <a-select
-            v-model:value="form.resources"
-            mode="multiple"
+        <t-form-item label="关联资源" name="resources">
+          <t-select
+            v-model="form.resources"
+            multiple
             placeholder="选择相关 VPS 实例"
-            :filter-option="filterOption"
-            show-search
-            allow-clear
-            :options="vpsOptions"
+            :filter="filterOption"
+            filterable
+            clearable
             size="large"
           >
-            <template #option="{ label, region, cpu, memory, disk, bandwidth }">
+            <t-option v-for="{label, region, cpu, memory, disk, bandwidth, value} in vpsOptions" :key="value" :value="value" :label="label" style="height:auto;line-height:22px">
               <div class="vps-option">
                 <div class="vps-option-header">
                   <span class="vps-option-name">{{ label }}</span>
-                  <a-tag size="small">{{ region }}</a-tag>
+                  <StatusLabel size="small">{{ region }}</StatusLabel>
                 </div>
                 <div class="vps-option-specs">
                   <span>{{ cpu }}核</span>
@@ -121,18 +120,18 @@
                   <span>{{ bandwidth }}Mbps</span>
                 </div>
               </div>
-            </template>
-          </a-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            </t-option>
+          </t-select>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { message, Grid } from 'ant-design-vue';
+import { message, useBreakpoints } from "@/ui/feedback";
 import { Button as TButton, Table as TTable } from 'tdesign-vue-next';
 import { PlusIcon, RefreshIcon } from 'tdesign-icons-vue-next';
 import { listTickets, createTicket, listVps } from '@/services/user';
@@ -161,7 +160,7 @@ const form = ref({
   resources: [] as number[],
 });
 
-const screens = Grid.useBreakpoint();
+const screens = useBreakpoints();
 const mobile = computed(() => !screens.value?.md);
 const columns = [
   { colKey: 'id', title: '工单号', width: 95 },
@@ -196,6 +195,7 @@ const vpsOptions = computed(() =>
 
 const filterOption = (input: string, option: any) => {
   const searchText = input.toLowerCase();
+  option = vpsOptions.value.find(item=>item.value===option.value) || option;
   return option.label?.toLowerCase().includes(searchText) || option.region?.toLowerCase().includes(searchText);
 };
 
@@ -281,12 +281,12 @@ const showCreateModal = () => {
 
 const resetForm = () => {
   form.value = { subject: '', content: '', resources: [] };
-  formRef.value?.resetFields();
+  formRef.value?.reset();
 };
 
 const handleCreate = async () => {
   try {
-    await formRef.value.validate();
+    if (await formRef.value?.validate() !== true) return;
   } catch {
     return;
   }
@@ -498,11 +498,11 @@ onMounted(refreshList);
 }
 
 /* Modal Form */
-:deep(.ant-form-item) {
+:deep(.t-form__item) {
   margin-bottom: 20px;
 }
 
-:deep(.ant-form-item-label > label) {
+:deep(.t-form__label > label) {
   font-weight: 500;
 }
 

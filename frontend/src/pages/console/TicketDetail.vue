@@ -3,10 +3,10 @@
     <!-- Page Header -->
     <div class="page-header">
       <div class="header-left">
-        <a-button @click="goBack" class="back-btn">
+        <t-button theme="default" variant="outline" @click="goBack" class="back-btn">
           <ArrowLeftOutlined />
           返回
-        </a-button>
+        </t-button>
         <div class="header-title-section">
           <div class="title-row">
             <CustomerServiceOutlined class="title-icon" />
@@ -15,25 +15,25 @@
         </div>
       </div>
       <div class="header-actions">
-        <a-tag v-if="ticket?.status === 'open'" color="processing" class="status-tag-large">
+        <StatusLabel v-if="ticket?.status === 'open'" color="processing" class="status-tag-large">
           <ClockCircleOutlined />
           待处理
-        </a-tag>
-        <a-tag v-else-if="ticket?.status === 'waiting_user'" color="warning" class="status-tag-large">
+        </StatusLabel>
+        <StatusLabel v-else-if="ticket?.status === 'waiting_user'" color="warning" class="status-tag-large">
           <ExclamationCircleOutlined />
           等待回复
-        </a-tag>
-        <a-tag v-else-if="ticket?.status === 'waiting_admin'" color="purple" class="status-tag-large">
+        </StatusLabel>
+        <StatusLabel v-else-if="ticket?.status === 'waiting_admin'" color="purple" class="status-tag-large">
           <SyncOutlined spin />
           处理中
-        </a-tag>
-        <a-tag v-else-if="ticket?.status === 'closed'" color="default" class="status-tag-large">
+        </StatusLabel>
+        <StatusLabel v-else-if="ticket?.status === 'closed'" color="default" class="status-tag-large">
           <CheckCircleOutlined />
           已关闭
-        </a-tag>
-        <a-tag v-else class="status-tag-large">
+        </StatusLabel>
+        <StatusLabel v-else class="status-tag-large">
           {{ ticket?.status }}
-        </a-tag>
+        </StatusLabel>
       </div>
     </div>
 
@@ -45,10 +45,10 @@
           <div class="card-header">
             <CommentOutlined class="card-icon" />
             <h3 class="card-title">工单记录</h3>
-            <a-tag class="message-count">{{ messages.length }} 条消息</a-tag>
+            <StatusLabel class="message-count">{{ messages.length }} 条消息</StatusLabel>
           </div>
 
-          <a-spin :spinning="loading" class="messages-spin">
+          <t-loading :loading="loading" class="messages-spin">
             <!-- Messages List -->
             <div v-if="messages.length > 0" class="messages-list">
               <div
@@ -58,12 +58,12 @@
                 :class="{ 'message-admin': item.sender_role === 'admin' }"
               >
                 <div class="message-avatar">
-                  <a-avatar :size="44" :src="getMessageAvatar(item)">
+                  <t-avatar size="44px" :src="getMessageAvatar(item)">
                     <template #icon>
                       <CustomerServiceOutlined v-if="item.sender_role === 'admin'" />
                       <UserOutlined v-else />
                     </template>
-                  </a-avatar>
+                  </t-avatar>
                   <div v-if="item.sender_role === 'admin'" class="admin-badge">
                     <CustomerServiceOutlined />
                   </div>
@@ -71,10 +71,10 @@
                 <div class="message-content-wrapper">
                   <div class="message-header">
                     <span class="message-author">{{ getUserName(item) }}</span>
-                    <a-tag v-if="item.sender_role === 'admin'" size="small" color="blue" class="official-tag">
+                    <StatusLabel v-if="item.sender_role === 'admin'" size="small" color="blue" class="official-tag">
                       <CustomerServiceOutlined />
                       官方
-                    </a-tag>
+                    </StatusLabel>
                     <span class="message-time">{{ formatDate(item.created_at) }}</span>
                   </div>
                   <div class="message-body">{{ item.content }}</div>
@@ -82,35 +82,35 @@
               </div>
             </div>
 
-            <a-empty v-else description="暂无消息" class="empty-messages" />
+            <t-empty v-else description="暂无消息" class="empty-messages" />
 
             <!-- Reply Section -->
             <div v-if="ticket?.status !== 'closed'" class="reply-section">
-              <a-divider class="reply-divider">
+              <t-divider class="reply-divider">
                 <EditOutlined class="divider-icon" />
                 回复工单
-              </a-divider>
+              </t-divider>
               <div class="reply-box">
-                <a-textarea
-                  v-model:value="replyContent"
+                <t-textarea
+                  v-model="replyContent"
                   placeholder="请输入您的回复内容..."
-                  :rows="5"
-                  :max-length="INPUT_LIMITS.TICKET_CONTENT"
-                  show-count
+                  :autosize="{minRows:5,maxRows:Math.max(12,5)}"
+                  :maxlength="INPUT_LIMITS.TICKET_CONTENT"
+                  show-limit-number
                   size="large"
                   class="reply-textarea"
                 />
                 <div class="reply-actions">
-                  <a-button
+                  <t-button theme="default" variant="outline"
                     v-if="ticket?.status === 'open'"
                     @click="handleClose"
                     size="large"
                   >
                     <CloseCircleOutlined />
                     关闭工单
-                  </a-button>
-                  <a-button
-                    type="primary"
+                  </t-button>
+                  <t-button theme="primary" variant="base"
+
                     @click="handleReply"
                     :loading="replying"
                     :disabled="!replyContent.trim()"
@@ -118,29 +118,29 @@
                   >
                     <SendOutlined />
                     发送回复
-                  </a-button>
+                  </t-button>
                 </div>
               </div>
             </div>
 
             <!-- Closed Alert -->
-            <a-alert
+            <NoticeBox
               v-else
-              type="info"
-              show-icon
+              theme="info"
+
               class="closed-alert"
             >
               <template #icon>
                 <CheckCircleOutlined />
               </template>
-              <template #message>
+              <template #title>
                 <span class="alert-title">工单已关闭</span>
               </template>
               <template #description>
                 此工单已被关闭，如需继续咨询请创建新工单
               </template>
-            </a-alert>
-          </a-spin>
+            </NoticeBox>
+          </t-loading>
         </div>
       </div>
 
@@ -161,25 +161,25 @@
             <div class="info-item">
               <ClockCircleOutlined class="item-icon" />
               <span class="info-label">状态</span>
-              <a-tag v-if="ticket?.status === 'open'" color="processing" size="small">
+              <StatusLabel v-if="ticket?.status === 'open'" color="processing" size="small">
                 <ClockCircleOutlined />
                 待处理
-              </a-tag>
-              <a-tag v-else-if="ticket?.status === 'waiting_user'" color="warning" size="small">
+              </StatusLabel>
+              <StatusLabel v-else-if="ticket?.status === 'waiting_user'" color="warning" size="small">
                 <ExclamationCircleOutlined />
                 等待回复
-              </a-tag>
-              <a-tag v-else-if="ticket?.status === 'waiting_admin'" color="purple" size="small">
+              </StatusLabel>
+              <StatusLabel v-else-if="ticket?.status === 'waiting_admin'" color="purple" size="small">
                 <SyncOutlined spin />
                 处理中
-              </a-tag>
-              <a-tag v-else-if="ticket?.status === 'closed'" color="default" size="small">
+              </StatusLabel>
+              <StatusLabel v-else-if="ticket?.status === 'closed'" color="default" size="small">
                 <CheckCircleOutlined />
                 已关闭
-              </a-tag>
-              <a-tag v-else size="small">
+              </StatusLabel>
+              <StatusLabel v-else size="small">
                 {{ ticket?.status }}
-              </a-tag>
+              </StatusLabel>
             </div>
             <div class="info-item">
               <CalendarOutlined class="item-icon" />
@@ -199,7 +199,7 @@
           <div class="card-header">
             <CloudServerOutlined class="card-icon" />
             <h3 class="card-title">相关资源</h3>
-            <a-tag v-if="resources.length > 0" class="resource-count">{{ resources.length }}</a-tag>
+            <StatusLabel v-if="resources.length > 0" class="resource-count">{{ resources.length }}</StatusLabel>
           </div>
           <div v-if="resources.length > 0" class="resources-list">
             <router-link
@@ -216,11 +216,11 @@
               <ArrowRightOutlined class="resource-arrow" />
             </router-link>
           </div>
-          <a-empty v-else description="无关联资源" :image="false" class="empty-resources">
+          <t-empty v-else description="无关联资源"  class="empty-resources">
             <template #description>
               <span class="empty-text">无关联资源</span>
             </template>
-          </a-empty>
+          </t-empty>
         </div>
       </div>
     </div>
@@ -230,25 +230,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { message } from "ant-design-vue";
-import {
-  ArrowLeftOutlined,
-  ArrowRightOutlined,
-  CloudServerOutlined,
-  SendOutlined,
-  UserOutlined,
-  CustomerServiceOutlined,
-  CommentOutlined,
-  EditOutlined,
-  CloseCircleOutlined,
-  FileTextOutlined,
-  IdcardOutlined,
-  ClockCircleOutlined,
-  CalendarOutlined,
-  SyncOutlined,
-  CheckCircleOutlined,
-  ExclamationCircleOutlined
-} from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { ArrowLeftIcon as ArrowLeftOutlined, ArrowRightIcon as ArrowRightOutlined, ServerIcon as CloudServerOutlined, SendIcon as SendOutlined, UserIcon as UserOutlined, ServiceIcon as CustomerServiceOutlined, ChatIcon as CommentOutlined, EditIcon as EditOutlined, CloseCircleIcon as CloseCircleOutlined, File1Icon as FileTextOutlined, UserBusinessIcon as IdcardOutlined, TimeIcon as ClockCircleOutlined, CalendarIcon as CalendarOutlined, RefreshIcon as SyncOutlined, CheckCircleIcon as CheckCircleOutlined, ErrorCircleIcon as ExclamationCircleOutlined } from "tdesign-icons-vue-next";
 import { getTicketDetail, addTicketMessage, closeTicket } from "@/services/user";
 import { useAuthStore } from "@/stores/auth";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
@@ -431,7 +414,7 @@ onMounted(() => {
   gap: 6px;
 }
 
-.status-tag-large :deep(.anticon) {
+.status-tag-large :deep(.t-icon) {
   font-size: 14px;
 }
 
@@ -617,7 +600,7 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
-.reply-textarea :deep(.ant-input) {
+.reply-textarea :deep(.t-input) {
   border-radius: var(--radius-md);
 }
 
@@ -632,7 +615,7 @@ onMounted(() => {
   margin: 20px;
 }
 
-.closed-alert :deep(.ant-alert-icon) {
+.closed-alert :deep(.t-alert__icon) {
   font-size: 20px;
 }
 
@@ -722,7 +705,7 @@ onMounted(() => {
   margin-left: auto;
 }
 
-.info-item :deep(.ant-tag) {
+.info-item :deep(.t-tag) {
   margin-left: auto;
 }
 
@@ -850,7 +833,7 @@ onMounted(() => {
     flex-direction: column;
   }
 
-  .reply-actions :deep(.ant-btn) {
+  .reply-actions :deep(.t-button) {
     width: 100%;
   }
 }

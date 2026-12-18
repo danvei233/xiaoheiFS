@@ -73,7 +73,7 @@
             />
           </div>
           <div v-if="editableFeatures.length === 0" class="empty-features">
-            <a-button type="dashed" @click="addFeatureItem">+ 添加特性</a-button>
+            <t-button theme="default" variant="dashed"  @click="addFeatureItem">+ 添加特性</t-button>
           </div>
         </template>
         <template v-else>
@@ -97,7 +97,7 @@
 
 <script setup lang="ts">
 import { inject, computed } from 'vue'
-import { Button as AButton } from 'ant-design-vue'
+
 import InlineEdit from '@/components/InlineEdit.vue'
 
 const props = defineProps<{

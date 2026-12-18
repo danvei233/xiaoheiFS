@@ -8,7 +8,7 @@
       <div class="step-badge">2/4</div>
     </div>
 
-    <a-form layout="vertical" :model="form" @finish="next">
+    <t-form reset-type="initial" label-align="top" :data="form" @submit="({ validateResult }) => validateResult === true && next()">
       <div class="config-card">
         <div class="card-header">
           <div class="card-icon">
@@ -21,29 +21,29 @@
           <div class="card-title">基本设置</div>
         </div>
         <div class="card-body">
-          <a-form-item
+          <t-form-item
             label="站点名称"
             name="siteName"
             :rules="[{ required: true, message: '请输入站点名称' }]"
           >
-            <a-input
-              v-model:value="form.siteName"
+            <t-input
+              v-model="form.siteName"
               size="large"
               placeholder="例如：小黑云"
               @change="wiz.persist()"
               class="styled-input"
             />
-          </a-form-item>
-          <a-form-item label="站点 URL（可选）" name="siteUrl">
-            <a-input
-              v-model:value="form.siteUrl"
+          </t-form-item>
+          <t-form-item label="站点 URL（可选）" name="siteUrl">
+            <t-input
+              v-model="form.siteUrl"
               size="large"
               placeholder="例如：https://example.com"
               @change="wiz.persist()"
               class="styled-input"
             />
             <div class="input-hint">用于生成邮件链接、API 回调等，可后续在后台修改</div>
-          </a-form-item>
+          </t-form-item>
         </div>
       </div>
 
@@ -63,25 +63,25 @@
           </div>
         </div>
         <div class="button-group">
-          <a-button size="large" @click="back" class="action-btn secondary">
+          <t-button theme="default" variant="outline" size="large" @click="back" class="action-btn secondary">
             <template #icon>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
                 <polyline points="15 18 9 12 15 6"/>
               </svg>
             </template>
             上一步
-          </a-button>
-          <a-button type="primary" html-type="submit" size="large" class="action-btn primary">
+          </t-button>
+          <t-button theme="primary" variant="base"  type="submit" size="large" class="action-btn primary">
             下一步
             <template #suffix>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
                 <polyline points="9 18 15 12 9 6"/>
               </svg>
             </template>
-          </a-button>
+          </t-button>
         </div>
       </div>
-    </a-form>
+    </t-form>
   </div>
 </template>
 
@@ -209,39 +209,39 @@ const next = () => {
 }
 
 /* Styled Input Override */
-:deep(.styled-input .ant-input),
-:deep(.styled-input .ant-input-password) {
+:deep(.styled-input .t-input),
+:deep(.styled-input .t-input) {
   background: rgba(15, 23, 42, 0.6);
   border-color: rgba(71, 85, 105, 0.5);
   color: #ffffff;
 }
 
-:deep(.styled-input .ant-input::placeholder) {
+:deep(.styled-input .t-input::placeholder) {
   color: rgba(255, 255, 255, 0.3);
 }
 
-:deep(.styled-input .ant-input:hover),
-:deep(.styled-input .ant-input-password:hover) {
+:deep(.styled-input .t-input:hover),
+:deep(.styled-input .t-input:hover) {
   border-color: rgba(34, 211, 238, 0.5);
 }
 
-:deep(.styled-input .ant-input:focus),
-:deep(.styled-input .ant-input-password:focus),
-:deep(.styled-input .ant-input-password-focused) {
+:deep(.styled-input .t-input:focus),
+:deep(.styled-input .t-input:focus),
+:deep(.styled-input .t-input--focused) {
   border-color: #22d3ee;
   box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.1);
 }
 
-:deep(.styled-input .ant-input-password-icon) {
+:deep(.styled-input .t-input__suffix-icon) {
   color: rgba(255, 255, 255, 0.5);
 }
 
-:deep(.styled-input .ant-input-password-icon:hover) {
+:deep(.styled-input .t-input__suffix-icon:hover) {
   color: #22d3ee;
 }
 
 /* Input Labels */
-:deep(.ant-form-item-label > label) {
+:deep(.t-form__label > label) {
   color: rgba(255, 255, 255, 0.7);
   font-size: 13px;
   font-weight: 500;
@@ -362,7 +362,7 @@ const next = () => {
     width: 100%;
   }
 
-  .button-group :deep(.ant-btn) {
+  .button-group :deep(.t-button) {
     flex: 1;
   }
 }

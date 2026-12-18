@@ -1,48 +1,48 @@
 <template>
   <AccessLayout title="用户登录">
-    <a-form :model="form" layout="vertical" @finish="onSubmit">
-      <a-tabs v-model:activeKey="loginMode" size="small" style="margin-bottom: 8px">
-        <a-tab-pane key="account" tab="账号登录" />
-        <a-tab-pane key="phone" tab="手机号登录" />
-      </a-tabs>
+    <t-form reset-type="initial" :data="form" label-align="top" @submit="({ validateResult }) => validateResult === true && onSubmit()">
+      <t-tabs v-model="loginMode" size="small" style="margin-bottom: 8px">
+        <t-tab-panel key="account" value="account" label="账号登录" />
+        <t-tab-panel key="phone" value="phone" label="手机号登录" />
+      </t-tabs>
 
-      <a-form-item v-if="loginMode === 'account'" label="账号" name="username" :rules="[{ required: true, message: '请输入账号' }]">
-        <a-input v-model:value="form.username" placeholder="请输入用户名/邮箱" size="large" :maxlength="INPUT_LIMITS.EMAIL" />
-      </a-form-item>
+      <t-form-item v-if="loginMode === 'account'" label="账号" name="username" :rules="[{ required: true, message: '请输入账号' }]">
+        <t-input v-model="form.username" placeholder="请输入用户名/邮箱" size="large" :maxlength="INPUT_LIMITS.EMAIL" />
+      </t-form-item>
 
-      <a-form-item
+      <t-form-item
         v-else
         label="手机号"
         name="phone"
-        :rules="[{ required: true, message: '请输入手机号' }, { validator: validatePhoneLogin, trigger: 'blur' }]"
+        :rules="[{ required: true, message: '请输入手机号' }, { validator: validationRule(validatePhoneLogin), trigger: 'blur' }]"
       >
-        <a-input v-model:value="form.phone" placeholder="请输入手机号" size="large" :maxlength="INPUT_LIMITS.PHONE" />
-      </a-form-item>
+        <t-input v-model="form.phone" placeholder="请输入手机号" size="large" :maxlength="INPUT_LIMITS.PHONE" />
+      </t-form-item>
 
-      <a-form-item label="密码" name="password" :rules="[{ required: true, message: '请输入密码' }]">
-        <a-input-password v-model:value="form.password" placeholder="请输入密码" size="large" :maxlength="INPUT_LIMITS.PASSWORD" />
-      </a-form-item>
+      <t-form-item label="密码" name="password" :rules="[{ required: true, message: '请输入密码' }]">
+        <t-input type="password" v-model="form.password" placeholder="请输入密码" size="large" :maxlength="INPUT_LIMITS.PASSWORD" />
+      </t-form-item>
 
-      <a-form-item
+      <t-form-item
         v-if="settings.login_captcha_enabled"
         :label="settings.captcha_provider === 'geetest' ? '行为验证码' : '图形验证码'"
         name="captcha_code"
         :rules="settings.captcha_provider === 'geetest' ? [] : [{ required: true, message: '请输入验证码' }]"
       >
         <div v-if="settings.captcha_provider !== 'geetest'" class="captcha-row">
-          <a-input v-model:value="form.captcha_code" placeholder="验证码" />
+          <t-input v-model="form.captcha_code" placeholder="验证码" />
           <div class="captcha-img" @click="refreshCaptcha">
             <img v-if="captchaImage" :src="captchaImage" alt="captcha" />
             <span v-else>点击刷新</span>
           </div>
         </div>
         <div v-else class="captcha-geetest">
-          <a-button @click="verifyGeeTest" :disabled="!geetest.ready" :loading="geetest.loading">
+          <t-button theme="default" variant="outline" @click="verifyGeeTest" :disabled="!geetest.ready" :loading="geetest.loading">
             {{ geetest.passed ? "已通过验证，点击重试" : "点击完成极验验证" }}
-          </a-button>
+          </t-button>
           <span class="captcha-geetest-status">{{ geetest.passed ? "验证通过" : "未验证" }}</span>
         </div>
-      </a-form-item>
+      </t-form-item>
 
       <div class="actions-row">
         <router-link to="/forgot-password">忘记密码？</router-link>
@@ -52,16 +52,17 @@
       <TButton theme="primary" type="submit" block size="large" :loading="auth.loading">
         登录
       </TButton>
-    </a-form>
+    </t-form>
   </AccessLayout>
 </template>
 
 <script setup>
+import { validationRule } from "@/ui/contracts";
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useAuthStore } from "@/stores/auth";
 import { getAuthSettings, getCaptcha } from "@/services/user";
 import { INPUT_LIMITS } from "@/constants/inputLimits";

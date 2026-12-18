@@ -7,15 +7,15 @@
         <p class="page-subtitle">完成认证后可使用全部功能</p>
       </div>
       <div class="header-actions">
-        <a-button
+        <t-button theme="primary" variant="base"
           v-if="!isVerified && isEnabled"
-          type="primary"
+
           @click="showVerifyModal"
           :loading="submitting"
         >
           <EditOutlined />
           {{ verification ? '重新认证' : '立即认证' }}
-        </a-button>
+        </t-button>
       </div>
     </div>
 
@@ -32,22 +32,22 @@
         <div class="status-desc">{{ statusDescription }}</div>
       </div>
       <div class="status-action">
-        <a-tag v-if="isVerified" color="success">
+        <StatusLabel v-if="isVerified" color="success">
           <CheckCircleFilled />
           已认证
-        </a-tag>
-        <a-tag v-else-if="status === 'pending'" color="processing">
+        </StatusLabel>
+        <StatusLabel v-else-if="status === 'pending'" color="processing">
           <SyncOutlined spin />
           审核中
-        </a-tag>
-        <a-tag v-else-if="status === 'failed'" color="error">
+        </StatusLabel>
+        <StatusLabel v-else-if="status === 'failed'" color="error">
           <CloseCircleFilled />
           未通过
-        </a-tag>
-        <a-tag v-else color="default">
+        </StatusLabel>
+        <StatusLabel v-else color="default">
           <InfoCircleOutlined />
           未认证
-        </a-tag>
+        </StatusLabel>
       </div>
     </div>
 
@@ -94,12 +94,12 @@
           <UnorderedListOutlined class="card-icon" />
           <h3 class="card-title">认证流程</h3>
         </div>
-        <a-steps direction="vertical" :current="currentStep" size="small">
-          <a-step title="填写信息" description="输入真实姓名和身份证号码" />
-          <a-step title="提交审核" description="系统将验证您提交的信息" />
-          <a-step title="等待结果" description="通常1-3个工作日内完成" />
-          <a-step title="认证完成" description="即可使用全部功能" />
-        </a-steps>
+        <t-steps readonly layout="vertical" :current="currentStep" size="small">
+          <t-step-item title="填写信息" content="输入真实姓名和身份证号码" />
+          <t-step-item title="提交审核" content="系统将验证您提交的信息" />
+          <t-step-item title="等待结果" content="通常1-3个工作日内完成" />
+          <t-step-item title="认证完成" content="即可使用全部功能" />
+        </t-steps>
       </div>
 
       <!-- Security Notice -->
@@ -123,98 +123,80 @@
     </div>
 
     <!-- Verify Modal -->
-    <a-modal
-      v-model:open="verifyModalVisible"
-      title="实名认证"
-      @ok="handleSubmit"
-      @cancel="resetForm"
+    <t-dialog
+      v-model:visible="verifyModalVisible"
+      header="实名认证"
+      @confirm="handleSubmit"
+      @close="resetForm"
       :confirm-loading="submitting"
       width="440px"
     >
-      <a-alert
-        type="warning"
-        message="重要提示"
+      <NoticeBox
+        theme="warning"
+        title="重要提示"
         description="请确保填写的信息真实有效，提交后将无法修改。虚假信息可能导致认证失败。"
-        show-icon
+
         class="modal-alert"
       />
-      <a-form
+      <t-form reset-type="initial"
         ref="formRef"
-        :model="form"
+        :data="form"
         :rules="rules"
-        layout="vertical"
+        label-align="top"
         class="verify-form"
       >
-        <a-form-item label="真实姓名" name="real_name">
-          <a-input
-            v-model:value="form.real_name"
+        <t-form-item label="真实姓名" name="real_name">
+          <t-input
+            v-model="form.real_name"
             placeholder="请输入真实姓名"
             size="large"
           />
-        </a-form-item>
-        <a-form-item label="身份证号码" name="id_number">
-          <a-input
-            v-model:value="form.id_number"
+        </t-form-item>
+        <t-form-item label="身份证号码" name="id_number">
+          <t-input
+            v-model="form.id_number"
             placeholder="请输入18位身份证号码"
             size="large"
-            :max-length="18"
+            :maxlength="18"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal
-      v-model:open="faceModalVisible"
-      title="手机扫码完成人脸认证"
-      :footer="null"
+    <t-dialog
+      v-model:visible="faceModalVisible"
+      header="手机扫码完成人脸认证"
+      :footer="false"
       width="420px"
-      @cancel="closeFaceModal"
+      @close="closeFaceModal"
     >
       <div class="face-modal-body">
-        <a-alert
-          type="info"
-          show-icon
-          message="请使用手机扫码"
+        <NoticeBox
+          theme="info"
+
+          title="请使用手机扫码"
           description="电脑端不直接拉起人脸认证，请使用手机浏览器/微信扫码后按页面提示完成认证。"
         />
         <div class="face-qr-wrap">
           <img v-if="faceQRDataURL" :src="faceQRDataURL" alt="face-qrcode" />
-          <a-empty v-else description="二维码生成失败" />
+          <t-empty v-else description="二维码生成失败" />
         </div>
         <div class="face-actions">
-          <a-button @click="copyFaceURL" :disabled="!faceRedirectURL">复制链接</a-button>
-          <a-button @click="openFaceURL" :disabled="!faceRedirectURL">在当前设备打开</a-button>
-          <a-button type="primary" @click="refreshFaceStatus">我已完成，刷新状态</a-button>
+          <t-button theme="default" variant="outline" @click="copyFaceURL" :disabled="!faceRedirectURL">复制链接</t-button>
+          <t-button theme="default" variant="outline" @click="openFaceURL" :disabled="!faceRedirectURL">在当前设备打开</t-button>
+          <t-button theme="primary" variant="base"  @click="refreshFaceStatus">我已完成，刷新状态</t-button>
         </div>
       </div>
-    </a-modal>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onBeforeUnmount, onMounted } from "vue";
-import { message } from "ant-design-vue";
-import type { FormInstance } from "ant-design-vue";
+import { message } from "@/ui/feedback";
+import type { FormInstance } from "tdesign-vue-next";
 import QRCode from "qrcode";
-import {
-  SafetyOutlined,
-  ExclamationCircleOutlined,
-  ClockCircleOutlined,
-  UserOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  QuestionCircleOutlined,
-  InfoCircleOutlined,
-  CheckCircleFilled,
-  CloseCircleFilled,
-  SyncOutlined,
-  IdcardOutlined,
-  CreditCardOutlined,
-  CalendarOutlined,
-  CheckCircleOutlined,
-  WarningOutlined,
-  UnorderedListOutlined
-} from "@ant-design/icons-vue";
+import { SecuredIcon as SafetyOutlined, ErrorCircleIcon as ExclamationCircleOutlined, TimeIcon as ClockCircleOutlined, UserIcon as UserOutlined, EditIcon as EditOutlined, File1Icon as FileTextOutlined, HelpCircleIcon as QuestionCircleOutlined, InfoCircleIcon as InfoCircleOutlined, CheckCircleFilledIcon as CheckCircleFilled, CloseCircleFilledIcon as CloseCircleFilled, RefreshIcon as SyncOutlined, UserBusinessIcon as IdcardOutlined, CreditcardIcon as CreditCardOutlined, CalendarIcon as CalendarOutlined, CheckCircleIcon as CheckCircleOutlined, ErrorTriangleIcon as WarningOutlined, ViewListIcon as UnorderedListOutlined } from "tdesign-icons-vue-next";
 import { getRealNameStatus, submitRealNameVerification } from "@/services/user";
 
 const realname = ref<any>(null);
@@ -302,7 +284,7 @@ const resetForm = () => {
 
 const handleSubmit = async () => {
   try {
-    await formRef.value?.validate();
+    if (await formRef.value?.validate() !== true) return;
   } catch { return; }
 
   submitting.value = true;
@@ -455,7 +437,7 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
-.header-actions :deep(.ant-btn) {
+.header-actions :deep(.t-button) {
   height: 40px;
   padding: 0 20px;
   font-weight: 500;
@@ -540,7 +522,7 @@ onBeforeUnmount(() => {
   line-height: 1.6;
 }
 
-.status-action :deep(.ant-tag) {
+.status-action :deep(.t-tag) {
   font-weight: 600;
   padding: 6px 14px;
   font-size: 14px;
@@ -662,24 +644,12 @@ onBeforeUnmount(() => {
 }
 
 /* Steps */
-.info-card :deep(.ant-steps-vertical) {
+.info-card :deep(.t-steps--vertical) {
   padding: 20px;
 }
 
-.info-card :deep(.ant-steps-item-process) .ant-steps-item-icon {
-  background: var(--primary);
-  border-color: var(--primary);
-}
 
-.info-card :deep(.ant-steps-item-wait .ant-steps-item-icon) {
-  background: var(--bg-secondary);
-  border-color: var(--border);
-}
 
-.info-card :deep(.ant-steps-item-finish .ant-steps-item-icon) {
-  background: var(--success);
-  border-color: var(--success);
-}
 
 /* Empty State */
 .empty-state {

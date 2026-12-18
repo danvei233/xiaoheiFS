@@ -8,7 +8,7 @@
       <div class="step-badge">3/4</div>
     </div>
 
-    <a-form layout="vertical" :model="form" @finish="onSubmit">
+    <t-form reset-type="initial" label-align="top" :data="form" @submit="({ validateResult }) => validateResult === true && onSubmit()">
       <div class="config-card">
         <div class="card-header">
           <div class="card-icon">
@@ -20,19 +20,19 @@
           <div class="card-title">管理员信息</div>
         </div>
         <div class="card-body">
-          <a-form-item
+          <t-form-item
             label="用户名"
             name="adminUser"
             :rules="[{ required: true, message: '请输入管理员用户名' }]"
           >
-            <a-input
-              v-model:value="form.adminUser"
+            <t-input
+              v-model="form.adminUser"
               size="large"
               placeholder="例如：admin"
               class="styled-input"
             />
-          </a-form-item>
-          <a-form-item
+          </t-form-item>
+          <t-form-item
             label="密码"
             name="adminPass"
             :rules="[
@@ -40,28 +40,28 @@
               { min: 6, message: '密码至少 6 位' }
             ]"
           >
-            <a-input-password
-              v-model:value="form.adminPass"
+            <t-input type="password"
+              v-model="form.adminPass"
               size="large"
               placeholder="至少 6 位"
               class="styled-input"
             />
-          </a-form-item>
-          <a-form-item
+          </t-form-item>
+          <t-form-item
             label="确认密码"
             name="adminPass2"
             :rules="[
               { required: true, message: '请再次输入密码' },
-              { validator: validateConfirm }
+              { validator: validationRule(validateConfirm) }
             ]"
           >
-            <a-input-password
-              v-model:value="form.adminPass2"
+            <t-input type="password"
+              v-model="form.adminPass2"
               size="large"
               placeholder="再次输入密码"
               class="styled-input"
             />
-          </a-form-item>
+          </t-form-item>
         </div>
       </div>
 
@@ -75,41 +75,41 @@
           <div class="card-title">管理端路径</div>
         </div>
         <div class="card-body">
-          <a-form-item
+          <t-form-item
             label="自定义管理端访问路径"
             name="adminPath"
-            :rules="[{ validator: validateAdminPath }]"
+            :rules="[{ validator: validationRule(validateAdminPath) }]"
           >
-            <a-input
-              v-model:value="form.adminPath"
+            <t-input
+              v-model="form.adminPath"
               size="large"
-              placeholder="Please input admin path"
+              placeholder="请输入管理端访问路径"
               class="styled-input"
             >
-              <template #addonAfter>
-                <a-button type="link" size="small" @click="generateAdminPath" :loading="generating">
+              <template #suffix>
+                <t-button theme="primary" variant="text"  size="small" @click="generateAdminPath" :loading="generating">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;">
                     <polyline points="23 4 23 10 17 10"/>
                     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
                   </svg>
                   随机生成
-                </a-button>
+                </t-button>
               </template>
-            </a-input>
+            </t-input>
             <div class="hint-text">
               仅允许字母和数字，不可与 login/admin/api 等保留路径重复
             </div>
-          </a-form-item>
+          </t-form-item>
         </div>
       </div>
 
       <!-- Warning for incomplete DB check -->
-      <a-alert
+      <NoticeBox
         v-if="!wiz.dbChecked"
         class="warning-alert"
-        type="warning"
-        show-icon
-        message="请先完成数据库连接测试"
+        theme="warning"
+
+        title="请先完成数据库连接测试"
       >
         <template #icon>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
@@ -118,7 +118,7 @@
             <line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
         </template>
-      </a-alert>
+      </NoticeBox>
 
       <!-- Action Bar -->
       <div class="action-bar">
@@ -135,17 +135,17 @@
           </div>
         </div>
         <div class="button-group">
-          <a-button size="large" @click="back" class="action-btn secondary">
+          <t-button theme="default" variant="outline" size="large" @click="back" class="action-btn secondary">
             <template #icon>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
                 <polyline points="15 18 9 12 15 6"/>
               </svg>
             </template>
             上一步
-          </a-button>
-          <a-button
-            type="primary"
-            html-type="submit"
+          </t-button>
+          <t-button theme="primary" variant="base"
+
+            type="submit"
             size="large"
             :loading="submitting"
             :disabled="!wiz.dbChecked || !String(form.adminPath || '').trim()"
@@ -157,18 +157,19 @@
               </svg>
             </template>
             开始安装
-          </a-button>
+          </t-button>
         </div>
       </div>
-    </a-form>
+    </t-form>
   </div>
 </template>
 
 <script setup lang="ts">
+import { validationRule } from "@/ui/contracts";
 import { reactive, ref, watch, onMounted } from "vue";
-import { message } from "ant-design-vue";
-import type { RuleObject } from "ant-design-vue/es/form";
-import type { StoreValue } from "ant-design-vue/es/form/interface";
+import { message } from "@/ui/feedback";
+
+
 import { runInstall } from "@/services/user";
 import { useInstallStore } from "@/stores/install";
 import { useInstallWizardStore } from "@/stores/installWizard";
@@ -218,7 +219,7 @@ watch(
   }
 );
 
-const validateConfirm = async (_rule: RuleObject, value: StoreValue) => {
+const validateConfirm = async (_rule: unknown, value: unknown) => {
   const v = String(value || "");
   if (!v) return Promise.resolve();
   if (v !== form.adminPass) {
@@ -227,20 +228,20 @@ const validateConfirm = async (_rule: RuleObject, value: StoreValue) => {
   return Promise.resolve();
 };
 
-const validateAdminPath = async (_rule: RuleObject, value: StoreValue) => {
+const validateAdminPath = async (_rule: unknown, value: unknown) => {
   const v = String(value || "").trim();
-  if (!v) return Promise.reject(new Error("Please input admin path"));
-  
+  if (!v) return Promise.reject(new Error("请输入管理端访问路径"));
+
   // 前端校验：只允许字母和数字
   if (!/^[a-zA-Z0-9]+$/.test(v)) {
     return Promise.reject(new Error("仅允许字母和数字"));
   }
-  
+
   // 黑名单检查
   if (reservedAdminPaths.has(v.toLowerCase())) {
     return Promise.reject(new Error("该路径为保留路径，请更换"));
   }
-  
+
   return Promise.resolve();
 };
 
@@ -278,7 +279,7 @@ const back = () => {
 const onSubmit = async () => {
   const adminPath = String(form.adminPath || "").trim();
   if (!adminPath) {
-    message.error("Please input admin path");
+    message.error("请输入管理端访问路径");
     return;
   }
   submitting.value = true;
@@ -298,16 +299,16 @@ const onSubmit = async () => {
     });
 
     await install.fetchStatus();
-    
+
     // 缓存管理端路径到 localStorage
     const finalAdminPath = adminPath;
     localStorage.setItem("admin_path_cache", finalAdminPath);
-    
+
     message.success("安装完成");
 
-    emit('next', 
-      finalAdminPath, 
-      res.data?.restart_required || false, 
+    emit('next',
+      finalAdminPath,
+      res.data?.restart_required || false,
       res.data?.config_file || ""
     );
   } catch (error: any) {
@@ -413,45 +414,45 @@ onMounted(async () => {
 }
 
 /* Styled Input Override */
-:deep(.styled-input .ant-input),
-:deep(.styled-input .ant-input-password) {
+:deep(.styled-input .t-input),
+:deep(.styled-input .t-input) {
   background: rgba(15, 23, 42, 0.6);
   border-color: rgba(71, 85, 105, 0.5);
   color: #ffffff;
 }
 
-:deep(.styled-input .ant-input::placeholder) {
+:deep(.styled-input .t-input::placeholder) {
   color: rgba(255, 255, 255, 0.3);
 }
 
-:deep(.styled-input .ant-input:hover),
-:deep(.styled-input .ant-input-password:hover) {
+:deep(.styled-input .t-input:hover),
+:deep(.styled-input .t-input:hover) {
   border-color: rgba(34, 211, 238, 0.5);
 }
 
-:deep(.styled-input .ant-input:focus),
-:deep(.styled-input .ant-input-password:focus),
-:deep(.styled-input .ant-input-password-focused) {
+:deep(.styled-input .t-input:focus),
+:deep(.styled-input .t-input:focus),
+:deep(.styled-input .t-input--focused) {
   border-color: #22d3ee;
   box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.1);
 }
 
-:deep(.styled-input .ant-input-password-icon) {
+:deep(.styled-input .t-input__suffix-icon) {
   color: rgba(255, 255, 255, 0.5);
 }
 
-:deep(.styled-input .ant-input-password-icon:hover) {
+:deep(.styled-input .t-input__suffix-icon:hover) {
   color: #22d3ee;
 }
 
 /* Input Group Addon (随机生成按钮) */
-:deep(.styled-input .ant-input-group-addon) {
+:deep(.styled-input .t-input__suffix) {
   background: rgba(15, 23, 42, 0.6);
   border-color: rgba(71, 85, 105, 0.5);
   padding: 0;
 }
 
-:deep(.styled-input .ant-input-group-addon .ant-btn-link) {
+:deep(.styled-input .t-input__suffix .t-button--variant-text.t-button--theme-primary) {
   height: 38px;
   padding: 0 12px;
   color: #22d3ee;
@@ -462,17 +463,17 @@ onMounted(async () => {
   background: transparent;
 }
 
-:deep(.styled-input .ant-input-group-addon .ant-btn-link:hover) {
+:deep(.styled-input .t-input__suffix .t-button--variant-text.t-button--theme-primary:hover) {
   color: #06b6d4;
   background: rgba(34, 211, 238, 0.1);
 }
 
-:deep(.styled-input .ant-input-group-addon .ant-btn-link svg) {
+:deep(.styled-input .t-input__suffix .t-button--variant-text.t-button--theme-primary svg) {
   flex-shrink: 0;
 }
 
 /* Input Labels */
-:deep(.ant-form-item-label > label) {
+:deep(.t-form__label > label) {
   color: rgba(255, 255, 255, 0.7);
   font-size: 13px;
   font-weight: 500;
@@ -494,11 +495,11 @@ onMounted(async () => {
   border: 1px solid rgba(251, 191, 36, 0.3);
 }
 
-:deep(.warning-alert .ant-alert-icon) {
+:deep(.warning-alert .t-alert__icon) {
   color: #fbbf24;
 }
 
-:deep(.warning-alert .ant-alert-message) {
+:deep(.warning-alert .t-alert__message) {
   color: #fbbf24;
 }
 
@@ -615,7 +616,7 @@ onMounted(async () => {
     width: 100%;
   }
 
-  .button-group :deep(.ant-btn) {
+  .button-group :deep(.t-button) {
     flex: 1;
   }
 }

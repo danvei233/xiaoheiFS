@@ -7,10 +7,10 @@
         <p class="page-subtitle">管理用于开放接口鉴权的 AKID/Key 凭证</p>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="openCreate">
+        <t-button theme="primary" variant="base"  @click="openCreate">
           <template #icon><PlusOutlined /></template>
           创建新密钥
-        </a-button>
+        </t-button>
       </div>
     </div>
 
@@ -26,7 +26,7 @@
           <span class="code-tag">X-Timestamp</span>
           <span class="code-tag">X-Nonce</span>
           <span class="code-tag">X-Signature</span>
-          <a-tag color="success" size="small">时间窗: ±300 秒</a-tag>
+          <StatusLabel color="success" size="small">时间窗: ±300 秒</StatusLabel>
         </div>
       </div>
     </div>
@@ -40,7 +40,7 @@
         </div>
         <div class="table-count" v-if="rows.length > 0">{{ rows.length }} 个密钥</div>
       </div>
-      <a-table
+      <RecordTable
         :columns="columns"
         :data-source="rows"
         row-key="id"
@@ -50,7 +50,7 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'status'">
-            <a-badge :status="record.status === 'active' ? 'success' : 'default'" :text="record.status === 'active' ? '已启用' : '已停用'" />
+            <StatusLabel :color="record.status === 'active' ? 'success' : 'default'" :text="record.status === 'active' ? '已启用' : '已停用'" />
           </template>
           <template v-else-if="column.key === 'name'">
             <div class="name-cell">
@@ -61,11 +61,11 @@
           <template v-else-if="column.key === 'akid'">
             <div class="akid-cell">
               <code class="akid-code">{{ record.akid }}</code>
-              <a-tooltip title="复制">
-                <a-button type="text" size="small" @click="copyText(record.akid)">
+              <t-tooltip content="复制">
+                <t-button theme="default" variant="text"  size="small" @click="copyText(record.akid)">
                   <CopyOutlined />
-                </a-button>
-              </a-tooltip>
+                </t-button>
+              </t-tooltip>
             </div>
           </template>
           <template v-else-if="column.key === 'last_used_at'">
@@ -74,34 +74,34 @@
             </span>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space :size="8">
-              <a-tooltip :title="record.status === 'active' ? '停用密钥' : '启用密钥'">
-                <a-button @click="toggleStatus(record)" :type="record.status === 'active' ? 'default' : 'primary'" size="small">
+            <t-space :size="8">
+              <t-tooltip :content="record.status === 'active' ? '停用密钥' : '启用密钥'">
+                <t-button :variant="record.status === 'active' ? 'outline' : 'base'" @click="toggleStatus(record)"  size="small">
                   <template #icon>
                     <component :is="record.status === 'active' ? StopOutlined : PlayCircleOutlined" />
                   </template>
-                </a-button>
-              </a-tooltip>
-              <a-popconfirm title="确认删除该密钥？删除后无法恢复" @confirm="remove(record)" ok-text="确认删除" cancel-text="取消">
-                <a-button danger size="small">
+                </t-button>
+              </t-tooltip>
+              <t-popconfirm content="确认删除该密钥？删除后无法恢复" @confirm="remove(record)" confirm-btn="确认删除" cancel-btn="取消">
+                <t-button theme="danger" variant="outline"  size="small">
                   <template #icon><DeleteOutlined /></template>
-                </a-button>
-              </a-popconfirm>
-            </a-space>
+                </t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
         <template #emptyText>
-          <a-empty description=" ">
+          <t-empty description=" ">
             <template #description>
               <div class="empty-state">
                 <KeyOutlined class="empty-icon" />
                 <span>暂无 API 密钥</span>
-                <a-button type="link" @click="openCreate">创建第一个密钥</a-button>
+                <t-button theme="primary" variant="text"  @click="openCreate">创建第一个密钥</t-button>
               </div>
             </template>
-          </a-empty>
+          </t-empty>
         </template>
-      </a-table>
+      </RecordTable>
     </div>
 
     <!-- Code Example Card -->
@@ -111,7 +111,7 @@
           <CodeOutlined />
           <span>签名算法示例</span>
         </div>
-        <a-tag color="blue">Node.js</a-tag>
+        <StatusLabel color="blue">Node.js</StatusLabel>
       </div>
       <div class="code-wrapper">
         <pre class="code">{{ signSnippet }}</pre>
@@ -119,13 +119,13 @@
     </div>
 
     <!-- Create Modal -->
-    <a-modal
-      v-model:open="createOpen"
-      title=""
-      @ok="create"
-      :ok-text="'创建密钥'"
-      :cancel-text="'取消'"
-      centered
+    <t-dialog
+      v-model:visible="createOpen"
+      header=""
+      @confirm="create"
+      :confirm-btn="'创建密钥'"
+      :cancel-btn="'取消'"
+      placement="center"
     >
       <div class="modal-header">
         <div class="modal-icon">
@@ -134,31 +134,31 @@
         <h3>创建新 API 密钥</h3>
         <p>生成新的 AKID/Key 凭证对，Key 仅在创建时展示一次</p>
       </div>
-      <a-form layout="vertical">
-        <a-form-item label="密钥名称" required>
-          <a-input
-            v-model:value="createForm.name"
+      <t-form :data="createForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="密钥名称" required-mark>
+          <t-input
+            v-model="createForm.name"
             maxlength="64"
             placeholder="例如：生产环境-订单服务"
             size="large"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Key Modal -->
-    <a-modal
-      v-model:open="secretOpen"
-      title=""
-      :footer="null"
-      centered
-      :maskClosable="false"
+    <t-dialog
+      v-model:visible="secretOpen"
+      header=""
+      :footer="false"
+      placement="center"
+      :close-on-overlay-click="false" :close-on-esc-keydown="false"
     >
       <div class="secret-content">
-        <a-alert
-          type="warning"
-          show-icon
-          message="重要提示"
+        <NoticeBox
+          theme="warning"
+
+          title="重要提示"
           description="窗口关闭后将无法再次查看 Key，请务必立即复制保存"
           class="secret-alert"
         />
@@ -166,47 +166,38 @@
           <div class="secret-field">
             <label class="field-label">AKID (访问密钥ID)</label>
             <div class="field-input-wrapper">
-              <a-input :value="newKey.akid" readonly size="large" class="readonly-input" />
-              <a-button @click="copyText(newKey.akid)">
+              <t-input :value="newKey.akid" readonly size="large" class="readonly-input" />
+              <t-button theme="default" variant="outline" @click="copyText(newKey.akid)">
                 <CopyOutlined />
-              </a-button>
+              </t-button>
             </div>
           </div>
           <div class="secret-field secret-field-highlight">
             <label class="field-label">Key (访问密钥)</label>
             <div class="field-input-wrapper">
-              <a-input :value="newKey.key" readonly size="large" class="readonly-input" />
-              <a-button type="primary" @click="copyKey">
+              <t-input :value="newKey.key" readonly size="large" class="readonly-input" />
+              <t-button theme="primary" variant="base"  @click="copyKey">
                 <CopyOutlined />
-              </a-button>
+              </t-button>
             </div>
           </div>
         </div>
         <div class="secret-actions">
-          <a-button size="large" @click="secretOpen = false">关闭窗口</a-button>
-          <a-button type="primary" size="large" @click="copyKey">
+          <t-button theme="default" variant="outline" size="large" @click="secretOpen = false">关闭窗口</t-button>
+          <t-button theme="primary" variant="base"  size="large" @click="copyKey">
             <template #icon><CopyOutlined /></template>
             复制 Key
-          </a-button>
+          </t-button>
         </div>
       </div>
-    </a-modal>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
-import { message } from "ant-design-vue";
-import {
-  PlusOutlined,
-  InfoCircleOutlined,
-  KeyOutlined,
-  CopyOutlined,
-  StopOutlined,
-  PlayCircleOutlined,
-  DeleteOutlined,
-  CodeOutlined
-} from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { PlusIcon as PlusOutlined, InfoCircleIcon as InfoCircleOutlined, KeyIcon as KeyOutlined, CopyIcon as CopyOutlined, StopIcon as StopOutlined, PlayCircleIcon as PlayCircleOutlined, DeleteIcon as DeleteOutlined, CodeIcon as CodeOutlined } from "tdesign-icons-vue-next";
 import { createUserApiKey, deleteUserApiKey, listUserApiKeys, updateUserApiKeyStatus } from "@/services/user";
 
 const loading = ref(false);
@@ -432,7 +423,7 @@ onMounted(fetchData);
   color: var(--text-primary);
 }
 
-.card-title .anticon {
+.card-title .t-icon {
   font-size: 16px;
   color: var(--primary);
 }
@@ -450,11 +441,11 @@ onMounted(fetchData);
   border: none;
 }
 
-.api-table :deep(.ant-table) {
+.api-table :deep(.t-table) {
   background: transparent;
 }
 
-.api-table :deep(.ant-table-thead > tr > th) {
+.api-table :deep(thead > tr > th) {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   color: var(--text-secondary);
@@ -463,18 +454,18 @@ onMounted(fetchData);
   padding: 16px;
 }
 
-.api-table :deep(.ant-table-tbody > tr > td) {
+.api-table :deep(tbody > tr > td) {
   background: transparent;
   border-bottom: 1px solid var(--border);
   padding: 16px;
   transition: background 0.2s ease;
 }
 
-.api-table :deep(.ant-table-tbody > tr:hover > td) {
+.api-table :deep(tbody > tr:hover > td) {
   background: var(--bg-secondary);
 }
 
-.api-table :deep(.ant-table-tbody > tr:last-child > td) {
+.api-table :deep(tbody > tr:last-child > td) {
   border-bottom: none;
 }
 
@@ -594,15 +585,15 @@ onMounted(fetchData);
   color: var(--text-secondary);
 }
 
-:deep(.ant-modal-header) {
+:deep(.t-dialog__header) {
   display: none;
 }
 
-:deep(.ant-modal-body) {
+:deep(.t-dialog__body) {
   padding: 28px;
 }
 
-:deep(.ant-modal-footer) {
+:deep(.t-dialog__footer) {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
@@ -656,11 +647,11 @@ onMounted(fetchData);
   gap: 8px;
 }
 
-.field-input-wrapper .ant-input-wrapper {
+.field-input-wrapper .t-input__wrap {
   flex: 1;
 }
 
-.readonly-input :deep(.ant-input) {
+.readonly-input :deep(.t-input) {
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 13px;
   color: var(--text-primary);
@@ -674,7 +665,7 @@ onMounted(fetchData);
   border-top: 1px solid var(--border);
 }
 
-.secret-actions .ant-btn {
+.secret-actions .t-button {
   flex: 1;
 }
 
@@ -689,7 +680,7 @@ onMounted(fetchData);
     width: 100%;
   }
 
-  .page-header-actions .ant-btn {
+  .page-header-actions .t-button {
     flex: 1;
   }
 }

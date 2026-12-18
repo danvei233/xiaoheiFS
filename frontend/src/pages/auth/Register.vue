@@ -1,111 +1,111 @@
 <template>
   <AccessLayout title="创建账户">
-    <a-alert
+    <NoticeBox
       v-if="!settings.register_enabled"
-      type="warning"
-      show-icon
-      message="当前已关闭注册"
+      theme="warning"
+
+      title="当前已关闭注册"
       style="margin-bottom: 16px"
     />
-    <a-form :model="form" layout="vertical" @finish="onSubmit" class="register-form">
-      <a-tabs
+    <t-form reset-type="initial" :data="form" label-align="top" @submit="({ validateResult }) => validateResult === true && onSubmit()" class="register-form">
+      <t-tabs
         v-if="showChannelTabs"
-        v-model:activeKey="activeRegisterTab"
+        v-model="activeRegisterTab"
         class="register-tabs"
       >
-        <a-tab-pane key="email" tab="邮箱注册" />
-        <a-tab-pane key="sms" tab="手机号注册" />
-      </a-tabs>
-      <a-form-item
+        <t-tab-panel key="email" value="email" label="邮箱注册" />
+        <t-tab-panel key="sms" value="sms" label="手机号注册" />
+      </t-tabs>
+      <t-form-item
         label="用户名"
         name="username"
         :rules="[{ required: isRequired('username'), message: '请输入用户名' }]"
       >
-        <a-input v-model:value="form.username" placeholder="请输入用户名" size="large">
-          <template #prefix>
+        <t-input v-model="form.username" placeholder="请输入用户名" size="large">
+          <template #prefixIcon>
             <UserOutlined />
           </template>
-        </a-input>
-      </a-form-item>
-      <a-form-item
+        </t-input>
+      </t-form-item>
+      <t-form-item
         v-if="showEmailField"
         :label="verifyChannel === 'email' ? '邮箱' : '邮箱（选填）'"
         name="email"
         :rules="[{ required: verifyChannel === 'email', message: '请输入邮箱' }]"
       >
-        <a-input v-model:value="form.email" placeholder="请输入邮箱地址" size="large">
-          <template #prefix>
+        <t-input v-model="form.email" placeholder="请输入邮箱地址" size="large">
+          <template #prefixIcon>
             <MailOutlined />
           </template>
-        </a-input>
-      </a-form-item>
-      <a-form-item v-if="showField('qq')" label="QQ" name="qq" :rules="[{ required: isRequired('qq'), message: '请输入QQ' }]">
-        <a-input v-model:value="form.qq" placeholder="请输入QQ号" size="large">
-          <template #prefix>
+        </t-input>
+      </t-form-item>
+      <t-form-item v-if="showField('qq')" label="QQ" name="qq" :rules="[{ required: isRequired('qq'), message: '请输入QQ' }]">
+        <t-input v-model="form.qq" placeholder="请输入QQ号" size="large">
+          <template #prefixIcon>
             <QqOutlined />
           </template>
-        </a-input>
-      </a-form-item>
-      <a-form-item
+        </t-input>
+      </t-form-item>
+      <t-form-item
         v-if="showPhoneField"
         label="手机号"
         name="phone"
         :rules="[{ required: isRequired('phone') || verifyChannel === 'sms', message: '请输入手机号' }]"
       >
-        <a-input v-model:value="form.phone" placeholder="请输入手机号" size="large">
-          <template #prefix>
+        <t-input v-model="form.phone" placeholder="请输入手机号" size="large">
+          <template #prefixIcon>
             <PhoneOutlined />
           </template>
-        </a-input>
-      </a-form-item>
-      <a-form-item
+        </t-input>
+      </t-form-item>
+      <t-form-item
         label="密码"
         name="password"
         :rules="[{ required: isRequired('password'), message: '请输入密码' }]"
       >
-        <a-input-password v-model:value="form.password" placeholder="请设置登录密码" size="large">
-          <template #prefix>
+        <t-input type="password" v-model="form.password" placeholder="请设置登录密码" size="large">
+          <template #prefixIcon>
             <LockOutlined />
           </template>
-        </a-input-password>
-      </a-form-item>
-      <a-form-item
+        </t-input>
+      </t-form-item>
+      <t-form-item
         v-if="settings.register_captcha_enabled"
         :label="settings.captcha_provider === 'geetest' ? '行为验证码' : '图形验证码'"
         name="captcha_code"
         :rules="settings.captcha_provider === 'geetest' ? [] : [{ required: true, message: '请输入验证码' }]"
       >
         <div v-if="settings.captcha_provider !== 'geetest'" class="captcha">
-          <a-input v-model:value="form.captcha_code" placeholder="请输入验证码" size="large" class="captcha-input" />
+          <t-input v-model="form.captcha_code" placeholder="请输入验证码" size="large" class="captcha-input" />
           <div class="captcha-img" @click="refreshCaptcha">
             <img v-if="captchaImage" :src="captchaImage" alt="captcha" />
             <span v-else>加载中</span>
           </div>
         </div>
         <div v-else class="captcha-geetest">
-          <a-button @click="verifyGeeTest" :disabled="!geetest.ready" :loading="geetest.loading" block>
+          <t-button theme="default" variant="outline" @click="verifyGeeTest" :disabled="!geetest.ready" :loading="geetest.loading" block>
             {{ geetest.passed ? "已通过验证，点击重试" : "点击完成极验验证" }}
-          </a-button>
+          </t-button>
           <span class="captcha-geetest-status">{{ geetest.passed ? "验证通过" : "未验证" }}</span>
         </div>
-      </a-form-item>
-      <a-form-item
+      </t-form-item>
+      <t-form-item
         v-if="verifyChannels.length > 0"
         :label="verifyChannel === 'email' ? '邮箱验证码' : '短信验证码'"
         name="verify_code"
         :rules="[{ required: true, message: '请输入验证码' }]"
       >
         <div class="verify-code">
-          <a-input v-model:value="form.verify_code" placeholder="请输入验证码" size="large" class="verify-input" />
-          <a-button :disabled="sendCooling || !canSendCode" @click="sendCode" size="large" class="verify-btn">
+          <t-input v-model="form.verify_code" placeholder="请输入验证码" size="large" class="verify-input" />
+          <t-button theme="default" variant="outline" :disabled="sendCooling || !canSendCode" @click="sendCode" size="large" class="verify-btn">
             {{ sendCooling ? `${sendCount}s` : "获取验证码" }}
-          </a-button>
+          </t-button>
         </div>
-      </a-form-item>
+      </t-form-item>
       <TButton theme="primary" type="submit" block :loading="loading" size="large" class="submit-btn" :disabled="!settings.register_enabled">
         立即注册
       </TButton>
-    </a-form>
+    </t-form>
     <div class="auth-footer">
       <span>已有账号？</span>
       <router-link to="/login" class="login-link">立即登录</router-link>
@@ -117,8 +117,8 @@
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, onMounted, computed, watch } from "vue";
-import { message } from "ant-design-vue";
-import { UserOutlined, MailOutlined, LockOutlined, PhoneOutlined, QqOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { UserIcon as UserOutlined, MailIcon as MailOutlined, LockOnIcon as LockOutlined, CallIcon as PhoneOutlined, LogoQqIcon as QqOutlined } from "tdesign-icons-vue-next";
 import { getCaptcha, userRegister, getAuthSettings, requestRegisterCode } from "@/services/user";
 import { useRouter } from "vue-router";
 import { INPUT_LIMITS } from "@/constants/inputLimits";

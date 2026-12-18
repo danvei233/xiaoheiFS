@@ -1,21 +1,7 @@
 <template>
-  <a-config-provider
-    :locale="zhCN"
-    :theme="{
-      algorithm: isDarkMode ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      token: isDarkMode
-        ? {
-            colorPrimary: '#3b82f6',
-            colorBgContainer: '#1e2433',
-            colorBgLayout: '#0f1419',
-            colorBorder: '#2d3748',
-            colorText: '#f1f5f9',
-            colorTextSecondary: '#94a3b8',
-          }
-        : {
-            colorPrimary: '#0066FF',
-          },
-    }"
+  <t-config-provider
+
+
   >
     <ConsoleFrame
       :brand="brandName"
@@ -99,25 +85,25 @@
         </button>
 
         <!-- Notifications -->
-        <a-dropdown :trigger="['click']" placement="bottomRight">
+        <ActionMenu  placement="bottom-right">
           <button class="icon-btn" aria-label="通知" @click="fetchNotifications">
-            <a-badge :count="unreadCount" :offset="[-4, 4]">
+            <t-badge :count="unreadCount" >
               <BellOutlined />
-            </a-badge>
+            </t-badge>
           </button>
-          <template #overlay>
+          <template #content>
             <div class="notif-dropdown">
               <div class="notif-header">
                 <h3>消息中心</h3>
-                <a-button type="link" size="small" @click.stop="markAllRead">全部已读</a-button>
+                <t-button theme="primary" variant="text"  size="small" @click.stop="markAllRead">全部已读</t-button>
               </div>
-              <a-tabs v-model:activeKey="notifTab" size="small" @change="fetchNotifications">
-                <a-tab-pane key="unread" tab="未读" />
-                <a-tab-pane key="read" tab="已读" />
-                <a-tab-pane key="all" tab="全部" />
-              </a-tabs>
+              <t-tabs v-model="notifTab" size="small" @change="fetchNotifications">
+                <t-tab-panel key="unread" label="未读" />
+                <t-tab-panel key="read" label="已读" />
+                <t-tab-panel key="all" label="全部" />
+              </t-tabs>
               <div class="notif-list">
-                <a-spin :spinning="notifLoading">
+                <t-loading :loading="notifLoading">
                   <div v-if="!notifications.length" class="notif-empty">暂无消息</div>
                   <div v-for="item in notifications" :key="item.id" class="notif-item" @click="markRead(item)">
                     <div class="notif-icon">
@@ -131,55 +117,55 @@
                       <div class="notif-text">{{ item.content }}</div>
                     </div>
                   </div>
-                </a-spin>
+                </t-loading>
               </div>
             </div>
           </template>
-        </a-dropdown>
+        </ActionMenu>
 
         <!-- Help -->
-        <a-tooltip title="帮助中心">
+        <t-tooltip content="帮助中心">
           <button class="icon-btn" @click="goHelp">
             <QuestionCircleOutlined />
           </button>
-        </a-tooltip>
+        </t-tooltip>
 
         <!-- Divider -->
         <div class="header-divider"></div>
 
         <!-- User Menu -->
-        <a-dropdown>
+        <ActionMenu>
           <button class="user-btn">
-            <a-avatar :size="32" :src="userAvatar">
+            <t-avatar size="32px" :src="userAvatar">
               <UserOutlined />
-            </a-avatar>
+            </t-avatar>
             <span class="user-btn-name">{{ displayName }}</span>
             <DownOutlined class="dropdown-arrow" />
           </button>
-          <template #overlay>
-            <a-menu>
-              <a-menu-item @click="goProfile">
+          <template #content>
+            <div>
+              <t-button variant="text" theme="default" @click="goProfile">
                 <UserOutlined />
                 <span>个人信息</span>
-              </a-menu-item>
-              <a-menu-divider />
-              <a-menu-item @click="logout">
+              </t-button>
+              <t-divider />
+              <t-button variant="text" theme="default" @click="logout">
                 <LogoutOutlined />
                 <span>退出登录</span>
-              </a-menu-item>
-            </a-menu>
+              </t-button>
+            </div>
           </template>
-        </a-dropdown>
+        </ActionMenu>
       </template>
       <router-view />
     </ConsoleFrame>
-    <a-drawer
-      v-model:open="mobileDrawerOpen"
+    <t-drawer :footer="false" :header="false"
+      v-model:visible="mobileDrawerOpen"
       placement="left"
-      :width="280"
-      :body-style="{ padding: 0 }"
-      :mask-style="{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }"
-      root-class-name="xh-drawer"
+      :size="280"
+
+
+      class="xh-drawer"
     >
       <div class="mobile-drawer-content">
         <div class="mobile-drawer-header">
@@ -206,11 +192,11 @@
           </div>
         </nav>
       </div>
-    </a-drawer>
-  </a-config-provider>
+    </t-drawer>
+  </t-config-provider>
 </template>
 <script setup>
-import zhCN from 'ant-design-vue/es/locale/zh_CN';
+
 import ConsoleFrame from '@/components/ConsoleFrame.vue';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -225,26 +211,8 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from '@/services/user';
-import { Grid, theme } from 'ant-design-vue';
-import {
-  BellOutlined,
-  QuestionCircleOutlined,
-  UserOutlined,
-  SearchOutlined,
-  BulbOutlined,
-  DashboardOutlined,
-  CloudServerOutlined,
-  ShoppingCartOutlined,
-  ApiOutlined,
-  FileTextOutlined,
-  CustomerServiceOutlined,
-  SafetyCertificateOutlined,
-  WalletOutlined,
-  LogoutOutlined,
-  DownOutlined,
-  NotificationOutlined,
-  SettingOutlined,
-} from '@ant-design/icons-vue';
+import { useBreakpoints } from "@/ui/feedback";
+import { NotificationIcon as BellOutlined, HelpCircleIcon as QuestionCircleOutlined, UserIcon as UserOutlined, SearchIcon as SearchOutlined, LightbulbIcon as BulbOutlined, DashboardIcon as DashboardOutlined, ServerIcon as CloudServerOutlined, CartIcon as ShoppingCartOutlined, ApiIcon as ApiOutlined, File1Icon as FileTextOutlined, ServiceIcon as CustomerServiceOutlined, SecuredIcon as SafetyCertificateOutlined, WalletIcon as WalletOutlined, LogoutIcon as LogoutOutlined, ChevronDownIcon as DownOutlined, NotificationIcon as NotificationOutlined, SettingIcon as SettingOutlined } from "tdesign-icons-vue-next";
 
 const route = useRoute();
 const router = useRouter();
@@ -252,7 +220,7 @@ const auth = useAuthStore();
 const site = useSiteStore();
 const cart = useCartStore();
 const app = useAppStore();
-const screens = Grid.useBreakpoint();
+const screens = useBreakpoints();
 
 const collapsed = ref(false);
 const mobileDrawerOpen = ref(false);
@@ -418,6 +386,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.documentElement.classList.remove('console-dark');
+  document.documentElement.removeAttribute('theme-mode');
   document.removeEventListener('keydown', handleKeydown);
 });
 </script>
@@ -504,12 +473,12 @@ onUnmounted(() => {
   color: var(--text-primary);
 }
 
-.notif-dropdown :deep(.ant-tabs) {
+.notif-dropdown :deep(.t-tabs) {
   padding: 0 16px;
   margin-bottom: 0;
 }
 
-.notif-dropdown :deep(.ant-tabs-nav) {
+.notif-dropdown :deep(.t-tabs__nav) {
   margin-bottom: 12px;
 }
 

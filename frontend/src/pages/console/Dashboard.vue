@@ -7,10 +7,10 @@
         <p class="page-subtitle">查看您的云服务使用情况和账户信息</p>
       </div>
       <div class="page-header-actions">
-        <a-button @click="refreshDashboard" :loading="loading">
+        <t-button theme="default" variant="outline" @click="refreshDashboard" :loading="loading">
           <ReloadOutlined />
           刷新
-        </a-button>
+        </t-button>
       </div>
     </div>
 
@@ -68,7 +68,7 @@
             <LineChartOutlined />
             <span>消费趋势</span>
           </div>
-          <a-tag color="blue">近30天</a-tag>
+          <StatusLabel color="blue">近30天</StatusLabel>
         </div>
         <div class="chart-wrapper">
           <LineChart :data="charts.spendTrend" />
@@ -97,16 +97,16 @@
             <ClockCircleOutlined />
             <span>即将到期</span>
           </div>
-          <a-button type="link" size="small" @click="() => router.push('/console/vps')">
+          <t-button theme="primary" variant="text"  size="small" @click="() => router.push('/console/vps')">
             查看全部
             <RightOutlined />
-          </a-button>
+          </t-button>
         </div>
 
-        <a-empty
+        <t-empty
           v-if="expiring.length === 0"
           description=" "
-          :image="Empty.PRESENTED_IMAGE_SIMPLE"
+
           class="expiring-empty"
         >
           <template #description>
@@ -115,7 +115,7 @@
               <span>暂无即将到期的实例</span>
             </div>
           </template>
-        </a-empty>
+        </t-empty>
 
         <div v-else class="expiring-list">
           <div
@@ -131,9 +131,9 @@
               <div class="expiring-name">{{ item.name || item.Name }}</div>
               <div class="expiring-meta">
                 <span class="expiring-id">ID: {{ item.id || item.ID }}</span>
-                <a-tag :color="getExpireTagColor(item.expire_at || item.ExpireAt)" size="small">
+                <StatusLabel :color="getExpireTagColor(item.expire_at || item.ExpireAt)" size="small">
                   {{ getExpireLabel(item.expire_at || item.ExpireAt) }}
-                </a-tag>
+                </StatusLabel>
               </div>
             </div>
             <div class="expiring-time">{{ formatExpireTime(item.expire_at || item.ExpireAt) }}</div>
@@ -149,21 +149,8 @@ import { computed, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useDashboardStore } from "@/stores/dashboard";
-import {
-  ReloadOutlined,
-  WalletOutlined,
-  CloudServerOutlined,
-  FileTextOutlined,
-  CreditCardOutlined,
-  ClockCircleOutlined,
-  SafetyOutlined,
-  ShoppingCartOutlined,
-  LineChartOutlined,
-  PieChartOutlined,
-  RightOutlined,
-  CheckCircleOutlined
-} from "@ant-design/icons-vue";
-import { Empty } from "ant-design-vue";
+import { RefreshIcon as ReloadOutlined, WalletIcon as WalletOutlined, ServerIcon as CloudServerOutlined, File1Icon as FileTextOutlined, CreditcardIcon as CreditCardOutlined, TimeIcon as ClockCircleOutlined, SecuredIcon as SafetyOutlined, CartIcon as ShoppingCartOutlined, ChartLineIcon as LineChartOutlined, ChartPieIcon as PieChartOutlined, ChevronRightIcon as RightOutlined, CheckCircleIcon as CheckCircleOutlined } from "tdesign-icons-vue-next";
+
 import LineChart from "@/components/Charts/LineChart.vue";
 import PieChart from "@/components/Charts/PieChart.vue";
 
@@ -171,7 +158,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const store = useDashboardStore();
 const loading = ref(false);
-Empty.PRESENTED_IMAGE_SIMPLE = Empty.PRESENTED_IMAGE_SIMPLE;
+
 
 const formatMoney = (amount, currency = "CNY") => {
   const value = Number(amount ?? 0);
@@ -548,7 +535,7 @@ onMounted(() => {
   color: var(--text-primary);
 }
 
-.card-title .anticon {
+.card-title .t-icon {
   font-size: 16px;
   color: var(--primary);
 }
@@ -593,7 +580,7 @@ onMounted(() => {
   color: var(--text-primary);
 }
 
-.expiring-title .anticon {
+.expiring-title .t-icon {
   font-size: 16px;
   color: var(--primary);
 }
@@ -610,7 +597,7 @@ onMounted(() => {
   font-size: 14px;
 }
 
-.empty-state .anticon {
+.empty-state .t-icon {
   font-size: 16px;
 }
 

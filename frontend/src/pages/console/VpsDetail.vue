@@ -14,22 +14,22 @@
               <span class="meta-label">ID</span>
               <span class="meta-value">{{ id }}</span>
             </span>
-            <a-divider type="vertical" />
+            <t-divider layout="vertical" />
             <span class="meta-item">
               <DatabaseOutlined class="meta-icon" />
               <span class="meta-value">{{ specObj.cpu }}核</span>
             </span>
-            <a-divider type="vertical" />
+            <t-divider layout="vertical" />
             <span class="meta-item">
               <ThunderboltOutlined class="meta-icon" />
               <span class="meta-value">{{ specObj.memory_gb }}GB</span>
             </span>
-            <a-divider type="vertical" />
+            <t-divider layout="vertical" />
             <span class="meta-item">
               <CloudServerOutlined class="meta-icon" />
               <span class="meta-value">{{ specObj.disk_gb }}GB</span>
             </span>
-            <a-divider type="vertical" />
+            <t-divider layout="vertical" />
             <span class="meta-item">
               <CloudUploadOutlined class="meta-icon" />
               <span class="meta-value">{{ specObj.bandwidth_mbps ?? '-' }}Mbps</span>
@@ -38,52 +38,52 @@
         </div>
 
         <div class="header-actions">
-          <a-button @click="openPanel" type="primary">
+          <t-button theme="primary" variant="base" @click="openPanel" >
             <template #icon><ApiOutlined /></template>
             控制面板
-          </a-button>
-          <a-button @click="openRenew">
+          </t-button>
+          <t-button theme="default" variant="outline" @click="openRenew">
             <template #icon><SyncOutlined /></template>
             续费
-          </a-button>
-          <a-button v-if="emergencyRenewEligible" @click="submitEmergencyRenew" danger>
+          </t-button>
+          <t-button theme="danger" variant="outline" v-if="emergencyRenewEligible" @click="submitEmergencyRenew" >
             <template #icon><SyncOutlined /></template>
             紧急续费
-          </a-button>
-          <a-button @click="openVnc">
+          </t-button>
+          <t-button theme="default" variant="outline" @click="openVnc">
             <template #icon><CodeOutlined /></template>
             VNC
-          </a-button>
-          <a-button @click="refresh" :loading="loading">
+          </t-button>
+          <t-button theme="default" variant="outline" @click="refresh" :loading="loading">
             <template #icon><ReloadOutlined /></template>
-          </a-button>
+          </t-button>
         </div>
       </div>
     </div>
 
     <!-- Main Tabs -->
     <div v-if="unsupportedFeatureHints.length" class="capability-notice">
-      <a-alert type="info" show-icon>
-        <template #message>部分功能按实例能力已自动隐藏</template>
+      <NoticeBox theme="info" >
+        <template #title>部分功能按实例能力已自动隐藏</template>
         <template #description>
           <div class="capability-tags">
-            <a-tag v-for="item in unsupportedFeatureHints" :key="item.key" color="default">
+            <StatusLabel v-for="item in unsupportedFeatureHints" :key="item.key" color="default">
               {{ item.label }}：{{ item.reason }}
-            </a-tag>
+            </StatusLabel>
           </div>
         </template>
-      </a-alert>
+      </NoticeBox>
     </div>
-    <a-tabs v-model:activeKey="activeTab" class="ecs-tabs">
-      <a-tab-pane key="overview">
-        <template #tab>
+    <t-tabs v-model="activeTab" class="ecs-tabs">
+      <t-tab-panel key="overview" value="overview">
+        <template #label>
           <DashboardOutlined class="tab-icon" />
           <span>总览</span>
         </template>
 
         <div class="overview-grid">
           <!-- Instance Info Card -->
-          <a-card class="overview-card instance-card" :bordered="false" :loading="loading">
+          <t-card class="overview-card instance-card" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <DesktopOutlined />
@@ -113,15 +113,15 @@
                     <div class="info-list-label">远程IP</div>
                     <div class="info-list-value">
                       <span>{{ access.remote_ip || '-' }}</span>
-                      <a-button
+                      <t-button theme="default" variant="text"
                         v-if="access.remote_ip"
-                        type="text"
+
                         size="small"
                         @click="copyRemoteIp"
                         title="复制IP"
                       >
                         <CopyOutlined />
-                      </a-button>
+                      </t-button>
                     </div>
                   </div>
                 </div>
@@ -145,11 +145,11 @@
                     <div class="info-list-value">
                       <span class="masked" v-if="!showPassword">••••••••</span>
                       <span class="password-text" v-else>{{ access.os_password || '-' }}</span>
-                      <a-button type="text" size="small" @click="showPassword = !showPassword">
+                      <t-button theme="default" variant="text"  size="small" @click="showPassword = !showPassword">
                         <EyeOutlined v-if="!showPassword" />
                         <EyeInvisibleOutlined v-else />
-                      </a-button>
-                      <a-button type="link" size="small" @click="openResetOsPassword">修改</a-button>
+                      </t-button>
+                      <t-button theme="primary" variant="text"  size="small" @click="openResetOsPassword">修改</t-button>
                     </div>
                   </div>
                 </div>
@@ -170,16 +170,16 @@
                     <div class="info-list-label">操作系统</div>
                     <div class="info-list-value">
                       {{ systemLabel }}
-                      <a-button type="link" size="small" @click="openReinstall">重装</a-button>
+                      <t-button theme="primary" variant="text"  size="small" @click="openReinstall">重装</t-button>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-          </a-card>
+          </t-card>
 
           <!-- Monitor Card -->
-          <a-card class="overview-card monitor-card" :bordered="false" :loading="loading">
+          <t-card class="overview-card monitor-card" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <LineChartOutlined />
@@ -233,10 +233,10 @@
                 </div>
               </div>
             </div>
-          </a-card>
+          </t-card>
 
           <!-- Time & Price Card -->
-          <a-card class="overview-card time-card" :bordered="false">
+          <t-card class="overview-card time-card" :bordered="false">
             <template #title>
               <div class="card-title">
                 <CalendarOutlined />
@@ -271,31 +271,31 @@
               </div>
               </div>
 
-              <a-divider style="margin: 16px 0;" />
+              <t-divider style="margin: 16px 0;" />
 
               <div class="action-buttons">
-                <a-button type="primary" size="large" @click="openRenew">
+                <t-button theme="primary" variant="base"  size="large" @click="openRenew">
                   <SyncOutlined />
                   续费
-                </a-button>
-                <a-button v-if="emergencyRenewEligible" type="primary" size="large" danger @click="submitEmergencyRenew">
+                </t-button>
+                <t-button theme="danger" variant="base" v-if="emergencyRenewEligible"  size="large"  @click="submitEmergencyRenew">
                   <SyncOutlined />
                   紧急续费
-                </a-button>
-              <a-button size="large" @click="openResize" v-if="resizeEnabled" :disabled="isExpired">
+                </t-button>
+              <t-button theme="default" variant="outline" size="large" @click="openResize" v-if="resizeEnabled" :disabled="isExpired">
                 <VerticalAlignTopOutlined />
                 升降配
-              </a-button>
-              <a-button v-if="refundEnabled" size="large" danger @click="openRefund">
+              </t-button>
+              <t-button theme="danger" variant="outline" v-if="refundEnabled" size="large"  @click="openRefund">
                 <DeleteOutlined />
                 退款
-              </a-button>
+              </t-button>
               </div>
             </div>
-          </a-card>
+          </t-card>
 
           <!-- Account Card -->
-          <a-card class="overview-card account-card" :bordered="false" :loading="loading">
+          <t-card class="overview-card account-card" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <SafetyOutlined />
@@ -312,9 +312,9 @@
                 <div class="account-row-label">远程地址</div>
                 <div class="account-row-value">
                   {{ access.remote_ip || '-' }}
-                  <a-button type="link" size="small" @click="copyText(access.remote_ip, '远程地址')">
+                  <t-button theme="primary" variant="text"  size="small" @click="copyText(access.remote_ip, '远程地址')">
                     <CopyOutlined />
-                  </a-button>
+                  </t-button>
                 </div>
               </div>
               <div class="account-row-item">
@@ -327,10 +327,10 @@
                   <span class="password-text" :class="{ masked: !showOsPassword }">
                     {{ showOsPassword ? (access.os_password || '-') : '••••••••' }}
                   </span>
-                  <a-button type="link" size="small" @click="showOsPassword = !showOsPassword">
+                  <t-button theme="primary" variant="text"  size="small" @click="showOsPassword = !showOsPassword">
                     <component :is="showOsPassword ? EyeInvisibleOutlined : EyeOutlined" />
-                  </a-button>
-                  <a-button type="link" size="small" @click="openResetOsPassword">修改</a-button>
+                  </t-button>
+                  <t-button theme="primary" variant="text"  size="small" @click="openResetOsPassword">修改</t-button>
                 </div>
               </div>
               <div class="account-row-item">
@@ -343,23 +343,23 @@
                   <span class="password-text" :class="{ masked: !showPanelPassword }">
                     {{ showPanelPassword ? (access.panel_password || '-') : '••••••••' }}
                   </span>
-                  <a-button type="link" size="small" @click="showPanelPassword = !showPanelPassword">
+                  <t-button theme="primary" variant="text"  size="small" @click="showPanelPassword = !showPanelPassword">
                     <component :is="showPanelPassword ? EyeInvisibleOutlined : EyeOutlined" />
-                  </a-button>
+                  </t-button>
                 </div>
               </div>
             </div>
-          </a-card>
+          </t-card>
         </div>
-      </a-tab-pane>
+      </t-tab-panel>
 
-      <a-tab-pane key="monitor">
-        <template #tab>
+      <t-tab-panel key="monitor" value="monitor">
+        <template #label>
           <span>实时监控</span>
         </template>
 
         <div class="monitor-layout">
-          <a-card class="monitor-panel" :bordered="false" :loading="loading">
+          <t-card class="monitor-panel" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <SafetyOutlined />
@@ -397,9 +397,9 @@
               </div>
             </div>
 
-          </a-card>
+          </t-card>
 
-          <a-card class="monitor-panel" :bordered="false" :loading="loading">
+          <t-card class="monitor-panel" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <DashboardOutlined />
@@ -407,9 +407,9 @@
               </div>
             </template>
             <LineChart :data="monitor.cpu" :color="'#1677ff'" height="180" />
-          </a-card>
+          </t-card>
 
-          <a-card class="monitor-panel" :bordered="false" :loading="loading">
+          <t-card class="monitor-panel" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <CloudUploadOutlined />
@@ -417,9 +417,9 @@
               </div>
             </template>
             <LineChart :data="monitor.trafficOut" :color="'#fa8c16'" height="160" />
-          </a-card>
+          </t-card>
 
-          <a-card class="monitor-panel" :bordered="false" :loading="loading">
+          <t-card class="monitor-panel" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <ApiOutlined />
@@ -427,9 +427,9 @@
               </div>
             </template>
             <LineChart :data="monitor.trafficIn" :color="'#52c41a'" height="160" />
-          </a-card>
+          </t-card>
 
-          <a-card class="monitor-panel" :bordered="false" :loading="loading">
+          <t-card class="monitor-panel" :bordered="false" :loading="loading">
             <template #title>
               <div class="card-title">
                 <DatabaseOutlined />
@@ -437,13 +437,13 @@
               </div>
             </template>
             <LineChart :data="monitor.memory" :color="'#722ed1'" height="160" />
-          </a-card>
+          </t-card>
         </div>
-      </a-tab-pane><a-tab-pane v-if="showFirewallTab" key="firewall">
-        <template #tab>
+      </t-tab-panel><t-tab-panel v-if="showFirewallTab" key="firewall" value="firewall">
+        <template #label>
           <span>防火墙</span>
         </template>
-        <a-card class="security-card" :bordered="false">
+        <t-card class="security-card" :bordered="false">
           <template #title>
             <div class="card-title">
               <SafetyOutlined />
@@ -451,12 +451,12 @@
             </div>
           </template>
           <div class="tab-actions">
-            <a-button type="primary" size="small" @click="openFirewallModal">
+            <t-button theme="primary" variant="base"  size="small" @click="openFirewallModal">
               <PlusOutlined />
               添加规则
-            </a-button>
+            </t-button>
           </div>
-          <a-table
+          <RecordTable
             :data-source="firewallRules"
             :columns="firewallColumns"
             row-key="id"
@@ -467,18 +467,18 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
-                <a-button type="link" size="small" danger @click="removeFirewallRule(record)">删除</a-button>
+                <t-button theme="danger" variant="text"  size="small"  @click="removeFirewallRule(record)">删除</t-button>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane v-if="showPortTab" key="port">
-        <template #tab>
+      <t-tab-panel v-if="showPortTab" key="port" value="port">
+        <template #label>
           <span>端口映射</span>
         </template>
-        <a-card class="security-card" :bordered="false">
+        <t-card class="security-card" :bordered="false">
           <template #title>
             <div class="card-title">
               <ApiOutlined />
@@ -486,12 +486,12 @@
             </div>
           </template>
           <div class="tab-actions">
-            <a-button type="primary" size="small" @click="openPortModal">
+            <t-button theme="primary" variant="base"  size="small" @click="openPortModal">
               <PlusOutlined />
               添加映射
-            </a-button>
+            </t-button>
           </div>
-          <a-table
+          <RecordTable
             :data-source="portMappings"
             :columns="portColumns"
             row-key="id"
@@ -505,28 +505,28 @@
                 <span>{{ formatPortExternal(record) }}</span>
               </template>
               <template v-if="column.key === 'action'">
-                <a-tag v-if="Number(record?.sys) === 2" color="blue">系统</a-tag>
-                <a-button
+                <StatusLabel v-if="Number(record?.sys) === 2" color="blue">系统</StatusLabel>
+                <t-button theme="danger" variant="text"
                   v-else
-                  type="link"
+
                   size="small"
-                  danger
+
                   :disabled="isProtectedPortMapping(record)"
                   @click="removePortMapping(record)"
                 >
                   删除
-                </a-button>
+                </t-button>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane v-if="showSnapshotTab" key="snapshot">
-        <template #tab>
+      <t-tab-panel v-if="showSnapshotTab" key="snapshot" value="snapshot">
+        <template #label>
           <span>快照</span>
         </template>
-        <a-card class="security-card" :bordered="false">
+        <t-card class="security-card" :bordered="false">
           <template #title>
             <div class="card-title">
               <CameraOutlined />
@@ -534,12 +534,12 @@
             </div>
           </template>
           <div class="tab-actions">
-            <a-button type="primary" size="small" @click="createSnapshot">
+            <t-button theme="primary" variant="base"  size="small" @click="createSnapshot">
               <PlusOutlined />
               创建快照
-            </a-button>
+            </t-button>
           </div>
-          <a-table
+          <RecordTable
             :data-source="snapshots"
             :columns="snapshotColumns"
             row-key="id"
@@ -550,22 +550,22 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'state_label'">
-                <a-badge :status="record.state_badge || 'default'" :text="record.state_label || '未知'" />
+                <StatusLabel :color="record.state_badge || 'default'" :text="record.state_label || '未知'" />
               </template>
               <template v-if="column.key === 'action'">
-                <a-button type="link" size="small" @click="restoreSnapshot(record)">恢复</a-button>
-                <a-button type="link" size="small" danger @click="deleteSnapshot(record)">删除</a-button>
+                <t-button theme="primary" variant="text"  size="small" @click="restoreSnapshot(record)">恢复</t-button>
+                <t-button theme="danger" variant="text"  size="small"  @click="deleteSnapshot(record)">删除</t-button>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
 
-      <a-tab-pane v-if="showBackupTab" key="backup">
-        <template #tab>
+      <t-tab-panel v-if="showBackupTab" key="backup" value="backup">
+        <template #label>
           <span>备份</span>
         </template>
-        <a-card class="security-card" :bordered="false">
+        <t-card class="security-card" :bordered="false">
           <template #title>
             <div class="card-title">
               <SaveOutlined />
@@ -573,12 +573,12 @@
             </div>
           </template>
           <div class="tab-actions">
-            <a-button type="primary" size="small" @click="createBackup">
+            <t-button theme="primary" variant="base"  size="small" @click="createBackup">
               <PlusOutlined />
               创建备份
-            </a-button>
+            </t-button>
           </div>
-          <a-table
+          <RecordTable
             :data-source="backups"
             :columns="backupColumns"
             row-key="id"
@@ -589,153 +589,153 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'state_label'">
-                <a-badge :status="record.state_badge || 'default'" :text="record.state_label || '未知'" />
+                <StatusLabel :color="record.state_badge || 'default'" :text="record.state_label || '未知'" />
               </template>
               <template v-if="column.key === 'action'">
-                <a-button type="link" size="small" @click="restoreBackup(record)">恢复</a-button>
-                <a-button type="link" size="small" danger @click="deleteBackup(record)">删除</a-button>
+                <t-button theme="primary" variant="text"  size="small" @click="restoreBackup(record)">恢复</t-button>
+                <t-button theme="danger" variant="text"  size="small"  @click="deleteBackup(record)">删除</t-button>
               </template>
             </template>
-          </a-table>
-        </a-card>
-      </a-tab-pane>
-    </a-tabs>
+          </RecordTable>
+        </t-card>
+      </t-tab-panel>
+    </t-tabs>
 <!-- Renew Modal -->
-    <a-modal
-      v-model:open="renewOpen"
-      title="续费实例"
+    <t-dialog
+      v-model:visible="renewOpen"
+      header="续费实例"
       :width="480"
-      @ok="submitRenew"
+      @confirm="submitRenew"
       :confirm-loading="renewing"
     >
-      <a-form layout="vertical">
-        <a-form-item label="续费周期">
-          <a-select v-model:value="renewForm.cycleId" placeholder="选择周期">
-            <a-select-option v-for="cycle in billingCycles" :key="cycle.id" :value="cycle.id">
+      <t-form :data="renewForm" reset-type="initial" label-align="top">
+        <t-form-item label="续费周期">
+          <t-select v-model="renewForm.cycleId" placeholder="选择周期">
+            <t-option :label="cycle.name" v-for="cycle in billingCycles" :key="cycle.id" :value="cycle.id">
               {{ cycle.name }} ({{ cycle.months }}个月)
               <template v-if="cycle.multiplier > 1">
-                <a-tag color="orange" size="small">{{ cycle.multiplier }}倍</a-tag>
+                <StatusLabel color="orange" size="small">{{ cycle.multiplier }}倍</StatusLabel>
               </template>
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="购买数量">
-          <a-input-number v-model:value="renewForm.cycleQty" :min="1" :max="24" style="width: 100%">
-            <template #addonAfter>个周期</template>
-          </a-input-number>
-        </a-form-item>
-        <a-alert
-          type="info"
-          show-icon
-          :message="`续费时长：${renewMonths} 个月`"
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="cycleQty" label="购买数量">
+          <t-input-number v-model="renewForm.cycleQty" :min="1" :max="24" style="width: 100%">
+            <template #suffix>个周期</template>
+          </t-input-number>
+        </t-form-item>
+        <NoticeBox
+          theme="info"
+
+          :title="`续费时长：${renewMonths} 个月`"
           :description="`系统将按月费 ￥${Number(detail?.monthly_price || 0).toFixed(2)} × ${renewMonths} 个月计算续费金额`"
         />
-      </a-form>
-    </a-modal>
+      </t-form>
+    </t-dialog>
 
     <!-- Resize Modal -->
-    <a-modal
-      v-model:open="resizeOpen"
-      title="升降配置"
+    <t-dialog
+      v-model:visible="resizeOpen"
+      header="升降配置"
       :width="640"
-      :footer="null"
-      @cancel="closeResize"
+      :footer="false"
+      @close="closeResize"
     >
-      <a-form layout="vertical">
-        <a-form-item label="当前套餐">
-          <a-input :value="`${currentPackage?.name || detail?.package_id || '-'} (￥${Number(detail?.monthly_price || 0).toFixed(2)}/月)`" disabled />
-        </a-form-item>
+      <t-form :data="resizeForm" reset-type="initial" label-align="top">
+        <t-form-item label="当前套餐">
+          <t-input :value="`${currentPackage?.name || detail?.package_id || '-'} (￥${Number(detail?.monthly_price || 0).toFixed(2)}/月)`" disabled />
+        </t-form-item>
 
-        <a-form-item label="目标套餐">
-          <a-select v-model:value="resizeForm.target_package_id" placeholder="选择套餐" :disabled="!resizeEnabled" @change="onPackageChange">
-              <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id" :disabled="isResizePackageDisabled(pkg)">
+        <t-form-item label="目标套餐">
+          <t-select v-model="resizeForm.target_package_id" placeholder="选择套餐" :disabled="!resizeEnabled" @change="onPackageChange">
+              <t-option :label="pkg.name" v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id" :disabled="isResizePackageDisabled(pkg)">
                 {{ formatResizePackageLabel(pkg) }} (￥{{ Number(pkg.monthly_price || 0).toFixed(2) }}/月)
-              </a-select-option>
-            </a-select>
-        </a-form-item>
+              </t-option>
+            </t-select>
+        </t-form-item>
 
-        <a-divider orientation="left">附加项管理</a-divider>
+        <t-divider align="left">附加项管理</t-divider>
 
-        <a-form-item>
-          <a-checkbox v-model:checked="resizeForm.reset_addons" @change="onResetAddonsChange">
+        <t-form-item>
+          <t-checkbox v-model="resizeForm.reset_addons" @change="onResetAddonsChange">
             重置所有附加项到下限
-          </a-checkbox>
-        </a-form-item>
+          </t-checkbox>
+        </t-form-item>
 
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item label="CPU 核心">
-              <a-input-number
-                v-model:value="resizeForm.add_cores"
+        <t-row :gutter="16">
+          <t-col :span="6">
+            <t-form-item name="add_cores" label="CPU 核心">
+              <t-input-number
+                v-model="resizeForm.add_cores"
                 :min="addonMin.add_cores"
                 :max="addonMax.add_cores"
                 :step="addonStep.add_cores"
                 :disabled="resizeForm.reset_addons || addonDisabled.add_cores"
                 style="width: 100%"
               >
-                <template #addonAfter>核</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="内存">
-              <a-input-number
-                v-model:value="resizeForm.add_mem_gb"
+                <template #suffix>核</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="add_mem_gb" label="内存">
+              <t-input-number
+                v-model="resizeForm.add_mem_gb"
                 :min="addonMin.add_mem_gb"
                 :max="addonMax.add_mem_gb"
                 :step="addonStep.add_mem_gb"
                 :disabled="resizeForm.reset_addons || addonDisabled.add_mem_gb"
                 style="width: 100%"
               >
-                <template #addonAfter>GB</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-        </a-row>
+                <template #suffix>GB</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+        </t-row>
 
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item label="系统盘">
-              <a-input-number
-                v-model:value="resizeForm.add_disk_gb"
+        <t-row :gutter="16">
+          <t-col :span="6">
+            <t-form-item name="add_disk_gb" label="系统盘">
+              <t-input-number
+                v-model="resizeForm.add_disk_gb"
                 :min="addonMin.add_disk_gb"
                 :max="addonMax.add_disk_gb"
                 :step="addonStep.add_disk_gb"
                 :disabled="resizeForm.reset_addons || addonDisabled.add_disk_gb"
                 style="width: 100%"
               >
-                <template #addonAfter>GB</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="带宽">
-              <a-input-number
-                v-model:value="resizeForm.add_bw_mbps"
+                <template #suffix>GB</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="add_bw_mbps" label="带宽">
+              <t-input-number
+                v-model="resizeForm.add_bw_mbps"
                 :min="addonMin.add_bw_mbps"
                 :max="addonMax.add_bw_mbps"
                 :step="addonStep.add_bw_mbps"
                 :disabled="resizeForm.reset_addons || addonDisabled.add_bw_mbps"
                 style="width: 100%"
               >
-                <template #addonAfter>Mbps</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-        </a-row>
+                <template #suffix>Mbps</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+        </t-row>
 
-        <a-divider orientation="left">执行时间</a-divider>
+        <t-divider align="left">执行时间</t-divider>
 
-        <a-form-item label="执行方式">
-          <a-radio-group v-model:value="resizeForm.schedule_mode" button-style="solid" style="width: 100%">
-            <a-radio-button value="now" style="width: 50%; text-align: center">立即执行</a-radio-button>
-            <a-radio-button value="scheduled" style="width: 50%; text-align: center">定时执行</a-radio-button>
-          </a-radio-group>
-        </a-form-item>
+        <t-form-item name="schedule_mode" label="执行方式">
+          <t-radio-group v-model="resizeForm.schedule_mode" variant="outline" style="width: 100%">
+            <t-radio-button value="now" style="width: 50%; text-align: center">立即执行</t-radio-button>
+            <t-radio-button value="scheduled" style="width: 50%; text-align: center">定时执行</t-radio-button>
+          </t-radio-group>
+        </t-form-item>
 
-        <a-form-item v-if="resizeForm.schedule_mode === 'scheduled'" label="执行时间">
-          <a-date-picker
-            v-model:value="resizeForm.scheduled_at"
+        <t-form-item name="scheduled_at" v-if="resizeForm.schedule_mode === 'scheduled'" label="执行时间">
+          <CalendarField
+            v-model="resizeForm.scheduled_at"
             show-time
             format="YYYY-MM-DD HH:mm:ss"
             :disabled-date="disabledDate"
@@ -743,202 +743,202 @@
             style="width: 100%"
             placeholder="选择执行时间"
           />
-        </a-form-item>
+        </t-form-item>
 
-        <a-alert
+        <NoticeBox
           v-if="resizeQuote"
-          type="success"
-          show-icon
+          theme="success"
+
           style="margin-bottom: 16px"
         >
-          <template #message>
+          <template #title>
             本周期需支付：￥{{ resizeQuoteAmount.toFixed(2) }}
           </template>
-        </a-alert>
-        <a-alert
+        </NoticeBox>
+        <NoticeBox
           v-else-if="resizeQuoteError"
-          type="error"
-          show-icon
+          theme="error"
+
           style="margin-bottom: 16px"
-          :message="resizeQuoteError"
+          :title="resizeQuoteError"
         />
 
-        <a-form-item>
-          <a-button type="primary" block @click="submitResize" :loading="resizing" :disabled="!resizeEnabled || isExpired || isSameTargetSelection || !resizeForm.target_package_id">
+        <t-form-item>
+          <t-button theme="primary" variant="base"  block @click="submitResize" :loading="resizing" :disabled="!resizeEnabled || isExpired || isSameTargetSelection || !resizeForm.target_package_id">
             提交升降配
-          </a-button>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </t-button>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Reinstall Modal -->
-    <a-modal
-      v-model:open="reinstallOpen"
-      title="重装系统"
+    <t-dialog
+      v-model:visible="reinstallOpen"
+      header="重装系统"
       :width="480"
       :confirm-loading="reinstalling"
-      @ok="submitReinstall"
+      @confirm="submitReinstall"
     >
-      <a-alert
-        message="重装提示"
+      <NoticeBox
+        title="重装提示"
         description="重装将清空当前系统盘数据，请确保已备份重要数据。"
-        type="warning"
-        show-icon
+        theme="warning"
+
         style="margin-bottom: 16px"
       />
-      <a-form layout="vertical">
-        <a-form-item label="系统镜像" required>
-          <a-select v-model:value="reinstallForm.template_id" placeholder="选择系统镜像">
-            <a-select-option v-for="img in systemImageOptions" :key="img.id" :value="img.id">
+      <t-form :data="reinstallForm" reset-type="initial" label-align="top">
+        <t-form-item label="系统镜像" required-mark>
+          <t-select v-model="reinstallForm.template_id" placeholder="选择系统镜像">
+            <t-option :label="img.name" v-for="img in systemImageOptions" :key="img.id" :value="img.id">
               {{ img.name }}<span v-if="img.type"> ({{ img.type }})</span>
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="新系统密码" required>
-          <a-space style="width: 100%">
-            <a-input-password
-              v-model:value="reinstallForm.password"
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="password" label="新系统密码" required-mark>
+          <t-space style="width: 100%">
+            <t-input type="password"
+              v-model="reinstallForm.password"
               placeholder="请输入新系统密码"
               style="flex: 1"
               :maxlength="INPUT_LIMITS.PASSWORD"
             />
-            <a-button :icon="h(ReloadOutlined)" @click="generateReinstallPassword">随机</a-button>
-          </a-space>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            <t-button theme="default" variant="outline" :icon="() => h(ReloadOutlined)" @click="generateReinstallPassword">随机</t-button>
+          </t-space>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Reset Password Modal -->
-    <a-modal
-      v-model:open="resetOsPasswordOpen"
-      title="重置面板密码"
+    <t-dialog
+      v-model:visible="resetOsPasswordOpen"
+      header="重置面板密码"
       :width="480"
       :confirm-loading="resetOsPasswordLoading"
-      @ok="submitResetOsPassword"
+      @confirm="submitResetOsPassword"
     >
-      <a-form layout="vertical">
-        <a-form-item label="新面板密码" required>
-          <a-space style="width: 100%">
-            <a-input-password
-              v-model:value="resetOsPasswordForm.password"
+      <t-form :data="resetOsPasswordForm" reset-type="initial" label-align="top">
+        <t-form-item name="password" label="新面板密码" required-mark>
+          <t-space style="width: 100%">
+            <t-input type="password"
+              v-model="resetOsPasswordForm.password"
               placeholder="请输入新面板密码"
               style="flex: 1"
               :maxlength="INPUT_LIMITS.PASSWORD"
             />
-            <a-button :icon="h(ReloadOutlined)" @click="generateOsPassword">随机</a-button>
-          </a-space>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            <t-button theme="default" variant="outline" :icon="() => h(ReloadOutlined)" @click="generateOsPassword">随机</t-button>
+          </t-space>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Firewall Modal -->
-    <a-modal
-      v-model:open="firewallOpen"
-      title="添加防火墙规则"
+    <t-dialog
+      v-model:visible="firewallOpen"
+      header="添加防火墙规则"
       :width="480"
-      @ok="submitFirewallRule"
+      @confirm="submitFirewallRule"
     >
-      <a-form layout="vertical">
-        <a-form-item label="方向" required>
-          <a-select v-model:value="firewallForm.direction">
-            <a-select-option value="In">入站</a-select-option>
-            <a-select-option value="Out">出站</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="协议" required>
-          <a-select v-model:value="firewallForm.protocol">
-            <a-select-option value="tcp">TCP</a-select-option>
-            <a-select-option value="udp">UDP</a-select-option>
-            <a-select-option value="all">全部</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="动作" required>
-          <a-select v-model:value="firewallForm.method">
-            <a-select-option value="allowed">允许</a-select-option>
-            <a-select-option value="denied">拒绝</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="端口" required>
-          <a-input v-model:value="firewallForm.port" placeholder="例如: 22 或 80-90" />
-        </a-form-item>
-        <a-form-item label="IP 地址" required>
-          <a-input v-model:value="firewallForm.ip" placeholder="0.0.0.0" />
-        </a-form-item>
-        <a-form-item label="优先级">
-          <a-input-number v-model:value="firewallForm.priority" :min="1" :max="65535" style="width: 100%" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <t-form :data="firewallForm" reset-type="initial" label-align="top">
+        <t-form-item name="direction" label="方向" required-mark>
+          <t-select v-model="firewallForm.direction">
+            <t-option label="入站" value="In">入站</t-option>
+            <t-option label="出站" value="Out">出站</t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="protocol" label="协议" required-mark>
+          <t-select v-model="firewallForm.protocol">
+            <t-option label="TCP" value="tcp">TCP</t-option>
+            <t-option label="UDP" value="udp">UDP</t-option>
+            <t-option label="全部" value="all">全部</t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="method" label="动作" required-mark>
+          <t-select v-model="firewallForm.method">
+            <t-option label="允许" value="allowed">允许</t-option>
+            <t-option label="拒绝" value="denied">拒绝</t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="port" label="端口" required-mark>
+          <t-input v-model="firewallForm.port" placeholder="例如: 22 或 80-90" />
+        </t-form-item>
+        <t-form-item name="ip" label="IP 地址" required-mark>
+          <t-input v-model="firewallForm.ip" placeholder="0.0.0.0" />
+        </t-form-item>
+        <t-form-item name="priority" label="优先级">
+          <t-input-number v-model="firewallForm.priority" :min="1" :max="65535" style="width: 100%" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Port Mapping Modal -->
-    <a-modal
-      v-model:open="portOpen"
-      title="添加端口映射"
+    <t-dialog
+      v-model:visible="portOpen"
+      header="添加端口映射"
       :width="480"
-      :footer="null"
+      :footer="false"
     >
-      <a-form layout="vertical">
-        <a-form-item label="名称">
-          <a-input v-model:value="portForm.name" placeholder="可选" :maxlength="INPUT_LIMITS.PORT_MAPPING_NAME" />
-        </a-form-item>
-        <a-form-item label="外部端口">
-          <a-input
-            v-model:value="portForm.sport"
+      <t-form :data="portForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称">
+          <t-input v-model="portForm.name" placeholder="可选" :maxlength="INPUT_LIMITS.PORT_MAPPING_NAME" />
+        </t-form-item>
+        <t-form-item label="外部端口">
+          <t-input
+            v-model="portForm.sport"
             placeholder="留空自动分配"
-            @input="onPortSportInput"
+            @change="onPortSportInput"
           />
           <div v-if="portCandidates.length" class="port-candidates">
             <span class="port-candidates-label">可用端口：</span>
-            <a-space wrap>
-              <a-tag
+            <t-space wrap>
+              <StatusLabel
                 v-for="item in portCandidates"
                 :key="item"
                 @click="selectPortCandidate(item)"
               >
                 {{ item }}
-              </a-tag>
-            </a-space>
+              </StatusLabel>
+            </t-space>
           </div>
-        </a-form-item>
-        <a-form-item label="内部端口" required>
-          <a-input v-model:value="portForm.dport" placeholder="VPS 内部端口" />
-        </a-form-item>
-      </a-form>
+        </t-form-item>
+        <t-form-item name="dport" label="内部端口" required-mark>
+          <t-input v-model="portForm.dport" placeholder="VPS 内部端口" />
+        </t-form-item>
+      </t-form>
       <div class="modal-actions">
-        <a-space>
-          <a-button @click="portOpen = false">取消</a-button>
-          <a-button type="primary" :loading="portLoading" @click="submitPortMapping">保存</a-button>
-        </a-space>
+        <t-space>
+          <t-button theme="default" variant="outline" @click="portOpen = false">取消</t-button>
+          <t-button theme="primary" variant="base"  :loading="portLoading" @click="submitPortMapping">保存</t-button>
+        </t-space>
       </div>
-    </a-modal>
+    </t-dialog>
 
     <!-- Refund Modal -->
-    <a-modal
-      v-model:open="refundOpen"
-      title="申请退款"
+    <t-dialog
+      v-model:visible="refundOpen"
+      header="申请退款"
       :width="480"
       :confirm-loading="refunding"
-      @ok="submitRefund"
+      @confirm="submitRefund"
     >
-      <a-alert
-        message="退款须知"
+      <NoticeBox
+        title="退款须知"
         description="退款申请提交后，系统将进行审核。审核通过后，实例将被释放，数据将无法恢复。请谨慎操作。"
-        type="warning"
-        show-icon
+        theme="warning"
+
         style="margin-bottom: 16px"
       />
-      <a-form layout="vertical">
-        <a-form-item label="退款原因" required>
-          <a-textarea
-            v-model:value="refundReason"
-            rows="4"
+      <t-form :data="{ refundReason }" reset-type="initial" label-align="top">
+        <t-form-item label="退款原因" required-mark>
+          <t-textarea
+            v-model="refundReason"
+            :autosize="{minRows:4,maxRows:Math.max(12,4)}"
             placeholder="请详细描述退款原因，有助于我们改进服务"
             :maxlength="INPUT_LIMITS.REFUND_REASON"
-            show-count
+            show-limit-number
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
@@ -980,47 +980,13 @@ import {
   addVpsPortMapping,
   deleteVpsPortMapping
 } from "@/services/user";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 import LineChart from "@/components/Charts/LineChart.vue";
 import VpsStatusTag from "@/components/VpsStatusTag.vue";
 import dayjs from "dayjs";
 
 // Icons
-import {
-  DesktopOutlined,
-  ControlOutlined,
-  DownOutlined,
-  ApiOutlined,
-  CodeOutlined,
-  ReloadOutlined,
-  CalendarOutlined,
-  CloudServerOutlined,
-  GlobalOutlined,
-  DatabaseOutlined,
-  PlayCircleOutlined,
-  PauseCircleOutlined,
-  CloseCircleOutlined,
-  PoweroffOutlined,
-  SyncOutlined,
-  VerticalAlignTopOutlined,
-  DownloadOutlined,
-  KeyOutlined,
-  DeleteOutlined,
-  SafetyOutlined,
-  CopyOutlined,
-  EyeOutlined,
-  EyeInvisibleOutlined,
-  LineChartOutlined,
-  DashboardOutlined,
-  CloudUploadOutlined,
-  PlusOutlined,
-  CameraOutlined,
-  SaveOutlined,
-  InfoCircleOutlined,
-  ThunderboltOutlined,
-  ClockCircleOutlined,
-  HourglassOutlined
-} from "@ant-design/icons-vue";
+import { DesktopIcon as DesktopOutlined, ControlPlatformIcon as ControlOutlined, ChevronDownIcon as DownOutlined, ApiIcon as ApiOutlined, CodeIcon as CodeOutlined, RefreshIcon as ReloadOutlined, CalendarIcon as CalendarOutlined, ServerIcon as CloudServerOutlined, InternetIcon as GlobalOutlined, DataIcon as DatabaseOutlined, PlayCircleIcon as PlayCircleOutlined, PauseCircleIcon as PauseCircleOutlined, CloseCircleIcon as CloseCircleOutlined, PoweroffIcon as PoweroffOutlined, RefreshIcon as SyncOutlined, BacktopIcon as VerticalAlignTopOutlined, DownloadIcon as DownloadOutlined, KeyIcon as KeyOutlined, DeleteIcon as DeleteOutlined, SecuredIcon as SafetyOutlined, CopyIcon as CopyOutlined, BrowseIcon as EyeOutlined, BrowseOffIcon as EyeInvisibleOutlined, ChartLineIcon as LineChartOutlined, DashboardIcon as DashboardOutlined, CloudUploadIcon as CloudUploadOutlined, PlusIcon as PlusOutlined, CameraIcon as CameraOutlined, SaveIcon as SaveOutlined, InfoCircleIcon as InfoCircleOutlined, ActivityIcon as ThunderboltOutlined, TimeIcon as ClockCircleOutlined, HourglassIcon as HourglassOutlined } from "tdesign-icons-vue-next";
 
 const route = useRoute();
 const router = useRouter();
@@ -2452,7 +2418,7 @@ const onPackageChange = () => {
 };
 
 const onResetAddonsChange = (e) => {
-  if (e.target.checked) {
+  if (e) {
     resetResizeAddonsToMin();
   }
 };
@@ -2760,15 +2726,15 @@ onBeforeUnmount(() => {
   background: #fafafa;
 }
 
-.header-breadcrumb :deep(.ant-breadcrumb) {
+.header-breadcrumb :deep(.t-breadcrumb) {
   font-size: 14px;
 }
 
-.header-breadcrumb :deep(.ant-breadcrumb-link) {
+.header-breadcrumb :deep(.t-breadcrumb-link) {
   color: rgba(0, 0, 0, 0.65);
 }
 
-.header-breadcrumb :deep(.ant-breadcrumb-link:hover) {
+.header-breadcrumb :deep(.t-breadcrumb-link:hover) {
   color: #1677ff;
 }
 
@@ -2819,7 +2785,7 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.instance-meta :deep(.ant-divider-vertical) {
+.instance-meta :deep(.t-divider--vertical) {
   margin: 0 4px;
   border-color: #f0f0f0;
 }
@@ -2858,7 +2824,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.header-actions .ant-btn {
+.header-actions .t-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2869,7 +2835,7 @@ onBeforeUnmount(() => {
   margin-top: 0;
 }
 
-.ecs-tabs :deep(.ant-tabs-nav) {
+.ecs-tabs :deep(.t-tabs__nav) {
   margin: 0 0 16px 0;
   background: #ffffff;
   border-radius: 0 0 8px 8px;
@@ -2878,11 +2844,11 @@ onBeforeUnmount(() => {
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02);
 }
 
-.ecs-tabs :deep(.ant-tabs-nav::before) {
+.ecs-tabs :deep(.t-tabs__nav::before) {
   display: none;
 }
 
-.ecs-tabs :deep(.ant-tabs-tab) {
+.ecs-tabs :deep(.t-tabs__nav-item) {
   padding: 14px 20px;
   font-weight: 500;
   color: rgba(0, 0, 0, 0.65);
@@ -2891,30 +2857,30 @@ onBeforeUnmount(() => {
   transition: all 0.2s;
 }
 
-.ecs-tabs :deep(.ant-tabs-tab:hover) {
+.ecs-tabs :deep(.t-tabs__nav-item:hover) {
   color: #1677ff;
 }
 
-.ecs-tabs :deep(.ant-tabs-tab-active) {
+.ecs-tabs :deep(.t-tabs__nav-item.t-is-active) {
   color: #1677ff;
   font-weight: 600;
 }
 
-.ecs-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+.ecs-tabs :deep(.t-tabs__nav-item.t-is-active .t-tabs__nav-item-text) {
   color: #1677ff;
 }
 
-.ecs-tabs :deep(.ant-tabs-ink-bar) {
+.ecs-tabs :deep(.t-tabs__bar) {
   background: linear-gradient(90deg, #1677ff 0%, #4096ff 100%);
   height: 3px;
   border-radius: 3px 3px 0 0;
 }
 
-.ecs-tabs :deep(.ant-tabs-content) {
+.ecs-tabs :deep(.t-tabs__content) {
   padding-top: 0;
 }
 
-.ecs-tabs :deep(.ant-tabs-tab-btn) {
+.ecs-tabs :deep(.t-tabs__nav-item-text) {
   outline: none;
   display: inline-flex;
   align-items: center;
@@ -2952,13 +2918,13 @@ onBeforeUnmount(() => {
 .account-card { grid-column: span 4; }
 .time-card { grid-column: span 8; }
 
-.overview-card :deep(.ant-card-head) {
+.overview-card :deep(.t-card__header) {
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   padding: 18px 24px;
   background: linear-gradient(180deg, #fafbfc 0%, #ffffff 100%);
 }
 
-.overview-card :deep(.ant-card-body) {
+.overview-card :deep(.t-card__body) {
   padding: 24px;
 }
 
@@ -2971,7 +2937,7 @@ onBeforeUnmount(() => {
   color: rgba(0, 0, 0, 0.88);
 }
 
-.card-title .anticon {
+.card-title .t-icon {
   font-size: 18px;
   color: #1677ff;
 }
@@ -3072,7 +3038,7 @@ onBeforeUnmount(() => {
   color: #fa8c16;
 }
 
-.info-list-value :deep(.ant-btn-link) {
+.info-list-value :deep(.t-button--variant-text.t-button--theme-primary) {
   padding: 0;
   height: auto;
   font-size: 13px;
@@ -3262,7 +3228,7 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 
-.action-buttons .ant-btn {
+.action-buttons .t-button {
   flex: 1;
   height: 40px;
   font-size: 15px;
@@ -3343,13 +3309,13 @@ onBeforeUnmount(() => {
   grid-column: span 2;
 }
 
-.monitor-layout .monitor-panel :deep(.ant-card-head) {
+.monitor-layout .monitor-panel :deep(.t-card__header) {
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   padding: 18px 24px;
   background: linear-gradient(180deg, #fafbfc 0%, #ffffff 100%);
 }
 
-.monitor-layout .monitor-panel :deep(.ant-card-body) {
+.monitor-layout .monitor-panel :deep(.t-card__body) {
   padding: 24px;
 }
 
@@ -3493,13 +3459,13 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.security-card :deep(.ant-card-head) {
+.security-card :deep(.t-card__header) {
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   padding: 18px 24px;
   background: linear-gradient(180deg, #fafbfc 0%, #ffffff 100%);
 }
 
-.security-card :deep(.ant-card-body) {
+.security-card :deep(.t-card__body) {
   padding: 24px;
 }
 
@@ -3515,14 +3481,14 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
-.port-candidates :deep(.ant-tag) {
+.port-candidates :deep(.t-tag) {
   cursor: pointer;
   margin-bottom: 6px;
   transition: all 0.2s;
   border-radius: 6px;
 }
 
-.port-candidates :deep(.ant-tag:hover) {
+.port-candidates :deep(.t-tag:hover) {
   transform: translateY(-1px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
@@ -3551,7 +3517,7 @@ onBeforeUnmount(() => {
 }
 
 :global(html.console-dark) .detail-header,
-:global(html.console-dark) .ecs-tabs :deep(.ant-tabs-nav),
+:global(html.console-dark) .ecs-tabs :deep(.t-tabs__nav),
 :global(html.console-dark) .overview-card,
 :global(html.console-dark) .monitor-layout .monitor-panel {
   background: #1e2433;
@@ -3569,15 +3535,15 @@ onBeforeUnmount(() => {
 }
 
 :global(html.console-dark) .header-breadcrumb,
-:global(html.console-dark) .ecs-tabs :deep(.ant-tabs-nav),
+:global(html.console-dark) .ecs-tabs :deep(.t-tabs__nav),
 :global(html.console-dark) .monitor-item,
 :global(html.console-dark) .account-row-item {
   border-color: #2d3748;
 }
 
-:global(html.console-dark) .overview-card :deep(.ant-card-head),
-:global(html.console-dark) .monitor-layout .monitor-panel :deep(.ant-card-head),
-:global(html.console-dark) .security-card :deep(.ant-card-head) {
+:global(html.console-dark) .overview-card :deep(.t-card__header),
+:global(html.console-dark) .monitor-layout .monitor-panel :deep(.t-card__header),
+:global(html.console-dark) .security-card :deep(.t-card__header) {
   background: linear-gradient(180deg, #1f2636 0%, #1b2232 100%);
   border-bottom-color: #2d3748;
 }
@@ -3611,13 +3577,13 @@ onBeforeUnmount(() => {
   color: #94a3b8;
 }
 
-:global(html.console-dark) .ecs-tabs :deep(.ant-tabs-tab) {
+:global(html.console-dark) .ecs-tabs :deep(.t-tabs__nav-item) {
   color: #9fb0c7;
 }
 
-:global(html.console-dark) .ecs-tabs :deep(.ant-tabs-tab:hover),
-:global(html.console-dark) .ecs-tabs :deep(.ant-tabs-tab-active),
-:global(html.console-dark) .ecs-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+:global(html.console-dark) .ecs-tabs :deep(.t-tabs__nav-item:hover),
+:global(html.console-dark) .ecs-tabs :deep(.t-tabs__nav-item.t-is-active),
+:global(html.console-dark) .ecs-tabs :deep(.t-tabs__nav-item.t-is-active .t-tabs__nav-item-text) {
   color: #60a5fa;
 }
 
@@ -3712,7 +3678,7 @@ onBeforeUnmount(() => {
     gap: 4px;
   }
 
-  .instance-meta :deep(.ant-divider-vertical) {
+  .instance-meta :deep(.t-divider--vertical) {
     display: none;
   }
 
@@ -3730,7 +3696,7 @@ html.console-dark .vps-detail-page {
 }
 
 html.console-dark .vps-detail-page .detail-header,
-html.console-dark .vps-detail-page .ecs-tabs .ant-tabs-nav,
+html.console-dark .vps-detail-page .ecs-tabs .t-tabs__nav,
 html.console-dark .vps-detail-page .overview-card,
 html.console-dark .vps-detail-page .monitor-layout .monitor-panel {
   background: #1e2433 !important;
@@ -3748,18 +3714,18 @@ html.console-dark .vps-detail-page .gauge-mask {
 }
 
 html.console-dark .vps-detail-page .header-breadcrumb,
-html.console-dark .vps-detail-page .ecs-tabs .ant-tabs-nav,
+html.console-dark .vps-detail-page .ecs-tabs .t-tabs__nav,
 html.console-dark .vps-detail-page .monitor-item,
 html.console-dark .vps-detail-page .account-row-item,
 html.console-dark .vps-detail-page .info-list-item,
-html.console-dark .vps-detail-page .overview-card .ant-card-head,
-html.console-dark .vps-detail-page .overview-card .ant-card-body {
+html.console-dark .vps-detail-page .overview-card .t-card__header,
+html.console-dark .vps-detail-page .overview-card .t-card__body {
   border-color: #2d3748 !important;
 }
 
-html.console-dark .vps-detail-page .overview-card .ant-card-head,
-html.console-dark .vps-detail-page .monitor-layout .monitor-panel .ant-card-head,
-html.console-dark .vps-detail-page .security-card .ant-card-head {
+html.console-dark .vps-detail-page .overview-card .t-card__header,
+html.console-dark .vps-detail-page .monitor-layout .monitor-panel .t-card__header,
+html.console-dark .vps-detail-page .security-card .t-card__header {
   background: linear-gradient(180deg, #1f2636 0%, #1b2232 100%) !important;
 }
 
@@ -3792,13 +3758,13 @@ html.console-dark .vps-detail-page .port-candidates-label {
   color: #94a3b8 !important;
 }
 
-html.console-dark .vps-detail-page .ecs-tabs .ant-tabs-tab {
+html.console-dark .vps-detail-page .ecs-tabs .t-tabs__nav-item {
   color: #9fb0c7 !important;
 }
 
-html.console-dark .vps-detail-page .ecs-tabs .ant-tabs-tab:hover,
-html.console-dark .vps-detail-page .ecs-tabs .ant-tabs-tab-active,
-html.console-dark .vps-detail-page .ecs-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+html.console-dark .vps-detail-page .ecs-tabs .t-tabs__nav-item:hover,
+html.console-dark .vps-detail-page .ecs-tabs .t-tabs__nav-item.t-is-active,
+html.console-dark .vps-detail-page .ecs-tabs .t-tabs__nav-item.t-is-active .t-tabs__nav-item-text {
   color: #60a5fa !important;
 }
 </style>
