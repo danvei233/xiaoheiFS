@@ -411,7 +411,7 @@ func (s *Service) ListFirewallRules(ctx context.Context, inst domain.VPSInstance
 
 func (s *Service) UpdateFirewallRule(ctx context.Context, inst domain.VPSInstance, ruleID int64, req AutomationFirewallRuleCreate) error {
 	hostID := parseHostID(inst.AutomationInstanceID)
-	if hostID == 0 || ruleID <= 0 {
+	if hostID == 0 || ruleID < 0 {
 		return appshared.ErrInvalidInput
 	}
 	req.HostID = hostID
@@ -449,7 +449,7 @@ func (s *Service) AddFirewallRule(ctx context.Context, inst domain.VPSInstance, 
 
 func (s *Service) DeleteFirewallRule(ctx context.Context, inst domain.VPSInstance, ruleID int64) error {
 	hostID := parseHostID(inst.AutomationInstanceID)
-	if hostID == 0 || ruleID <= 0 {
+	if hostID == 0 || ruleID < 0 {
 		return appshared.ErrInvalidInput
 	}
 	cli, err := s.client(ctx, inst.GoodsTypeID)

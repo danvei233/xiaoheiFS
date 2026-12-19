@@ -1668,6 +1668,8 @@ const nicLoading = ref(false);
 const nicOpen = ref(false);
 const nicSubmitting = ref(false);
 const nicEditing = ref("");
+// 编辑时保留接口返回但未在表单暴露的字段，避免上游 PUT 时被清零。
+const nicOriginal = ref(null);
 const nicForm = reactive({
   nic_name: "",
   nic_type: "nat",
@@ -2896,8 +2898,9 @@ const saveFirewallOptions = async (patch) => {
 };
 
 const removeFirewallRule = (record) => {
-  const ruleId = record?.id || record?.ID;
-  if (!ruleId) return;
+  // 原生防火墙位序从 0 开始，0 是合法规则 ID，不能用 || / !ruleId 判空。
+  const ruleId = record?.id ?? record?.ID;
+  if (ruleId === null || ruleId === undefined) return;
   Modal.confirm({
     title: "删除防火墙规则",
     content: "确定要删除此规则吗？",
@@ -3079,6 +3082,7 @@ const restoreBackup = (record) => {
 const openNicModal = (record) => {
   if (!ensureFeatureWritable("nic", "网卡管理")) return;
   nicEditing.value = record ? String(record.nic_name || "") : "";
+  nicOriginal.value = record ? { ...record } : null;
   nicForm.nic_name = record ? String(record.nic_name || "") : "";
   nicForm.nic_type = record?.nic_type || "nat";
   nicForm.ip4_addr = record?.ip4_addr || "";
@@ -3104,6 +3108,12 @@ const submitNetworkCard = async () => {
       dns_addr: dns
     };
     if (nicEditing.value) {
+      // mac_addr / ip6_addr / ip6_prefix 不在表单中，但编辑接口是全量 PUT；
+      // 不回填就会把原网卡的这些配置清零。
+      const origin = nicOriginal.value || {};
+      payload.mac_addr = origin.mac_addr ?? "";
+      payload.ip6_addr = origin.ip6_addr ?? "";
+      payload.ip6_prefix = origin.ip6_prefix ?? 0;
       await updateVpsNetworkCard(id, nicEditing.value, payload);
       message.success("网卡已更新");
     } else {
@@ -3111,6 +3121,7 @@ const submitNetworkCard = async () => {
       message.success("网卡已添加");
     }
     nicOpen.value = false;
+    nicOriginal.value = null;
     await fetchNetworkCards();
   } catch (err) {
     message.error(err?.response?.data?.error || "保存网卡失败");

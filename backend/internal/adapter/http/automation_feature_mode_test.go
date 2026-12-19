@@ -2,7 +2,12 @@ package http
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/gin-gonic/gin"
+	"xiaoheiplay/internal/domain"
 )
 
 func featureIndex(items []string) map[string]struct{} {
@@ -127,5 +132,24 @@ func TestDenyIfFeatureReadonly(t *testing.T) {
 	}
 	if automationFeatureSpecs["pci"].Default != automationFeatureModeOff {
 		t.Fatalf("expected pci default off")
+	}
+}
+
+// 能力列表为空（如导入实例 GoodsTypeID == 0）时，off 模式仍必须拒绝读写，
+// 不能依赖 packageFeatureAllowed 的 fallback=true 放行。
+func TestDenyIfFeatureDisabled_OffModeWithoutCapabilityList(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := &Handler{}
+	inst := domain.VPSInstance{ID: 7, GoodsTypeID: 0}
+
+	for _, feature := range []string{"pci", "usb"} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		if !h.denyIfFeatureDisabled(c, inst, feature, "直通") {
+			t.Fatalf("expected %s denied in off mode with empty capability list", feature)
+		}
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 for %s, got %d", feature, rec.Code)
+		}
 	}
 }

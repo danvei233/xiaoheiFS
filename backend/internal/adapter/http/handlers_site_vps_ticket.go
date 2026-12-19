@@ -86,8 +86,9 @@ type vpsBackupURI struct {
 }
 
 type vpsFirewallRuleURI struct {
-	ID     int64 `uri:"id" binding:"required,gt=0"`
-	RuleID int64 `uri:"ruleId" binding:"required,gt=0"`
+	ID int64 `uri:"id" binding:"required,gt=0"`
+	// 原生防火墙位序从 0 开始，0 是合法值（不能用 required，number 的零值会被判缺失）。
+	RuleID int64 `uri:"ruleId" binding:"min=0"`
 }
 
 type vpsPortMappingURI struct {
@@ -726,15 +727,12 @@ func (h *Handler) VPSFirewallOptions(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		Enable    *bool  `json:"enable"`
+		// 指针保留显式 false 的语义，required 只拦截缺失/null，交给 bindJSON 统一校验。
+		Enable    *bool  `json:"enable" validate:"required"`
 		PolicyIn  string `json:"policy_in" binding:"omitempty,oneof=ACCEPT DROP REJECT accept drop reject"`
 		PolicyOut string `json:"policy_out" binding:"omitempty,oneof=ACCEPT DROP REJECT accept drop reject"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
-		return
-	}
-	if payload.Enable == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
@@ -1230,6 +1228,12 @@ func (h *Handler) VPSRefund(c *gin.Context) {
 }
 
 func (h *Handler) denyIfFeatureDisabled(c *gin.Context, inst domain.VPSInstance, feature, label string) bool {
+	// 能力列表为空时 packageFeatureAllowed 会走 fallback=true，不能据此放行 off 模式。
+	// 例如导入实例 GoodsTypeID == 0 且没有动态能力列表，但线路已显式关闭 PCI/USB。
+	if h.effectiveAutomationFeatureMode(c, inst, feature) == automationFeatureModeOff {
+		c.JSON(http.StatusForbidden, gin.H{"error": label + "功能未启用"})
+		return true
+	}
 	if h.packageFeatureAllowed(c, inst, feature, true) {
 		return false
 	}
