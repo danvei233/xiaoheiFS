@@ -64,7 +64,7 @@ export function useOverview() {
       return id ? ['查看工单', '/console/tickets/' + id] : ['我的工单', '/console/tickets'];
     }
     if (type === 'expire') {
-      const name = item.content?.match(/^Your VPS (.+) will expire on /)?.[1];
+      const name = item.content?.match(/^云服务器「(.+)」将于 /)?.[1] || item.content?.match(/^Your VPS (.+) will expire on /)?.[1];
       const vm = name && db.vps.find(v => v.name === name);
       if (vm) return ['查看实例', '/console/vps/' + vm.id];
     }

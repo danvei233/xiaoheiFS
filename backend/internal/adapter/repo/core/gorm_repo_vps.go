@@ -70,6 +70,33 @@ func (r *GormRepo) ListInstances(ctx context.Context, limit, offset int) ([]doma
 
 }
 
+// ListUpcomingReminders is separate from the overdue query used by lock and cleanup.
+func (r *GormRepo) ListUpcomingReminders(ctx context.Context, now, before time.Time) ([]domain.VPSInstance, error) {
+	var rows []vpsInstanceRow
+	err := r.gdb.WithContext(ctx).Select("id", "user_id", "name", "expire_at").
+		Where("expire_at > ? AND expire_at <= ?", now, before).
+		Where("reminder_for IS NULL OR reminder_for <> expire_at").
+		Order("expire_at ASC").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	instances := make([]domain.VPSInstance, 0, len(rows))
+	for _, row := range rows {
+		instances = append(instances, fromVPSInstanceRow(row))
+	}
+	return instances, nil
+}
+
+// ClaimExpiryReminder rechecks ownership and expiry and reserves this cycle before
+// SMTP. A concurrent run, a restart or an ambiguous SMTP timeout cannot resend it.
+func (r *GormRepo) ClaimExpiryReminder(ctx context.Context, id, userID int64, expiry, now time.Time) (bool, error) {
+	result := r.gdb.WithContext(ctx).Model(&vpsInstanceRow{}).
+		Where("id = ? AND user_id = ? AND expire_at = ? AND expire_at > ?", id, userID, expiry, now).
+		Where("reminder_for IS NULL OR reminder_for <> expire_at").
+		UpdateColumn("reminder_for", gorm.Expr("expire_at"))
+	return result.RowsAffected == 1, result.Error
+}
+
 func (r *GormRepo) ListInstancesExpiring(ctx context.Context, before time.Time) ([]domain.VPSInstance, error) {
 
 	var rows []vpsInstanceRow

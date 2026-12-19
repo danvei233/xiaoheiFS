@@ -1911,6 +1911,7 @@ func (s *OrderService) notifyOrderActive(ctx context.Context, userID int64, orde
 			"no": orderNo,
 		},
 	}
+	data["site_name"] = appshared.MailSiteName(ctx, s.settings)
 	subject = RenderTemplate(subject, data, false)
 	body = RenderTemplate(body, data, IsHTMLContent(body))
 	_ = s.email.Send(ctx, user.Email, subject, body)
@@ -1950,6 +1951,7 @@ func (s *OrderService) notifyOrderDecision(ctx context.Context, userID int64, or
 		},
 		"message": message,
 	}
+	data["site_name"] = appshared.MailSiteName(ctx, s.settings)
 	subject = RenderTemplate(subject, data, false)
 	body = RenderTemplate(body, data, IsHTMLContent(body))
 	_ = s.email.Send(ctx, user.Email, subject, body)

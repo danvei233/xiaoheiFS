@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/png"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -773,6 +774,14 @@ func (h *Handler) renderEmailTemplateByName(ctx *gin.Context, name string, vars 
 	for _, tmpl := range templates {
 		if strings.TrimSpace(tmpl.Name) != name || !tmpl.Enabled {
 			continue
+		}
+		vars = maps.Clone(vars)
+		if vars == nil {
+			vars = map[string]string{}
+		}
+		vars["site_name"] = h.getSettingValueByKey(ctx, "site_name")
+		if strings.TrimSpace(vars["site_name"]) == "" {
+			vars["site_name"] = "云控制台"
 		}
 		subjectTpl := normalizeSimpleTemplateVars(tmpl.Subject)
 		bodyTpl := normalizeSimpleTemplateVars(tmpl.Body)

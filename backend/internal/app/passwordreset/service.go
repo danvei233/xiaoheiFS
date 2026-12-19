@@ -128,7 +128,8 @@ func (s *Service) sendResetEmail(ctx context.Context, user domain.User, token st
 			"email":    user.Email,
 			"qq":       user.QQ,
 		},
-		"token": token,
+		"token":     token,
+		"site_name": appshared.MailSiteName(ctx, s.templates),
 	}
 
 	renderedSubject := appshared.RenderTemplate(subject, data, false)
