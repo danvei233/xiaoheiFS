@@ -22,6 +22,7 @@ var (
 	ErrInvalidOldPassword                                 = errors.New("invalid old password")
 	ErrTokenUsed                                          = errors.New("token already used")
 	ErrTokenExpired                                       = errors.New("token expired")
+	ErrUpstreamHostMissing                                = errors.New("upstream host does not exist")
 	ErrHostIDNotFound                                     = errors.New("host id not found")
 	ErrPluginsDisabled                                    = errors.New("plugins disabled")
 	ErrPaymentMethodRepoMissing                           = errors.New("payment method repo missing")

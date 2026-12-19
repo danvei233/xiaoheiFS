@@ -3,6 +3,7 @@ package vps
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -599,7 +600,7 @@ func (s *Service) AutoDeleteExpired(ctx context.Context) error {
 		if err != nil {
 			continue
 		}
-		if err := cli.DeleteHost(ctx, hostID); err != nil {
+		if err := cli.DeleteHost(ctx, hostID); err != nil && !errors.Is(err, domain.ErrUpstreamHostMissing) {
 			continue
 		}
 		_ = s.vps.DeleteInstance(ctx, inst.ID)
