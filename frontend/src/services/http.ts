@@ -60,6 +60,10 @@ http.interceptors.response.use(
     }
     const detail = data?.error || data?.message || error?.message;
     const msg = typeof detail !== "string" || isTechnical(detail) ? fallback : detail;
+    // The catalog editor handles optional selector failures inline and keeps manual input available.
+    if (status === 400 && /^\/admin\/api\/v1\/goods-types\/\d+\/automation-options$/.test(url)) {
+      return Promise.reject(error);
+    }
     // Polling failures are shown on demand next to the monitoring title.
     if (status !== 401 && /^\/api\/v1\/vps\/\d+\/monitor$/.test(url)) return Promise.reject(error);
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;

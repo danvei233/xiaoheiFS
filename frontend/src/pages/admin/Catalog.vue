@@ -280,14 +280,15 @@
       </t-tab-panel>
     </t-tabs>
 
-    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" :confirm-loading="goodsTypeSaving" @confirm="submitGoodsType">
+    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="goodsTypeForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="goodsTypeForm.code" /></t-form-item>
         <t-form-item name="sort_order" label="排序"><t-input-number v-model="goodsTypeForm.sort_order" :min="0" style="width: 100%" /></t-form-item>
         <t-form-item label="自动化实例">
           <t-select
-            v-model="selectedAutomationRef"
+            :value="selectedAutomationRef"
+            @change="changeAutomation"
             :options="automationOptions"
             :loading="automationLoading"
             placeholder="选择 automation 插件实例"
@@ -296,15 +297,9 @@
             clearable
           />
         </t-form-item>
-        <NoticeBox
-          v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id"
-          theme="info"
-
-          :title="`绑定实例: ${goodsTypeForm.automation_plugin_id}/${goodsTypeForm.automation_instance_id}`"
-          style="margin-bottom: 12px"
-        />
-        <t-card v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id" size="small" title="自动化实例配置（插件模板）">
+        <t-card v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id" size="small" title="自动化实例配置">
           <t-loading :loading="automationConfigLoading">
+            <NoticeBox v-if="optionsUnavailable" theme="warning" title="未能获取上游选项，可手动填写或稍后重试。" />
             <NoticeBox v-if="automationConfigError" theme="error" :title="automationConfigError"  style="margin-bottom: 10px" />
             <JsonSchemaForm
               v-if="automationConfigSchema"
@@ -558,6 +553,7 @@
 </template>
 
 <script setup lang="ts">
+import { needsCatalogOptions } from "@/utils/automationOptions";
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
@@ -654,11 +650,11 @@ const goodsTypeColumns = [
   { title: "ID", dataIndex: "id", key: "id" },
   { title: "名称", dataIndex: "name", key: "name" },
   { title: "代码", dataIndex: "code", key: "code" },
-  { title: "automation_plugin_id", dataIndex: "automation_plugin_id", key: "automation_plugin_id" },
-  { title: "automation_instance_id", dataIndex: "automation_instance_id", key: "automation_instance_id" },
+  { title: "自动化插件", dataIndex: "automation_plugin_id", key: "automation_plugin_id" },
+  { title: "插件实例", dataIndex: "automation_instance_id", key: "automation_instance_id" },
   { title: "排序", dataIndex: "sort_order", key: "sort_order" },
   { title: "启用", dataIndex: "active", key: "active" },
-  { title: "操作", key: "action" }
+  { title: "操作", key: "action", width: 256 }
 ];
 
 const selectedRegionKeys = ref([]);
@@ -726,7 +722,10 @@ const goodsTypeOpen = ref(false);
 const goodsTypeSaving = ref(false);
 const automationLoading = ref(false);
 const automationOptions = ref<{ label: string; value: string }[]>([]);
-const selectedAutomationRef = ref<string>("");
+const selectedAutomationRef = computed(() => toAutomationRef(goodsTypeForm.automation_plugin_id, goodsTypeForm.automation_instance_id));
+let configRequest = 0;
+let initialConfig = "";
+const optionsUnavailable = ref(false);
 const automationConfigLoading = ref(false);
 const automationConfigError = ref("");
 const automationConfigSchema = ref<any>(null);
@@ -1177,6 +1176,10 @@ const loadAutomationInstances = async () => {
 };
 
 const loadAutomationConfigTemplate = async () => {
+  const request = ++configRequest;
+  initialConfig = "";
+  optionsUnavailable.value = false;
+  automationConfigLoading.value = false;
   automationConfigSchema.value = null;
   automationConfigUI.value = {};
   automationConfigModel.value = {};
@@ -1190,6 +1193,7 @@ const loadAutomationConfigTemplate = async () => {
       getAdminPluginInstanceConfigSchema("automation", pluginID, instanceID),
       getAdminPluginInstanceConfig("automation", pluginID, instanceID)
     ]);
+    if (request !== configRequest) return;
     const schemaObj = safeJson(schemaRes.data?.json_schema || "{}");
     const uiObj = safeJson(schemaRes.data?.ui_schema || "{}") || {};
     const cfgObj = safeJson(cfgRes.data?.config_json || "{}") || {};
@@ -1224,7 +1228,10 @@ const loadAutomationConfigTemplate = async () => {
       };
     }
     const currentGoodsTypeID = Number(goodsTypeForm.id || 0);
-    if (Number.isFinite(currentGoodsTypeID) && currentGoodsTypeID > 0) {
+    const saved = goodsTypes.value.find(item => Number(item.id) === currentGoodsTypeID);
+    if (saved && currentGoodsTypeID > 0 &&
+        toAutomationRef(saved.automation_plugin_id, saved.automation_instance_id) === selectedAutomationRef.value &&
+        needsCatalogOptions(properties, isXiaoheiProxy)) {
       try {
         const optionsRes = await getGoodsTypeAutomationOptions(currentGoodsTypeID);
         const lineItems = optionsRes.data?.line_items || [];
@@ -1288,20 +1295,23 @@ const loadAutomationConfigTemplate = async () => {
 
         applyEnumOptions(schemaObj, uiObj, "line_id", lineOptions);
         applyEnumOptions(schemaObj, uiObj, "product_type_id", productTypeOptions);
-        applyEnumOptions(schemaObj, uiObj, "goods_type_id", productTypeOptions);
+        if (!isXiaoheiProxy) applyEnumOptions(schemaObj, uiObj, "goods_type_id", productTypeOptions);
         applyEnumOptions(schemaObj, uiObj, "upstream_goods_type_id", productTypeOptions);
         applyEnumOptions(schemaObj, uiObj, "package_id", packageOptions);
         applyEnumOptions(schemaObj, uiObj, "product_id", productOptions);
         applyEnumOptions(schemaObj, uiObj, "billing_cycle", billingCycleOptions);
         applyEnumOptions(schemaObj, uiObj, "cancel_type", cancelTypeOptions);
       } catch {
-        // Keep manual input available when dynamic options cannot be loaded.
+        if (request === configRequest) optionsUnavailable.value = true;
       }
     }
+    if (request !== configRequest) return;
+    initialConfig = JSON.stringify(cfgObj);
     automationConfigSchema.value = schemaObj;
     automationConfigUI.value = uiObj;
     automationConfigModel.value = cfgObj;
   } catch (e: any) {
+    if (request !== configRequest) return;
     const data = e?.response?.data || {};
     const missing = Array.isArray(data?.missing_fields) ? data.missing_fields.filter(Boolean) : [];
     if (String(data?.code || "") === "missing_required_config" && missing.length > 0) {
@@ -1310,7 +1320,7 @@ const loadAutomationConfigTemplate = async () => {
       automationConfigError.value = data?.error || "加载自动化实例配置模板失败";
     }
   } finally {
-    automationConfigLoading.value = false;
+    if (request === configRequest) automationConfigLoading.value = false;
   }
 };
 
@@ -1346,15 +1356,20 @@ const openGoodsType = async (record?: any) => {
       refund_enabled: true
     });
   }
-  selectedAutomationRef.value = goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id
-    ? `${goodsTypeForm.automation_plugin_id}:${goodsTypeForm.automation_instance_id}`
-    : "";
   loadAutomationInstances();
   loadAutomationConfigTemplate();
   goodsTypeOpen.value = true;
 };
 
 const submitGoodsType = async () => {
+  if (goodsTypeSaving.value || automationConfigLoading.value) return;
+  const draft = { ...automationConfigModel.value };
+  const original = safeJson(initialConfig) || {};
+  for (const [key, field] of Object.entries<any>(automationConfigSchema.value?.properties || {})) {
+    if ((field.format === "password" || field["x-secret"]) && !draft[key] && original[key]) draft[key] = original[key];
+  }
+  const config = JSON.stringify(draft);
+  const saveConfig = automationConfigSchema.value && config !== initialConfig;
   goodsTypeSaving.value = true;
   try {
     const payload = { ...goodsTypeForm } as Record<string, any>;
@@ -1375,15 +1390,15 @@ const submitGoodsType = async () => {
         refund_enabled: refundEnabled
       });
     }
-    if (automationConfigSchema.value && payload.automation_plugin_id && payload.automation_instance_id) {
+    if (saveConfig && payload.automation_plugin_id && payload.automation_instance_id) {
       await updateAdminPluginInstanceConfig(
         "automation",
         String(payload.automation_plugin_id),
         String(payload.automation_instance_id),
-        JSON.stringify(automationConfigModel.value || {})
+        config
       );
     }
-    message.success("OK");
+    message.success("商品类型已保存");
     goodsTypeOpen.value = false;
     await loadGoodsTypeList();
   } finally {
@@ -1425,23 +1440,14 @@ watch(imageLineId, async () => {
   await loadScopedImages();
 });
 
-watch(selectedAutomationRef, async (value) => {
+const changeAutomation = (value: unknown) => {
   const raw = String(value || "").trim();
-  if (!raw) {
-    goodsTypeForm.automation_plugin_id = "";
-    goodsTypeForm.automation_instance_id = "";
-    automationConfigSchema.value = null;
-    automationConfigUI.value = {};
-    automationConfigModel.value = {};
-    automationConfigError.value = "";
-    return;
-  }
+  if (raw === selectedAutomationRef.value) return;
   const idx = raw.indexOf(":");
-  if (idx <= 0) return;
-  goodsTypeForm.automation_plugin_id = raw.slice(0, idx);
-  goodsTypeForm.automation_instance_id = raw.slice(idx + 1);
-  await loadAutomationConfigTemplate();
-});
+  goodsTypeForm.automation_plugin_id = idx > 0 ? raw.slice(0, idx) : "";
+  goodsTypeForm.automation_instance_id = idx > 0 ? raw.slice(idx + 1) : "";
+  loadAutomationConfigTemplate();
+};
 
 const openRegion = (record) => {
   if (record) Object.assign(regionForm, record);
