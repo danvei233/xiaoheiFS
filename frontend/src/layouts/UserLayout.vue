@@ -1,4 +1,5 @@
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import ConsoleLayout from '@/components/ConsoleLayout.vue';
 import { ref, computed, watch, provide, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -209,8 +210,8 @@ watch(page, (value) => {
         <NotificationIcon /><i v-if="db.notices.some((n) => !n.read)" />
       </button>
       <button class="yc-user" @click="toggle('user')" aria-label="账号菜单">
-        <span class="yc-avatar">{{ db.name[0] }}</span
-        ><span class="yc-desktop">{{ db.name }}</span
+        <AccountAvatar :account="auth.profile" />
+        <span class="yc-desktop">{{ db.name }}</span
         ><ChevronDownIcon />
       </button>
       <div v-if="popup === 'news'" class="yc-pop yc-right">

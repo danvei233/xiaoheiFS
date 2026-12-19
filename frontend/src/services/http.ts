@@ -72,6 +72,10 @@ http.interceptors.response.use(
       });
       return Promise.reject(error);
     }
+    // Probe polling reports stale data inline, without repeated error toasts.
+    if (status !== 401 && error?.config?.params?._t && /^\/admin\/api\/v1\/probes\/\d+(?:\/sla)?$/.test(url)) {
+      return Promise.reject(error);
+    }
     if (status === 401) {
       if (isAuthLoginRequest(url)) {
         return Promise.reject(error);

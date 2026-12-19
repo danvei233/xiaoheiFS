@@ -64,16 +64,11 @@
                 </div>
                 <div class="message-main">
                   <div class="message-avatar">
-                    <t-avatar
-                      size="28px"
-                      :image="getUserAvatar(msg)"
-                      :class="msg.sender_role === 'admin' ? 'avatar-admin' : 'avatar-user'"
-                    >
-                      <template #icon>
-                        <UserOutlined v-if="msg.sender_role !== 'admin'" />
-                        <span v-else>A</span>
-                      </template>
-                    </t-avatar>
+                    <AccountAvatar size="28px" :account="{
+                      username: msg.sender_name || (msg.sender_role === 'admin' ? '管理员' : '用户'),
+                      avatar_url: msg.sender_avatar,
+                      qq: msg.sender_qq
+                    }" />
                   </div>
                   <div class="message-body">
                     <div class="message-meta">
@@ -253,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { adminPage } from '@/router/adminPage';
 import { buildAdminUrl } from '@/services/adminPath';
@@ -265,7 +261,6 @@ import {
   CheckCircleIcon as CheckCircleOutlined,
   ServerIcon as CloudServerOutlined,
   SendIcon as SendOutlined,
-  UserIcon as UserOutlined,
 } from 'tdesign-icons-vue-next';
 import { getAdminTicketDetail, addAdminTicketMessage, updateAdminTicket } from '@/services/admin';
 import type { Ticket, TicketMessage, TicketResource } from '@/services/types';
@@ -332,13 +327,6 @@ const formatRelativeTime = (date: string) => {
   } else {
     return '刚刚';
   }
-};
-
-const getUserAvatar = (msg: TicketMessage) => {
-  if (msg.sender_role === 'admin' || !msg.sender_qq) {
-    return undefined;
-  }
-  return `https://q1.qlogo.cn/g?b=qq&nk=${msg.sender_qq}&s=100`;
 };
 
 const fetchData = async () => {
@@ -571,14 +559,6 @@ onMounted(fetchData);
 }
 .message-item:last-child {
   padding-bottom: 2px;
-}
-.avatar-admin {
-  background: var(--blue);
-  color: white;
-}
-.avatar-user {
-  background: #eaf1ff;
-  color: var(--blue);
 }
 .reply-section,
 .closed-notice {

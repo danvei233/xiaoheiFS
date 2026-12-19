@@ -1,105 +1,67 @@
 <template>
-  <div class="yc-stack">
-    <section class="yc-card">
-      <div class="yc-title"><h2>基本信息</h2></div>
-      <div class="yc-profile">
-        <span class="yc-avatar">
-          <img v-if="avatarSrc && !avatarError" :src="avatarSrc" alt="" @error="avatarError = true" />
-          <template v-else>{{ profile?.username?.slice(0, 1) || "U" }}</template>
-        </span>
-        <div class="yc-info">
-          <div>
-            <span>用户名</span>
-            {{ profile?.username || "—" }}　
-            <button class="yc-link" @click="openProtectedFlow('edit')">
-              <EditIcon />
-              编辑
-            </button>
-          </div>
-          <div>
-            <span>认证状态</span>
-            <router-link :class="realname?.verified ? 'yc-green' : 'yc-link'" to="/console/realname">
-              <SecuredIcon />
-              {{ realnameTag }} ›
-            </router-link>
-          </div>
-          <div>
-            <span>账号 ID</span>
-            {{ profile?.id || "—" }}
-          </div>
-          <div>
-            <span>QQ 号码</span>
-            {{ profile?.qq || "—" }}
-          </div>
+  <div class="yc-stack account-page">
+    <section class="yc-card account-profile">
+      <div class="yc-title">
+        <h2>基本信息</h2>
+        <button class="yc-link" @click="openProtectedFlow('edit')"><EditIcon /> 编辑</button>
+      </div>
+      <div class="identity">
+        <AccountAvatar :account="profile" size="64px" />
+        <div>
+          <h3>{{ profile?.username || "—" }}</h3>
+          <span>账号 ID　{{ profile?.id || "—" }}</span>
         </div>
       </div>
+      <dl class="facts">
+        <div><dt>认证状态</dt><dd>
+          <router-link :class="realname?.verified ? 'yc-green' : 'yc-link'" to="/console/realname">
+            <SecuredIcon /> {{ realnameTag }} ›
+          </router-link>
+        </dd></div>
+        <div><dt>QQ 号码</dt><dd>{{ profile?.qq || "—" }}</dd></div>
+        <div><dt>账号状态</dt><dd>{{ profile?.status === "active" ? "正常" : profile?.status || "—" }}</dd></div>
+        <div><dt>账号角色</dt><dd>{{ ({admin: "管理员", user: "用户"})[profile?.role] || profile?.role || "—" }}</dd></div>
+        <div><dt>用户组</dt><dd>
+          <b :style="{ color: myTier.group_color || undefined }">
+            <component v-if="tierIconComp" :is="tierIconComp" /> {{ myTier.group_name || "—" }}
+          </b>
+        </dd></div>
+        <div><dt>用户组到期</dt><dd>{{ formatTime(myTier.expire_at) }}</dd></div>
+        <div><dt>注册时间</dt><dd>{{ formatTime(profile?.created_at) }}</dd></div>
+        <div><dt>钱包余额</dt><dd><router-link class="yc-link" to="/console/billing">{{ balanceText }}</router-link></dd></div>
+      </dl>
     </section>
-    <section class="yc-card">
+    <section class="yc-card account-security">
       <div class="yc-title">
         <h2>登录与安全<InfoHint label="两步验证说明" :text="twoFAEnabled
           ? '已启用两步验证，修改安全设置时需要验证器中的动态验证码。'
           : '建议启用两步验证，保护账号和云资源安全。'" /></h2>
       </div>
-      <div class="yc-record">
-        <span>
-          登录邮箱　{{ securityContacts.email_bound ? securityContacts.email_masked || "已绑定" : "未绑定" }}
-        </span>
-        <button class="yc-link" @click="openProtectedFlow('email')">
-          {{ securityContacts.email_bound ? "换绑" : "绑定" }}
-        </button>
-      </div>
-      <div class="yc-record">
-        <span>
-          手机号码　{{ securityContacts.phone_bound ? securityContacts.phone_masked || "已绑定" : "未绑定" }}
-        </span>
-        <button class="yc-link" @click="openProtectedFlow('phone')">
-          {{ securityContacts.phone_bound ? "换绑" : "绑定" }}
-        </button>
-      </div>
-      <div class="yc-record">
-        登录密码
-        <button class="yc-link" @click="openProtectedFlow('password')">修改密码</button>
-      </div>
-      <div class="yc-record">
-        两步验证　{{ twoFAEnabled ? "已启用" : "未启用" }}
-        <button class="yc-link" @click="openProtectedFlow('twofa')">
-          {{ twoFAEnabled ? "更换验证器" : "启用" }}
-        </button>
-      </div>
-      <div class="yc-record">
-        API 密钥　{{ keySummary }}
-        <router-link to="/console/api-keys" class="yc-link">管理密钥</router-link>
-      </div>
-    </section>
-    <section class="yc-card">
-      <div class="yc-title"><h2>账号信息</h2></div>
-      <div class="yc-info">
+      <div class="security-list">
         <div>
-          <span>账号状态</span>
-          {{ profile?.status === "active" ? "正常" : profile?.status || "—" }}
+          <MailIcon /><span>登录邮箱</span>
+          <small>{{ securityContacts.email_bound ? securityContacts.email_masked || "已绑定" : "未绑定" }}</small>
+          <button class="yc-link" @click="openProtectedFlow('email')">{{ securityContacts.email_bound ? "换绑" : "绑定" }}</button>
         </div>
         <div>
-          <span>账号角色</span>
-          {{ profile?.role || "—" }}
+          <MobileIcon /><span>手机号码</span>
+          <small>{{ securityContacts.phone_bound ? securityContacts.phone_masked || "已绑定" : "未绑定" }}</small>
+          <button class="yc-link" @click="openProtectedFlow('phone')">{{ securityContacts.phone_bound ? "换绑" : "绑定" }}</button>
         </div>
         <div>
-          <span>用户组</span>
-          <b :style="{ color: myTier.group_color || undefined }">
-            <component v-if="tierIconComp" :is="tierIconComp" />
-            {{ myTier.group_name || "—" }}
-          </b>
+          <LockOnIcon /><span>登录密码</span>
+          <small>••••••••</small>
+          <button class="yc-link" @click="openProtectedFlow('password')">修改密码</button>
         </div>
         <div>
-          <span>用户组到期</span>
-          {{ formatTime(myTier.expire_at) }}
+          <SecuredIcon /><span>两步验证</span>
+          <small :class="{ 'yc-green': twoFAEnabled }">{{ twoFAEnabled ? "已启用" : "未启用" }}</small>
+          <button class="yc-link" @click="openProtectedFlow('twofa')">{{ twoFAEnabled ? "更换验证器" : "启用" }}</button>
         </div>
         <div>
-          <span>注册时间</span>
-          {{ formatTime(profile?.created_at) }}
-        </div>
-        <div>
-          <span>钱包余额</span>
-          {{ balanceText }}
+          <KeyIcon /><span>API 密钥</span>
+          <small>{{ keySummary }}</small>
+          <router-link to="/console/api-keys" class="yc-link">管理密钥</router-link>
         </div>
       </div>
     </section>
@@ -358,13 +320,14 @@
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import InfoHint from '@/components/InfoHint.vue';
 import { validationRule } from "@/ui/contracts";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import QRCode from "qrcode";
 import {
-  EditIcon,
+  EditIcon, MailIcon, LockOnIcon, MobileIcon, KeyIcon,
   SecuredIcon,
   UserIcon,
   LogoQqIcon,
@@ -1168,18 +1131,6 @@ const realnameTag = computed(() => {
   return "未认证";
 });
 
-const avatarError = ref(false);
-const avatarSrc = computed(() => {
-  if (profile.value?.avatar) return profile.value.avatar;
-  const qq = profile.value?.qq;
-  if (!qq) return "";
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
-});
-
-watch(avatarSrc, () => {
-  avatarError.value = false;
-});
-
 const securityModalTitle = computed(() => {
   if (securityModalType.value === "email") return "邮箱绑定 / 换绑";
   if (securityModalType.value === "phone") return "手机绑定 / 换绑";
@@ -1188,11 +1139,40 @@ const securityModalTitle = computed(() => {
 </script>
 
 <style scoped>
-.yc-avatar img {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  object-fit: cover;
+.account-page { grid-template-columns: minmax(318px, 35fr) minmax(0, 65fr); }
+.identity { display: flex; align-items: center; gap: 18px; padding: 4px 0 22px; border-bottom: 1px solid var(--line); }
+.identity > div, .facts dd, .security-list small { min-width: 0; overflow-wrap: anywhere; }
+.identity h3 { font-size: 20px; line-height: 1.4; margin: 0 0 5px; font-weight: 600; }
+.identity span, .facts dt { color: #65748b; }
+.facts { margin: 16px 0 0; display: grid; gap: 14px; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; }
+.facts dt { flex: none; }
+.facts dd { margin: 0; text-align: right; }
+.account-security { display: flex; flex-direction: column; container-type: inline-size; }
+.account-security .yc-title { margin-bottom: 0; }
+.security-list { display: grid; grid-template-rows: repeat(5, 1fr); flex: 1; }
+.security-list > div {
+  display: grid;
+  grid-template-columns: 38px minmax(82px, 20%) 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0;
+}
+.security-list > div + div { border-top: 1px solid var(--line); }
+.security-list > div > .t-icon { background: #eff5ff; color: var(--blue); padding: 9px; width: 38px; height: 38px; }
+.security-list small { color: #63728a; font-size: 14px; }
+.security-list small.yc-green { color: #07835e; }
+.security-list .yc-link { padding: 8px 0; }
+@container (max-width: 520px) {
+  .security-list > div { grid-template-columns: 34px 1fr auto; gap: 2px 10px; padding: 14px 0; }
+  .security-list > div > .t-icon { grid-row: 1 / 3; width: 34px; height: 34px; padding: 7px; }
+  .security-list small { grid-column: 2; font-size: 13px; }
+  .security-list .yc-link { grid-area: 1 / 3 / 3; }
+}
+@media (max-width: 900px) {
+  .account-page { grid-template-columns: minmax(0, 1fr); }
+  .identity { padding: 0 0 16px; }
+  .facts { gap: 10px; }
 }
 .subtle,
 .twofa-meta-subtitle {

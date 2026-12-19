@@ -246,7 +246,7 @@
                     <t-list-item class="drill-item" @click="openUserFinance(item.user_id)">
                       <div class="top-item-left">
                         <StatusLabel :color="item.rank <= 3 ? 'gold' : 'default'">#{{ item.rank }}</StatusLabel>
-                        <t-avatar size="22px" :image="userAvatar(item.user_id)">{{ String(item.user_id || "").slice(-2) }}</t-avatar>
+                        <AccountAvatar size="22px" :account="userMetaMap[Number(item.user_id)]" />
                         <span>{{ formatUserLabel(item.user_id) }}</span>
                       </div>
                       <div class="top-item-right">
@@ -277,7 +277,7 @@
                 </template>
                 <template v-else-if="column.key === 'user_id'">
                   <t-space size="small">
-                    <t-avatar size="22px" :image="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</t-avatar>
+                    <AccountAvatar size="22px" :account="userMetaMap[Number(text || 0)]" />
                     <t-button theme="primary" variant="text"  size="small" @click="openUserFinance(Number(text || 0))">{{ formatUserLabel(Number(text || 0)) }}</t-button>
                   </t-space>
                 </template>
@@ -308,7 +308,7 @@
           <t-descriptions :column="viewport.md ? 2 : 1" bordered size="small">
             <t-descriptions-item label="用户">
               <t-space size="small">
-                <t-avatar size="24px" :image="userAvatar(selectedUserId)">{{ String(selectedUserId || "").slice(-2) }}</t-avatar>
+                <AccountAvatar size="24px" :account="userMetaMap[Number(selectedUserId)]" />
                 <span>{{ formatUserLabel(selectedUserId) }}</span>
               </t-space>
             </t-descriptions-item>
@@ -341,7 +341,7 @@
               </template>
               <template v-else-if="column.key === 'user_id'">
                 <t-space size="small">
-                  <t-avatar size="20px" :image="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</t-avatar>
+                  <AccountAvatar size="20px" :account="userMetaMap[Number(text || 0)]" />
                   <span>{{ formatUserLabel(Number(text || 0)) }}</span>
                 </t-space>
               </template>
@@ -365,6 +365,7 @@
 </template>
 
 <script setup lang="ts">
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import { computed, onMounted, ref, watch } from "vue";
 import dayjs, { Dayjs } from "dayjs";
 import { message, useBreakpoints } from "@/ui/feedback";
@@ -611,7 +612,7 @@ const setUserMeta = (id: number, payload: any) => {
   const existing = userMetaMap.value[id] || {};
   userMetaMap.value[id] = {
     username: String(payload?.username || payload?.Username || existing.username || "").trim(),
-    avatar: String(payload?.avatar || payload?.avatar_url || payload?.AvatarURL || existing.avatar || "").trim(),
+    avatar: String(payload?.avatar_url || payload?.AvatarURL || payload?.avatar || existing.avatar || "").trim(),
     email: String(payload?.email || payload?.Email || existing.email || "").trim()
   };
 };
@@ -633,11 +634,6 @@ const formatUserLabel = (id?: number) => {
   if (!uid) return "未知用户";
   const username = userMetaMap.value[uid]?.username;
   return username || `ID ${uid}`;
-};
-const userAvatar = (id?: number) => {
-  const uid = Number(id || 0);
-  if (!uid) return "";
-  return userMetaMap.value[uid]?.avatar || "";
 };
 const statusMeta = (status: string) => {
   const s = String(status || "").toLowerCase();

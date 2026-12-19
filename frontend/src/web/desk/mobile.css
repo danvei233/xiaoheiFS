@@ -72,11 +72,6 @@
     gap: 6px;
     font-size: 16px;
   }
-  .yc .yc-avatar {
-    width: 30px;
-    height: 30px;
-    font-size: 14px;
-  }
   .yc .yc-top .yc-user {
     margin-left: 2px;
   }
@@ -172,20 +167,6 @@
   }
   .yc .yc-info button {
     margin-left: auto;
-  }
-  .yc .yc-profile {
-    display: flex;
-    gap: 18px;
-    align-items: flex-start;
-  }
-  .yc .yc-profile .yc-avatar {
-    width: 52px;
-    height: 52px;
-    font-size: 22px;
-  }
-  .yc .yc-profile .yc-info {
-    width: 100%;
-    padding: 0;
   }
   .yc .yc-notice {
     font-size: 13px;

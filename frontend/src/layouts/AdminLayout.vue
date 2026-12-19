@@ -1,4 +1,5 @@
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import ConsoleLayout from '@/components/ConsoleLayout.vue';
 import {
   listAdminOrders,
@@ -367,12 +368,6 @@ function escape(e) {
 onMounted(() => window.addEventListener('keydown', escape));
 onUnmounted(() => window.removeEventListener('keydown', escape));
 const adminName = computed(() => admin.profile?.username || '管理员');
-const adminAvatar = computed(() => {
-  const qq = admin.profile?.qq;
-  if (!qq) return '';
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
-});
-
 const mfaForm = ref({
   password: '',
   totpCode: '',
@@ -623,8 +618,8 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
             account = !account;
           "
         >
-          <t-avatar :image="adminAvatar" size="28px" style="background: #1668ec">管</t-avatar
-          ><template v-if="!mobile">{{ adminName }} <ChevronDownIcon /></template>
+          <AccountAvatar :account="admin.profile" />
+          <template v-if="!mobile">{{ adminName }} <ChevronDownIcon /></template>
         </button>
       </div>
       <div class="ops-results ops-account" v-if="account" @click="close">

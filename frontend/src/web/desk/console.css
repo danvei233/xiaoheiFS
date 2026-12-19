@@ -61,11 +61,9 @@
 .yc-record,
 .yc-notice,
 .yc-checkout,
-.yc-profile,
 .yc-tabs,
 .yc-options,
-.yc-support,
-.yc-avatar {
+.yc-support {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -112,15 +110,6 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-}
-.yc-avatar {
-  background: linear-gradient(130deg, #3f9bff, #1955e7);
-  color: white;
-  justify-content: center;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
 }
 .yc-user {
   gap: 9px;
@@ -700,14 +689,6 @@
   width: 104px;
   color: #748098;
 }
-.yc-profile {
-  gap: 35px;
-}
-.yc-profile .yc-avatar {
-  font-size: 30px;
-  width: 76px;
-  height: 76px;
-}
 .yc-configrow {
   display: grid;
   grid-template-columns: 105px minmax(0, 1fr);
@@ -986,11 +967,6 @@
   .yc-checkout .t-button {
     padding: 0 9px;
     font-size: 13px;
-  }
-  .yc-profile {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
   }
   .yc-info {
     gap: 18px;

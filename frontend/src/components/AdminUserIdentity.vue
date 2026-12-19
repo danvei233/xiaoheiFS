@@ -1,4 +1,5 @@
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import { computed, inject, watch } from 'vue';
 const props = defineProps({ id: [Number, String] });
 const { hasPermission, identities, requestIdentity } = inject('adminConsole');
@@ -12,7 +13,7 @@ watch([uid, allowed], ([id, canRead]) => {
 
 <template>
   <span v-if="uid > 0" class="customer">
-    <t-avatar v-if="user" size="26px" :image="user.avatar_url">{{ user.username?.slice(0, 1) }}</t-avatar>
+    <AccountAvatar v-if="user" :account="user" size="26px" />
     <span>
       <span v-if="user" class="name" :title="user.username">{{ user.username }}</span>
       <span class="uid">ID {{ uid }}</span>

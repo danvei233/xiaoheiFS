@@ -29,9 +29,7 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'avatar'">
-          <t-avatar :image="record.avatar" size="32px">
-            <template #icon><UserOutlined /></template>
-          </t-avatar>
+          <AccountAvatar :account="record" />
         </template>
         <template v-else-if="column.key === 'status'">
           <StatusTag :status="record.status" />
@@ -190,10 +188,11 @@
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import InfoHint from '@/components/InfoHint.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
-import { UserIcon as UserOutlined } from "tdesign-icons-vue-next";
+
 import dayjs from "dayjs";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -276,7 +275,9 @@ const normalize = (row) => ({
   id: row.id ?? row.ID,
   username: row.username ?? row.Username,
   email: row.email ?? row.Email,
-  avatar: row.avatar ?? row.avatar_url ?? row.AvatarURL,
+  qq: row.qq ?? row.QQ,
+  avatar_url: row.avatar_url ?? row.AvatarURL,
+  avatar: row.avatar ?? row.Avatar ?? row.avatar_url ?? row.AvatarURL ?? "",
   status: row.status ?? row.Status,
   role: row.role ?? row.Role,
   created_at: row.created_at ?? row.CreatedAt,
@@ -557,7 +558,8 @@ const submitEdit = async () => {
     username: editForm.username,
     email: editForm.email,
     qq: editForm.qq,
-    avatar: editForm.avatar,
+    // The API may return a generated QQ URL. Only persist an explicit edit.
+    avatar: editForm.avatar === activeRecord.value?.avatar ? undefined : editForm.avatar,
     status: editForm.status
   });
   await setAdminUserTier(editForm.id, {
