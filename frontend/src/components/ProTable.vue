@@ -42,8 +42,9 @@ function toggle(col, on) {
 </script>
 <template>
   <t-card class="records-panel" :bordered="false">
+    <slot name="before" />
     <div class="table-toolbar">
-      <span class="subtle">共 {{ pagination?.total ?? dataSource.length }} 条</span>
+      <slot name="summary"><span class="subtle">共 {{ pagination?.total ?? dataSource.length }} 条</span></slot>
       <t-space align="center">
         <slot name="toolbar" />
         <t-popup v-if="!(mobile || cards) || !$slots.mobile" trigger="click" placement="bottom-right">
