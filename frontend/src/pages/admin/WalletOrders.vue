@@ -2,8 +2,7 @@
   <div class="wallet-orders-page">
     <div class="page-header">
       <div>
-        <div class="page-title">钱包订单</div>
-        <div class="page-subtitle">充值与提现申请的审核记录</div>
+        <div class="page-title">钱包订单<InfoHint label="页面说明" text="充值与提现申请的审核记录" /></div>
       </div>
       <t-space>
         <t-button theme="default" variant="outline" @click="resetFilters">重置筛选</t-button>
@@ -32,7 +31,7 @@
           </t-select>
         </div>
         <div class="filter-item">
-          <span class="filter-label">用户 ID</span>
+          <span class="filter-label">用户</span>
           <t-input
             v-model="filters.user_id"
             placeholder="输入用户 ID"
@@ -54,7 +53,8 @@
         row-key="id"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'type'">
+          <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+          <template v-else-if="column.key === 'type'">
             <StatusLabel :color="record.type === 'recharge' ? 'green' : record.type === 'withdraw' ? 'orange' : 'blue'">
               {{ getTypeText(record.type) }}
             </StatusLabel>
@@ -114,6 +114,8 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { ref, reactive, onMounted } from "vue";
 import { message } from "@/ui/feedback";
 import { RefreshIcon as ReloadOutlined } from "tdesign-icons-vue-next";
@@ -142,7 +144,7 @@ const pagination = reactive({
 
 const columns = [
   { title: "ID", dataIndex: "id", key: "id", width: 80 },
-  { title: "用户 ID", dataIndex: "user_id", key: "user_id", width: 100 },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "类型", dataIndex: "type", key: "type", width: 110 },
   { title: "金额", dataIndex: "amount", key: "amount", width: 140 },
   { title: "备注", dataIndex: "note", key: "note", ellipsis: true },

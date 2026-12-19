@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">Webhook</div>
-        <div class="subtle">机器人通知与测试（支持多条配置）</div>
+        <div class="page-title">Webhook<InfoHint label="页面说明" text="机器人通知与测试（支持多条配置）" /></div>
       </div>
       <div class="page-header-actions">
         <t-space>
@@ -66,6 +65,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { onMounted, ref } from "vue";
 import { getRobotConfig, updateRobotConfig, testRobotWebhook } from "@/services/admin";
 import { message } from "@/ui/feedback";

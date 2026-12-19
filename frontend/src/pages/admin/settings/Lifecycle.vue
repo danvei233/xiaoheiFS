@@ -6,17 +6,17 @@
     </div>
 
     <t-row :gutter="16">
-      <t-col :span="6">
+      <t-col :xs="12" :sm="12" :md="6">
         <t-card title="到期提醒" :bordered="false">
           <t-form reset-type="initial" :data="form" label-align="top">
             <t-form-item label="邮件提醒">
               <t-switch v-model="form.email_expire_enabled" />
-              <span style="margin-left: 8px">开启后会在实例到期前发送提醒</span>
+              <span style="margin-left: 8px">每台实例每个到期时间只提醒一次</span>
             </t-form-item>
 
             <t-form-item label="提前提醒天数">
-              <t-input-number v-model="form.expire_reminder_days" :min="0" style="width: 100%" />
-              <div class="form-tip">例如 7 表示到期前 7 天发送提醒</div>
+              <t-input-number v-model="form.expire_reminder_days" :decimal-places="0" :min="0" style="width: 100%" />
+              <div class="form-tip">设为 7 时，在到期前 7 天内提醒一次。设为 0 或实例已过期时不发送。</div>
             </t-form-item>
           </t-form>
         </t-card>
@@ -25,23 +25,23 @@
           <t-form reset-type="initial" :data="form" label-align="top">
             <t-form-item label="是否自动删除">
               <t-switch v-model="form.auto_delete_enabled" />
-              <span style="margin-left: 8px">开启后将自动回收实例</span>
+              <span style="margin-left: 8px">开启后也会回收已超过保留期的历史实例</span>
             </t-form-item>
 
             <t-form-item label="到期多少天后自动删除">
               <t-input-number
-                v-model="form.auto_delete_days"
+                v-model="form.auto_delete_days" :decimal-places="0"
                 :min="0"
                 :disabled="!form.auto_delete_enabled"
                 style="width: 100%"
               />
-              <div class="form-tip">到期超过 N 天后，会由定时任务执行删除/回收（默认每天 03:00 执行）。</div>
+              <div class="form-tip">由「平台配置 → 计划任务」中的到期清理任务执行。删除后数据无法恢复。</div>
             </t-form-item>
           </t-form>
         </t-card>
       </t-col>
 
-      <t-col :span="6">
+      <t-col :xs="12" :sm="12" :md="6">
         <t-card title="紧急续费" :bordered="false">
           <t-form reset-type="initial" :data="form" label-align="top">
             <t-form-item label="是否允许紧急续费">

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -371,7 +372,7 @@ func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error 
 	if err != nil {
 		return err
 	}
-	if err := cli.DeleteHost(ctx, hostID); err != nil {
+	if err := cli.DeleteHost(ctx, hostID); err != nil && !errors.Is(err, domain.ErrUpstreamHostMissing) {
 		return err
 	}
 	if err := s.vps.DeleteInstance(ctx, inst.ID); err != nil {

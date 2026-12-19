@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/png"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -414,7 +415,7 @@ func (h *Handler) Login(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthToken(user.ID, string(user.Role), 7*24*time.Hour, "refresh")
+	refreshToken, err := h.signAuthToken(user.ID, string(user.Role), refreshTokenTTL(c), "refresh")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -774,6 +775,14 @@ func (h *Handler) renderEmailTemplateByName(ctx *gin.Context, name string, vars 
 		if strings.TrimSpace(tmpl.Name) != name || !tmpl.Enabled {
 			continue
 		}
+		vars = maps.Clone(vars)
+		if vars == nil {
+			vars = map[string]string{}
+		}
+		vars["site_name"] = h.getSettingValueByKey(ctx, "site_name")
+		if strings.TrimSpace(vars["site_name"]) == "" {
+			vars["site_name"] = "云控制台"
+		}
 		subjectTpl := normalizeSimpleTemplateVars(tmpl.Subject)
 		bodyTpl := normalizeSimpleTemplateVars(tmpl.Body)
 		subject := appshared.RenderTemplate(subjectTpl, vars, false)
@@ -821,7 +830,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	newRefreshToken, err := h.signAuthToken(userID, role, 7*24*time.Hour, "refresh")
+	newRefreshToken, err := h.signAuthToken(userID, role, refreshTokenTTL(c), "refresh")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -831,6 +840,16 @@ func (h *Handler) Refresh(c *gin.Context) {
 		"refresh_token": newRefreshToken,
 		"expires_in":    tokenExpirySeconds,
 	})
+}
+
+// Both native Flutter apps use the default Dart HttpClient user agent.
+// This is a lifetime hint only, never proof of identity or authorization.
+func refreshTokenTTL(c *gin.Context) time.Duration {
+	ua := c.Request.UserAgent()
+	if strings.HasPrefix(ua, "Dart/") && strings.HasSuffix(ua, " (dart:io)") {
+		return 120 * 24 * time.Hour
+	}
+	return 7 * 24 * time.Hour
 }
 
 func (h *Handler) signAuthToken(userID int64, role string, ttl time.Duration, tokenType string) (string, error) {
@@ -953,6 +972,18 @@ func (h *Handler) Me(c *gin.Context) {
 	user, err := h.authSvc.GetUser(c, userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrUserNotFound.Error()})
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	if user.Role == domain.UserRoleAdmin && user.Status == domain.UserStatusActive {
+		path := GetAdminPathFromSettings(h.settingsSvc)
+		if path == "" {
+			path = "admin"
+		}
+		c.JSON(http.StatusOK, struct {
+			UserDTO
+			AdminPath string `json:"admin_path"`
+		}{toUserSelfDTO(user), path})
 		return
 	}
 	c.JSON(http.StatusOK, toUserSelfDTO(user))

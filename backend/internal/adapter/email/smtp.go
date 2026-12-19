@@ -1,9 +1,12 @@
 package email
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
+	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"strings"
@@ -34,12 +37,10 @@ func (s *Sender) Send(ctx context.Context, to string, subject string, body strin
 		return fmt.Errorf("smtp not configured")
 	}
 
-	contentType := "text/plain"
-	if isHTMLContent(body) {
-		contentType = "text/html"
+	msg, err := buildMessage(from, to, subject, body)
+	if err != nil {
+		return err
 	}
-	msg := []byte(fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: %s; charset=UTF-8\r\n\r\n%s", from, to, subject, contentType, body))
-
 	addr := fmt.Sprintf("%s:%s", host, port)
 
 	// 端口465需要SSL连接，其他端口使用STARTTLS
@@ -92,10 +93,10 @@ func (s *Sender) sendWithSSL(ctx context.Context, addr, host, user, pass, from, 
 	if err != nil {
 		return fmt.Errorf("data failed: %w", err)
 	}
-	defer writer.Close()
-
-	_, err = writer.Write(msg)
-	return err
+	if _, err := writer.Write(msg); err != nil {
+		return err
+	}
+	return writer.Close()
 }
 
 // sendWithStartTLS 使用STARTTLS（端口587等）
@@ -139,4 +140,23 @@ func isHTMLContent(body string) bool {
 		strings.Contains(lower, "<table") ||
 		strings.Contains(lower, "<p") ||
 		strings.Contains(lower, "<br")
+}
+
+func buildMessage(from, to, subject, body string) ([]byte, error) {
+	contentType := "text/plain"
+	if isHTMLContent(body) {
+		contentType = "text/html"
+	}
+	subject = strings.NewReplacer("\r", " ", "\n", " ").Replace(subject)
+	var buf bytes.Buffer
+	fmt.Fprintf(&buf, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: %s; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n",
+		from, to, mime.BEncoding.Encode("UTF-8", subject), time.Now().Format(time.RFC1123Z), contentType)
+	writer := quotedprintable.NewWriter(&buf)
+	if _, err := writer.Write([]byte(body)); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }

@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">用户管理</div>
-        <div class="subtle">管理用户账号与状态</div>
+        <div class="page-title">用户管理<InfoHint label="页面说明" text="管理用户账号与状态" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="openCreate">创建用户</t-button>
@@ -11,11 +10,13 @@
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="statusOptions"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       @export="exportCsv"
     />
     <ProTable
@@ -28,9 +29,7 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'avatar'">
-          <t-avatar :src="record.avatar" size="32px">
-            <template #icon><UserOutlined /></template>
-          </t-avatar>
+          <AccountAvatar :account="record" />
         </template>
         <template v-else-if="column.key === 'status'">
           <StatusTag :status="record.status" />
@@ -122,11 +121,11 @@
       </t-form>
     </t-dialog>
 
-    <t-drawer :footer="false" v-model:visible="detailOpen" size="720px" header="用户详情">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="detailOpen" size="720px" header="用户详情">
       <t-space style="margin-bottom: 12px">
         <t-button theme="primary" variant="base"  @click="loginAsUser(detail)" :disabled="detail?.status !== 'active'">以此用户登录</t-button>
       </t-space>
-      <t-descriptions :column="2" bordered>
+      <t-descriptions :column="viewport.md ? 2 : 1" bordered>
         <t-descriptions-item label="用户 ID">{{ detail?.id || '-' }}</t-descriptions-item>
         <t-descriptions-item label="用户名">{{ detail?.username || '-' }}</t-descriptions-item>
         <t-descriptions-item label="邮箱">{{ detail?.email || '-' }}</t-descriptions-item>
@@ -189,8 +188,11 @@
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
+import InfoHint from '@/components/InfoHint.vue';
+import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
-import { UserIcon as UserOutlined } from "tdesign-icons-vue-next";
+
 import dayjs from "dayjs";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -213,9 +215,10 @@ import {
   getAdminWalletInfo,
   listAdminWalletTransactions
 } from "@/services/admin";
-import { message } from "@/ui/feedback";
+import { message, useBreakpoints } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
+const viewport = useBreakpoints();
 const router = useRouter();
 const auth = useAuthStore();
 
@@ -272,7 +275,9 @@ const normalize = (row) => ({
   id: row.id ?? row.ID,
   username: row.username ?? row.Username,
   email: row.email ?? row.Email,
-  avatar: row.avatar ?? row.avatar_url ?? row.AvatarURL,
+  qq: row.qq ?? row.QQ,
+  avatar_url: row.avatar_url ?? row.AvatarURL,
+  avatar: row.avatar ?? row.Avatar ?? row.avatar_url ?? row.AvatarURL ?? "",
   status: row.status ?? row.Status,
   role: row.role ?? row.Role,
   created_at: row.created_at ?? row.CreatedAt,
@@ -351,7 +356,8 @@ const fetchData = async () => {
       offset: (pagination.current - 1) * pagination.pageSize
     });
     const payload = res.data || {};
-    dataSource.value = attachTierName((payload.items || []).map(normalize).filter((item) => item.role !== "admin"));
+    dataSource.value = attachTierName((payload.items || []).map(normalize).filter((item) => item.role !== "admin"
+      && matchesRecord(filters, [item.id,item.username,item.email,item.qq,item.phone], item.created_at)));
     if (filters.status) {
       dataSource.value = dataSource.value.filter((item) => item.status === filters.status);
     }
@@ -552,7 +558,8 @@ const submitEdit = async () => {
     username: editForm.username,
     email: editForm.email,
     qq: editForm.qq,
-    avatar: editForm.avatar,
+    // The API may return a generated QQ URL. Only persist an explicit edit.
+    avatar: editForm.avatar === activeRecord.value?.avatar ? undefined : editForm.avatar,
     status: editForm.status
   });
   await setAdminUserTier(editForm.id, {

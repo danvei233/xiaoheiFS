@@ -2,8 +2,7 @@
   <div class="debug-page">
     <div class="page-header">
       <div>
-        <div class="page-title">调试模式</div>
-        <div class="subtle">用于排查自动化请求与系统日志问题</div>
+        <div class="page-title">调试模式<InfoHint label="页面说明" text="用于排查自动化请求与系统日志问题" /></div>
       </div>
       <div class="page-actions">
         <t-button theme="default" variant="outline" :disabled="!debugEnabled" @click="fetchLogs()" :loading="loading">
@@ -302,6 +301,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { ref, reactive, onMounted, computed, watch } from "vue";
 import { message } from "@/ui/feedback";
 import { RefreshIcon as ReloadOutlined, CopyIcon as CopyOutlined } from "tdesign-icons-vue-next";
@@ -717,7 +717,7 @@ onMounted(() => {
 .modal-header-info {
   padding: 14px 16px;
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: 0;
   border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
@@ -758,7 +758,7 @@ onMounted(() => {
   min-width: 0;
   background: #ffffff;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -785,7 +785,7 @@ onMounted(() => {
 
 .panel-body :deep(.http-request-bar) {
   margin: 12px;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .panel-body :deep(.t-tabs) {
@@ -821,7 +821,7 @@ onMounted(() => {
   background: #1e1e1e;
   color: #d4d4d4;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 12px;
   line-height: 1.6;
   font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', Menlo, monospace;
@@ -851,7 +851,7 @@ onMounted(() => {
 
 .html-preview {
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 8px;
+  border-radius: 0;
   overflow: hidden;
   height: 300px;
   background: #fff;
@@ -877,7 +877,7 @@ onMounted(() => {
   margin: 0 4px 0 0;
   background: transparent;
   border: none;
-  border-radius: 8px 8px 0 0;
+  border-radius: 0;
   color: rgba(0, 0, 0, 0.65);
   font-size: 13px;
   font-weight: 500;
@@ -900,7 +900,7 @@ onMounted(() => {
 
 .panel-body :deep(.t-tabs__content) {
   background: #fff;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0;
   padding: 16px;
 }
 

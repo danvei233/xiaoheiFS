@@ -239,6 +239,7 @@ type vpsInstanceRow struct {
 	ExpireAt             *time.Time `gorm:"column:expire_at"`
 	PanelURLCache        string     `gorm:"column:panel_url_cache"`
 	AccessInfoJSON       string     `gorm:"column:access_info_json"`
+	ReminderFor          *time.Time `gorm:"column:reminder_for"`
 	LastEmergencyRenewAt *time.Time `gorm:"column:last_emergency_renew_at"`
 	CreatedAt            time.Time  `gorm:"column:created_at;not null;autoCreateTime"`
 	UpdatedAt            time.Time  `gorm:"column:updated_at;not null;autoUpdateTime"`

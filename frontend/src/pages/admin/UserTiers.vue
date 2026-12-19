@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">用户等级</div>
-        <div class="subtle">管理用户组、优惠策略与自动审批条件</div>
+        <div class="page-title">用户等级<InfoHint label="页面说明" text="管理用户组、优惠策略与自动审批条件" /></div>
       </div>
       <t-space>
         <t-button theme="default" variant="outline" @click="rebuildAll">重建全部缓存</t-button>
@@ -252,6 +251,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, reactive, ref } from "vue";
 import { message, Modal } from "@/ui/feedback";
 import { MemberIcon as CrownOutlined, ActivityIcon as FireOutlined, GiftIcon as GiftOutlined, HeartIcon as HeartOutlined, RocketIcon as RocketOutlined, SecuredIcon as SafetyCertificateOutlined, StarIcon as StarOutlined, ActivityIcon as ThunderboltOutlined, CertificateIcon as TrophyOutlined } from "tdesign-icons-vue-next";

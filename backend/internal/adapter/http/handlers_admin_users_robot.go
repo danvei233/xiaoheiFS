@@ -167,14 +167,14 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 
 	// 校验管理端路径
 	requestPath := strings.TrimSpace(payload.AdminPath)
-	if requestPath != "" {
-		// 验证路径格式
+	// Legacy installations use "admin" only when no custom path is configured.
+	if requestPath == "" {
+		requestPath = "admin"
+	} else if !strings.EqualFold(requestPath, "admin") {
 		if err := ValidateAdminPath(requestPath); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-	} else {
-		requestPath = "admin"
 	}
 
 	// 获取配置的管理路径
@@ -230,7 +230,7 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), 7*24*time.Hour, "refresh", 0)
+	refreshToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), refreshTokenTTL(c), "refresh", 0)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -290,7 +290,7 @@ func (h *Handler) AdminRefresh(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	newRefreshToken, err := h.signAuthTokenWithMFA(userID, role, 7*24*time.Hour, "refresh", mfa)
+	newRefreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", mfa)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -365,7 +365,7 @@ func (h *Handler) Admin2FAUnlock(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthTokenWithMFA(userID, role, 7*24*time.Hour, "refresh", 1)
+	refreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", 1)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -439,6 +439,27 @@ func (h *Handler) Admin2FAConfirm(c *gin.Context) {
 }
 
 func (h *Handler) AdminUsers(c *gin.Context) {
+	// Keep customer lookups under the existing user.list permission.
+	if c.Request.URL.Query().Has("identity_id") {
+		var query struct {
+			IDs []int64 `form:"identity_id" binding:"required,min=1,max=100,dive,gt=0"`
+		}
+		if err := c.ShouldBindQuery(&query); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidId.Error()})
+			return
+		}
+		users, err := h.adminSvc.ListUserIdentities(c, query.IDs)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrListError.Error()})
+			return
+		}
+		items := make([]gin.H, 0, len(users))
+		for _, u := range users {
+			items = append(items, gin.H{"id": u.ID, "username": u.Username, "avatar_url": resolveAvatarURL(u)})
+		}
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": len(items)})
+		return
+	}
 	limit, offset := paging(c)
 	users, total, err := h.adminSvc.ListUsers(c, limit, offset)
 	if err != nil {

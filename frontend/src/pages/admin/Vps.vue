@@ -2,19 +2,20 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">VPS 管理</div>
-        <div class="subtle">管理实例状态与生命周期</div>
+        <div class="page-title">VPS 管理<InfoHint label="页面说明" text="管理实例状态与生命周期" /></div>
       </div>
       <t-button theme="primary" variant="base"  @click="openCreateRecord">一键添加记录</t-button>
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="statusOptions"
       :status-tabs="statusTabs"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       @export="exportCsv"
     />
     <ProTable
@@ -26,7 +27,8 @@
       @change="onTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'status'">
+        <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+        <template v-else-if="column.key === 'status'">
           <VpsStatusTag :status="record.status" />
         </template>
         <template v-else-if="column.key === 'admin_status'">
@@ -36,8 +38,9 @@
           <span>{{ formatLocalDateTime(record.expire_at) }}</span>
         </template>
         <template v-else-if="column.key === 'action'">
+          <t-button theme="primary" variant="text" @click="showInstance(record.id)">详情</t-button>
           <ActionMenu>
-            <a class="subtle">操作</a>
+            <t-button theme="primary" variant="text">操作</t-button>
             <template #content>
               <div>
                 <t-button variant="text" theme="default" @click="openEdit(record)">编辑</t-button>
@@ -56,6 +59,26 @@
       </template>
     </ProTable>
 
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="instanceOpen" header="实例详情" size="520px">
+      <template v-if="instance">
+        <t-descriptions :column="1" bordered size="small">
+          <t-descriptions-item label="实例名称">{{ instance.name }} (#{{ instance.id }})</t-descriptions-item>
+          <t-descriptions-item label="用户"><AdminUserIdentity :id="instance.user_id" /></t-descriptions-item>
+          <t-descriptions-item label="运行状态"><VpsStatusTag :status="instance.status" /></t-descriptions-item>
+          <t-descriptions-item label="管理状态"><StatusTag :status="instance.admin_status" /></t-descriptions-item>
+          <t-descriptions-item label="地域">{{ instance.region || '—' }}</t-descriptions-item>
+          <t-descriptions-item label="套餐">{{ instance.package_name || '—' }}</t-descriptions-item>
+          <t-descriptions-item label="配置">{{ instance.cpu }} 核 · {{ instance.memory_gb }} GB 内存 · {{ instance.disk_gb }} GB 磁盘</t-descriptions-item>
+          <t-descriptions-item label="带宽">{{ instance.bandwidth_mbps }} Mbps</t-descriptions-item>
+          <t-descriptions-item label="月费">¥{{ Number(instance.monthly_price).toFixed(2) }}</t-descriptions-item>
+          <t-descriptions-item label="到期时间">{{ formatLocalDateTime(instance.expire_at) }}</t-descriptions-item>
+        </t-descriptions>
+        <t-space style="margin-top:16px">
+          <t-button @click="instanceOpen=false; openEdit(instance)">编辑实例</t-button>
+          <t-button variant="outline" @click="instanceOpen=false; openExpire(instance)">修改到期</t-button>
+        </t-space>
+      </template>
+    </t-drawer>
     <t-dialog v-model:visible="createOpen" header="一键添加记录" destroy-on-close width="720px" @confirm="submitCreateRecord" :confirm-loading="createLoading">
       <t-form ref="createFormRef" :rules="createRules" :data="createForm" reset-type="initial" label-align="top">
         <t-row :gutter="12">
@@ -308,13 +331,18 @@
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
+import InfoHint from '@/components/InfoHint.vue';
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
+import { matchesRecord } from "@/components/admin/filters";
+import { reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import StatusTag from "@/components/StatusTag.vue";
 import VpsStatusTag from "@/components/VpsStatusTag.vue";
 import {
   listAdminVps,
+  getAdminVpsDetail,
   createAdminVps,
   listAdminUsers,
   listGoodsTypes,
@@ -401,7 +429,7 @@ const editForm = reactive({
 
 const columns = [
   { title: "实例 ID", dataIndex: "id", key: "id" },
-  { title: "用户", dataIndex: "user_id", key: "user_id" },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "地区", dataIndex: "region", key: "region" },
   { title: "套餐", dataIndex: "package_name", key: "package_name" },
   { title: "月费", dataIndex: "monthly_price", key: "monthly_price" },
@@ -505,6 +533,7 @@ const normalize = (row) => {
     package_id: row.package_id ?? row.PackageID ?? 0,
     status: resolvedStatus,
     admin_status: row.admin_status ?? row.AdminStatus,
+    created_at: row.created_at ?? row.CreatedAt,
     expire_at: row.expire_at ?? row.ExpireAt,
     monthly_price: row.monthly_price ?? row.MonthlyPrice ?? 0,
     package_name: row.package_name ?? row.PackageName ?? "",
@@ -518,6 +547,26 @@ const normalize = (row) => {
     automation_instance_id: row.automation_instance_id ?? row.AutomationInstanceID ?? ""
   };
 };
+
+const instance = ref(null);
+const instanceOpen = ref(false);
+const route = useRoute();
+let latestRequest = 0;
+
+async function showInstance(id) {
+  const request = ++latestRequest;
+  try {
+    const {data} = await getAdminVpsDetail(id);
+    if (request !== latestRequest) return;
+    instance.value = normalize(data);
+    instanceOpen.value = true;
+  } catch {
+    message.error("无法加载实例详情");
+  }
+}
+watch(() => route.query.id, id => {
+  if (typeof id === "string" && /^[1-9]\d*$/.test(id)) showInstance(id);
+}, {immediate:true});
 
 const formatLocalDateTime = (value) => {
   if (!value) return "-";
@@ -572,7 +621,9 @@ const fetchData = async () => {
       offset: (pagination.current - 1) * pagination.pageSize
     });
     const payload = res.data || {};
-    let items = (payload.items || []).map(normalize);
+    let items = (payload.items || []).map(normalize).filter(item =>
+      matchesRecord(filters, [item.id,item.name,item.region,item.user_id,item.package_name], item.created_at)
+    );
     if (filters.status) {
       items = items.filter((item) => item.admin_status === filters.status);
     }

@@ -493,3 +493,8 @@ export const updateGoodsTypeCapabilities = (id: number | string, payload: { resi
 // 地区启用/禁用开关（不受 catalog_readonly 影响）
 export const setRegionActive = (id: number | string, active: boolean) =>
   http.patch<{ id: number; active: boolean }>(`/admin/api/v1/regions/${id}/active`, { active });
+export function listUserIdentities(ids: number[]) {
+  const params = new URLSearchParams();
+  ids.forEach(id => params.append("identity_id", String(id)));
+  return http.get<ApiList<Pick<User, "id" | "username" | "avatar_url">>>("/admin/api/v1/users", { params });
+}

@@ -471,7 +471,7 @@ onMounted(() => {
 .beian-info-item {
   padding: 16px;
   background: #fafafa;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid #e8e8e8;
   transition: all 0.3s;
 }

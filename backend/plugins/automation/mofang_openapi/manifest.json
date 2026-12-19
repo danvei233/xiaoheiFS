@@ -13,13 +13,19 @@
     "automation": {
       "features": [
         "catalog_sync",
-        "lifecycle"
+        "lifecycle",
+        "panel_login",
+        "vnc",
+        "reinstall",
+        "reset_password"
       ],
       "not_supported_reasons": {
         "port_mapping": "mofang openapi has no unified NAT mapping interface",
         "backup": "mofang openapi has no unified backup interface",
         "snapshot": "mofang openapi has no unified snapshot interface",
-        "firewall": "mofang openapi has no unified firewall interface"
+        "firewall": "mofang openapi has no unified firewall interface",
+        "resize": "魔方对接暂不支持变更配置",
+        "refund": "魔方取消服务可能延迟生效，暂不支持自助退款"
       }
     }
   }

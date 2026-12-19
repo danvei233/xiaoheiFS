@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">权限组管理</div>
-        <div class="subtle">管理系统权限组与权限分配</div>
+        <div class="page-title">权限组管理<InfoHint label="页面说明" text="管理系统权限组与权限分配" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="openCreate">创建权限组</t-button>
@@ -78,6 +77,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { reactive, ref, onMounted, computed, watch } from "vue";
 import ProTable from "@/components/ProTable.vue";
 import {

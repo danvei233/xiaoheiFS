@@ -1,1570 +1,530 @@
-﻿
+<script setup>
+import SystemIcon from '@/components/instances/SystemIcon.vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  FilterIcon,
+  RefreshIcon,
+  DownloadIcon,
+  AddIcon,
+  SearchIcon,
+  ViewModuleIcon,
+  ViewListIcon,
+  FileCopyIcon,
+  EllipsisIcon,
+  ChevronRightIcon,
+  ChevronDownIcon,
+  TimeIcon,
+  InfoCircleIcon,
+  CloseIcon,
+  ServerIcon,
+  DesktopIcon,
+  CloudIcon,
+  CodeIcon,
+  BookIcon,
+} from 'tdesign-icons-vue-next';
+import TButton from 'tdesign-vue-next/es/button/index.mjs';
+import TInput from 'tdesign-vue-next/es/input/index.mjs';
+
+import { Dropdown as TDropdown } from 'tdesign-vue-next';
+import { useVpsStore } from '@/stores/vps';
+import { useCatalogStore } from '@/stores/catalog';
+import { useSiteStore } from '@/stores/site';
+import { useAuthStore } from '@/stores/auth';
+import { message } from '@/ui/feedback';
+import InstanceOrders from '@/components/instances/InstanceOrders.vue';
+import {
+  instance,
+  labels,
+  copy,
+  daysLeft,
+  formatTime,
+  supports,
+  allowResize,
+  isExpired,
+  isExpiring,
+  confirmPower,
+  openConsole,
+  emergencyRenewEligible,
+  submitEmergencyRenew,
+} from '@/components/instances/instance';
+const store = useVpsStore(),
+  catalog = useCatalogStore(),
+  site = useSiteStore(),
+  auth = useAuthStore();
+const orders = ref();
+const expiryDays = ref(null);
+const page = ref(1),
+  pageSize = ref(10);
+const failure = ref(false);
+async function fetchData() {
+  failure.value = false;
+  try {
+    await store.fetchVps();
+  } catch {
+    failure.value = true;
+  }
+}
+fetchData();
+if (!catalog.packages.length || !catalog.systemImages.length)
+  catalog.fetchCatalog().catch(() => message.warning('套餐信息加载失败'));
+const router = useRouter(),
+  route = useRoute(),
+  status = ref(route.query.status || ''),
+  area = ref(''),
+  search = ref(''),
+  list = ref(false),
+  sort = ref('default'),
+  menu = ref(null),
+  notice = ref(true),
+  filters = ref(false),
+  guide = ref(!window.matchMedia('(max-width: 700px)').matches),
+  scene = ref(0);
+const scenes = [
+  {
+    name: '网站搭建',
+    intro: '准备 Web 服务、配置域名解析，并在上线前逐项检查网站的访问情况。',
+    items: [
+      ['创建云服务器', ServerIcon, '/tutorials/create'],
+      ['远程登录', DesktopIcon, '/tutorials/connect'],
+      ['上线检查', CodeIcon, '/tutorials/site'],
+    ],
+  },
+  {
+    name: '日常运维',
+    intro: '管理系统镜像和实例状态，重装系统前先检查备份是否可用。',
+    items: [
+      ['电源管理', ServerIcon, '/docs/instance'],
+      ['镜像与重装', CloudIcon, '/docs/images'],
+      ['验证备份', BookIcon, '/tutorials/backup'],
+    ],
+  },
+];
+
+const all = computed(() => store.items.map((row) => instance(row, catalog)));
+const expiring = computed(() => all.value.filter(isExpiring));
+const regions = computed(() => [...new Set(all.value.map((v) => v.region))]);
+const states = computed(() => [
+  ...new Set([
+    'running',
+    'stopped',
+    'locked',
+    'expired_locked',
+    'provisioning',
+    'reinstalling',
+    'reinstall_failed',
+    'failed',
+    'deleting',
+    ...all.value.map((v) => v.status).filter(Boolean),
+  ]),
+]);
+const matches = computed(() => {
+  const words = search.value.trim().toLowerCase().split(/\s+/);
+  const result = all.value.filter((v) => {
+    const fields = [v.name, v.ip, v.id, v.region, v.system, v.line].join(' ').toLowerCase();
+    return (
+      (!area.value || v.region === area.value) &&
+      (!status.value || (status.value === 'expiring' ? isExpiring(v) : v.status === status.value)) &&
+      (expiryDays.value == null || expiryDays.value === '' || daysLeft(v) <= Number(expiryDays.value)) &&
+      words.every((word) => fields.includes(word))
+    );
+  });
+  if (sort.value === 'expires') result.sort((a, b) => Date.parse(a.expire_at) - Date.parse(b.expire_at));
+  if (sort.value === 'name') result.sort((a, b) => a.name.localeCompare(b.name));
+  return result;
+});
+watch([area, status, search, sort, expiryDays, pageSize], () => (page.value = 1));
+watch(
+  () => route.query.status,
+  (value) => (status.value = value || ''),
+);
+watch(
+  matches,
+  (items) => (page.value = Math.min(page.value, Math.max(1, Math.ceil(items.length / pageSize.value)))),
+);
+const servers = computed(() =>
+  matches.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value),
+);
+const grouped = ref(false);
+const groups = computed(() =>
+  !grouped.value
+    ? [{ name: area.value || '全部实例', items: servers.value }]
+    : regions.value
+        .map((name) => ({ name, items: servers.value.filter((v) => v.region === name) }))
+        .filter((g) => g.items.length),
+);
+function reset() {
+  area.value = '';
+  status.value = '';
+  search.value = '';
+  expiryDays.value = null;
+  sort.value = 'default';
+}
+function close() {
+  menu.value = null;
+}
+onMounted(() => document.addEventListener('click', close));
+onBeforeUnmount(() => document.removeEventListener('click', close));
+function more(v) {
+  menu.value = menu.value === v.id ? null : v.id;
+}
+function connect(v) {
+  router.push('/console/vps/' + v.id + '?connect=1');
+}
+
+function expiry(v) {
+  if (!v.expire_at) return '暂无到期时间';
+  const days = daysLeft(v);
+  return (
+    (days <= 0 ? '已到期　' : days <= 7 ? days + ' 天后到期　' : '') +
+    formatTime(v.expire_at, true) +
+    (days > 7 ? ' 到期' : '')
+  );
+}
+function actions(v) {
+  return [
+    '管理实例',
+    supports(v, 'panel_login') && '控制面板',
+    supports(v, 'vnc') && 'VNC',
+    v.status === 'running' && '重启',
+    v.status === 'running' && '关机',
+    ['stopped', 'error'].includes(v.status) && '开机',
+    supports(v, 'reinstall') && '重装系统',
+    supports(v, 'snapshot') && '创建快照',
+    emergencyRenewEligible(v, site.settings) && '紧急续费',
+    allowResize(v, site.settings) && '升降配',
+    '刷新状态',
+    supports(v, 'refund') && '申请退款',
+    '提交工单',
+  ]
+    .filter(Boolean)
+    .map((content) => ({
+      content,
+      value: content,
+      disabled:
+        (v.locked && ['重启', '关机', '开机', '重装系统', '创建快照'].includes(content)) ||
+        (content === '升降配' && isExpired(v)),
+    }));
+}
+async function choose(v, action) {
+  const path = '/console/vps/' + v.id;
+  switch (action) {
+    case '管理实例':
+      return router.push(path);
+    case '控制面板':
+      return openConsole(v, auth.token, 'panel');
+    case 'VNC':
+      return openConsole(v, auth.token, 'vnc');
+    case '重装系统':
+      return router.push(path + '?action=reinstall');
+    case '创建快照':
+      return router.push(path + '?tab=snapshot&action=create');
+    case '提交工单':
+      return router.push('/console/tickets?new=1&vps=' + v.id);
+    case '紧急续费':
+      return submitEmergencyRenew(v, fetchData);
+    case '升降配':
+    case '续费':
+    case '申请退款':
+      return orders.value.open(v, action);
+    case '刷新状态':
+      try {
+        await store.refresh(v.id);
+        message.success('已刷新');
+      } catch (err) {
+        message.error(err?.response?.data?.error || '刷新失败');
+      }
+      return;
+    default:
+      return confirmPower(v, action, fetchData);
+  }
+}
+const exportCsv = () => {
+  const csv = 'id,name,status\n' + matches.value.map((i) => `${i.id},${i.name},${i.status}`).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'vps.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+</script>
 <template>
-  <div class="vps-list-page">
-    <div class="instance-toolbar">
-      <TButton @click="goBuy"><template #icon><PlusOutlined/></template>新建实例</TButton>
-      <t-radio-group v-model="display" variant="outline" aria-label="实例展示方式">
-        <t-radio-button value="grid">卡片</t-radio-button>
-        <t-radio-button value="list">列表</t-radio-button>
-      </t-radio-group>
+  <div class="fleet" @keydown.esc="close">
+    <section v-if="guide" class="fleet-guide">
+      <div>
+        <div class="fleet-topic">
+          <h2>{{ scenes[scene].name }}</h2>
+          <button class="yc-link" @click="scene = 1 - scene">切换场景</button>
+        </div>
+        <div class="fleet-desc">{{ scenes[scene].intro }}</div>
+        <div class="fleet-picks">
+          <router-link v-for="[t, I, url] in scenes[scene].items" :key="url" :to="url"
+            ><component :is="I" />{{ t }}</router-link
+          >
+        </div>
+      </div>
+      <div>
+        <b>最佳实践教程</b><router-link to="/tutorials/create">创建第一台云服务器</router-link
+        ><router-link to="/tutorials/connect">远程登录实例</router-link
+        ><router-link to="/tutorials/backup">重装前验证备份</router-link>
+      </div>
+      <div>
+        <b>常见问题</b><router-link to="/docs/bandwidth">如何选择公网带宽？</router-link
+        ><router-link to="/docs/instance">怎样开关机与重启？</router-link
+        ><router-link to="/docs/orders">如何查询续费记录？</router-link>
+      </div>
+      <button class="fleet-dismiss" aria-label="收起使用指南" @click="guide = false">
+        <CloseIcon />
+      </button>
+    </section>
+    <div class="fleet-alert" v-if="notice && expiring.length">
+      <InfoCircleIcon /><span>有 {{ expiring.length }} 台云服务器将在 7 天内到期，请及时续费。</span
+      ><button
+        @click="
+          reset();
+          status = 'expiring';
+        "
+      >
+        查看实例 <ChevronRightIcon /></button
+      ><button aria-label="关闭提醒" @click="notice = false"><CloseIcon /></button>
     </div>
-    <div class="stats-container">
-      <div class="stat-card stat-running">
-        <div class="stat-icon-wrapper">
-          <PlayCircleOutlined class="stat-icon" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ stats.running }}</div>
-          <div class="stat-label">运行中</div>
-        </div>
-      </div>
-      <div class="stat-card stat-stopped">
-        <div class="stat-icon-wrapper">
-          <StopOutlined class="stat-icon" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ stats.stopped }}</div>
-          <div class="stat-label">已关机</div>
-        </div>
-      </div>
-      <div class="stat-card stat-provisioning">
-        <div class="stat-icon-wrapper">
-          <SyncOutlined class="stat-icon" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ stats.provisioning }}</div>
-          <div class="stat-label">开通中</div>
-        </div>
-      </div>
-      <div class="stat-card stat-expiring">
-        <div class="stat-icon-wrapper">
-          <ClockCircleOutlined class="stat-icon" />
-        </div>
-        <div class="stat-content">
-          <div class="stat-value">{{ stats.expiring }}</div>
-          <div class="stat-label">即将到期</div>
-        </div>
-      </div>
-    </div>
-
-    <FilterBar
-      :filters="filters" live-status :show-range="false"
-      @update:filters="updateFilters"
-      :status-options="statusOptions"
-      :status-tabs="statusTabs"
-
-      @refresh="fetchData"
-
-      @export="exportCsv"
-    >
-      <template #advanced>
-        <t-space direction="vertical" style="width: 260px">
-          <t-input v-model="filters.region" placeholder="地区">
-            <template #prefixIcon><GlobalOutlined /></template>
-          </t-input>
-          <t-input v-model="filters.expire_days" placeholder="到期天数">
-            <template #prefixIcon><CalendarOutlined /></template>
-          </t-input>
-        </t-space>
-      </template>
-    </FilterBar>
-
-    <ProTable
-      :cards="display==='grid'"
-      :columns="columns"
-      :data-source="dataSource"
-      :loading="loading"
-      :pagination="pagination"
-      @change="onTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">
-          <div class="name-cell">
-            <CloudOutlined class="name-icon" />
-            <div>
-              <div class="name-text">{{ record.name || "-" }}</div>
-              <div class="name-id">ID: {{ record.id }}</div>
-            </div>
-          </div>
-        </template>
-        <template v-else-if="column.key === 'regionLine'">
-          <span>{{ record.regionLine }}</span>
-        </template>
-        <template v-else-if="column.key === 'spec'">
-          <StatusLabel color="blue">{{ record.specText }}</StatusLabel>
-        </template>
-        <template v-else-if="column.key === 'ip'">
-          <t-typography-text copyable>{{ record.ip }}</t-typography-text>
-        </template>
-        <template v-else-if="column.key === 'status'">
-          <VpsStatusTag :status="record.status" />
-        </template>
-        <template v-else-if="column.key === 'expire_at'">
-          <div>
-            <span :class="{ expiring: isExpiring(record.expire_at) }">{{ formatLocalDateTime(record.expire_at) }}</span>
-            <div v-if="record.destroy_in_days !== undefined && record.destroy_in_days !== null" class="destroy-hint">
-              将在 {{ record.destroy_in_days }} 天后自动删除
-            </div>
-          </div>
-        </template>
-        <template v-else-if="column.key === 'action'">
-          <t-space :size="4">
-            <t-tooltip content="详情">
-              <t-button theme="default" variant="text"  size="small" @click="goDetail(record)">
-                <template #icon><EyeOutlined /></template>
-              </t-button>
-            </t-tooltip>
-            <t-tooltip content="控制面板">
-              <t-button theme="default" variant="text"  size="small" @click="openPanel(record)">
-                <template #icon><ControlOutlined /></template>
-              </t-button>
-            </t-tooltip>
-            <t-tooltip v-if="emergencyRenewEligible(record)" content="紧急续费">
-              <t-button theme="danger" variant="base"  size="small"  class="urgent-renew-btn" @click="submitEmergencyRenew(record)">
-                紧急续费
-              </t-button>
-            </t-tooltip>
-            <ActionMenu>
-              <t-button theme="default" variant="text"  size="small">
-                <template #icon><MoreOutlined /></template>
-              </t-button>
-              <template #content>
-                <div>
-                  <t-button variant="text" theme="default" key="start" @click="start(record)">开机</t-button>
-                  <t-button variant="text" theme="default" key="shutdown" @click="shutdown(record)">关机</t-button>
-                  <t-button variant="text" theme="default" key="reboot" @click="reboot(record)">重启</t-button>
-                  <t-divider />
-                  <t-button variant="text" theme="default" key="renew" @click="openRenew(record)">续费</t-button>
-                  <t-button variant="text" theme="default" v-if="emergencyRenewEligible(record)" key="urgent-renew" @click="submitEmergencyRenew(record)">
-                    紧急续费
-                  </t-button>
-                  <t-button variant="text" theme="default" key="resize" :disabled="isExpired(record)" @click="openResize(record)">升降配</t-button>
-                  <t-button variant="text" theme="default" key="refresh" @click="refresh(record)">刷新状态</t-button>
-                  <t-divider />
-                  <t-button variant="text" theme="danger" key="refund"  @click="openRefund(record)">申请退款</t-button>
-                </div>
-              </template>
-            </ActionMenu>
-          </t-space>
-        </template>
-      </template>
-
-      <template #mobile>
-        <t-skeleton animation="gradient" v-if="loading" />
-        <t-empty v-else-if="!pageItems.length" description="暂无匹配的实例" />
-        <div v-else class="vps-mobile-list">
-          <div v-for="item in pageItems" :key="item.id" class="vps-mobile-card" tabindex="0" @keydown.enter.self="goDetail(item)" @click="goDetail(item)">
-            <div class="vps-card-header">
-              <div class="vps-card-title">
-                <CloudOutlined class="vps-card-icon" />
-                <span class="vps-card-name">{{ item.name || "-" }}</span>
-              </div>
-              <VpsStatusTag :status="item.status" />
-            </div>
-            <div class="vps-card-body">
-              <div class="vps-info-row">
-                <span class="vps-info-label">
-                  <IdcardOutlined class="info-icon" />
-                  ID
-                </span>
-                <span class="vps-info-value">{{ item.id }}</span>
-              </div>
-              <div class="vps-info-row">
-                <span class="vps-info-label">
-                  <GlobalOutlined class="info-icon" />
-                  地区
-                </span>
-                <span class="vps-info-value">{{ item.regionLine }}</span>
-              </div>
-              <div class="vps-info-row">
-                <span class="vps-info-label">
-                  <ApartmentOutlined class="info-icon" />
-                  配置
-                </span>
-                <StatusLabel size="small" color="blue" class="vps-spec-tag">{{ item.specText }}</StatusLabel>
-              </div>
-              <div class="vps-info-row">
-                <span class="vps-info-label">
-                  <EnvironmentOutlined class="info-icon" />
-                  IP
-                </span>
-                <t-typography-text class="vps-info-value" copyable>{{ item.ip }}</t-typography-text>
-              </div>
-              <div class="vps-info-row">
-                <span class="vps-info-label">
-                  <CalendarOutlined class="info-icon" />
-                  到期
-                </span>
-                <span class="vps-info-value" :class="{ expiring: isExpiring(item.expire_at) }">
-                  {{ formatLocalDateTime(item.expire_at) }}
-                </span>
-              </div>
-              <div v-if="item.destroy_in_days !== undefined && item.destroy_in_days !== null" class="vps-info-row vps-destroy-row">
-                <WarningOutlined class="info-icon warning" />
-                <span class="vps-info-value destroy-hint">
-                  将在 {{ item.destroy_in_days }} 天后自动删除
-                </span>
-              </div>
-            </div>
-            <div class="vps-card-actions">
-              <t-tooltip content="详情">
-                <div class="vps-action-btn" @click.stop="goDetail(item)">
-                  <EyeOutlined />
-                </div>
-              </t-tooltip>
-              <t-tooltip content="控制面板">
-                <div class="vps-action-btn" @click.stop="openPanel(item)">
-                  <ControlOutlined />
-                </div>
-              </t-tooltip>
-              <t-tooltip v-if="emergencyRenewEligible(item)" content="紧急续费">
-                <div class="vps-action-btn vps-action-urgent" @click.stop="submitEmergencyRenew(item)">
-                  <CalendarOutlined />
-                </div>
-              </t-tooltip>
-              <t-tooltip content="VNC">
-                <div class="vps-action-btn" @click.stop="openVnc(item)">
-                  <DesktopOutlined />
-                </div>
-              </t-tooltip>
-              <t-tooltip content="更多操作">
-                <div class="vps-action-btn vps-action-more" @click.stop="showMobileActions(item)">
-                  <MoreOutlined />
-                </div>
-              </t-tooltip>
-            </div>
-          </div>
-        </div>
-        <t-pagination class="instance-pagination" v-if="pagination.total>pagination.pageSize"
-          v-model:current="pagination.current" :total="pagination.total" :page-size="pagination.pageSize" :show-page-size="false" />
-      </template>
-    </ProTable>
-
-    <t-dialog v-model:visible="renewOpen" header="续费 VPS" :width="500" @confirm="submitRenew" :confirm-loading="renewing">
-      <NoticeBox
-        title="续费说明"
-        description="续费将延长 VPS 使用期限，请在到期前完成续费以避免服务中断。"
-        theme="info"
-
-        style="margin-bottom: 20px"
-      />
-      <t-form :data="renewForm" reset-type="initial" label-align="top">
-        <t-form-item name="months" label="续费时长">
-          <t-input-number v-model="renewForm.months" :min="1" :max="120" style="width: 100%" size="large">
-            <template #suffix>个月</template>
-          </t-input-number>
-        </t-form-item>
-        <NoticeBox
-          title="金额自动计算"
-          :description="`系统将根据月费 ￥${activeRecord?.monthly_price || 0} × ${renewForm.months} 个月自动计算`"
-          theme="info"
-
-        />
-      </t-form>
-    </t-dialog>
-
-    <t-dialog v-model:visible="resizeOpen" header="升降配 VPS" :width="560" @confirm="submitResize" :confirm-loading="resizing" :confirm-btn="{ disabled: isExpired(activeRecord) }">
-      <t-form :data="resizeForm" reset-type="initial" label-align="top">
-        <t-form-item label="目标套餐">
-          <t-select v-model="resizeForm.target_package_id" placeholder="选择套餐" size="large" :disabled="!resizeEnabled">
-              <t-option :label="pkg.name" v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
-                {{ pkg.name }} (￥{{ Number(pkg.monthly_price || 0).toFixed(2) }}/月)
-              </t-option>
-            </t-select>
-          </t-form-item>
-        <NoticeBox
-          v-if="isSameTargetSelection"
-          theme="warning"
-
-          title="不能选择当前套餐"
-          style="margin-bottom: 12px"
-        />
-        <NoticeBox
-          v-if="!resizeEnabled"
-          theme="warning"
-
-          title="升降配功能已关闭"
-          style="margin-bottom: 12px"
-        />
-        <NoticeBox
-          v-if="isExpired(activeRecord)"
-          theme="warning"
-
-          title="已到期实例不支持升降配"
-          style="margin-bottom: 12px"
-        />
-        <t-form-item name="schedule_mode" label="执行时间">
-          <t-radio-group v-model="resizeForm.schedule_mode">
-            <t-radio value="now">立即执行</t-radio>
-            <t-radio value="later">指定时间</t-radio>
-          </t-radio-group>
-        </t-form-item>
-        <t-form-item name="scheduled_at" v-if="resizeForm.schedule_mode === 'later'" label="指定时间">
-          <CalendarField v-model="resizeForm.scheduled_at" show-time style="width: 100%" placeholder="选择执行时间" />
-        </t-form-item>
-        <t-form-item>
-          <t-switch v-model="resizeForm.reset_addons" />
-          <span style="margin-left: 8px">清零附加项（本单差额直接体现）</span>
-        </t-form-item>
-        <t-row :gutter="16">
-          <t-col :span="6">
-            <t-form-item name="add_cores" label="CPU 附加">
-              <t-input-number v-model="resizeForm.add_cores" :min="addonMin.add_cores" :max="addonMax.add_cores" :step="addonStep.add_cores" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #suffix>核</template>
-              </t-input-number>
-            </t-form-item>
-          </t-col>
-          <t-col :span="6">
-            <t-form-item name="add_mem_gb" label="内存 附加">
-              <t-input-number v-model="resizeForm.add_mem_gb" :min="addonMin.add_mem_gb" :max="addonMax.add_mem_gb" :step="addonStep.add_mem_gb" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #suffix>GB</template>
-              </t-input-number>
-            </t-form-item>
-          </t-col>
-        </t-row>
-        <t-row :gutter="16">
-          <t-col :span="6">
-            <t-form-item name="add_disk_gb" label="磁盘 附加">
-              <t-input-number v-model="resizeForm.add_disk_gb" :min="addonMin.add_disk_gb" :max="addonMax.add_disk_gb" :step="addonStep.add_disk_gb" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #suffix>GB</template>
-              </t-input-number>
-            </t-form-item>
-          </t-col>
-          <t-col :span="6">
-            <t-form-item name="add_bw_mbps" label="带宽 附加">
-              <t-input-number v-model="resizeForm.add_bw_mbps" :min="addonMin.add_bw_mbps" :max="addonMax.add_bw_mbps" :step="addonStep.add_bw_mbps" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #suffix>Mbps</template>
-              </t-input-number>
-            </t-form-item>
-          </t-col>
-        </t-row>
-        <NoticeBox
-          v-if="resizeQuoteLoading"
-          theme="info"
-
-          title="正在计算价格..."
-          style="margin-top: 8px"
-        />
-        <NoticeBox
-          v-else-if="resizeQuoteError"
-          theme="error"
-
-          :title="resizeQuoteError"
-          style="margin-top: 8px"
-        />
-        <NoticeBox
-          v-else-if="resizeQuote"
-          theme="success"
-
-          style="margin-top: 8px"
+    <div class="fleet-toolbar" :class="{ expanded: filters }">
+      <button
+        class="p-only p-filter"
+        :class="{ applied: area || status || expiryDays != null || sort !== 'default' }"
+        :aria-expanded="filters"
+        @click="filters = !filters"
+      >
+        <FilterIcon />{{ filters ? '收起' : '筛选' }}
+      </button>
+      <TButton @click="router.push('/console/buy')"><AddIcon /> 新建</TButton>
+      <select aria-label="筛选地域" v-model="area">
+        <option value="">全部地域</option>
+        <option v-for="r in regions" :key="r">{{ r }}</option>
+      </select>
+      <select aria-label="筛选状态" v-model="status">
+        <option value="">全部状态</option>
+        <option v-for="key in states" :value="key" :key="key">{{ labels[key] || key }}</option>
+        <option value="expiring">7 天内到期</option>
+      </select>
+      <button
+        v-if="!guide"
+        class="yc-link"
+        @click="
+          guide = true;
+          filters = false;
+        "
+      >
+        使用指南
+      </button>
+      <TInput v-model="search" placeholder="搜索实例名、IP、编号或系统" clearable
+        ><template #prefix-icon><SearchIcon /></template
+      ></TInput>
+      <select v-model="sort" aria-label="实例排序">
+        <option value="default">默认排序</option>
+        <option value="expires">到期时间</option>
+        <option value="name">实例名称</option>
+      </select>
+      <div class="yc-options">
+        <button
+          aria-label="更多筛选"
+          title="更多筛选"
+          :class="{ on: filters || expiryDays != null }"
+          class="advanced"
+          @click="filters = !filters"
         >
-          <template #title>
-            <span v-if="resizeQuoteAmount >= 0">
-              本周期需支付：￥{{ resizeQuoteAmount.toFixed(2) }}
-            </span>
-            <span v-else>
-              本周期差额：-￥{{ Math.abs(resizeQuoteAmount).toFixed(2) }}
-            </span>
-          </template>
-          <template #description>
-            <span v-if="resizeQuoteAmount < 0">退款方式以支付渠道为准。</span>
-            <span v-else>金额以系统最终计算为准。</span>
-          </template>
-        </NoticeBox>
-      </t-form>
-    </t-dialog>
-
-    <t-dialog v-model:visible="refundOpen" header="申请退款" :width="500" @confirm="submitRefund" :confirm-loading="refunding">
-      <NoticeBox
-        title="退款说明"
-        description="提交退款申请后，管理员将进行审核。审核通过后，退款将退回余额。"
-        theme="warning"
-
-        style="margin-bottom: 20px"
-      />
-      <t-form :data="{ refundReason }" reset-type="initial" label-align="top">
-        <t-form-item label="退款原因" required-mark>
-          <t-textarea
-            v-model="refundReason"
-            :autosize="{minRows:4,maxRows:Math.max(12,4)}"
-            placeholder="请详细说明退款原因..."
-            :maxlength="INPUT_LIMITS.REFUND_REASON"
-            show-limit-number
-          />
-        </t-form-item>
-      </t-form>
-    </t-dialog>
-
-    <t-drawer :footer="false" v-model:visible="mobileActionsOpen" header="操作" placement="bottom" :size="320">
-      <div class="instance-tools">
-        <div><div class="action-grid-item" @click="handleMobileAction('detail')"><EyeOutlined class="action-icon" /><span>详情</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('panel')"><ControlOutlined class="action-icon" /><span>面板</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('vnc')"><DesktopOutlined class="action-icon" /><span>VNC</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('start')"><PlayCircleOutlined class="action-icon start" /><span>开机</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('shutdown')"><StopOutlined class="action-icon stop" /><span>关机</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('reboot')"><ReloadOutlined class="action-icon reboot" /><span>重启</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('renew')"><CalendarOutlined class="action-icon renew" /><span>续费</span></div></div>
-        <div v-if="emergencyRenewEligible(mobileActionRecord)"><div class="action-grid-item danger" @click="handleMobileAction('urgent-renew')"><CalendarOutlined class="action-icon renew" /><span>紧急续费</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('resize')"><ApartmentOutlined class="action-icon resize" /><span>升降配</span></div></div>
-        <div><div class="action-grid-item" @click="handleMobileAction('refresh')"><SyncOutlined class="action-icon" /><span>刷新</span></div></div>
-        <div><div class="action-grid-item danger" @click="handleMobileAction('refund')"><RollbackOutlined class="action-icon" /><span>退款</span></div></div>
+          <FilterIcon />
+        </button>
+        <button :class="{ on: !list }" aria-label="卡片视图" title="卡片视图" @click="list = false">
+          <ViewModuleIcon /></button
+        ><button :class="{ on: list }" aria-label="列表视图" title="列表视图" @click="list = true">
+          <ViewListIcon />
+        </button>
       </div>
-    </t-drawer>
+    </div>
+    <div class="yc-tools" v-if="filters">
+      <t-input-number v-model="expiryDays" :min="0" :decimal-places="0" placeholder="到期天数" clearable>
+        <template #suffix>天内到期</template>
+      </t-input-number>
+      <button class="yc-link" @click="reset">重置</button>
+      <button class="yc-link" @click="fetchData"><RefreshIcon /> 刷新</button>
+      <button class="yc-link" @click="exportCsv"><DownloadIcon /> 导出 CSV</button>
+    </div>
+    <div v-if="failure" class="yc-empty yc-card">
+      实例加载失败　<button class="yc-link" @click="fetchData">重试</button>
+    </div>
+    <div v-else-if="store.loading && !all.length" class="yc-card"><t-skeleton animation="gradient" /></div>
+    <div v-else-if="!servers.length" class="yc-empty yc-card">
+      没有匹配的实例　<button class="yc-link" @click="reset">清空筛选</button>
+    </div>
+    <div v-else-if="list" class="yc-overflow fleet-table">
+      <table>
+        <thead>
+          <tr>
+            <th>实例名称 / IPv4</th>
+            <th>地域 / 线路</th>
+            <th>系统镜像</th>
+            <th>配置</th>
+            <th>状态</th>
+            <th>到期时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="v in servers" :key="v.id">
+            <td>
+              <router-link class="yc-link" :to="'/console/vps/' + v.id">{{ v.name }}</router-link
+              ><small
+                >{{ v.ip || '-' }}
+                <button v-if="v.ip" @click="copy(v.ip)" aria-label="复制 IP"><FileCopyIcon /></button
+              ></small>
+            </td>
+            <td>
+              {{ v.region }}<small>{{ v.line }}</small>
+            </td>
+            <td>{{ v.system }}</td>
+            <td>
+              {{ v.cpu }} 核 / {{ v.memory_gb }} GB<small
+                >{{ v.disk_gb }} GB 磁盘 · {{ v.bandwidth_mbps ?? '-' }} Mbps</small
+              >
+            </td>
+            <td>
+              <span class="yc-status" :class="v.status">{{ labels[v.status] || v.status || '未知' }}</span>
+            </td>
+            <td :class="{ 'yc-orange': expiring.includes(v) }">
+              {{ formatTime(v.expire_at, true)
+              }}<small v-if="v.destroy_in_days != null" class="yc-orange">{{
+                v.destroy_in_days > 0 ? v.destroy_in_days + ' 天后自动删除' : '已到自动删除时间'
+              }}</small>
+            </td>
+            <td>
+              <router-link class="yc-link" :to="'/console/vps/' + v.id">管理</router-link>　<button
+                class="yc-link"
+                @click="choose(v, '续费')"
+              >
+                续费</button
+              >　
+              <TDropdown
+                :options="actions(v)"
+                trigger="click"
+                placement="bottom-right"
+                @click="(d) => choose(v, d.value)"
+              >
+                <button class="yc-link" :aria-label="v.name + ' 更多操作'"><EllipsisIcon /></button>
+              </TDropdown>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <template v-else>
+      <section class="fleet-group" v-for="g in groups" :key="g.name">
+        <h2>
+          {{ g.name }} <small>{{ g.items.length }} 台</small
+          ><button v-if="g === groups[0] && !area" class="fleet-groupby" @click="grouped = !grouped">
+            {{ grouped ? '合并展示' : '按地域分组' }} <ChevronDownIcon />
+          </button>
+        </h2>
+        <div class="fleet-grid">
+          <div v-for="v in g.items" :key="v.id" class="vm-box" :class="{ raised: menu === v.id }">
+            <div class="vm-head">
+              <SystemIcon class="vm-os" :name="v.system" />
+              <div class="vm-identity">
+                <router-link :to="'/console/vps/' + v.id">{{ v.name }}</router-link
+                ><span class="yc-status" :class="v.status">{{ labels[v.status] || v.status || '未知' }}</span>
+              </div>
+              <button v-if="v.status === 'running'" class="case-btn" @click="connect(v)">连接</button
+              ><button
+                v-else-if="['stopped', 'error'].includes(v.status)"
+                class="case-btn"
+                @click="choose(v, '开机')"
+              >
+                开机
+              </button>
+              <button
+                class="case-btn vm-more"
+                :aria-expanded="menu === v.id"
+                :aria-label="v.name + ' 更多操作'"
+                @click.stop="more(v)"
+              >
+                <EllipsisIcon />
+              </button>
+              <div v-if="menu === v.id" class="vm-menu">
+                <button
+                  v-for="a in actions(v)"
+                  :key="a.value"
+                  :disabled="a.disabled"
+                  @click="choose(v, a.value)"
+                >
+                  {{ a.content }}
+                </button>
+              </div>
+            </div>
+            <div class="vm-system">
+              <span>{{ v.system }}</span
+              ><span v-if="!grouped && !area">{{ v.region }}</span
+              ><span v-if="v.line">{{ v.line }}</span>
+            </div>
+            <div class="vm-spec">
+              <span
+                ><b>{{ v.cpu }}</b> 核</span
+              ><span
+                ><b>{{ v.memory_gb }}</b> GB 内存</span
+              ><span
+                ><b>{{ v.disk_gb }}</b> GB 磁盘</span
+              ><span
+                ><b>{{ v.bandwidth_mbps ?? '-' }}</b> Mbps</span
+              >
+            </div>
+            <div class="vm-ip">
+              <span>IP</span> {{ v.ip || '-' }}
+              <button v-if="v.ip" @click="copy(v.ip)" aria-label="复制 IP"><FileCopyIcon /></button
+              ><router-link :to="'/console/vps/' + v.id">管理 <ChevronRightIcon /></router-link>
+            </div>
+            <div class="vm-exp" :class="{ soon: expiring.includes(v) }">
+              <TimeIcon /><span
+                >{{ expiry(v)
+                }}<small v-if="v.destroy_in_days != null" class="yc-orange">{{
+                  v.destroy_in_days > 0 ? v.destroy_in_days + ' 天后自动删除' : '已到自动删除时间'
+                }}</small></span
+              ><button @click="choose(v, '续费')">续费 <ChevronRightIcon /></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </template>
+    <t-pagination
+      v-if="matches.length > 10"
+      class="pagination"
+      v-model:current="page"
+      v-model:page-size="pageSize"
+      :total="matches.length"
+      :page-size-options="[10, 20, 50, 100]"
+    />
+    <InstanceOrders ref="orders" monthly />
   </div>
 </template>
-<script setup>
-import { vpsSpec } from "@/utils/vpsSpec";
-import { Button as TButton } from "tdesign-vue-next";
-import { reactive, ref, computed, watch } from "vue";
-import FilterBar from "@/components/FilterBar.vue";
-import ProTable from "@/components/ProTable.vue";
-import VpsStatusTag from "@/components/VpsStatusTag.vue";
-import { useRouter } from "vue-router";
-import { useVpsStore } from "@/stores/vps";
-import { useCatalogStore } from "@/stores/catalog";
-import { useAuthStore } from "@/stores/auth";
-import { useSiteStore } from "@/stores/site";
-import {
-  createVpsRenewOrder,
-  emergencyRenewVps,
-  createVpsResizeOrder,
-  quoteVpsResizeOrder,
-  rebootVps,
-  shutdownVps,
-  startVps,
-  requestVpsRefund
-} from "@/services/user";
-import { INPUT_LIMITS } from "@/constants/inputLimits";
-import { message, Modal } from "@/ui/feedback";
-import dayjs from "dayjs";
-import { PlusIcon as PlusOutlined, RefreshIcon as ReloadOutlined, CloudIcon as CloudOutlined, ServerIcon as CloudServerOutlined, LocationIcon as EnvironmentOutlined, InternetIcon as GlobalOutlined, CalendarIcon as CalendarOutlined, BrowseIcon as EyeOutlined, ControlPlatformIcon as ControlOutlined, DesktopIcon as DesktopOutlined, MoreIcon as MoreOutlined, PlayCircleIcon as PlayCircleOutlined, StopIcon as StopOutlined, RelationIcon as ApartmentOutlined, RefreshIcon as SyncOutlined, RollbackIcon as RollbackOutlined, TimeIcon as ClockCircleOutlined, ErrorTriangleIcon as WarningOutlined, UserBusinessIcon as IdcardOutlined } from "tdesign-icons-vue-next";
-
-const router = useRouter();
-const store = useVpsStore();
-const auth = useAuthStore();
-const catalog = useCatalogStore();
-const site = useSiteStore();
-
-const display = ref("grid");
-const updateFilters = (value) => {
-  Object.assign(filters, {region:"",expire_days:""}, value);
-  pagination.current=1;
-};
-const filters = reactive({
-  keyword: "",
-  status: undefined,
-  range: [],
-  region: "",
-  expire_days: ""
-});
-
-const statusOptions = [
-  { label: "运行中", value: "running" },
-  { label: "已关机", value: "stopped" },
-  { label: "锁定", value: "locked" },
-  { label: "已到期", value: "expired_locked" },
-  { label: "开通中", value: "provisioning" },
-  { label: "重装系统中", value: "reinstalling" },
-  { label: "重装系统失败", value: "reinstall_failed" },
-  { label: "创建失败", value: "failed" },
-  { label: "删除中", value: "deleting" }
-];
-
-const statusTabs = [
-  { label: "运行中", value: "running" },
-  { label: "已关机", value: "stopped" },
-  { label: "锁定", value: "locked" },
-  { label: "已到期", value: "expired_locked" },
-  { label: "重装中", value: "reinstalling" }
-];
-
-const loading = computed(() => store.loading);
-const pagination = reactive({ current: 1, pageSize: 10, total: 0, showSizeChanger: true });
-
-const columns = [
-  { title: "实例", dataIndex: "name", key: "name", width: 200 },
-  { title: "地区/线路", dataIndex: "regionLine", key: "regionLine", width: 150 },
-  { title: "配置", dataIndex: "spec", key: "spec", width: 200 },
-  { title: "IP地址", dataIndex: "ip", key: "ip", width: 140 },
-  { title: "状态", dataIndex: "status", key: "status", width: 100 },
-  { title: "到期时间", dataIndex: "expire_at", key: "expire_at", width: 170 },
-  { title: "操作", key: "action", width: 160, fixed: "right" }
-];
-
-const parseJson = (input) => {
-  if (!input) return {};
-  if (typeof input === "string") {
-    try {
-      return JSON.parse(input);
-    } catch {
-      return {};
-    }
-  }
-  return input;
-};
-
-const getSettingBool = (key) => {
-  const raw = site.settings?.[key];
-  if (raw === undefined || raw === null || raw === "") return undefined;
-  if (typeof raw === "boolean") return raw;
-  const normalized = String(raw).trim().toLowerCase();
-  if (["true", "1", "yes", "on"].includes(normalized)) return true;
-  if (["false", "0", "no", "off"].includes(normalized)) return false;
-  return undefined;
-};
-
-const formatSpec = ({ cpu, memory_gb: mem, disk_gb: disk, bandwidth_mbps: bw }) => {
-  const parts = [`CPU ${cpu}核`, `内存 ${mem}G`, `磁盘 ${disk}G`];
-  if (bw != null) parts.push(`带宽 ${bw}M`);
-  return parts.join(" / ");
-};
-
-const statusFromAutomation = (state) => {
-  switch (Number(state)) {
-    case 1:
-    case 13:
-      return "provisioning";
-    case 2:
-      return "running";
-    case 3:
-      return "stopped";
-    case 4:
-      return "reinstalling";
-    case 5:
-      return "reinstall_failed";
-    case 10:
-      return "locked";
-    case 11:
-      return "failed";
-    case 12:
-      return "deleting";
-    default:
-      return "";
-  }
-};
-
-const isExpired = (row) => {
-  const expireAt = row?.expire_at ?? row?.ExpireAt;
-  if (!expireAt) return false;
-  const expire = new Date(expireAt).getTime();
-  if (Number.isNaN(expire)) return false;
-  return expire <= Date.now();
-};
-
-const shouldShowExpiredLocked = (row, status) => {
-  if (!isExpired(row)) return false;
-  return status === "locked" || status === "expired_locked";
-};
-
-const dataSource = computed(() => {
-  let items = store.items.map((row) => {
-    const access = parseJson(row.access_info ?? row.AccessInfo ?? row.access_info_json ?? row.AccessInfoJSON);
-    const ip = access.remote_ip ?? access.ip ?? access.public_ip ?? access.ipv4 ?? access.Ip ?? "-";
-    const region = row.region ?? row.Region ?? "-";
-    const line = row.line ?? row.Line ?? row.line_name ?? row.LineName ?? access.line ?? "";
-    const specFields = vpsSpec(row);
-    const rawStatus = row.status ?? row.Status ?? "";
-    const rawAutomationState = row.automation_state ?? row.AutomationState ?? null;
-    const baseStatus =
-      rawAutomationState !== null && rawAutomationState !== undefined
-        ? statusFromAutomation(rawAutomationState)
-        : rawStatus;
-    const resolvedStatus = shouldShowExpiredLocked(row, baseStatus) ? "expired_locked" : baseStatus;
-      return {
-        id: row.id ?? row.ID,
-        name: row.name ?? row.Name,
-        regionLine: line ? `${region}/${line}` : region,
-          status: resolvedStatus,
-          expire_at: row.expire_at ?? row.ExpireAt,
-          destroy_in_days: row.destroy_in_days ?? row.DestroyInDays,
-          last_emergency_renew_at: row.last_emergency_renew_at ?? row.LastEmergencyRenewAt ?? null,
-          package_id: row.package_id ?? row.PackageID ?? 0,
-        spec_raw: row.spec ?? row.Spec ?? row.spec_json ?? row.SpecJSON,
-        ...specFields,
-        specText: formatSpec(specFields),
-        ip,
-      monthly_price: row.monthly_price ?? row.MonthlyPrice ?? 0
-    };
-  });
-
-  if (filters.keyword) {
-    const key = filters.keyword.trim().toLowerCase();
-    items = items.filter((item) =>
-      String(item.id).includes(key) ||
-      String(item.name || "").toLowerCase().includes(key) ||
-      String(item.ip || "").toLowerCase().includes(key)
-    );
-  }
-  if (filters.status) {
-    items = items.filter((item) => item.status === filters.status);
-  }
-  if (filters.region) {
-    items = items.filter((item) => String(item.regionLine || "").includes(filters.region));
-  }
-  if (filters.expire_days) {
-    const days = Number(filters.expire_days);
-    if (!Number.isNaN(days)) {
-      const now = Date.now();
-      items = items.filter((item) => {
-        const expire = new Date(item.expire_at).getTime();
-        if (Number.isNaN(expire)) return false;
-        const diff = Math.ceil((expire - now) / (24 * 3600 * 1000));
-        return diff <= days;
-      });
-    }
-  }
-
-  return items;
-});
-watch(()=>dataSource.value.length, length=>{
-  pagination.total = length;
-  pagination.current = Math.min(pagination.current, Math.max(1,Math.ceil(length/pagination.pageSize)));
-}, {immediate:true});
-const pageItems = computed(()=>dataSource.value.slice((pagination.current-1)*pagination.pageSize,pagination.current*pagination.pageSize));
-
-const currentAddons = computed(() => {
-  const spec = parseJson(activeRecord.value?.spec_raw);
-  return {
-    add_cores: Number(spec?.add_cores ?? spec?.AddCores ?? 0),
-    add_mem_gb: Number(spec?.add_mem_gb ?? spec?.AddMemGB ?? 0),
-    add_disk_gb: Number(spec?.add_disk_gb ?? spec?.AddDiskGB ?? 0),
-    add_bw_mbps: Number(spec?.add_bw_mbps ?? spec?.AddBWMbps ?? 0)
-  };
-});
-
-const currentPackage = computed(() => {
-  const id = activeRecord.value?.package_id;
-  if (!id) return null;
-  return catalog.packages.find((pkg) => String(pkg.id) === String(id)) || null;
-});
-
-const currentPlanGroup = computed(() => {
-  if (!currentPackage.value) return null;
-  const groupId = currentPackage.value.plan_group_id ?? currentPackage.value.planGroupId ?? currentPackage.value.PlanGroupID;
-  return catalog.planGroups.find((g) => String(g.id) === String(groupId)) || null;
-});
-
-const packageOptions = computed(() => {
-  if (!currentPlanGroup.value) return [];
-  const groupId = currentPlanGroup.value.id ?? currentPlanGroup.value.ID;
-  return catalog.packages
-    .filter((pkg) => {
-      const pkgGroup = pkg.plan_group_id ?? pkg.planGroupId ?? pkg.PlanGroupID;
-      if (String(pkgGroup) !== String(groupId)) return false;
-      if (pkg.active === false || pkg.visible === false) return false;
-      return true;
-    })
-    .sort((a, b) => Number(a.monthly_price || 0) - Number(b.monthly_price || 0));
-});
-
-const resizeEnabled = computed(() => getSettingBool("resize_enabled") !== false);
-
-const supportsScheduledResize = computed(() => {
-  const byKey =
-    getSettingBool("resize_scheduled_enabled") ??
-    getSettingBool("resize_schedule_enabled") ??
-    getSettingBool("resize_scheduled");
-  return byKey === true;
-});
-
-const normalizePackageSpec = (pkg) => ({
-  cpu: Number(pkg?.cores ?? pkg?.cpu ?? pkg?.CPU ?? pkg?.Cores ?? 0),
-  memory_gb: Number(pkg?.memory_gb ?? pkg?.mem_gb ?? pkg?.MemoryGB ?? 0),
-  disk_gb: Number(pkg?.disk_gb ?? pkg?.DiskGB ?? 0),
-  bandwidth_mbps: Number(pkg?.bandwidth_mbps ?? pkg?.BandwidthMB ?? pkg?.bandwidth ?? 0)
-});
-
-const currentSpecForCompare = computed(() => {
-  const fallback = {
-    cpu: Number(activeRecord.value?.cpu || 0),
-    memory_gb: Number(activeRecord.value?.memory_gb || 0),
-    disk_gb: Number(activeRecord.value?.disk_gb || 0),
-    bandwidth_mbps: Number(activeRecord.value?.bandwidth_mbps || 0)
-  };
-  if (!currentPackage.value) return fallback;
-  const fromPackage = normalizePackageSpec(currentPackage.value);
-  const hasSpec = Object.values(fromPackage).some((val) => Number(val) > 0);
-  return hasSpec ? fromPackage : fallback;
-});
-
-const isSamePackageOption = (pkg) => {
-  if (!pkg) return false;
-  if (currentPackage.value?.id && String(pkg.id) === String(currentPackage.value.id)) return true;
-  const pkgProduct = pkg.product_id ?? pkg.ProductID;
-  const currentProduct = currentPackage.value?.product_id ?? currentPackage.value?.ProductID;
-  if (pkgProduct && currentProduct && String(pkgProduct) === String(currentProduct)) return true;
-  const pkgSpec = normalizePackageSpec(pkg);
-  const currentSpec = currentSpecForCompare.value;
-  return (
-    pkgSpec.cpu === currentSpec.cpu &&
-    pkgSpec.memory_gb === currentSpec.memory_gb &&
-    pkgSpec.disk_gb === currentSpec.disk_gb &&
-    pkgSpec.bandwidth_mbps === currentSpec.bandwidth_mbps
-  );
-};
-
-  const isSameAddonsSelection = computed(() => {
-    const current = currentAddons.value;
-    return (
-      Number(resizeForm.add_cores || 0) === Number(current.add_cores || 0) &&
-      Number(resizeForm.add_mem_gb || 0) === Number(current.add_mem_gb || 0) &&
-      Number(resizeForm.add_disk_gb || 0) === Number(current.add_disk_gb || 0) &&
-      Number(resizeForm.add_bw_mbps || 0) === Number(current.add_bw_mbps || 0)
-    );
-  });
-
-  const isSameTargetSelection = computed(() => {
-    if (!resizeForm.target_package_id) return false;
-    const target = packageOptions.value.find((pkg) => String(pkg.id) === String(resizeForm.target_package_id));
-    return target ? isSamePackageOption(target) && isSameAddonsSelection.value : false;
-  });
-
-const addonMin = computed(() => ({
-  add_cores: 0,
-  add_mem_gb: 0,
-  add_disk_gb: 0,
-  add_bw_mbps: 0
-}));
-
-const addonMax = computed(() => {
-  const group = currentPlanGroup.value || {};
-  return {
-    add_cores: group.add_core_max ?? 64,
-    add_mem_gb: group.add_mem_max ?? 256,
-    add_disk_gb: group.add_disk_max ?? 2000,
-    add_bw_mbps: group.add_bw_max ?? 1000
-  };
-});
-
-const addonStep = computed(() => {
-  const group = currentPlanGroup.value || {};
-  return {
-    add_cores: group.add_core_step ?? 1,
-    add_mem_gb: group.add_mem_step ?? 1,
-    add_disk_gb: group.add_disk_step ?? 10,
-    add_bw_mbps: group.add_bw_step ?? 10
-  };
-});
-
-const stats = computed(() => {
-  const items = store.items || [];
-  const mapStatus = (row) => {
-    const rawStatus = row.status ?? row.Status ?? "";
-    const rawAutomationState = row.automation_state ?? row.AutomationState ?? null;
-    return rawAutomationState !== null && rawAutomationState !== undefined
-      ? statusFromAutomation(rawAutomationState)
-      : rawStatus;
-  };
-  const running = items.filter((i) => mapStatus(i) === "running").length;
-  const stopped = items.filter((i) => mapStatus(i) === "stopped").length;
-  const provisioning = items.filter((i) => mapStatus(i) === "provisioning").length;
-  const now = Date.now();
-  const expiring = items.filter((i) => {
-    const expire = new Date(i.expire_at ?? i.ExpireAt).getTime();
-    if (Number.isNaN(expire)) return false;
-    const diff = Math.ceil((expire - now) / (24 * 3600 * 1000));
-    return diff <= 7 && diff > 0;
-  }).length;
-  return { running, stopped, provisioning, expiring };
-});
-
-const isExpiring = (dateStr) => {
-  if (!dateStr) return false;
-  const expire = new Date(dateStr).getTime();
-  if (Number.isNaN(expire)) return false;
-  const diff = Math.ceil((expire - Date.now()) / (24 * 3600 * 1000));
-  return diff <= 7 && diff > 0;
-};
-
-const formatLocalDateTime = (value) => {
-  if (!value) return "-";
-  const dt = new Date(value);
-  if (Number.isNaN(dt.getTime())) return String(value);
-  return dt.toLocaleString("zh-CN", { hour12: false });
-};
-
-const emergencyRenewPolicy = computed(() => {
-  const settings = site.settings || {};
-  const enabledValue = settings.emergency_renew_enabled;
-  const enabled =
-    enabledValue === undefined ||
-    enabledValue === null ||
-    (typeof enabledValue === "string"
-      ? enabledValue.toLowerCase() !== "false" && enabledValue !== "0"
-      : enabledValue !== false);
-  let windowDays = Number.parseInt(settings.emergency_renew_window_days ?? "7", 10);
-  let intervalHours = Number.parseInt(settings.emergency_renew_interval_hours ?? "720", 10);
-  if (!Number.isFinite(windowDays)) windowDays = 7;
-  if (!Number.isFinite(intervalHours)) intervalHours = 720;
-  if (windowDays < 0) windowDays = 0;
-  if (intervalHours <= 0) intervalHours = 24;
-  return {
-    enabled,
-    windowDays,
-    intervalHours
-  };
-});
-
-const emergencyRenewEligible = (record) => {
-  if (!record?.expire_at) return false;
-  if (!emergencyRenewPolicy.value.enabled) return false;
-  const now = dayjs();
-  const expire = dayjs(record.expire_at);
-  if (expire.isBefore(now)) return false;
-  const windowDays = emergencyRenewPolicy.value.windowDays;
-  if (windowDays > 0) {
-    const windowStart = expire.subtract(windowDays, "day");
-    if (now.isBefore(windowStart)) return false;
-  }
-  if (record.last_emergency_renew_at) {
-    const lastAt = dayjs(record.last_emergency_renew_at);
-    const intervalHours = emergencyRenewPolicy.value.intervalHours;
-    if (intervalHours > 0 && now.diff(lastAt, "hour", true) < intervalHours) return false;
-  }
-  return true;
-};
-
-const fetchData = () => {
-  store.fetchVps();
-};
-
-const onTableChange = (pager) => {
-  pagination.current = pager.current;
-  pagination.pageSize = pager.pageSize;
-};
-
-const exportCsv = () => {
-  const csv = "id,name,status\n" + dataSource.value.map((i) => `${i.id},${i.name},${i.status}`).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "vps.csv";
-  link.click();
-};
-
-const goDetail = (record) => router.push(`/console/vps/${record.id}`);
-const goBuy = () => router.push("/console/buy");
-
-const base = import.meta.env.VITE_API_BASE || "";
-
-const openPanel = (record) => {
-  const token = auth.token;
-  const query = token ? `?token=${encodeURIComponent(token)}` : "";
-  window.open(`${base}/api/v1/vps/${record.id}/panel${query}`, "_blank");
-};
-
-const openVnc = (record) => {
-  const token = auth.token;
-  const query = token ? `?token=${encodeURIComponent(token)}` : "";
-  window.open(`${base}/api/v1/vps/${record.id}/vnc${query}`, "_blank");
-};
-
-const refresh = async (record) => {
-  await store.refresh(record.id);
-  message.success("已刷新");
-};
-
-const start = async (record) => {
-  await startVps(record.id);
-  message.success("已触发开机");
-  fetchData();
-};
-
-const shutdown = async (record) => {
-  await shutdownVps(record.id);
-  message.success("已触发关机");
-  fetchData();
-};
-
-const reboot = async (record) => {
-  await rebootVps(record.id);
-  message.success("已触发重启");
-  fetchData();
-};
-
-const renewOpen = ref(false);
-const resizeOpen = ref(false);
-const refundOpen = ref(false);
-const renewing = ref(false);
-const resizing = ref(false);
-const refunding = ref(false);
-const resizeQuote = ref(null);
-const resizeQuoteLoading = ref(false);
-const resizeQuoteError = ref("");
-const activeRecord = ref(null);
-const renewForm = reactive({ months: 1 });
-const resizeForm = reactive({
-  add_cores: 0,
-  add_mem_gb: 0,
-  add_disk_gb: 0,
-  add_bw_mbps: 0,
-  target_package_id: null,
-  reset_addons: false,
-  schedule_mode: "now",
-  scheduled_at: null
-});
-const refundReason = ref("");
-
-const openRenew = (record) => {
-  activeRecord.value = record;
-  renewForm.months = 1;
-  renewOpen.value = true;
-};
-
-const submitRenew = async () => {
-  if (!activeRecord.value) return;
-  renewing.value = true;
-  try {
-    await createVpsRenewOrder(activeRecord.value.id, { duration_months: renewForm.months });
-    message.success("已生成续费订单");
-    renewOpen.value = false;
-  } catch (e) {
-    const status = e?.response?.status;
-    const errorText = e?.response?.data?.error || "续费失败";
-    if (status === 409) {
-      Modal.confirm({
-        title: "已有待处理续费订单",
-        content: errorText,
-        okText: "去订单列表",
-        cancelText: "我知道了",
-        onOk: () => router.push("/console/orders")
-      });
-      return;
-    }
-    message.error(errorText);
-  } finally {
-    renewing.value = false;
-  }
-};
-
-const submitEmergencyRenew = (record) => {
-  if (!record?.id) return;
-  Modal.confirm({
-    title: "紧急续费确认",
-    content: "紧急续费将按系统策略续费固定天数，确认继续？",
-    okText: "确认",
-    cancelText: "取消",
-    async onOk() {
-      try {
-        await emergencyRenewVps(record.id);
-        message.success("紧急续费已提交");
-        await store.fetchVps();
-      } catch (err) {
-        message.error(err.response?.data?.error || "紧急续费失败");
-      }
-    }
-  });
-};
-
-const openResize = (record) => {
-  if (isExpired(record)) {
-    message.warning("已到期实例不支持升降配");
-    return;
-  }
-  activeRecord.value = record;
-  resizeForm.add_cores = currentAddons.value.add_cores;
-  resizeForm.add_mem_gb = currentAddons.value.add_mem_gb;
-  resizeForm.add_disk_gb = currentAddons.value.add_disk_gb;
-  resizeForm.add_bw_mbps = currentAddons.value.add_bw_mbps;
-  resizeForm.target_package_id = currentPackage.value?.id ?? null;
-  resizeForm.reset_addons = false;
-  resizeForm.schedule_mode = "now";
-  resizeForm.scheduled_at = null;
-  resizeQuote.value = null;
-  resizeQuoteError.value = "";
-  resizeOpen.value = true;
-  scheduleResizeQuote();
-};
-
-const resizeQuoteAmount = computed(() => {
-  const raw = resizeQuote.value?.charge_amount ?? resizeQuote.value?.chargeAmount ?? 0;
-  return Number(raw || 0);
-});
-
-const buildResizePayload = () => {
-  const spec = resizeForm.reset_addons
-    ? { add_cores: 0, add_mem_gb: 0, add_disk_gb: 0, add_bw_mbps: 0 }
-    : {
-        add_cores: resizeForm.add_cores,
-        add_mem_gb: resizeForm.add_mem_gb,
-        add_disk_gb: resizeForm.add_disk_gb,
-        add_bw_mbps: resizeForm.add_bw_mbps
-      };
-  const payload = {
-    target_package_id: resizeForm.target_package_id,
-    reset_addons: resizeForm.reset_addons,
-    spec
-  };
-  if (resizeForm.schedule_mode === "later" && resizeForm.scheduled_at) {
-    const scheduled = dayjs(resizeForm.scheduled_at);
-    if (scheduled.isValid()) {
-      payload.scheduled_at = scheduled.toISOString();
-    }
-  }
-  return payload;
-};
-
-const buildResizeQuotePayload = () => {
-  const spec = resizeForm.reset_addons
-    ? { add_cores: 0, add_mem_gb: 0, add_disk_gb: 0, add_bw_mbps: 0 }
-    : {
-        add_cores: resizeForm.add_cores,
-        add_mem_gb: resizeForm.add_mem_gb,
-        add_disk_gb: resizeForm.add_disk_gb,
-        add_bw_mbps: resizeForm.add_bw_mbps
-      };
-  return {
-    target_package_id: resizeForm.target_package_id,
-    reset_addons: resizeForm.reset_addons,
-    spec
-  };
-};
-
-const fetchResizeQuote = async () => {
-  if (!resizeEnabled.value) {
-    resizeQuote.value = null;
-    resizeQuoteError.value = "升降配功能已关闭";
-    return;
-  }
-  if (!resizeForm.target_package_id || isSameTargetSelection.value) {
-    resizeQuote.value = null;
-    resizeQuoteError.value = "";
-    return;
-  }
-  resizeQuoteLoading.value = true;
-  resizeQuoteError.value = "";
-  try {
-    const res = await quoteVpsResizeOrder(activeRecord.value.id, buildResizeQuotePayload());
-    resizeQuote.value = res.data?.quote ?? res.data;
-  } catch (e) {
-    const status = e?.response?.status;
-    const errorText = e?.response?.data?.error || "升降配失败";
-    resizeQuote.value = null;
-    if (status === 409) {
-      resizeQuoteError.value = "已有进行中的升降配任务/订单";
-      return;
-    }
-    resizeQuoteError.value = errorText;
-  } finally {
-    resizeQuoteLoading.value = false;
-  }
-};
-
-let resizeQuoteTimer;
-const scheduleResizeQuote = () => {
-  if (resizeQuoteTimer) clearTimeout(resizeQuoteTimer);
-  resizeQuoteTimer = setTimeout(() => {
-    if (!activeRecord.value) return;
-    void fetchResizeQuote();
-  }, 300);
-};
-
-const submitResize = async () => {
-  if (!activeRecord.value) return;
-  if (isExpired(activeRecord.value)) {
-    message.warning("已到期实例不支持升降配");
-    return;
-  }
-  if (!resizeEnabled.value) {
-    message.error("升降配功能已关闭");
-    return;
-  }
-  if (!resizeForm.target_package_id) {
-    message.warning("暂无可用套餐");
-    return;
-  }
-  if (isSameTargetSelection.value) {
-    message.warning("不能选择当前套餐");
-    return;
-  }
-  if (resizeForm.schedule_mode === "later") {
-    if (!resizeForm.scheduled_at) {
-      message.warning("请选择执行时间");
-      return;
-    }
-    const scheduled = dayjs(resizeForm.scheduled_at);
-    if (!scheduled.isValid()) {
-      message.warning("执行时间格式不正确");
-      return;
-    }
-    if (scheduled.isBefore(dayjs())) {
-      message.warning("执行时间需要晚于当前时间");
-      return;
-    }
-  }
-  resizing.value = true;
-  try {
-    const payload = buildResizePayload();
-    await createVpsResizeOrder(activeRecord.value.id, payload);
-    message.success("已生成改配订单");
-    resizeOpen.value = false;
-  } catch (e) {
-    const status = e?.response?.status;
-    const errorText = e?.response?.data?.error || "升降配失败";
-    if (status === 409) {
-      Modal.confirm({
-        title: "已有进行中的升降配任务/订单",
-        content: errorText,
-        okText: "去订单列表",
-        cancelText: "我知道了",
-        onOk: () => router.push("/console/orders")
-      });
-    } else {
-      message.error(errorText);
-    }
-  } finally {
-    resizing.value = false;
-  }
-};
-
-const openRefund = (record) => {
-  activeRecord.value = record;
-  refundReason.value = "";
-  refundOpen.value = true;
-};
-
-const submitRefund = async () => {
-  if (refunding.value) return;
-  if (!refundReason.value.trim()) {
-    message.warning("请填写退款原因");
-    return;
-  }
-  if (String(refundReason.value || "").length > INPUT_LIMITS.REFUND_REASON) {
-    message.warning(`退款原因长度不能超过 ${INPUT_LIMITS.REFUND_REASON} 个字符`);
-    return;
-  }
-  refunding.value = true;
-  try {
-    const res = await requestVpsRefund(activeRecord.value.id, { reason: refundReason.value });
-    const orderId = res?.data?.order?.id ?? res?.data?.order?.ID;
-    if (orderId) {
-      message.success("已提交退款申请，订单ID: " + orderId);
-    } else {
-      message.success("已提交退款申请");
-    }
-    refundOpen.value = false;
-  } catch (e) {
-    message.error(e?.response?.data?.error || e?.response?.data?.message || e?.message || "提交失败");
-  } finally {
-    refunding.value = false;
-  }
-};
-
-const mobileActionsOpen = ref(false);
-const mobileActionRecord = ref(null);
-
-const showMobileActions = (record) => {
-  mobileActionRecord.value = record;
-  mobileActionsOpen.value = true;
-};
-
-const handleMobileAction = (action) => {
-  const record = mobileActionRecord.value;
-  if (!record) return;
-  mobileActionsOpen.value = false;
-
-    switch (action) {
-      case "detail":
-        goDetail(record);
-        break;
-      case "panel":
-        openPanel(record);
-        break;
-      case "vnc":
-        openVnc(record);
-        break;
-      case "start":
-        start(record);
-        break;
-      case "shutdown":
-        shutdown(record);
-        break;
-      case "reboot":
-        reboot(record);
-        break;
-      case "renew":
-        openRenew(record);
-        break;
-      case "urgent-renew":
-        submitEmergencyRenew(record);
-        break;
-      case "resize":
-        openResize(record);
-        break;
-      case "refresh":
-        refresh(record);
-        break;
-      case "refund":
-      openRefund(record);
-      break;
-  }
-};
-
-watch(
-  () => [
-    resizeForm.target_package_id,
-    resizeForm.add_cores,
-    resizeForm.add_mem_gb,
-    resizeForm.add_disk_gb,
-    resizeForm.add_bw_mbps,
-    resizeForm.reset_addons
-  ],
-  () => {
-    if (!resizeOpen.value) return;
-    scheduleResizeQuote();
-  }
-);
-
-watch(
-  () => resizeOpen.value,
-  (open) => {
-    if (open) return;
-    if (resizeQuoteTimer) clearTimeout(resizeQuoteTimer);
-    resizeQuoteTimer = null;
-    resizeQuote.value = null;
-    resizeQuoteError.value = "";
-  }
-);
-
-fetchData();
-if (!catalog.packages.length || !catalog.planGroups.length) {
-  catalog.fetchCatalog();
-}
-</script>
 <style scoped>
-.instance-toolbar,.stats-container{display:flex;gap:12px;align-items:center;margin-bottom:14px;background:var(--xh-surface);padding:16px;border-radius:3px;flex-wrap:wrap}
-.instance-toolbar .t-radio-group{margin-left:auto}
-.instance-pagination{margin-top:14px}
-.stats-container{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.stat-card{display:flex;gap:16px;justify-content:center;align-items:center}
-.stat-card + .stat-card{border-left:1px solid var(--xh-line)}
-.stat-icon-wrapper{font-size:22px;color:#1268ee}
-.stat-running .stat-icon-wrapper{color:#078c6a}
-.stat-expiring .stat-icon-wrapper{color:#d46b08}
-.stat-stopped .stat-icon-wrapper{color:#75859d}
-.stat-label{color:var(--text-secondary);font-size:13px}
-.stat-value{font-size:23px;font-weight:600}
-.instance-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.vps-list-page :deep(.filter-bar){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.vps-list-page :deep(.status-tabs){max-width:100%;overflow-x:auto}
-.vps-list-page :deep(.card){margin-bottom:12px}
-/* Table Styles */
-:deep(.t-table) {
-  background: transparent;
+.vm-menu {
+  max-height: min(320px, 58vh);
+  overflow: auto;
 }
-
-:deep(.t-table__content) {
-  border-radius: 12px;
+.vm-system span {
+  max-width: 100%;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-
-:deep(thead > tr > th) {
-  background: linear-gradient(180deg, #fafbfc 0%, #f5f7fa 100%);
-  font-weight: 600;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 16px;
-  border-bottom: 2px solid #e8ecf1;
+.vm-exp small {
+  display: block;
 }
-
-:deep(tbody > tr) {
-  transition: all 0.2s ease;
+.pagination {
+  margin-top: 18px;
+  flex-wrap: wrap;
 }
-
-:deep(tbody > tr:hover) {
-  background: #f8fafd !important;
-  transform: scale(1.002);
-}
-
-:deep(tbody > tr > td) {
-  padding: 14px 16px;
-  border-bottom: 1px solid #f0f2f5;
-}
-
-/* Name Cell */
-.name-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.name-icon {
-  font-size: 22px;
-  color: var(--primary);
-  padding: 6px;
-  background: linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%);
-  border-radius: 8px;
-}
-
-.name-text {
-  font-weight: 600;
-  color: var(--text);
-  font-size: 14px;
-}
-
-.name-id {
-  font-size: 11px;
-  color: var(--text3);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  margin-top: 2px;
-}
-
-/* Expiring Status */
-.expiring {
-  color: #ff4d4f;
-  font-weight: 600;
-  animation: pulse-warning 2s ease-in-out infinite;
-}
-
-@keyframes pulse-warning {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
-}
-
-.destroy-hint {
-  font-size: 11px;
-  color: #ff4d4f;
-  background: #fff1f0;
-  padding: 2px 8px;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 500;
-}
-
-/* Mobile Cards */
-.vps-mobile-list {
- display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px;
-}
-.vps-mobile-card {
- min-width:0;cursor:pointer;border:1px solid var(--xh-line);border-radius:4px;background:var(--xh-surface);
-}
-.vps-mobile-card:hover {border-color:#85b9ff;box-shadow:0 4px 18px #165bb414}
-.vps-card-title {min-width:0}
-.vps-mobile-list .vps-info-value,.vps-mobile-list .vps-spec-tag {min-width:0;white-space:normal;overflow-wrap:anywhere}
-.vps-card-name {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.vps-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 16px 12px;
-  background: linear-gradient(180deg, #fafbfc 0%, #ffffff 100%);
-  border-bottom: 1px solid #f0f2f5;
-}
-
-.vps-card-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.vps-card-icon {
-  font-size: 24px;
-  color: var(--primary);
-}
-
-.vps-card-name {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--text);
-}
-
-.vps-card-body {
-  padding: 12px 16px;
-}
-
-.vps-info-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid #f5f7fa;
-}
-
-.vps-info-row:last-child {
-  border-bottom: none;
-}
-
-.vps-info-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text3);
-  font-weight: 500;
-}
-
-.info-icon {
-  font-size: 14px;
-  color: var(--text2);
-}
-
-.info-icon.warning {
-  color: #ff4d4f;
-}
-
-.vps-info-value {
-  font-size: 13px;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.vps-spec-tag {
-  font-weight: 500;
-  border-radius: 6px;
-}
-
-.vps-destroy-row {
-  background: #fff1f0;
-  margin: 8px -16px -12px;
-  padding: 10px 16px !important;
-  border-radius: 0 0 12px 12px;
-  border-bottom: none !important;
-}
-
-.vps-card-actions {
-  display: flex;
-  border-top: 1px solid #f0f2f5;
-  background: #fafbfc;
-}
-
-.vps-action-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 14px;
-  color: var(--text2);
-  font-size: 18px;
-  transition: all 0.2s ease;
-  border-right: 1px solid #f0f2f5;
-}
-
-.vps-action-btn:last-child {
-  border-right: none;
-}
-
-.vps-action-btn:hover {
-  background: #e6f7ff;
-  color: var(--primary);
-}
-
-.vps-action-urgent {
-  color: #ff4d4f;
-}
-
-.vps-action-urgent:hover {
-  background: #fff1f0;
-  color: #cf1322;
-}
-
-.urgent-renew-btn {
-  height: 28px;
-  padding: 0 10px;
-}
-
-.vps-action-more:hover {
-  background: #f0f2f5;
-  color: var(--text);
-}
-
-/* Action Grid in Drawer */
-.action-grid-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f7f8fa 0%, #f0f2f5 100%);
-  border-radius: 12px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text2);
-  transition: all 0.3s ease;
-  border: 1px solid transparent;
-}
-
-.action-grid-item:hover {
-  background: linear-gradient(135deg, #e6f7ff 0%, #bae0ff 100%);
-  color: var(--primary);
-  border-color: #91caff;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.15);
-}
-
-.action-grid-item.danger {
-  color: #ff4d4f;
-}
-
-.action-grid-item.danger:hover {
-  background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%);
-  border-color: #ff7875;
-  box-shadow: 0 4px 12px rgba(255, 77, 79, 0.15);
-}
-
-.action-icon {
-  font-size: 22px;
-}
-
-.action-icon.start {
-  color: #52c41a;
-}
-
-.action-icon.stop {
-  color: #8c8c8c;
-}
-
-.action-icon.reboot {
-  color: #faad14;
-}
-
-.action-icon.renew {
-  color: #1677ff;
-}
-
-.action-icon.resize {
-  color: #722ed1;
-}
-
-/* Modal Styles */
-:deep(.t-dialog) {
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-:deep(.t-dialog__header) {
-  background: linear-gradient(135deg, #f7f8fa 0%, #f0f2f5 100%);
-  border-bottom: 1px solid #e8ecf1;
-  padding: 20px 24px;
-}
-
-:deep(.t-dialog__header-content) {
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--text);
-}
-
-:deep(.t-dialog__body) {
-  padding: 24px;
-}
-
-:deep(.t-dialog__footer) {
-  border-top: 1px solid #f0f2f5;
-  padding: 16px 24px;
-}
-
-/* Responsive */
-@media(max-width:767px){
- .instance-toolbar{padding:12px}
- .instance-toolbar .t-radio-group {display:none}
- .stats-container{padding:10px 2px;gap:0}
- .stat-card {text-align:center}
- .stat-icon-wrapper{display:none}
- .stat-value{font-size:18px}
- .stat-label{font-size:12px}
- .instance-tools .action-grid-item{padding:12px 0}
+@media (max-width: 700px) {
+  .advanced {
+    display: none;
+  }
 }
 </style>

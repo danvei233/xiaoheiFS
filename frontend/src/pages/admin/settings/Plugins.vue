@@ -1,11 +1,9 @@
 ﻿<template>
   <div class="plugins-page">
     <!-- payment-method toggles are host-managed -->
-    <div class="hero">
-      <div class="hero-left">
-        <div class="hero-subtle">管理支付、短信、实名认证及自动化插件的配置与运行状态</div>
-      </div>
-      <div class="hero-actions">
+    <div class="page-header">
+      <div class="page-title">插件管理<InfoHint label="页面说明" text="管理支付、短信、实名认证及自动化插件的配置与运行状态。" /></div>
+      <div class="page-header-actions">
         <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">刷新</t-button>
         <t-button theme="default" variant="outline" @click="openDiscover" :loading="discoverLoading">发现磁盘插件</t-button>
         <FilePicker :upload-file="onInstallUpload"  accept=".zip,.tar.gz,.tgz">
@@ -21,7 +19,8 @@
       </div>
 
       <RecordTable
-        :scroll="{ x: 1430 }"
+        table-layout="fixed"
+        :scroll="{ x: 1390 }"
         :columns="columns"
         :data-source="filtered"
         :loading="loading"
@@ -73,27 +72,27 @@
           <template v-else-if="column.key === 'capabilities'">
             <div class="caps">
               <StatusLabel v-if="record.manifest?.capabilities?.payment" color="blue">
-                payment: {{ (record.manifest.capabilities.payment.methods || []).length }} methods
+                支付方式 {{ (record.manifest.capabilities.payment.methods || []).length }}
               </StatusLabel>
               <StatusLabel v-if="record.manifest?.capabilities?.sms" color="cyan">sms</StatusLabel>
               <StatusLabel v-if="record.manifest?.capabilities?.kyc" color="purple">kyc</StatusLabel>
               <StatusLabel v-if="record.manifest?.capabilities?.automation" color="gold">
-                automation: {{ (record.manifest.capabilities.automation.features || []).length }} features
+                自动化功能 {{ (record.manifest.capabilities.automation.features || []).length }}
               </StatusLabel>
               <t-button theme="primary" variant="text"  size="small" @click="openManifest(record)">详情</t-button>
             </div>
           </template>
 
           <template v-else-if="column.key === 'actions'">
-            <t-space>
-              <t-button theme="primary" variant="text"  size="small" @click="openCreateInstance(record)">Add instance</t-button>
+            <t-space :size="2">
+              <t-button theme="primary" variant="text" size="small" @click="openCreateInstance(record)">添加实例</t-button>
               <t-button theme="primary" variant="text"
                 v-if="String(record.category || '') === 'payment'"
 
                 size="small"
                 @click="openPaymentMethods(record)"
               >
-                Methods
+                支付方式
               </t-button>
               <t-button theme="primary" variant="text"  size="small" @click="openConfig(record)">
                 {{ String(record.category || "") === "automation" ? "商品配置" : "配置" }}
@@ -182,10 +181,10 @@
     </t-dialog>
 
     <!-- Create instance -->
-    <t-dialog v-model:visible="instanceOpen" header="Add instance" :confirm-loading="instanceCreating" @confirm="confirmCreateInstance">
+    <t-dialog v-model:visible="instanceOpen" header="添加实例" :confirm-loading="instanceCreating" @confirm="confirmCreateInstance">
       <t-form :data="{ instanceId }" reset-type="initial" label-align="top">
-        <t-form-item label="instance_id (optional)">
-          <t-input v-model="instanceId" placeholder="Leave empty to auto-generate" />
+        <t-form-item label="实例 ID（可选）">
+          <t-input v-model="instanceId" placeholder="留空自动生成" />
         </t-form-item>
       </t-form>
     </t-dialog>
@@ -205,7 +204,7 @@
     </t-dialog>
 
     <!-- Manifest drawer -->
-    <t-drawer :footer="false" v-model:visible="manifestOpen" header="插件能力" size="520px">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="manifestOpen" header="插件能力" size="520px">
       <t-descriptions bordered size="small" :column="1">
         <t-descriptions-item label="plugin_id">{{ current?.plugin_id }}</t-descriptions-item>
         <t-descriptions-item label="category">{{ current?.category }}</t-descriptions-item>
@@ -219,7 +218,7 @@
     </t-drawer>
 
     <!-- Payment methods -->
-    <t-dialog v-model:visible="methodsOpen" header="Payment methods" width="560px" :footer="false">
+    <t-dialog v-model:visible="methodsOpen" header="支付方式" width="560px" :footer="false">
       <NoticeBox
         theme="info"
 
@@ -244,6 +243,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { buildAdminUrl } from "@/services/adminPath";
 import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
@@ -298,9 +298,9 @@ const columns = [
   { title: "实例", dataIndex: "instance_id", key: "instance_id", width: 140 },
   { title: "签名", key: "signature", width: 120 },
   { title: "启用", key: "enabled", width: 90 },
-  { title: "健康", key: "health", width: 220 },
-  { title: "能力", key: "capabilities", width: 240 },
-  { title: "操作", key: "actions", width: 150 }
+  { title: "健康", key: "health", width: 158 },
+  { title: "能力", key: "capabilities", width: 172 },
+  { title: "操作", key: "actions", width: 280, fixed: "right" }
 ];
 
 const filtered = computed(() => {
@@ -394,7 +394,7 @@ const confirmCreateInstance = async () => {
     await createAdminPluginInstance(String(instanceTarget.value.category || ""), String(instanceTarget.value.plugin_id || ""), {
       instance_id: instanceId.value.trim()
     });
-    message.success("OK");
+    message.success("已保存");
     instanceOpen.value = false;
     await fetchData();
   } catch (e: any) {
@@ -641,8 +641,8 @@ const methodBusyKey = ref("");
 const methodItems = ref<PluginPaymentMethodItem[]>([]);
 
 const methodsColumns = [
-  { title: "method", dataIndex: "method", key: "method" },
-  { title: "enabled", key: "enabled", width: 120 }
+  { title: "支付方式", dataIndex: "method", key: "method" },
+  { title: "启用", key: "enabled", width: 120 }
 ];
 
 const openPaymentMethods = async (record: PluginListItem) => {
@@ -678,7 +678,7 @@ const toggleMethod = async (method: string, enabled: boolean) => {
     });
     const it = methodItems.value.find((x) => x.method === method);
     if (it) it.enabled = enabled;
-    message.success("OK");
+    message.success("已保存");
   } catch (e: any) {
     message.error(e?.response?.data?.error || "failed");
   } finally {
@@ -688,19 +688,21 @@ const toggleMethod = async (method: string, enabled: boolean) => {
 </script>
 
 <style scoped>
-.hero, .filters, .hero-actions {
+.filters {
   display:flex;
   align-items:center;
   gap:10px;
   flex-wrap:wrap;
 }
-.hero,.filters { justify-content:space-between; margin-bottom:16px }
-.hero-subtle { color:#526582 }
+.filters { justify-content:space-between; margin-bottom:16px }
+
 .filters :deep(.t-radio-group) { max-width:100%; overflow-x:auto }
 .plugin-meta span:first-child {
   flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
 .plugin-name { overflow-wrap:anywhere }
+.plugin-cell, .plugin-meta { min-width: 0; max-width: 100% }
+.plugin-meta { font-size: 12px; }
 .plugin-cell {
   display: flex;
   flex-direction: column;

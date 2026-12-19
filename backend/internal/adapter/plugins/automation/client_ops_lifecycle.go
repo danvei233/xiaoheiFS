@@ -2,11 +2,13 @@ package automation
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -48,10 +50,33 @@ func (c *PluginInstanceClient) DeleteHost(ctx context.Context, hostID int64) err
 	respAny, err := c.call(ctx, "automation.Destroy", pb, func(cctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.Destroy(cctx, pb)
 	})
+	return destroyResult(c.pluginID, respAny, err)
+}
+
+// Preserve the distinction between an absent host and other destroy failures.
+// Refund callers must still see an error when no host was destroyed.
+func destroyResult(pluginID string, resp proto.Message, err error) error {
 	if err != nil {
+		// Lightboat reports an absent record as a business error in an HTTP 200 response.
+		// Never infer host absence from a transport error, a generic 404 or raw trace text.
+		if pluginID == "lightboat" {
+			_, response, action, _, ok := extractHTTPTrace(err)
+			if ok && strings.HasPrefix(action, "POST /") && strings.HasSuffix(action, "/delete") && response["status"] == float64(200) {
+				body, _ := response["body_json"].(map[string]any)
+				if body["code"] == float64(0) && body["msg"] == "找不到对应的记录，请刷新后重试" {
+					return domain.ErrUpstreamHostMissing
+				}
+			}
+		}
 		return err
 	}
-	return ensureOpOK(respAny)
+	if op, ok := resp.(*pluginv1.OperationResult); ok && !op.GetOk() {
+		switch strings.ToUpper(strings.TrimSpace(op.GetErrorCode())) {
+		case "HOST_NOT_FOUND", "VPS_NOT_FOUND":
+			return domain.ErrUpstreamHostMissing
+		}
+	}
+	return ensureOpOK(resp)
 }
 
 func (c *PluginInstanceClient) StartHost(ctx context.Context, hostID int64) error {

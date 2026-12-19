@@ -1,7 +1,7 @@
 <template>
   <div class="cms-categories-page">
     <div class="page-header">
-      <h1 class="page-title">CMS分类管理</h1>
+      <h1 class="page-title">文章分类</h1>
       <t-button theme="primary" variant="base"  @click="openCreateModal">
         <template #icon><PlusOutlined /></template>
         新建分类

@@ -84,6 +84,11 @@ func migrateGorm(db *gorm.DB) error {
 		if err := createMissingTablesOnly(db, models); err != nil {
 			return err
 		}
+		if !db.Migrator().HasColumn(&vpsInstanceRow{}, "ReminderFor") {
+			if err := db.Migrator().AddColumn(&vpsInstanceRow{}, "ReminderFor"); err != nil {
+				return err
+			}
+		}
 	} else {
 		if err := db.AutoMigrate(models...); err != nil {
 			return err

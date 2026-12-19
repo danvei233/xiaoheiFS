@@ -1,27 +1,39 @@
 <template>
-  <AccessLayout title="创建账户">
-    <NoticeBox
-      v-if="!settings.register_enabled"
-      theme="warning"
-
-      title="当前已关闭注册"
-      style="margin-bottom: 16px"
-    />
-    <t-form reset-type="initial" :data="form" label-align="top" @submit="({ validateResult }) => validateResult === true && onSubmit()" class="register-form">
-      <t-tabs
-        v-if="showChannelTabs"
-        v-model="activeRegisterTab"
-        class="register-tabs"
-      >
-        <t-tab-panel key="email" value="email" label="邮箱注册" />
-        <t-tab-panel key="sms" value="sms" label="手机号注册" />
-      </t-tabs>
+  <AccessLayout :title="`注册${site.siteName}账号`" :description="passwordHint">
+    <NoticeBox v-if="!settings.register_enabled" theme="warning" title="当前已关闭注册" />
+    <t-form
+      reset-type="initial"
+      :data="form"
+      :label-width="0"
+      @submit="({ validateResult }) => validateResult === true && onSubmit()"
+      class="register-form"
+    >
+      <div class="access-switch" v-if="showChannelTabs">
+        <button
+          v-for="(label, channel) in { email: '邮箱注册', sms: '手机号注册' }"
+          :key="channel"
+          type="button"
+          :class="{ chosen: verifyChannel === channel }"
+          :aria-pressed="verifyChannel === channel"
+          @click="verifyChannel = channel"
+        >
+          {{ label }}
+        </button>
+      </div>
       <t-form-item
         label="用户名"
         name="username"
         :rules="[{ required: isRequired('username'), message: '请输入用户名' }]"
       >
-        <t-input v-model="form.username" placeholder="请输入用户名" size="large">
+        <t-input
+          v-model="form.username"
+          name="username"
+          aria-label="用户名"
+          autocomplete="username"
+          :maxlength="INPUT_LIMITS.USERNAME"
+          placeholder="请输入用户名"
+          size="large"
+        >
           <template #prefixIcon>
             <UserOutlined />
           </template>
@@ -29,18 +41,39 @@
       </t-form-item>
       <t-form-item
         v-if="showEmailField"
-        :label="verifyChannel === 'email' ? '邮箱' : '邮箱（选填）'"
+        :label="requireEmail ? '邮箱' : '邮箱（选填）'"
         name="email"
-        :rules="[{ required: verifyChannel === 'email', message: '请输入邮箱' }]"
+        :rules="[{ required: requireEmail, message: '请输入邮箱' }]"
       >
-        <t-input v-model="form.email" placeholder="请输入邮箱地址" size="large">
+        <t-input
+          v-model="form.email"
+          name="email"
+          aria-label="邮箱"
+          autocomplete="email"
+          :maxlength="INPUT_LIMITS.EMAIL"
+          :placeholder="requireEmail ? '请输入邮箱地址' : '请输入邮箱地址（选填）'"
+          size="large"
+        >
           <template #prefixIcon>
             <MailOutlined />
           </template>
         </t-input>
       </t-form-item>
-      <t-form-item v-if="showField('qq')" label="QQ" name="qq" :rules="[{ required: isRequired('qq'), message: '请输入QQ' }]">
-        <t-input v-model="form.qq" placeholder="请输入QQ号" size="large">
+      <t-form-item
+        v-if="showField('qq')"
+        label="QQ"
+        name="qq"
+        :rules="[{ required: isRequired('qq'), message: '请输入QQ' }]"
+      >
+        <t-input
+          v-model="form.qq"
+          name="qq"
+          aria-label="QQ 号码"
+          autocomplete="off"
+          :maxlength="INPUT_LIMITS.QQ"
+          :placeholder="isRequired('qq') ? '请输入 QQ 号' : '请输入 QQ 号（选填）'"
+          size="large"
+        >
           <template #prefixIcon>
             <QqOutlined />
           </template>
@@ -52,7 +85,15 @@
         name="phone"
         :rules="[{ required: isRequired('phone') || verifyChannel === 'sms', message: '请输入手机号' }]"
       >
-        <t-input v-model="form.phone" placeholder="请输入手机号" size="large">
+        <t-input
+          v-model="form.phone"
+          name="phone"
+          aria-label="手机号"
+          autocomplete="tel"
+          :maxlength="INPUT_LIMITS.PHONE"
+          placeholder="请输入手机号"
+          size="large"
+        >
           <template #prefixIcon>
             <PhoneOutlined />
           </template>
@@ -63,7 +104,16 @@
         name="password"
         :rules="[{ required: isRequired('password'), message: '请输入密码' }]"
       >
-        <t-input type="password" v-model="form.password" placeholder="请设置登录密码" size="large">
+        <t-input
+          type="password"
+          v-model="form.password"
+          name="password"
+          aria-label="登录密码"
+          autocomplete="new-password"
+          :maxlength="INPUT_LIMITS.PASSWORD"
+          placeholder="请设置登录密码"
+          size="large"
+        >
           <template #prefixIcon>
             <LockOutlined />
           </template>
@@ -75,18 +125,25 @@
         name="captcha_code"
         :rules="settings.captcha_provider === 'geetest' ? [] : [{ required: true, message: '请输入验证码' }]"
       >
-        <div v-if="settings.captcha_provider !== 'geetest'" class="captcha">
-          <t-input v-model="form.captcha_code" placeholder="请输入验证码" size="large" class="captcha-input" />
-          <div class="captcha-img" @click="refreshCaptcha">
-            <img v-if="captchaImage" :src="captchaImage" alt="captcha" />
-            <span v-else>加载中</span>
-          </div>
+        <div v-if="settings.captcha_provider !== 'geetest'" class="access-code">
+          <t-input v-model="form.captcha_code" placeholder="请输入图形验证码" size="large" />
+          <button type="button" class="captcha-img" aria-label="刷新验证码" @click="refreshCaptcha">
+            <img v-if="captchaImage" :src="captchaImage" alt="图形验证码" />
+            <span v-else>点击刷新</span>
+          </button>
         </div>
-        <div v-else class="captcha-geetest">
-          <t-button theme="default" variant="outline" @click="verifyGeeTest" :disabled="!geetest.ready" :loading="geetest.loading" block>
+        <div v-else class="access-code">
+          <t-button
+            theme="default"
+            variant="outline"
+            type="button"
+            @click="verifyGeeTest"
+            :disabled="!geetest.ready"
+            :loading="geetest.loading"
+            block
+          >
             {{ geetest.passed ? "已通过验证，点击重试" : "点击完成极验验证" }}
           </t-button>
-          <span class="captcha-geetest-status">{{ geetest.passed ? "验证通过" : "未验证" }}</span>
         </div>
       </t-form-item>
       <t-form-item
@@ -95,35 +152,61 @@
         name="verify_code"
         :rules="[{ required: true, message: '请输入验证码' }]"
       >
-        <div class="verify-code">
-          <t-input v-model="form.verify_code" placeholder="请输入验证码" size="large" class="verify-input" />
-          <t-button theme="default" variant="outline" :disabled="sendCooling || !canSendCode" @click="sendCode" size="large" class="verify-btn">
+        <div class="access-code">
+          <t-input
+            v-model="form.verify_code"
+            :placeholder="verifyChannel === 'email' ? '邮箱验证码' : '短信验证码'"
+            autocomplete="one-time-code"
+            size="large"
+          />
+          <t-button
+            theme="default"
+            variant="outline"
+            :disabled="sendCooling || !canSendCode"
+            type="button"
+            @click="sendCode"
+            size="large"
+            class="verify-btn"
+          >
             {{ sendCooling ? `${sendCount}s` : "获取验证码" }}
           </t-button>
         </div>
       </t-form-item>
-      <TButton theme="primary" type="submit" block :loading="loading" size="large" class="submit-btn" :disabled="!settings.register_enabled">
+      <TButton
+        theme="primary"
+        type="submit"
+        block
+        :loading="loading"
+        size="large"
+        class="submit-btn"
+        :disabled="!settings.register_enabled"
+      >
         立即注册
       </TButton>
     </t-form>
-    <div class="auth-footer">
-      <span>已有账号？</span>
-      <router-link to="/login" class="login-link">立即登录</router-link>
-    </div>
+    <router-link to="/login" class="access-direct">返回登录</router-link>
   </AccessLayout>
 </template>
 
 <script setup>
+import { useSiteStore } from "@/stores/site";
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
-import { reactive, ref, onMounted, computed, watch } from "vue";
+import { reactive, ref, onMounted, onBeforeUnmount, computed, watch } from "vue";
 import { message } from "@/ui/feedback";
-import { UserIcon as UserOutlined, MailIcon as MailOutlined, LockOnIcon as LockOutlined, CallIcon as PhoneOutlined, LogoQqIcon as QqOutlined } from "tdesign-icons-vue-next";
+import {
+  UserIcon as UserOutlined,
+  MailIcon as MailOutlined,
+  LockOnIcon as LockOutlined,
+  CallIcon as PhoneOutlined,
+  LogoQqIcon as QqOutlined
+} from "tdesign-icons-vue-next";
 import { getCaptcha, userRegister, getAuthSettings, requestRegisterCode } from "@/services/user";
 import { useRouter } from "vue-router";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
 const router = useRouter();
+const site = useSiteStore();
 
 const loading = ref(false);
 const captchaId = ref("");
@@ -151,6 +234,17 @@ const settings = reactive({
   register_captcha_enabled: true,
   captcha_provider: "image"
 });
+const passwordHint = computed(() => {
+  const types = [
+    settings.password_require_upper && "大写字母",
+    settings.password_require_lower && "小写字母",
+    settings.password_require_number && "数字",
+    settings.password_require_symbol && "特殊字符"
+  ].filter(Boolean);
+  const length = settings.password_min_len;
+  if (!length) return "请设置安全的登录密码";
+  return `密码至少 ${length} 位${types.length ? "，需含" + types.join("、") : ""}`;
+});
 const geetest = reactive({
   widget: null,
   ready: false,
@@ -169,13 +263,19 @@ const verifyChannels = computed(() => {
   return list;
 });
 const verifyChannel = ref("email");
-const activeRegisterTab = ref("email");
-const showChannelTabs = computed(() => verifyChannels.value.includes("email") && verifyChannels.value.includes("sms"));
+const showChannelTabs = computed(
+  () => verifyChannels.value.includes("email") && verifyChannels.value.includes("sms")
+);
 
-const requiredSet = computed(() => new Set((settings.register_required_fields || []).map((v) => String(v).toLowerCase())));
+const requiredSet = computed(
+  () => new Set((settings.register_required_fields || []).map((v) => String(v).toLowerCase()))
+);
 const isRequired = (field) => requiredSet.value.has(String(field).toLowerCase());
 const showField = (field) => isRequired(field) || field === "qq";
 const showEmailField = computed(() => verifyChannel.value === "email");
+const requireEmail = computed(
+  () => showEmailField.value && (settings.register_email_required || verifyChannels.value.includes("email"))
+);
 const showPhoneField = computed(() => verifyChannel.value === "sms" || isRequired("phone"));
 
 const canSendCode = computed(() => {
@@ -223,28 +323,25 @@ const initGeeTest = async (captchaID) => {
   if (!captchaID) return;
   await ensureGeeTestScript();
   await new Promise((resolve) => {
-    window.initGeetest4(
-      { captchaId: captchaID, product: "bind", language: "zho" },
-      (captchaObj) => {
-        geetest.widget = captchaObj;
-        geetest.ready = true;
-        captchaObj.onSuccess(() => {
-          const result = captchaObj.getValidate ? captchaObj.getValidate() : null;
-          geetest.lot_number = String(result?.lot_number || "");
-          geetest.captcha_output = String(result?.captcha_output || "");
-          geetest.pass_token = String(result?.pass_token || "");
-          geetest.gen_time = String(result?.gen_time || "");
-          geetest.passed = Boolean(
-            geetest.lot_number && geetest.captcha_output && geetest.pass_token && geetest.gen_time
-          );
-        });
-        captchaObj.onError(() => {
-          resetGeeTestResult();
-          message.error("极验初始化失败");
-        });
-        resolve(true);
-      }
-    );
+    window.initGeetest4({ captchaId: captchaID, product: "bind", language: "zho" }, (captchaObj) => {
+      geetest.widget = captchaObj;
+      geetest.ready = true;
+      captchaObj.onSuccess(() => {
+        const result = captchaObj.getValidate ? captchaObj.getValidate() : null;
+        geetest.lot_number = String(result?.lot_number || "");
+        geetest.captcha_output = String(result?.captcha_output || "");
+        geetest.pass_token = String(result?.pass_token || "");
+        geetest.gen_time = String(result?.gen_time || "");
+        geetest.passed = Boolean(
+          geetest.lot_number && geetest.captcha_output && geetest.pass_token && geetest.gen_time
+        );
+      });
+      captchaObj.onError(() => {
+        resetGeeTestResult();
+        message.error("极验初始化失败");
+      });
+      resolve(true);
+    });
   }).catch(() => {
     message.error("极验脚本加载失败");
   });
@@ -287,7 +384,6 @@ const loadSettings = async () => {
     if (verifyChannels.value.length > 0 && !verifyChannels.value.includes(verifyChannel.value)) {
       verifyChannel.value = verifyChannels.value[0];
     }
-    activeRegisterTab.value = verifyChannel.value;
   } catch (error) {
     console.error("Failed to fetch auth settings:", error);
   } finally {
@@ -295,17 +391,8 @@ const loadSettings = async () => {
   }
 };
 
-watch(activeRegisterTab, (v) => {
-  if (v === "email" || v === "sms") {
-    verifyChannel.value = v;
-    form.verify_code = "";
-  }
-});
-
-watch(verifyChannel, (v) => {
-  if (showChannelTabs.value && activeRegisterTab.value !== v) {
-    activeRegisterTab.value = v;
-  }
+watch(verifyChannel, () => {
+  form.verify_code = "";
 });
 
 const sendCode = async () => {
@@ -381,7 +468,7 @@ const onSubmit = async () => {
       username: form.username,
       email: verifyChannel.value === "email" ? form.email : "",
       qq: form.qq,
-      phone: verifyChannel.value === "sms" ? form.phone : "",
+      phone: showPhoneField.value ? form.phone : "",
       password: form.password,
       verify_channel: verifyChannel.value,
       captcha_id: captchaId.value,
@@ -394,10 +481,14 @@ const onSubmit = async () => {
     });
     message.success("注册成功，请登录");
     router.replace("/login");
+  } catch {
+    form.captcha_code = "";
+    await refreshCaptcha();
   } finally {
     loading.value = false;
   }
 };
 
 onMounted(loadSettings);
+onBeforeUnmount(() => clearInterval(sendTimer));
 </script>

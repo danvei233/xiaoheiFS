@@ -1,0 +1,1 @@
+门户、用户控制台和管理端界面源自 [danvei233/xiaoheiFS 的 gh-pages 分支](https://github.com/danvei233/xiaoheiFS/tree/55e7395)，采用原项目 GPLv3 许可。此版本使用站点的 Vue Router、TDesign Vue Next、实际鉴权和业务接口，文章及模块保存在 CMS。地球模型使用 Natural Earth 数据，由 world-atlas 2.0.2 提供，许可见 public/hero/world-atlas-LICENSE.txt。

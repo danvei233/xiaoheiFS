@@ -1,10 +1,8 @@
 <template>
   <div class="probes-page">
-    <div class="page-head">
+    <div class="page-header">
       <div>
-        <div class="title">探针监控</div>
-        <div class="subtle">查看探针在线状态、SLA 与基础信息</div>
-        <div class="subtle">上次刷新：{{ formatDate(lastRefreshAt) }}<span v-if="refreshError">，刷新失败：{{ refreshError }}</span></div>
+        <div class="page-title">探针监控<InfoHint label="刷新状态" :warning="!!refreshError" :text="refreshError ? '探针列表刷新失败，请稍后重试' : '上次刷新 ' + formatDate(lastRefreshAt)" /></div>
       </div>
       <t-space>
         <t-button theme="default" variant="outline" @click="fetchList" :loading="loading">刷新</t-button>
@@ -134,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { buildAdminUrl } from "@/services/adminPath";
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { message } from "@/ui/feedback";

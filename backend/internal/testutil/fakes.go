@@ -18,6 +18,7 @@ type FakeAutomationClient struct {
 
 	HostInfo    map[int64]appshared.AutomationHostInfo
 	HostInfoErr error
+	MonitorErr  error
 
 	ListHostSimpleItems []appshared.AutomationHostSimple
 	ListHostSimpleErr   error
@@ -262,7 +263,7 @@ func (f *FakeAutomationClient) ListProducts(ctx context.Context, lineID int64) (
 }
 
 func (f *FakeAutomationClient) GetMonitor(ctx context.Context, hostID int64) (appshared.AutomationMonitor, error) {
-	return appshared.AutomationMonitor{CPUPercent: 10, MemoryPercent: 20}, nil
+	return appshared.AutomationMonitor{CPUPercent: 10, MemoryPercent: 20}, f.MonitorErr
 }
 
 func (f *FakeAutomationClient) GetVNCURL(ctx context.Context, hostID int64) (string, error) {

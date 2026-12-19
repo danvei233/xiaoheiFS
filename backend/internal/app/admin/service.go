@@ -585,3 +585,7 @@ func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func (s *Service) ListUserIdentities(ctx context.Context, ids []int64) ([]domain.User, error) {
+	return s.users.ListUserIdentities(ctx, ids)
+}

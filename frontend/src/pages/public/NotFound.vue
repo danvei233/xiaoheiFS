@@ -315,7 +315,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 8px;
   padding: 14px 28px;
-  border-radius: 12px;
+  border-radius: var(--xh-button-radius);
   font-family: 'Work Sans', sans-serif;
   font-size: 15px;
   font-weight: 600;

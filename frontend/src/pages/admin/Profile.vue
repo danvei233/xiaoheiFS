@@ -5,9 +5,7 @@
       <t-col :xs="12" :sm="12" :md="4" :lg="3" :xl="3">
         <t-card :bordered="false" class="profile-card">
           <div class="profile-avatar-section">
-            <t-avatar :src="getAvatarUrl(profile.qq)" size="88px">
-              {{ profile.username?.charAt(0)?.toUpperCase() }}
-            </t-avatar>
+            <AccountAvatar :account="profile" size="88px" />
             <div class="profile-username">{{ profile.username }}</div>
             <StatusLabel :color="getPermissionColor()" class="profile-tag">
               {{ permissionGroupLabel }}
@@ -140,7 +138,7 @@
           ]"
         >
           <t-input
-            v-model:value.trim="profileForm.email"
+            v-model.trim="profileForm.email"
             placeholder="请输入邮箱地址"
             :maxlength="INPUT_LIMITS.EMAIL"
           >
@@ -155,7 +153,7 @@
           :rules="[{ validator: validationRule(validateQQ), trigger: 'blur' }]"
         >
           <t-input
-            v-model:value.trim="profileForm.qq"
+            v-model.trim="profileForm.qq"
             placeholder="请输入QQ号码"
             :maxlength="INPUT_LIMITS.QQ"
           >
@@ -239,10 +237,11 @@
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
+import { useAdminAuthStore } from "@/stores/adminAuth";
 import { validationRule } from "@/ui/contracts";
 import { reactive, ref, onMounted, computed } from "vue";
 import {
-  getAdminProfile,
   updateAdminProfile,
   changeAdminPassword,
   listPermissionGroups,
@@ -253,7 +252,8 @@ import dayjs from "dayjs";
 import { UserIcon as UserOutlined, CalendarIcon as CalendarOutlined, SecuredIcon as SafetyOutlined, EditIcon as EditOutlined, MailIcon as MailOutlined, LogoQqIcon as QqOutlined, LockOnIcon as LockOutlined, KeyIcon as KeyOutlined, SecuredIcon as SafetyCertificateOutlined, CheckCircleIcon as CheckCircleOutlined } from "tdesign-icons-vue-next";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
-const profile = ref({});
+const admin = useAdminAuthStore();
+const profile = computed(() => admin.profile || {});
 const permissionGroups = ref([]);
 const allPermissions = ref([]);
 const profileLoading = ref(false);
@@ -315,11 +315,6 @@ const permissionGroupLabel = computed(() => {
   return profile.value?.role || "-";
 });
 
-const getAvatarUrl = (qq) => {
-  if (!qq) return "";
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
-};
-
 const formatDate = (date) => {
   if (!date) return "-";
   return dayjs(date).format("YYYY-MM-DD");
@@ -367,8 +362,7 @@ const openChangePassword = () => {
 
 const fetchProfile = async () => {
   try {
-    const res = await getAdminProfile();
-    profile.value = res.data || {};
+    await admin.fetchProfile();
     profileForm.email = profile.value.email || "";
     profileForm.qq = profile.value.qq || "";
   } catch (e) {

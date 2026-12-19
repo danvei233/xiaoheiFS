@@ -11,6 +11,7 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	appshared "xiaoheiplay/internal/app/shared"
 )
 
 type planSeed struct {
@@ -89,12 +90,6 @@ func SeedIfEmpty(gdb *gorm.DB) error {
 		{ImageID: 0, Name: "Debian 12", Type: "linux", Enabled: 1},
 		{ImageID: 0, Name: "Windows Server 2022", Type: "windows", Enabled: 1},
 	}
-
-	provisionBody := `<!DOCTYPE html><html><body><h2>VPS Provisioned</h2><p>Hi {{.user.username}},</p><p>Your VPS for order <strong>{{.order.no}}</strong> is now active.</p></body></html>`
-	expireBody := `<!DOCTYPE html><html><body><h2>VPS Expiration Reminder</h2><p>Hi {{.user.username}},</p><p>Your VPS <strong>{{.vps.name}}</strong> will expire on <strong>{{.vps.expire_at}}</strong>.</p></body></html>`
-	approvedBody := `<!DOCTYPE html><html><body><h2>Order Approved</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been approved.</p></body></html>`
-	rejectedBody := `<!DOCTYPE html><html><body><h2>Order Rejected</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been rejected.</p></body></html>`
-	passwordResetBody := `<!DOCTYPE html><html><body><h2>Password Reset</h2><p>Hi {{.user.username}},</p><p>Your reset token is: <strong>{{.token}}</strong></p></body></html>`
 
 	permissionGroups := []permissionGroupSeedRow{
 		{Name: "超级管理员", Description: "拥有所有权限", PermissionsJSON: `["*"]`},
@@ -202,25 +197,8 @@ func SeedIfEmpty(gdb *gorm.DB) error {
 			}
 		}
 
-		emailTemplates := []emailTemplateSeedRow{
-			{Name: "provision_success", Subject: "VPS Provisioned: Order {{.order.no}}", Body: provisionBody, Enabled: 1},
-			{Name: "expire_reminder", Subject: "VPS Expiration Reminder: {{.vps.name}}", Body: expireBody, Enabled: 1},
-			{Name: "order_approved", Subject: "Order Approved: {{.order.no}}", Body: approvedBody, Enabled: 1},
-			{Name: "order_rejected", Subject: "Order Rejected: {{.order.no}}", Body: rejectedBody, Enabled: 1},
-			{Name: "password_reset", Subject: "Password Reset", Body: passwordResetBody, Enabled: 1},
-			{Name: "register_verify_code", Subject: "注册验证码", Body: "您好，您的注册验证码是：{{code}}，请在有效期内完成验证。", Enabled: 1},
-			{Name: "login_ip_change_alert", Subject: "登录提醒", Body: "您的账号于 {{time}} 在 {{city}} 登录（IP：{{ip}}）。如非本人操作请立即修改密码。", Enabled: 1},
-			{Name: "password_reset_verify_code", Subject: "找回密码验证码", Body: "您好，您正在进行找回密码操作，验证码：{{code}}，10分钟内有效。", Enabled: 1},
-			{Name: "email_bind_verify_code", Subject: "邮箱绑定验证码", Body: "您的邮箱绑定验证码：{{code}}，10分钟内有效。", Enabled: 1},
-			{Name: "email_change_alert_old_contact", Subject: "邮箱变更安全提醒", Body: "您的账号邮箱已于 {{time}} 从 {{old_email}} 修改为 {{new_email}}。如非本人操作，请立即修改密码并检查账号安全。", Enabled: 1},
-		}
-		for i := range emailTemplates {
-			if err := tx.Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "name"}},
-				DoNothing: true,
-			}).Create(&emailTemplates[i]).Error; err != nil {
-				return err
-			}
+		if err := ensureDefaultEmailTemplates(tx); err != nil {
+			return err
 		}
 
 		for i := range permissionGroups {
@@ -449,23 +427,12 @@ func EnsureMessageTemplateDefaults(gdb *gorm.DB) error {
 }
 
 func ensureDefaultEmailTemplates(gdb *gorm.DB) error {
-	templates := []emailTemplateSeedRow{
-		{Name: "provision_success", Subject: "VPS Provisioned: Order {{.order.no}}", Body: `<!DOCTYPE html><html><body><h2>VPS Provisioned</h2><p>Hi {{.user.username}},</p><p>Your VPS for order <strong>{{.order.no}}</strong> is now active.</p></body></html>`, Enabled: 1},
-		{Name: "expire_reminder", Subject: "VPS Expiration Reminder: {{.vps.name}}", Body: `<!DOCTYPE html><html><body><h2>VPS Expiration Reminder</h2><p>Hi {{.user.username}},</p><p>Your VPS <strong>{{.vps.name}}</strong> will expire on <strong>{{.vps.expire_at}}</strong>.</p></body></html>`, Enabled: 1},
-		{Name: "order_approved", Subject: "Order Approved: {{.order.no}}", Body: `<!DOCTYPE html><html><body><h2>Order Approved</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been approved.</p></body></html>`, Enabled: 1},
-		{Name: "order_rejected", Subject: "Order Rejected: {{.order.no}}", Body: `<!DOCTYPE html><html><body><h2>Order Rejected</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been rejected.</p></body></html>`, Enabled: 1},
-		{Name: "password_reset", Subject: "Password Reset", Body: `<!DOCTYPE html><html><body><h2>Password Reset</h2><p>Hi {{.user.username}},</p><p>Your reset token is: <strong>{{.token}}</strong></p></body></html>`, Enabled: 1},
-		{Name: "register_verify_code", Subject: "注册验证码", Body: "您好，您的注册验证码是：{{code}}，请在有效期内完成验证。", Enabled: 1},
-		{Name: "login_ip_change_alert", Subject: "登录提醒", Body: "您的账号于 {{time}} 在 {{city}} 登录（IP：{{ip}}）。如非本人操作请立即修改密码。", Enabled: 1},
-		{Name: "password_reset_verify_code", Subject: "找回密码验证码", Body: "您好，您正在进行找回密码操作，验证码：{{code}}，10分钟内有效。", Enabled: 1},
-		{Name: "email_bind_verify_code", Subject: "邮箱绑定验证码", Body: "您的邮箱绑定验证码：{{code}}，10分钟内有效。", Enabled: 1},
-		{Name: "email_change_alert_old_contact", Subject: "邮箱变更安全提醒", Body: "您的账号邮箱已于 {{time}} 从 {{old_email}} 修改为 {{new_email}}。如非本人操作，请立即修改密码并检查账号安全。", Enabled: 1},
-	}
-	for i := range templates {
+	for _, tmpl := range appshared.DefaultEmailTemplates() {
+		row := emailTemplateSeedRow{Name: tmpl.Name, Subject: tmpl.Subject, Body: tmpl.Body, Enabled: 1}
 		if err := gdb.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "name"}},
 			DoNothing: true,
-		}).Create(&templates[i]).Error; err != nil {
+		}).Create(&row).Error; err != nil {
 			return err
 		}
 	}
@@ -877,13 +844,12 @@ func EnsureCMSDefaults(gdb *gorm.DB) error {
 		return nil
 	}
 
-	blocks := []cmsBlockSeedRow{
-		{Page: "home", Type: "hero", Title: "Build on Cloud", Subtitle: "Fast and stable", ContentJSON: `{"buttons":[{"text":"Get Started","url":"/register"}]}`, Lang: "en-US", Visible: 1, SortOrder: 1},
-		{Page: "home", Type: "hero", Title: "云上构建", Subtitle: "稳定高效", ContentJSON: `{"buttons":[{"text":"立即开始","url":"/register"}]}`, Lang: "zh-CN", Visible: 1, SortOrder: 1},
-		{Page: "products", Type: "intro", Title: "Products", Subtitle: "Core cloud services", ContentJSON: `{"items":["vps","storage","cdn"]}`, Lang: "en-US", Visible: 1, SortOrder: 1},
-		{Page: "products", Type: "intro", Title: "产品", Subtitle: "核心云服务", ContentJSON: `{"items":["vps","storage","cdn"]}`, Lang: "zh-CN", Visible: 1, SortOrder: 1},
-	}
-	return gdb.Create(&blocks).Error
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		if err := seedPortalArticles(tx); err != nil {
+			return err
+		}
+		return tx.Create(&cmsBlockSeedRow{Page: "home", Type: "hero", Title: "首页首屏", ContentJSON: "{}", Lang: "zh-CN", Visible: 1, SortOrder: 1}).Error
+	})
 }
 
 func ensurePermissionInGroup(gdb *gorm.DB, groupName string, permission string) error {

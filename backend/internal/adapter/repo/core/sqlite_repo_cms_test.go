@@ -74,3 +74,25 @@ func TestSQLiteRepo_CMSCrud(t *testing.T) {
 		t.Fatalf("delete category: %v", err)
 	}
 }
+
+func TestCMSHiddenCategory(t *testing.T) {
+	_, r := testutil.NewTestDB(t, false)
+	ctx := context.Background()
+	c := domain.CMSCategory{Key: "hidden", Name: "Hidden", Lang: "zh-CN"}
+	if err := r.CreateCMSCategory(ctx, &c); err != nil {
+		t.Fatal(err)
+	}
+	p := domain.CMSPost{CategoryID: c.ID, Title: "Hidden", Slug: "hidden", Lang: c.Lang, Status: "published"}
+	if err := r.CreateCMSPost(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.GetCMSPostBySlug(ctx, p.Slug); err == nil {
+		t.Error("hidden post returned by public slug")
+	}
+	if _, n, err := r.ListCMSPosts(ctx, shared.CMSPostFilter{PublishedOnly: true, CategoryKey: c.Key}); err != nil || n != 0 {
+		t.Fatalf("public list: %d %v", n, err)
+	}
+	if _, err := r.GetCMSPost(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">API Keys</div>
-        <div class="subtle">创建与管理 API Key</div>
+        <div class="page-title">API Keys<InfoHint label="页面说明" text="创建与管理 API Key" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="openCreate">创建 API Key</t-button>
@@ -11,11 +10,14 @@
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
+      :show-range="false"
       :status-options="statusOptions"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       :show-export="false"
     />
     <ProTable
@@ -23,6 +25,7 @@
       :data-source="dataSource"
       :loading="loading"
       :pagination="pagination"
+      @change="pager => { Object.assign(pagination, pager); fetchData() }"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'action'">
@@ -53,6 +56,8 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
+import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
@@ -125,7 +130,7 @@ const fetchData = async () => {
       return item;
     });
     if (filters.keyword) {
-      items = items.filter((item) => item.key_hash?.includes(filters.keyword));
+      items = items.filter((item) => matchesRecord(filters, [item.name, item.key_hash]));
     }
     if (filters.status) {
       items = items.filter((item) => item.status === filters.status);
