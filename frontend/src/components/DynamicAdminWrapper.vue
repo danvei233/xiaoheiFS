@@ -42,6 +42,7 @@ const routeMap: Record<string, () => Promise<any>> = {
   'realname/records': () => import('@/pages/admin/realname/Records.vue'),
   'scheduled-tasks': () => import('@/pages/admin/ScheduledTasks.vue'),
   debug: () => import('@/pages/admin/Debug.vue'),
+  'automation-tasks': () => import('@/pages/admin/AutomationTasks.vue'),
   audit: () => import('@/pages/admin/Audit.vue'),
   tickets: () => import('@/pages/admin/Tickets.vue'),
   'cms/categories': () => import('@/pages/admin/cms/Categories.vue'),

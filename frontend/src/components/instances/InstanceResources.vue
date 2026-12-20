@@ -27,7 +27,7 @@ import {
   deleteVpsPortMapping,
 } from '@/services/user';
 const props = defineProps(['v', 'kind', 'title', 'logs', 'create']);
-const emit = defineEmits(['submitted']);
+const emit = defineEmits(['submitted','uncertain']);
 const k = props.kind,
   fw = k === 'firewall',
   ports = k === 'port_mapping',
@@ -258,11 +258,12 @@ async function save() {
     query.value = dialog.value = '';
     await reload();
   } catch (err) {
-    // The HTTP interceptor shows the request error once.
+    emit('uncertain');
   } finally {
     saving.value = false;
   }
 }
+defineExpose({ reload });
 </script>
 <template>
   <section class="yc-card">

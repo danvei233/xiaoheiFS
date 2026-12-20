@@ -236,6 +236,8 @@ export const updateEmailTemplate = (id: number | string, payload: Record<string,
   http.patch(`/admin/api/v1/email-templates/${id}`, payload);
 export const deleteEmailTemplate = (id: number | string) => http.delete(`/admin/api/v1/email-templates/${id}`);
 
+export const listAutomationTasks = (params: Record<string, unknown>) => http.get<ApiList<Record<string, unknown>>>("/admin/api/v1/automation-tasks", { params });
+export const recheckAutomationTask = (kind: string, id: number) => http.post(`/admin/api/v1/automation-tasks/${kind}/${id}/recheck`);
 export const listAuditLogs = (params?: Record<string, unknown>) => http.get<ApiList<Record<string, unknown>>>("/admin/api/v1/audit-logs", { params });
 
 export const getDebugStatus = () => http.get<DebugStatusResponse>("/admin/api/v1/debug/status");

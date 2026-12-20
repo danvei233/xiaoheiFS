@@ -19,6 +19,8 @@ import TButton from 'tdesign-vue-next/es/button/index.mjs';
 import TDropdown from 'tdesign-vue-next/es/dropdown/index.mjs';
 import TDialog from 'tdesign-vue-next/es/dialog/index.mjs';
 import InstanceMonitor from '@/components/instances/InstanceMonitor.vue';
+import TaskProgress from '@/components/instances/TaskProgress.vue';
+import { taskNames, taskStates } from '@/components/instances/taskStatus';
 import InstanceResources from '@/components/instances/InstanceResources.vue';
 
 import InstanceOrders from '@/components/instances/InstanceOrders.vue';
@@ -120,9 +122,24 @@ const unsupported = computed(() =>
     ([key]) => !supports(v.value, key),
   ),
 );
-const logs = ref([]);
+const logs = ref([]), tasks = ref([]), progress = ref(), resources = ref();
+const historyRows = computed(() => [
+  ...tasks.value.map(row => ({
+    name: (taskNames[row.action] || row.action) + ' · ' + (taskStates[row.status]?.[0] || row.status),
+    time: row.created_at,
+  })),
+  ...logs.value,
+].sort((a,b) => new Date(b.time) - new Date(a.time)));
+async function settled() {
+  resources.value?.reload();
+  try {
+    const { data } = await getVpsDetail(id);
+    if (!disposed) raw.value = data;
+  } catch { /* Keep the last successful response. */ }
+}
 function record(name) {
-  logs.value.unshift({ name, time: Date.now() });
+  progress.value?.reload();
+  if (!Object.values(taskNames).includes(name)) logs.value.unshift({ name, time: Date.now() });
 }
 const menu = computed(() =>
   [
@@ -321,6 +338,7 @@ async function refresh() {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
+    progress.value?.reload();
     await refreshVps(id);
     raw.value = (await getVpsDetail(id)).data;
     await tick();
@@ -377,6 +395,7 @@ onBeforeUnmount(() => {
     >
   </div>
   <div v-else class="yc-stack instance">
+    <TaskProgress ref="progress" :id="id" @updated="tasks = $event" @settled="settled" />
     <section class="yc-card instance-head">
       <div class="instance-summary">
         <div class="instance-ident">
@@ -583,9 +602,11 @@ onBeforeUnmount(() => {
     />
     <InstanceResources
       v-else
-      :logs="logs"
+      ref="resources"
+      :logs="historyRows"
       :create="create"
       @submitted="record"
+      @uncertain="progress?.reload()"
       :key="tab"
       :kind="tab"
       :v="v"

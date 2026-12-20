@@ -304,6 +304,7 @@ const menuTree = computed(() => {
           requireAny: ['settings.view'],
         },
         { key: `/${adminPath}/audit`, label: '审计日志', icon: SettingIcon, requireAny: ['audit_log.view'] },
+        { key: `/${adminPath}/automation-tasks`, label: "自动化任务", icon: ActivityIcon, requireAny: ["audit_log.view"] },
         {
           key: `/${adminPath}/debug`,
           label: '调试中心',

@@ -129,6 +129,7 @@ export const markNotificationRead = (id: number | string) => http.post(`/api/v1/
 export const markAllNotificationsRead = () => http.post("/api/v1/notifications/read-all");
 
 export const listVps = () => http.get<ApiList<VPSInstance>>("/api/v1/vps");
+export const getVpsTasks = (id: number | string) => http.get(`/api/v1/vps/${id}/tasks`);
 export const getVpsDetail = (id: number | string) => http.get<VPSInstance>(`/api/v1/vps/${id}`);
 export const refreshVps = (id: number | string) => http.post(`/api/v1/vps/${id}/refresh`);
 export const getVpsPanel = (id: number | string) => http.get(`/api/v1/vps/${id}/panel`);
