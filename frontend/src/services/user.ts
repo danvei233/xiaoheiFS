@@ -53,10 +53,10 @@ export const requestRegisterCode = (payload: {
   gen_time?: string;
 }) =>
   http.post("/api/v1/auth/register/code", payload);
-export const getInstallStatus = () => http.get<{ installed: boolean }>("/api/v1/install/status");
+export const getInstallStatus = () => http.get<{ installed: boolean; ready?: boolean }>("/api/v1/install/status");
 export const checkInstallDB = (payload: Record<string, unknown>) =>
   http.post<{ ok: boolean; error?: string }>("/api/v1/install/db/check", payload);
-export const runInstall = (payload: Record<string, unknown>) => http.post("/api/v1/install", payload);
+export const runInstall = (payload: Record<string, unknown>) => http.post("/api/v1/install", payload, { timeout: 180000 });
 export const userRegister = (payload: Record<string, unknown>) => http.post("/api/v1/auth/register", payload);
 export const userLogin = (payload: Record<string, unknown>) => http.post<AuthResponse>("/api/v1/auth/login", payload);
 export const getMe = () => http.get<User>("/api/v1/me");
