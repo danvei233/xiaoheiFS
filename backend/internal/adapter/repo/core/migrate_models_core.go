@@ -369,17 +369,18 @@ type automationLogRow struct {
 func (automationLogRow) TableName() string { return "automation_logs" }
 
 type provisionJobRow struct {
-	ID          int64     `gorm:"primaryKey;autoIncrement;column:id"`
-	OrderID     int64     `gorm:"column:order_id;not null"`
-	OrderItemID int64     `gorm:"column:order_item_id;not null;uniqueIndex:idx_provision_jobs_item"`
-	HostID      int64     `gorm:"column:host_id;not null"`
-	HostName    string    `gorm:"column:host_name;not null"`
-	Status      string    `gorm:"column:status;not null"`
-	Attempts    int       `gorm:"column:attempts;not null;default:0"`
-	NextRunAt   time.Time `gorm:"column:next_run_at;not null"`
-	LastError   string    `gorm:"column:last_error;not null;default:''"`
-	CreatedAt   time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt   time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	UpstreamTaskID string    `gorm:"size:191"`
+	ID             int64     `gorm:"primaryKey;autoIncrement;column:id"`
+	OrderID        int64     `gorm:"column:order_id;not null"`
+	OrderItemID    int64     `gorm:"column:order_item_id;not null;uniqueIndex:idx_provision_jobs_item"`
+	HostID         int64     `gorm:"column:host_id;not null"`
+	HostName       string    `gorm:"column:host_name;not null"`
+	Status         string    `gorm:"column:status;not null"`
+	Attempts       int       `gorm:"column:attempts;not null;default:0"`
+	NextRunAt      time.Time `gorm:"column:next_run_at;not null"`
+	LastError      string    `gorm:"column:last_error;not null;default:''"`
+	CreatedAt      time.Time `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt      time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
 func (provisionJobRow) TableName() string { return "provision_jobs" }

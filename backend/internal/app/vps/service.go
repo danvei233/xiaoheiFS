@@ -176,7 +176,7 @@ func (s *Service) Start(ctx context.Context, inst domain.VPSInstance) error {
 	if err != nil {
 		return err
 	}
-	return cli.StartHost(ctx, hostID)
+	return s.submit(ctx, inst, "start", func(call context.Context) error { return cli.StartHost(call, hostID) })
 }
 
 func (s *Service) Shutdown(ctx context.Context, inst domain.VPSInstance) error {
@@ -188,7 +188,7 @@ func (s *Service) Shutdown(ctx context.Context, inst domain.VPSInstance) error {
 	if err != nil {
 		return err
 	}
-	return cli.ShutdownHost(ctx, hostID)
+	return s.submit(ctx, inst, "shutdown", func(call context.Context) error { return cli.ShutdownHost(call, hostID) })
 }
 
 func (s *Service) Reboot(ctx context.Context, inst domain.VPSInstance) error {
@@ -200,7 +200,7 @@ func (s *Service) Reboot(ctx context.Context, inst domain.VPSInstance) error {
 	if err != nil {
 		return err
 	}
-	return cli.RebootHost(ctx, hostID)
+	return s.submit(ctx, inst, "reboot", func(call context.Context) error { return cli.RebootHost(call, hostID) })
 }
 
 func (s *Service) ResetOS(ctx context.Context, inst domain.VPSInstance, templateID int64, password string) error {
@@ -234,7 +234,7 @@ func (s *Service) ResetOS(ctx context.Context, inst domain.VPSInstance, template
 	if err != nil {
 		return err
 	}
-	if err := cli.ResetOS(ctx, hostID, templateID, password); err != nil {
+	if err := s.submit(ctx, inst, "reinstall", func(call context.Context) error { return cli.ResetOS(call, hostID, templateID, password) }); err != nil {
 		return err
 	}
 	_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, domain.VPSStatusReinstalling, 4)
@@ -301,7 +301,7 @@ func (s *Service) CreateSnapshot(ctx context.Context, inst domain.VPSInstance) e
 	if err != nil {
 		return err
 	}
-	return cli.CreateSnapshot(ctx, hostID)
+	return s.submit(ctx, inst, "create_snapshot", func(call context.Context) error { return cli.CreateSnapshot(call, hostID) })
 }
 
 func (s *Service) DeleteSnapshot(ctx context.Context, inst domain.VPSInstance, snapshotID int64) error {
@@ -313,7 +313,7 @@ func (s *Service) DeleteSnapshot(ctx context.Context, inst domain.VPSInstance, s
 	if err != nil {
 		return err
 	}
-	return cli.DeleteSnapshot(ctx, hostID, snapshotID)
+	return s.submit(ctx, inst, "delete_snapshot", func(call context.Context) error { return cli.DeleteSnapshot(call, hostID, snapshotID) })
 }
 
 func (s *Service) RestoreSnapshot(ctx context.Context, inst domain.VPSInstance, snapshotID int64) error {
@@ -325,7 +325,7 @@ func (s *Service) RestoreSnapshot(ctx context.Context, inst domain.VPSInstance, 
 	if err != nil {
 		return err
 	}
-	return cli.RestoreSnapshot(ctx, hostID, snapshotID)
+	return s.submit(ctx, inst, "restore_snapshot", func(call context.Context) error { return cli.RestoreSnapshot(call, hostID, snapshotID) })
 }
 
 func (s *Service) ListBackups(ctx context.Context, inst domain.VPSInstance) ([]AutomationBackup, error) {
@@ -349,7 +349,7 @@ func (s *Service) CreateBackup(ctx context.Context, inst domain.VPSInstance) err
 	if err != nil {
 		return err
 	}
-	return cli.CreateBackup(ctx, hostID)
+	return s.submit(ctx, inst, "create_backup", func(call context.Context) error { return cli.CreateBackup(call, hostID) })
 }
 
 func (s *Service) DeleteBackup(ctx context.Context, inst domain.VPSInstance, backupID int64) error {
@@ -361,7 +361,7 @@ func (s *Service) DeleteBackup(ctx context.Context, inst domain.VPSInstance, bac
 	if err != nil {
 		return err
 	}
-	return cli.DeleteBackup(ctx, hostID, backupID)
+	return s.submit(ctx, inst, "delete_backup", func(call context.Context) error { return cli.DeleteBackup(call, hostID, backupID) })
 }
 
 func (s *Service) RestoreBackup(ctx context.Context, inst domain.VPSInstance, backupID int64) error {
@@ -373,7 +373,7 @@ func (s *Service) RestoreBackup(ctx context.Context, inst domain.VPSInstance, ba
 	if err != nil {
 		return err
 	}
-	return cli.RestoreBackup(ctx, hostID, backupID)
+	return s.submit(ctx, inst, "restore_backup", func(call context.Context) error { return cli.RestoreBackup(call, hostID, backupID) })
 }
 
 func (s *Service) ListFirewallRules(ctx context.Context, inst domain.VPSInstance) ([]AutomationFirewallRule, error) {
@@ -593,7 +593,14 @@ func (s *Service) AutoDeleteExpired(ctx context.Context) error {
 		if err != nil {
 			continue
 		}
-		if err := cli.DeleteHost(ctx, hostID); err != nil && !errors.Is(err, domain.ErrUpstreamHostMissing) {
+		done, err := SubmitOperation(ctx, s.vps, inst, "delete", nil, func(call context.Context) error {
+			e := cli.DeleteHost(call, hostID)
+			if errors.Is(e, domain.ErrUpstreamHostMissing) {
+				return nil
+			}
+			return e
+		})
+		if err != nil || !done {
 			continue
 		}
 		_ = s.vps.DeleteInstance(ctx, inst.ID)

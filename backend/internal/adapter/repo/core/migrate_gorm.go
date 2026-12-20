@@ -42,6 +42,7 @@ func migrateGorm(db *gorm.DB) error {
 		&automationLogRow{},
 		&provisionJobRow{},
 		&resizeTaskRow{},
+		&operationRow{},
 		&integrationSyncLogRow{},
 		&permissionGroupRow{},
 		&permissionGroupPermissionRow{},
@@ -83,6 +84,15 @@ func migrateGorm(db *gorm.DB) error {
 		}
 		if err := createMissingTablesOnly(db, models); err != nil {
 			return err
+		}
+		for model, fields := range map[any][]string{&resizeTaskRow{}: {"HostID", "UpstreamTaskID", "Attempts", "NextCheckAt", "LastError"}, &provisionJobRow{}: {"UpstreamTaskID"}} {
+			for _, field := range fields {
+				if !db.Migrator().HasColumn(model, field) {
+					if err := db.Migrator().AddColumn(model, field); err != nil {
+						return err
+					}
+				}
+			}
 		}
 		if !db.Migrator().HasColumn(&vpsInstanceRow{}, "ReminderFor") {
 			if err := db.Migrator().AddColumn(&vpsInstanceRow{}, "ReminderFor"); err != nil {

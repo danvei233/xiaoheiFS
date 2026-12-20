@@ -1322,7 +1322,30 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		SysPwd:     sysPwd,
 		VNCPwd:     vncPwd,
 	}
-	res, err := cli.CreateHost(ctx, req)
+	intent := domain.ProvisionJob{OrderID: order.ID, OrderItemID: item.ID, HostName: hostName, NextRunAt: time.Now().Add(2 * time.Minute)}
+	if repo, ok := s.provision.(interface {
+		BeginProvision(context.Context, *domain.ProvisionJob) (bool, error)
+	}); ok {
+		won, e := repo.BeginProvision(ctx, &intent)
+		if e != nil {
+			return domain.VPSInstance{}, e
+		}
+		if !won {
+			return domain.VPSInstance{}, ErrProvisioning
+		}
+	}
+	call, receipt := appshared.CaptureReceipt(ctx)
+	res, err := cli.CreateHost(call, req)
+	intent.UpstreamTaskID = receipt.ID
+	if intent.ID > 0 && err != nil {
+		if appshared.UncertainDelivery(err) {
+			intent.Status = "unknown"
+			intent.LastError = "missing host id"
+			_ = s.provision.UpdateProvisionJob(context.WithoutCancel(ctx), intent)
+			return domain.VPSInstance{}, ErrProvisioning
+		}
+		s.finishProvisionJob(ctx, intent, "rejected")
+	}
 	if err != nil {
 		s.logAutomation(ctx, order.ID, item.ID, "create_host", req, map[string]any{"error": err.Error()}, false, err.Error())
 		return domain.VPSInstance{}, err
@@ -1341,16 +1364,48 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	}
 	if hostID == 0 {
 		s.logAutomation(ctx, order.ID, item.ID, "create_host", req, res.Raw, false, "host id not found")
+		if intent.ID > 0 {
+			intent.Status = "unknown"
+			intent.LastError = "missing host id"
+			_ = s.provision.UpdateProvisionJob(ctx, intent)
+			return domain.VPSInstance{}, ErrProvisioning
+		}
 		return domain.VPSInstance{}, domain.ErrHostIDNotFound
 	}
-	info, err := s.waitHostActive(ctx, cli, hostID, 5, 6*time.Second)
+	intent.HostID = hostID
+	if intent.ID > 0 {
+		if e := s.provision.UpdateProvisionJob(ctx, intent); e != nil {
+			return domain.VPSInstance{}, ErrProvisioning
+		}
+	}
+	var info AutomationHostInfo
+	if receipt.Status == "failed" {
+		if intent.ID > 0 {
+			s.finishProvisionJob(ctx, intent, "state=11")
+		}
+		return domain.VPSInstance{}, domain.ErrAutomationTaskFailed
+	}
+	if s.provision != nil {
+		if receipt.ID != "" && receipt.Status != "succeeded" {
+			err = ErrProvisioning
+		} else {
+			info, err = cli.GetHostInfo(ctx, hostID)
+			if err != nil || !isReadyState(info.State) || info.HostID != hostID {
+				err = ErrProvisioning
+			}
+		}
+	} else {
+		info, err = s.waitHostActive(ctx, cli, hostID, 5, 6*time.Second)
+	}
 	if err != nil {
 		if errors.Is(err, ErrProvisioning) {
 			if err := s.ensureProvisioningInstance(ctx, order, item, hostID, hostName, sysPwd, vncPwd, expireAt); err != nil {
 				return domain.VPSInstance{}, err
 			}
 			_ = s.items.UpdateOrderItemAutomation(ctx, item.ID, fmt.Sprintf("%d", hostID))
-			s.enqueueProvisionJob(ctx, order.ID, item.ID, hostID, hostName)
+			if e := s.enqueueProvisionJob(ctx, order.ID, item.ID, hostID, hostName, receipt.ID); e != nil {
+				return domain.VPSInstance{}, e
+			}
 			return domain.VPSInstance{}, ErrProvisioning
 		}
 		s.logAutomation(ctx, order.ID, item.ID, "hostinfo", map[string]any{"host_id": hostID}, map[string]any{"error": err.Error()}, false, err.Error())
@@ -1395,7 +1450,13 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		AccessInfoJSON:       accessInfo,
 	}
 	if err := s.vps.CreateInstance(ctx, &inst); err != nil {
+		if intent.ID > 0 {
+			return domain.VPSInstance{}, ErrProvisioning
+		}
 		return domain.VPSInstance{}, err
+	}
+	if intent.ID > 0 {
+		s.finishProvisionJob(ctx, intent, "")
 	}
 	s.logAutomation(ctx, order.ID, item.ID, "create_host", req, res.Raw, true, "ok")
 	return inst, nil
@@ -1599,7 +1660,13 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, 
 	if payload.TargetMonthly != nil {
 		inst.MonthlyPrice = *payload.TargetMonthly
 	}
-	if err := s.vps.UpdateInstanceLocal(ctx, inst); err != nil {
+	save := s.vps.UpdateInstanceLocal
+	if repo, ok := s.vps.(interface {
+		SaveVerifiedResize(context.Context, domain.VPSInstance) error
+	}); ok {
+		save = repo.SaveVerifiedResize
+	}
+	if err := save(ctx, inst); err != nil {
 		return ErrProvisioning
 	}
 	if err := s.creditVerifiedResizeRefund(ctx, item); err != nil {
@@ -2147,11 +2214,8 @@ func (s *OrderService) ensureProvisioningInstance(ctx context.Context, order dom
 	return s.vps.CreateInstance(ctx, &inst)
 }
 
-func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderItemID, hostID int64, hostName string) {
-	if s.provision == nil {
-		return
-	}
-	job := domain.ProvisionJob{
+func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderItemID, hostID int64, hostName, taskID string) error {
+	job := domain.ProvisionJob{UpstreamTaskID: taskID,
 		OrderID:     orderID,
 		OrderItemID: orderItemID,
 		HostID:      hostID,
@@ -2160,7 +2224,7 @@ func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderIt
 		Attempts:    0,
 		NextRunAt:   time.Now(),
 	}
-	_ = s.provision.CreateOrUpdateProvisionJob(ctx, &job)
+	return s.provision.CreateOrUpdateProvisionJob(ctx, &job)
 }
 
 func (s *OrderService) logAutomation(ctx context.Context, orderID, orderItemID int64, action string, req any, resp any, success bool, message string) {

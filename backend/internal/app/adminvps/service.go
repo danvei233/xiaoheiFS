@@ -61,6 +61,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 	if adminStatus == "" {
 		adminStatus = domain.VPSAdminStatusNormal
 	}
+	var receipt *appshared.TaskReceipt
 	if input.Provision {
 		if s.automation == nil {
 			return domain.VPSInstance{}, appshared.ErrInvalidInput
@@ -99,7 +100,9 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			SysPwd:     sysPwd,
 			VNCPwd:     vncPwd,
 		}
-		res, err := cli.CreateHost(ctx, req)
+		var call context.Context
+		call, receipt = appshared.CaptureReceipt(ctx)
+		res, err := cli.CreateHost(call, req)
 		if err != nil {
 			return domain.VPSInstance{}, err
 		}
@@ -226,6 +229,11 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 	if err := s.vps.CreateInstance(ctx, &inst); err != nil {
 		return domain.VPSInstance{}, err
 	}
+	if receipt != nil {
+		if err := appvps.TrackCreation(ctx, s.vps, inst, *receipt); err != nil {
+			return inst, err
+		}
+	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.create", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: mustJSON(map[string]any{"user_id": input.UserID})})
 	}
@@ -348,10 +356,11 @@ func (s *Service) Resize(ctx context.Context, adminID int64, vpsID int64, req Au
 	if err != nil {
 		return err
 	}
-	if err := cli.ElasticUpdate(ctx, req); err != nil {
+	done, err := appvps.SubmitOperation(ctx, s.vps, inst, "resize", &req, func(call context.Context) error { return cli.ElasticUpdate(call, req) })
+	if err != nil {
 		return err
 	}
-	if specJSON != "" {
+	if done && specJSON != "" {
 		_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, specJSON)
 	}
 	if s.audit != nil {
@@ -373,8 +382,18 @@ func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error 
 	if err != nil {
 		return err
 	}
-	if err := cli.DeleteHost(ctx, hostID); err != nil && !errors.Is(err, domain.ErrUpstreamHostMissing) {
+	done, err := appvps.SubmitOperation(ctx, s.vps, inst, "delete", nil, func(call context.Context) error {
+		e := cli.DeleteHost(call, hostID)
+		if errors.Is(e, domain.ErrUpstreamHostMissing) {
+			return nil
+		}
+		return e
+	})
+	if err != nil {
 		return err
+	}
+	if !done {
+		return nil
 	}
 	if err := s.vps.DeleteInstance(ctx, inst.ID); err != nil {
 		return err
@@ -418,6 +437,7 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
+	original := inst
 	if input.PackageID != nil {
 		inst.PackageID = *input.PackageID
 	}
@@ -489,8 +509,13 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 			req.PortNum = input.PortNum
 		}
 		if req.CPU != nil || req.MemoryGB != nil || req.DiskGB != nil || req.Bandwidth != nil || req.PortNum != nil {
-			if err := cli.ElasticUpdate(ctx, req); err != nil {
-				return domain.VPSInstance{}, err
+			done, e := appvps.SubmitOperation(ctx, s.vps, original, "resize", &req, func(call context.Context) error { return cli.ElasticUpdate(call, req) })
+			if e != nil {
+				return domain.VPSInstance{}, e
+			}
+			if !done {
+				inst.CPU, inst.MemoryGB, inst.DiskGB, inst.BandwidthMB, inst.PortNum = original.CPU, original.MemoryGB, original.DiskGB, original.BandwidthMB, original.PortNum
+				inst.SpecJSON = original.SpecJSON
 			}
 		}
 		if input.AdminStatus != nil {

@@ -308,6 +308,9 @@ func (r *GormRepo) CreditResizeRefund(ctx context.Context, id int64, refund doma
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND user_id=?", id, refund.UserID).First(&row).Error; err != nil {
 			return err
 		}
+		if domain.OrderStatus(row.Status) == domain.OrderStatusCanceled || domain.OrderStatus(row.Status) == domain.OrderStatusRejected {
+			return domain.ErrConflict
+		}
 		child := NewGormRepo(tx)
 		exists, err := child.HasWalletTransaction(ctx, refund.UserID, "resize_refund", id)
 		if err != nil || exists {

@@ -1,0 +1,228 @@
+package vps
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"xiaoheiplay/internal/app/ports"
+	"xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
+)
+
+func (s *Service) ListAutomationTasks(ctx context.Context, f domain.TaskFilter) ([]domain.AutomationTask, int, error) {
+	r, ok := s.vps.(ports.AutomationTaskRepository)
+	if !ok {
+		return nil, 0, shared.ErrNotSupported
+	}
+	return r.ListAutomationTasks(ctx, f)
+}
+func (s *Service) RecheckAutomationTask(ctx context.Context, kind string, id int64) error {
+	r, ok := s.vps.(ports.AutomationTaskRepository)
+	if !ok {
+		return shared.ErrNotSupported
+	}
+	return r.RecheckAutomationTask(ctx, kind, id)
+}
+
+// SubmitOperation records the intent before making the single mutating call.
+// A stale running record is only ever read back, never resubmitted.
+func SubmitOperation(ctx context.Context, repo ports.VPSRepository, i domain.VPSInstance, action string, target *shared.AutomationElasticUpdateRequest, submit func(context.Context) error) (bool, error) {
+	r, ok := repo.(ports.AutomationTaskRepository)
+	if !ok {
+		return true, submit(ctx)
+	}
+	due := time.Now().Add(2 * time.Minute)
+	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: action, Status: "running"}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID, NextCheckAt: &due}
+	if target != nil {
+		t.TargetJSON = mustJSON(target)
+	}
+	if err := r.BeginOperation(ctx, &t); err != nil {
+		return false, err
+	}
+	call, receipt := shared.CaptureReceipt(ctx)
+	err := submit(call)
+	t.UpstreamTaskID = receipt.ID
+	t.NextCheckAt = nil
+	switch {
+	case receipt.Status == "failed":
+		err = domain.ErrAutomationTaskFailed
+		t.Status = "failed"
+		t.LastError = "上游执行失败"
+	case shared.UncertainDelivery(err):
+		wait(&t, "请求结果未确认，正在核对")
+	case err != nil:
+		t.Status = "failed"
+		t.LastError = "提交失败，请检查自动化日志"
+	case target != nil || (receipt.Status != "succeeded" && (receipt.ID != "" || receipt.Status != "")):
+		wait(&t, "已受理，正在核对执行结果")
+	default:
+		t.Status = "done"
+	}
+	save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if e := r.SaveOperation(save, t); e != nil {
+		return false, e
+	}
+	return t.Status == "done", err
+}
+
+func (s *Service) submit(ctx context.Context, i domain.VPSInstance, action string, call func(context.Context) error) error {
+	_, err := SubmitOperation(ctx, s.vps, i, action, nil, call)
+	return err
+}
+func (s *Service) ProcessAutomationTasks(ctx context.Context, limit int) error {
+	r, ok := s.vps.(ports.AutomationTaskRepository)
+	if !ok {
+		return shared.ErrNotSupported
+	}
+	tasks, err := r.DueOperations(ctx, limit)
+	if err != nil {
+		return err
+	}
+	var first error
+	for _, t := range tasks {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		t.Attempts++
+		t.Status = "verifying"
+		t.LastError = "正在核对执行结果"
+		t.NextCheckAt = nil
+		s.checkOperation(ctx, &t)
+		if t.Status == "verifying" {
+			if t.Attempts >= 30 {
+				t.Status = "unknown"
+				t.LastError = "多次核对未确认，请人工核对"
+			} else {
+				wait(&t, t.LastError)
+			}
+		}
+		if e := r.SaveOperation(ctx, t); e != nil && first == nil {
+			first = e
+		}
+	}
+	return first
+}
+func wait(t *domain.InstanceOperation, reason string) {
+	due := time.Now().Add(15 * time.Second)
+	t.Status = "verifying"
+	t.LastError = reason
+	t.NextCheckAt = &due
+}
+
+func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperation) {
+	i, e := s.vps.GetInstance(ctx, t.VPSID)
+	if e != nil {
+		return
+	}
+	if i.UserID != t.UserID || i.GoodsTypeID != t.GoodsTypeID || t.HostID <= 0 || parseHostID(i.AutomationInstanceID) != t.HostID {
+		t.Status = "unknown"
+		t.LastError = "实例绑定已变化，请人工核对"
+		return
+	}
+	c, e := s.client(ctx, i.GoodsTypeID)
+	if e != nil {
+		return
+	}
+	state, e := shared.ConfirmReceipt(ctx, c, t.HostID, shared.TaskReceipt{ID: t.UpstreamTaskID})
+	if e != nil {
+		return
+	}
+	switch state {
+	case "failed":
+		t.Status = "failed"
+		t.LastError = "上游执行失败"
+		return
+	case "", "succeeded":
+	default:
+		return
+	}
+	switch t.Action {
+	case "start", "shutdown", "resize", "create", "delete", "reinstall":
+		h, e := c.GetHostInfo(ctx, t.HostID)
+		if t.Action == "delete" {
+			if state != "succeeded" && !errors.Is(e, domain.ErrUpstreamHostMissing) {
+				return
+			}
+			if remover, ok := s.vps.(interface {
+				DeleteBoundInstance(context.Context, domain.VPSInstance) error
+			}); !ok || remover.DeleteBoundInstance(ctx, i) != nil {
+				return
+			}
+			break
+		}
+		if e != nil || h.HostID != t.HostID {
+			return
+		}
+		switch t.Action {
+		case "start":
+			if h.State != 2 {
+				return
+			}
+		case "shutdown":
+			if h.State != 3 {
+				return
+			}
+		case "resize":
+			var target shared.AutomationElasticUpdateRequest
+			if json.Unmarshal([]byte(t.TargetJSON), &target) != nil || target.HostID != h.HostID {
+				return
+			}
+			if target.CPU != nil && h.CPU != *target.CPU || target.MemoryGB != nil && h.MemoryGB != *target.MemoryGB || target.DiskGB != nil && h.DiskGB != *target.DiskGB || target.Bandwidth != nil && h.Bandwidth != *target.Bandwidth {
+				return
+			}
+			if target.PortNum != nil && *target.PortNum != i.PortNum {
+				if state != "succeeded" {
+					t.Status = "unknown"
+					t.LastError = "主机信息不含端口配额，请人工核对"
+					return
+				}
+				i.PortNum = *target.PortNum
+			}
+		case "create", "reinstall":
+			if h.State == 11 || h.State == 5 {
+				t.Status = "failed"
+				t.LastError = "上游执行失败"
+				_ = ApplyHostInfo(ctx, s.vps, i, h)
+				return
+			}
+			if h.State != 2 && h.State != 3 {
+				return
+			}
+			if t.Action == "create" && h.RemoteIP == "" {
+				t.LastError = "等待分配远程地址"
+				return
+			}
+			if t.Action == "reinstall" && state != "succeeded" {
+				t.Status = "unknown"
+				t.LastError = "无法确认重装结果，请核对上游任务"
+				return
+			}
+		}
+		if ApplyHostInfo(ctx, s.vps, i, h) != nil {
+			return
+		}
+	default:
+		// A ready snapshot or a running VM does not prove a restore or reboot succeeded.
+		if state != "succeeded" {
+			t.Status = "unknown"
+			t.LastError = "缺少可查询的任务结果，请核对上游记录"
+			return
+		}
+	}
+	t.Status = "done"
+	t.LastError = ""
+}
+
+// TrackCreation follows an already accepted, manually created host without storing its credentials.
+func TrackCreation(ctx context.Context, repo ports.VPSRepository, i domain.VPSInstance, receipt shared.TaskReceipt) error {
+	r, ok := repo.(ports.AutomationTaskRepository)
+	if !ok {
+		return nil
+	}
+	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: "create", UpstreamTaskID: receipt.ID}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID}
+	wait(&t, "等待开通和远程地址")
+	return r.BeginOperation(ctx, &t)
+}

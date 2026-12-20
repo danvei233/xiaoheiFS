@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -59,12 +60,25 @@ func (s *OrderService) processProvisionJobs(ctx context.Context, limit int) {
 }
 
 func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.ProvisionJob) {
+	manual := job.LastError == "manual_check"
 	now := time.Now()
+	if repo, ok := s.provision.(interface {
+		ClaimProvisionCheck(context.Context, domain.ProvisionJob) (bool, error)
+	}); ok {
+		if won, e := repo.ClaimProvisionCheck(ctx, job); e != nil || !won {
+			return
+		}
+	}
 	job.Attempts++
 	job.Status = provisionJobStatusRunning
 	job.LastError = ""
-	job.NextRunAt = now.Add(5 * time.Second)
-	_ = s.provision.UpdateProvisionJob(ctx, job)
+	job.NextRunAt = now.Add(2 * time.Minute)
+	if job.HostID <= 0 {
+		job.Status = "unknown"
+		job.LastError = "missing host id"
+		_ = s.provision.UpdateProvisionJob(ctx, job)
+		return
+	}
 
 	jobCtx := WithAutomationLogContext(ctx, job.OrderID, job.OrderItemID)
 	order, err := s.orders.GetOrder(jobCtx, job.OrderID)
@@ -78,10 +92,10 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 		return
 	}
 	if limitMinutes := provisionMaxMinutes(ctx, s.settings); limitMinutes > 0 && !job.CreatedAt.IsZero() {
-		if time.Since(job.CreatedAt) > time.Duration(limitMinutes)*time.Minute {
-			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusFailed)
-			s.refreshOrderStatus(ctx, order.ID)
-			s.finishProvisionJob(ctx, job, "timeout")
+		if !manual && time.Since(job.CreatedAt) > time.Duration(limitMinutes)*time.Minute {
+			job.Status = "unknown"
+			job.LastError = "timeout"
+			_ = s.provision.UpdateProvisionJob(ctx, job)
 			return
 		}
 	}
@@ -94,7 +108,19 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 		s.retryProvisionJob(ctx, job, err.Error())
 		return
 	}
-	info, err := cli.GetHostInfo(jobCtx, job.HostID)
+	state, err := shared.ConfirmReceipt(jobCtx, cli, job.HostID, shared.TaskReceipt{ID: job.UpstreamTaskID})
+	if err != nil || state != "" && state != "succeeded" && state != "failed" {
+		s.retryProvisionJob(ctx, job, "verifying")
+		return
+	}
+	info := AutomationHostInfo{State: 11, HostID: job.HostID}
+	if state != "failed" {
+		info, err = cli.GetHostInfo(jobCtx, job.HostID)
+	}
+	if err == nil && info.HostID != 0 && info.HostID != job.HostID {
+		s.retryProvisionJob(ctx, job, "host mismatch")
+		return
+	}
 	if err != nil {
 		s.retryProvisionJob(ctx, job, err.Error())
 		return
@@ -206,19 +232,30 @@ func (s *OrderService) completeProvision(ctx context.Context, job domain.Provisi
 	accessInfo := mergeAccessInfo("", info)
 	inst, err := s.vps.GetInstanceByOrderItem(ctx, job.OrderItemID)
 	if err == nil {
+		if inst.UserID != order.UserID || item.OrderID != order.ID {
+			return domain.ErrConflict
+		}
 		if effectiveHostID > 0 && inst.AutomationInstanceID != fmt.Sprintf("%d", effectiveHostID) {
 			inst.AutomationInstanceID = fmt.Sprintf("%d", effectiveHostID)
 			if name != "" {
 				inst.Name = name
 			}
-			_ = s.vps.UpdateInstanceLocal(ctx, inst)
+			if e := s.vps.UpdateInstanceLocal(ctx, inst); e != nil {
+				return e
+			}
 		}
 		accessInfo = mergeAccessInfo(inst.AccessInfoJSON, info)
-		_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State)
-		if expireAt != nil {
-			_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, *expireAt)
+		if e := s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State); e != nil {
+			return e
 		}
-		_ = s.vps.UpdateInstanceAccessInfo(ctx, inst.ID, accessInfo)
+		if expireAt != nil && (inst.ExpireAt == nil || info.ExpireAt != nil && expireAt.Unix()%86400 != 0) {
+			if e := s.vps.UpdateInstanceExpireAt(ctx, inst.ID, *expireAt); e != nil {
+				return e
+			}
+		}
+		if e := s.vps.UpdateInstanceAccessInfo(ctx, inst.ID, accessInfo); e != nil {
+			return e
+		}
 	} else if err == ErrNotFound {
 		snap := s.buildVPSLocalSnapshot(ctx, order.UserID, item)
 		newInst := domain.VPSInstance{
@@ -249,8 +286,12 @@ func (s *OrderService) completeProvision(ctx context.Context, job domain.Provisi
 		if err := s.vps.CreateInstance(ctx, &newInst); err != nil {
 			return err
 		}
+	} else {
+		return err
 	}
-	_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusActive)
+	if e := s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusActive); e != nil {
+		return e
+	}
 	_ = s.items.UpdateOrderItemAutomation(ctx, item.ID, fmt.Sprintf("%d", effectiveHostID))
 	if s.events != nil {
 		_, _ = s.events.Publish(ctx, order.ID, "order.item.active", map[string]any{"item_id": item.ID})
@@ -404,6 +445,16 @@ func (s *OrderService) ReconcileProvisioningOrders(ctx context.Context, limit in
 				continue
 			}
 			for _, item := range items {
+				if item.Action == "resize" {
+					continue
+				}
+				if repo, ok := s.provision.(interface {
+					HasOpenProvision(context.Context, int64) (bool, error)
+				}); ok {
+					if active, e := repo.HasOpenProvision(ctx, item.ID); e != nil || active {
+						continue
+					}
+				}
 				switch item.Status {
 				case domain.OrderItemStatusActive, domain.OrderItemStatusFailed, domain.OrderItemStatusCanceled, domain.OrderItemStatusRejected:
 					continue

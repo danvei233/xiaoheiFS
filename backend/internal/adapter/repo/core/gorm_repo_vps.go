@@ -242,7 +242,7 @@ func (r *GormRepo) UpdateInstanceLocal(ctx context.Context, inst domain.VPSInsta
 // SyncHostInfo fences stale refreshes after a rebind or a concurrent renewal.
 func (r *GormRepo) SyncHostInfo(ctx context.Context, inst domain.VPSInstance) error {
 	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		fields := map[string]any{"access_info_json": inst.AccessInfoJSON, "spec_json": inst.SpecJSON, "cpu": inst.CPU, "memory_gb": inst.MemoryGB, "disk_gb": inst.DiskGB, "bandwidth_mbps": inst.BandwidthMB, "updated_at": time.Now()}
+		fields := map[string]any{"port_num": inst.PortNum, "access_info_json": inst.AccessInfoJSON, "spec_json": inst.SpecJSON, "cpu": inst.CPU, "memory_gb": inst.MemoryGB, "disk_gb": inst.DiskGB, "bandwidth_mbps": inst.BandwidthMB, "updated_at": time.Now()}
 		if inst.OrderItemID == 0 && inst.ExpireAt != nil {
 			fields["expire_at"] = inst.ExpireAt
 		}

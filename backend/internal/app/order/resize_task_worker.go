@@ -62,7 +62,7 @@ func (s *OrderService) verifyResize(ctx context.Context, t *domain.ResizeTask, c
 		return ErrProvisioning
 	}
 	h, err := cli.GetHostInfo(ctx, req.HostID)
-	if err != nil || h.HostID != req.HostID || h.CPU != *req.CPU || h.MemoryGB != *req.MemoryGB || h.DiskGB != *req.DiskGB || h.Bandwidth != *req.Bandwidth {
+	if err != nil || h.HostID != req.HostID || !isReadyState(h.State) || h.CPU != *req.CPU || h.MemoryGB != *req.MemoryGB || h.DiskGB != *req.DiskGB || h.Bandwidth != *req.Bandwidth {
 		return ErrProvisioning
 	}
 	return nil

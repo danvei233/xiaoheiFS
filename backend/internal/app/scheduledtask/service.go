@@ -283,6 +283,12 @@ func (s *Service) executeTask(ctx context.Context, cfg ScheduledTaskConfig) {
 			if s.orders != nil {
 				runErr = s.orders.ProcessProvisionJobs(ctx, 50)
 			}
+		case "automation_task_runner":
+			if svc, ok := s.vps.(interface {
+				ProcessAutomationTasks(context.Context, int) error
+			}); ok {
+				runErr = svc.ProcessAutomationTasks(ctx, 30)
+			}
 		case "resize_task_runner":
 			if s.orders != nil {
 				runErr = s.orders.ProcessResizeTasks(ctx, 50)
@@ -306,6 +312,10 @@ func (s *Service) executeTask(ctx context.Context, cfg ScheduledTaskConfig) {
 		case "user_tier_expire_reconcile":
 			if s.userTier != nil {
 				_, runErr = s.userTier.ReconcileExpired(ctx, 500)
+			}
+		case "integration_image_sync":
+			if svc, ok := s.integration.(interface{ SyncLineImages(context.Context) error }); ok {
+				runErr = svc.SyncLineImages(ctx)
 			}
 		case "integration_inventory_sync":
 			if s.integration != nil {
@@ -477,6 +487,7 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 5,
 		},
+		"automation_task_runner": {Key: "automation_task_runner", Name: "实例操作核对", Description: "核对已提交的实例操作，不重复提交。", Enabled: true, Strategy: TaskStrategyInterval, IntervalSec: 15},
 		"resize_task_runner": {
 			Key:         "resize_task_runner",
 			Name:        "Resize Task Runner",
@@ -525,6 +536,7 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 60,
 		},
+		"integration_image_sync": {Key: "integration_image_sync", Name: "线路镜像同步", Description: "同步启用线路的镜像关联，保留历史镜像和在售套餐。", Enabled: false, Strategy: TaskStrategyInterval, IntervalSec: 3600},
 		"integration_inventory_sync": {
 			Key:         "integration_inventory_sync",
 			Name:        "Integration Inventory Sync",

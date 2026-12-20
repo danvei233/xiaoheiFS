@@ -221,3 +221,27 @@ func TestProvisionWorker_UpdatesInstanceAutomationIDOnRetryHostSwitch(t *testing
 		t.Fatalf("expected instance automation id 6001, got %q", updatedInst.AutomationInstanceID)
 	}
 }
+
+func TestProvisionIntentDoesNotReplayUnconfirmedCreate(t *testing.T) {
+	_, repo := testutil.NewTestDB(t, false)
+	ctx := context.Background()
+	job := domain.ProvisionJob{OrderItemID: 12, OrderID: 11, HostName: "vm-unique", NextRunAt: time.Now().Add(-time.Minute)}
+	ok, e := repo.BeginProvision(ctx, &job)
+	if !ok || e != nil {
+		t.Fatal(ok, e)
+	}
+	duplicate := domain.ProvisionJob{OrderItemID: 12, OrderID: 11, HostName: "new-vm"}
+	if ok, e := repo.BeginProvision(ctx, &duplicate); e != nil || ok {
+		t.Fatal("replayed create", e)
+	}
+	due, e := repo.ListDueProvisionJobs(ctx, 10)
+	if e != nil || len(due) != 1 || due[0].HostName != "vm-unique" {
+		t.Fatalf("missing intent %+v %v", due, e)
+	}
+	if won, e := repo.ClaimProvisionCheck(ctx, due[0]); !won || e != nil {
+		t.Fatal(won, e)
+	}
+	if won, e := repo.ClaimProvisionCheck(ctx, due[0]); won || e != nil {
+		t.Fatal(won, e)
+	}
+}
