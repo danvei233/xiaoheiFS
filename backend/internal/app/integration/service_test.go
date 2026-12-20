@@ -205,6 +205,20 @@ func TestIntegrationService_SyncAutomationImagesForLine(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("expected 2 line images, got %d", len(items))
 	}
+	auto.images[10] = nil
+	if e := svc.SyncLineImages(ctx); e != nil {
+		t.Fatal(e)
+	}
+	if got, e := repo.ListSystemImages(ctx, 10); e != nil || len(got) != 2 {
+		t.Fatal("empty report cleared the line", e)
+	}
+	auto.images[10] = []appshared.AutomationImage{{ImageID: 32430, Name: "Debian 12.5", Type: "linux"}}
+	if e := svc.SyncLineImages(ctx); e != nil {
+		t.Fatal(e)
+	}
+	if got, e := repo.ListSystemImages(ctx, 10); e != nil || len(got) != 1 || got[0].ImageID != 32430 {
+		t.Fatal("stale image catalog", e)
+	}
 }
 
 func TestIntegrationService_SyncAutomationImagesForLine_PlanGroupIDFallback(t *testing.T) {

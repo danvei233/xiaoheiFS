@@ -49,6 +49,34 @@ func (s *Service) SyncAutomation(ctx context.Context, mode string) (SyncResult, 
 	return s.SyncAutomationForGoodsType(ctx, def.ID, mode)
 }
 
+// SyncLineImages updates only the image catalog for configured lines.
+// The upstream line ID is global in the existing schema. Never guess when ambiguous.
+func (s *Service) SyncLineImages(ctx context.Context) error {
+	if s.catalog == nil {
+		return appshared.ErrInvalidInput
+	}
+	plans, err := s.catalog.ListPlanGroups(ctx)
+	if err != nil {
+		return err
+	}
+	lines := map[int64]bool{}
+	for _, p := range plans {
+		if p.LineID > 0 && p.Active && p.GoodsTypeID > 0 {
+			lines[p.LineID] = true
+		}
+	}
+	var first error
+	for id := range lines {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if _, e := s.SyncAutomationImagesForLine(ctx, id, "merge"); e != nil && first == nil {
+			first = e
+		}
+	}
+	return first
+}
+
 func (s *Service) SyncAutomationImagesForLine(ctx context.Context, lineID int64, mode string) (int, error) {
 	if s.automation == nil || s.catalog == nil || s.images == nil || lineID <= 0 {
 		return 0, appshared.ErrInvalidInput
@@ -65,6 +93,9 @@ func (s *Service) SyncAutomationImagesForLine(ctx context.Context, lineID int64,
 	for _, plan := range plans {
 		if plan.LineID != lineID || plan.GoodsTypeID <= 0 {
 			continue
+		}
+		if goodsTypeID != 0 && plan.GoodsTypeID != goodsTypeID {
+			return 0, domain.ErrConflict
 		}
 		if goodsTypeID == 0 || plan.ID < bestPlanID {
 			goodsTypeID = plan.GoodsTypeID
@@ -486,6 +517,8 @@ func (s *Service) syncLineImages(ctx context.Context, cli AutomationClient, line
 		if img.ImageID <= 0 || strings.TrimSpace(img.Name) == "" {
 			return 0, 0, domain.ErrInvalidInput
 		}
+	}
+	for _, img := range images {
 		imageType := normalizeImageType(img.Type)
 		if existing, ok := imageByID[img.ImageID]; ok {
 			existing.Name = img.Name
@@ -516,7 +549,7 @@ func (s *Service) syncLineImages(ctx context.Context, cli AutomationClient, line
 	if err := s.images.SetLineSystemImages(ctx, lineID, lineImageIDs); err != nil {
 		return 0, 0, err
 	}
-	return len(images), created, nil
+	return len(lineImageIDs), created, nil
 }
 
 func (s *Service) ListSyncLogs(ctx context.Context, target string, limit, offset int) ([]domain.IntegrationSyncLog, int, error) {
