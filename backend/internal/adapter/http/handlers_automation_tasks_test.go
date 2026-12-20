@@ -20,14 +20,14 @@ func TestAutomationTaskRoutes(t *testing.T) {
 	if e := env.Repo.CreateInstance(ctx, &inst); e != nil {
 		t.Fatal(e)
 	}
-	op := domain.InstanceOperation{AutomationTask: domain.AutomationTask{UserID: user.ID, VPSID: inst.ID, Kind: "operation", Status: "verifying", Action: "restore_snapshot", UpstreamTaskID: "private-id"}, HostID: 100}
+	op := domain.InstanceOperation{AutomationTask: domain.AutomationTask{UserID: user.ID, VPSID: inst.ID, Kind: "operation", Status: "verifying", Action: "restore_snapshot", UpstreamTaskID: "private-id", Controller: "private-controller", RequestID: "private-request"}, HostID: 100}
 	if e := env.Repo.BeginOperation(ctx, &op); e != nil {
 		t.Fatal(e)
 	}
 	owner := testutil.IssueJWT(t, env.JWTSecret, user.ID, "user", time.Hour)
 	path := "/api/v1/vps/" + testutil.Itoa(inst.ID) + "/tasks"
 	rec := testutil.DoJSON(t, env.Router, "GET", path, nil, owner)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "restore_snapshot") || strings.Contains(rec.Body.String(), "private-id") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "restore_snapshot") || strings.Contains(rec.Body.String(), "private-") {
 		t.Fatal(rec.Code, rec.Body.String())
 	}
 	if got := testutil.DoJSON(t, env.Router, "GET", path, nil, testutil.IssueJWT(t, env.JWTSecret, other.ID, "user", time.Hour)); got.Code != 404 {
@@ -45,7 +45,7 @@ func TestAutomationTaskRoutes(t *testing.T) {
 	}
 	admin := testutil.CreateAdmin(t, env.Repo, "adminops", "adminops@example.com", "pass", ensureAdminGroup(t, env))
 	token := testutil.IssueJWT(t, env.JWTSecret, admin.ID, "admin", time.Hour)
-	if got := testutil.DoJSON(t, env.Router, "GET", base+"?kind=operation&status=verifying", nil, token); got.Code != 200 || !strings.Contains(got.Body.String(), "private-id") {
+	if got := testutil.DoJSON(t, env.Router, "GET", base+"?kind=operation&status=verifying", nil, token); got.Code != 200 || !strings.Contains(got.Body.String(), "private-id") || !strings.Contains(got.Body.String(), "private-controller") || !strings.Contains(got.Body.String(), "private-request") {
 		t.Fatal(got.Code, got.Body.String())
 	}
 	if got := testutil.DoJSON(t, env.Router, "POST", base+"/operation/"+testutil.Itoa(op.ID)+"/recheck", nil, token); got.Code != 200 {

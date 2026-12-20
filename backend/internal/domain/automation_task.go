@@ -11,6 +11,8 @@ type AutomationTask struct {
 	OrderID        int64     `json:"order_id"`
 	Action         string    `json:"action"`
 	Status         string    `json:"status"`
+	RequestID      string    `json:"request_id,omitempty"`
+	Controller     string    `json:"controller,omitempty"`
 	UpstreamTaskID string    `json:"upstream_task_id,omitempty"`
 	LastError      string    `json:"last_error,omitempty"`
 	Attempts       int       `json:"attempts"`

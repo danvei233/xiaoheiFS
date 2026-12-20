@@ -3,7 +3,6 @@ package vps
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"xiaoheiplay/internal/app/ports"
@@ -26,26 +25,47 @@ func (s *Service) RecheckAutomationTask(ctx context.Context, kind string, id int
 	return r.RecheckAutomationTask(ctx, kind, id)
 }
 
+// Renew records any auto-unlock receipt independently from the absolute expiry.
+// Only legacy synchronous renewals need a separate unlock call.
+func Renew(ctx context.Context, repo ports.VPSRepository, cli AutomationClient, inst domain.VPSInstance, next time.Time, unlock bool) error {
+	hostID := parseHostID(inst.AutomationInstanceID)
+	done, err := SubmitOperation(ctx, repo, cli, inst, "renew", nil, func(call context.Context) error { return cli.RenewHost(call, hostID, next) })
+	if err == nil && done && unlock {
+		// Renewal must not clear a separate administrator restriction.
+		inst.AdminStatus = ""
+		_, _ = SubmitOperation(ctx, repo, cli, inst, "unlock", nil, func(call context.Context) error { return cli.UnlockHost(call, hostID) })
+	}
+	return err
+}
+
 // SubmitOperation records the intent before making the single mutating call.
 // A stale running record is only ever read back, never resubmitted.
-func SubmitOperation(ctx context.Context, repo ports.VPSRepository, i domain.VPSInstance, action string, target *shared.AutomationElasticUpdateRequest, submit func(context.Context) error) (bool, error) {
+func SubmitOperation(ctx context.Context, repo ports.VPSRepository, c AutomationClient, i domain.VPSInstance, action string, target *shared.AutomationElasticUpdateRequest, submit func(context.Context) error) (bool, error) {
 	r, ok := repo.(ports.AutomationTaskRepository)
 	if !ok {
 		return true, submit(ctx)
 	}
 	due := time.Now().Add(2 * time.Minute)
-	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: action, Status: "running"}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID, NextCheckAt: &due}
+	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{RequestID: shared.NewRequestID(), Controller: shared.Controller(c), Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: action, Status: "running"}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID, NextCheckAt: &due}
+	if action == "unlock" && i.AdminStatus != "" && i.AdminStatus != domain.VPSAdminStatusNormal {
+		t.TargetJSON = mustJSON(i.AdminStatus)
+	}
 	if target != nil {
 		t.TargetJSON = mustJSON(target)
 	}
 	if err := r.BeginOperation(ctx, &t); err != nil {
 		return false, err
 	}
-	call, receipt := shared.CaptureReceipt(ctx)
+	call, receipt := shared.CaptureReceipt(shared.WithRequest(ctx, t.RequestID))
 	err := submit(call)
 	t.UpstreamTaskID = receipt.ID
 	t.NextCheckAt = nil
 	switch {
+	case receipt.ID != "":
+		wait(&t, "正在核对上游任务")
+		if receipt.Status == "failed" && action != "renew" {
+			err = domain.ErrAutomationTaskFailed
+		}
 	case receipt.Status == "failed":
 		err = domain.ErrAutomationTaskFailed
 		t.Status = "failed"
@@ -55,7 +75,7 @@ func SubmitOperation(ctx context.Context, repo ports.VPSRepository, i domain.VPS
 	case err != nil:
 		t.Status = "failed"
 		t.LastError = "提交失败，请检查自动化日志"
-	case target != nil || (receipt.Status != "succeeded" && (receipt.ID != "" || receipt.Status != "")):
+	case target != nil || (receipt.Status != "succeeded" && receipt.Status != ""):
 		wait(&t, "已受理，正在核对执行结果")
 	default:
 		t.Status = "done"
@@ -68,8 +88,8 @@ func SubmitOperation(ctx context.Context, repo ports.VPSRepository, i domain.VPS
 	return t.Status == "done", err
 }
 
-func (s *Service) submit(ctx context.Context, i domain.VPSInstance, action string, call func(context.Context) error) error {
-	_, err := SubmitOperation(ctx, s.vps, i, action, nil, call)
+func (s *Service) submit(ctx context.Context, c AutomationClient, i domain.VPSInstance, action string, call func(context.Context) error) error {
+	_, err := SubmitOperation(ctx, s.vps, c, i, action, nil, call)
 	return err
 }
 func (s *Service) ProcessAutomationTasks(ctx context.Context, limit int) error {
@@ -126,24 +146,41 @@ func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperatio
 	if e != nil {
 		return
 	}
-	state, e := shared.ConfirmReceipt(ctx, c, t.HostID, shared.TaskReceipt{ID: t.UpstreamTaskID})
+	expected := map[string]string{
+		"create": "create_host", "reinstall": "reset_os", "resize": "elastic_update",
+		"create_snapshot": "snapshot_add", "restore_snapshot": "snapshot_restore", "delete_snapshot": "snapshot_del",
+		"create_backup": "backups_add", "restore_backup": "backups_restore", "delete_backup": "backups_del",
+		"add_port": "add_port_host", "delete_port": "remove_port_host",
+		"add_rule": "security_acl_add", "delete_rule": "security_acl_del",
+	}[t.Action]
+	if expected == "" {
+		expected = t.Action
+	}
+	receipt := shared.TaskReceipt{ID: t.UpstreamTaskID, Controller: t.Controller, RequestID: t.RequestID, Action: expected}
+	if t.Action == "create" && receipt.ID == "" {
+		receipt.RequestID = ""
+	}
+	result, e := shared.ResolveTask(ctx, c, t.HostID, receipt)
+	if result.ID != "" {
+		t.UpstreamTaskID = result.ID
+	}
+	state := result.Status
 	if e != nil {
 		return
 	}
 	switch state {
 	case "failed":
 		t.Status = "failed"
-		t.LastError = "上游执行失败"
+		t.LastError = shared.SafeFailure(result.FailureReason)
 		return
 	case "", "succeeded":
 	default:
 		return
 	}
 	switch t.Action {
-	case "start", "shutdown", "resize", "create", "delete", "reinstall":
-		h, e := c.GetHostInfo(ctx, t.HostID)
+	case "start", "shutdown", "resize", "create", "delete", "reinstall", "unlock", "reset_password":
 		if t.Action == "delete" {
-			if state != "succeeded" && !errors.Is(e, domain.ErrUpstreamHostMissing) {
+			if state != "succeeded" || !result.Deleted {
 				return
 			}
 			if remover, ok := s.vps.(interface {
@@ -153,10 +190,35 @@ func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperatio
 			}
 			break
 		}
+		h, e := c.GetHostInfo(ctx, t.HostID)
 		if e != nil || h.HostID != t.HostID {
 			return
 		}
 		switch t.Action {
+		case "unlock":
+			if state != "succeeded" || h.State != 2 && h.State != 3 {
+				return
+			}
+			if t.TargetJSON != "" && i.AdminStatus != domain.VPSAdminStatusNormal {
+				if t.TargetJSON != mustJSON(i.AdminStatus) || i.UpdatedAt.After(t.CreatedAt) {
+					t.Status = "unknown"
+					t.LastError = "实例已更新，请人工核对管理状态"
+					return
+				}
+				unlocker, ok := s.vps.(interface {
+					ConfirmAdminUnlock(context.Context, domain.VPSInstance) error
+				})
+				if !ok || unlocker.ConfirmAdminUnlock(ctx, i) != nil {
+					return
+				}
+				t.Status = "done"
+				t.LastError = ""
+				return
+			}
+		case "reset_password":
+			if state != "succeeded" {
+				return
+			}
 		case "start":
 			if h.State != 2 {
 				return
@@ -168,6 +230,9 @@ func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperatio
 		case "resize":
 			var target shared.AutomationElasticUpdateRequest
 			if json.Unmarshal([]byte(t.TargetJSON), &target) != nil || target.HostID != h.HostID {
+				return
+			}
+			if a := result.Actual; a != nil && a.Source == "controller" && !a.Matches(target) {
 				return
 			}
 			if target.CPU != nil && h.CPU != *target.CPU || target.MemoryGB != nil && h.MemoryGB != *target.MemoryGB || target.DiskGB != nil && h.DiskGB != *target.DiskGB || target.Bandwidth != nil && h.Bandwidth != *target.Bandwidth {
@@ -222,7 +287,7 @@ func TrackCreation(ctx context.Context, repo ports.VPSRepository, i domain.VPSIn
 	if !ok {
 		return nil
 	}
-	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: "create", UpstreamTaskID: receipt.ID}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID}
+	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: "create", RequestID: receipt.RequestID, Controller: receipt.Controller, UpstreamTaskID: receipt.ID}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID}
 	wait(&t, "等待开通和远程地址")
 	return r.BeginOperation(ctx, &t)
 }

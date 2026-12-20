@@ -62,7 +62,7 @@ func (r *GormRepo) RecheckAutomationTask(ctx context.Context, kind string, id in
 	case "resize":
 		q = db.Model(&resizeTaskRow{}).Where("started_at IS NOT NULL AND host_id > 0")
 	case "provision":
-		q = db.Model(&provisionJobRow{}).Where("id = ? AND host_id > 0 AND status IN ?", id, []string{"pending", "retry", "unknown"}).Updates(map[string]any{"next_run_at": time.Now(), "status": "retry", "last_error": "manual_check"})
+		q = db.Model(&provisionJobRow{}).Where("id = ? AND (host_id > 0 OR request_id <> '') AND status IN ?", id, []string{"pending", "retry", "unknown"}).Updates(map[string]any{"next_run_at": time.Now(), "status": "retry", "last_error": "manual_check"})
 	default:
 		return domain.ErrInvalidInput
 	}
@@ -81,11 +81,11 @@ func (r *GormRepo) RecheckAutomationTask(ctx context.Context, kind string, id in
 // Project only public fields. Plugin errors and provisioning payloads may contain secrets.
 func (r *GormRepo) ListAutomationTasks(ctx context.Context, f domain.TaskFilter) ([]domain.AutomationTask, int, error) {
 	db := r.gdb.WithContext(ctx)
-	op := db.Table("automation_tasks").Select("id, kind, user_id, vps_id, order_id, action, status, upstream_task_id, last_error, attempts, created_at, updated_at")
-	resize := db.Table("resize_tasks AS t").Joins("JOIN orders AS o ON o.id=t.order_id").Select("t.id, 'resize', o.user_id, t.vps_id, t.order_id, 'resize', t.status, t.upstream_task_id, t.last_error, t.attempts, t.created_at, t.updated_at")
+	op := db.Table("automation_tasks").Select("id, kind, user_id, vps_id, order_id, action, status, request_id, controller, upstream_task_id, last_error, attempts, created_at, updated_at")
+	resize := db.Table("resize_tasks AS t").Joins("JOIN orders AS o ON o.id=t.order_id").Select("t.id, 'resize', o.user_id, t.vps_id, t.order_id, 'resize', t.status, t.request_id, t.controller, t.upstream_task_id, t.last_error, t.attempts, t.created_at, t.updated_at")
 	provision := db.Table("provision_jobs AS t").Joins("JOIN orders AS o ON o.id=t.order_id LEFT JOIN vps_instances AS v ON v.order_item_id=t.order_item_id AND v.user_id=o.user_id").Select(`t.id, 'provision', o.user_id, COALESCE(v.id,0), t.order_id, 'create',
  CASE WHEN t.status='retry' THEN 'verifying' WHEN t.status='done' AND t.last_error='timeout' THEN 'unknown' WHEN t.status='done' AND t.last_error<>'' THEN 'failed' ELSE t.status END,
- t.upstream_task_id, CASE WHEN t.status='unknown' OR t.last_error='timeout' THEN '开通结果待核实' WHEN t.status='done' AND t.last_error<>'' THEN '开通未完成，请检查自动化日志' ELSE '' END, t.attempts,t.created_at,t.updated_at`)
+ t.request_id,t.controller,t.upstream_task_id, CASE WHEN t.status='unknown' OR t.last_error='timeout' THEN '开通结果待核实' WHEN t.status='done' AND t.last_error<>'' THEN '开通未完成，请检查自动化日志' ELSE '' END, t.attempts,t.created_at,t.updated_at`)
 	q := db.Table("(? UNION ALL ? UNION ALL ?) AS tasks", op, resize, provision)
 	if f.UserID > 0 {
 		q = q.Where("user_id = ?", f.UserID)
@@ -135,6 +135,17 @@ func (r *GormRepo) SaveVerifiedResize(ctx context.Context, i domain.VPSInstance)
 	q := r.gdb.WithContext(ctx).Model(&vpsInstanceRow{}).Where("id=? AND user_id=? AND automation_instance_id=? AND goods_type_id=? AND updated_at=?", i.ID, i.UserID, i.AutomationInstanceID, i.GoodsTypeID, i.UpdatedAt).Updates(map[string]any{
 		"cpu": i.CPU, "memory_gb": i.MemoryGB, "disk_gb": i.DiskGB, "bandwidth_mbps": i.BandwidthMB, "port_num": i.PortNum, "package_id": i.PackageID, "package_name": i.PackageName, "spec_json": i.SpecJSON, "monthly_price": i.MonthlyPrice, "updated_at": time.Now(),
 	})
+	if q.Error != nil {
+		return q.Error
+	}
+	if q.RowsAffected != 1 {
+		return domain.ErrConflict
+	}
+	return nil
+}
+
+func (r *GormRepo) ConfirmAdminUnlock(ctx context.Context, i domain.VPSInstance) error {
+	q := r.gdb.WithContext(ctx).Model(&vpsInstanceRow{}).Where("id=? AND user_id=? AND goods_type_id=? AND automation_instance_id=? AND admin_status=? AND updated_at=?", i.ID, i.UserID, i.GoodsTypeID, i.AutomationInstanceID, i.AdminStatus, i.UpdatedAt).Updates(map[string]any{"admin_status": domain.VPSAdminStatusNormal, "updated_at": time.Now()})
 	if q.Error != nil {
 		return q.Error
 	}

@@ -31,13 +31,19 @@ func (s *OrderService) ProcessResizeTasks(ctx context.Context, limit int) error 
 // verifyResize never writes to the provider during reconciliation.
 func (s *OrderService) verifyResize(ctx context.Context, t *domain.ResizeTask, cli AutomationClient, req AutomationElasticUpdateRequest, submit bool) error {
 	var receipt scheduling.TaskReceipt
+	if t != nil {
+		if t.Controller != "" && t.Controller != scheduling.Controller(cli) {
+			return ErrProvisioning
+		}
+		ctx = scheduling.WithRequest(ctx, t.RequestID)
+	}
 	if submit {
 		call, received := scheduling.CaptureReceipt(ctx)
 		err := cli.ElasticUpdate(call, req)
 		receipt = *received
 		if t != nil {
 			t.UpstreamTaskID = receipt.ID
-			if err == nil && receipt.ID != "" && receipt.Status != "succeeded" && receipt.Status != "failed" {
+			if err == nil && receipt.ID != "" {
 				return ErrProvisioning
 			}
 		}
@@ -50,15 +56,30 @@ func (s *OrderService) verifyResize(ctx context.Context, t *domain.ResizeTask, c
 	} else if t != nil {
 		receipt.ID = t.UpstreamTaskID
 	}
-	state, err := scheduling.ConfirmReceipt(ctx, cli, req.HostID, receipt)
+	if t != nil && (!submit || receipt.ID != "") {
+		receipt.RequestID = t.RequestID
+		receipt.Controller = t.Controller
+		receipt.Action = "elastic_update"
+	}
+	result, err := scheduling.ResolveTask(ctx, cli, req.HostID, receipt)
+	if t != nil && result.ID != "" {
+		t.UpstreamTaskID = result.ID
+	}
+	state := result.Status
 	if err != nil {
 		return ErrProvisioning
 	}
 	switch state {
 	case "failed":
+		if t != nil {
+			t.LastError = scheduling.SafeFailure(result.FailureReason)
+		}
 		return domain.ErrAutomationTaskFailed
 	case "", "succeeded":
 	default:
+		return ErrProvisioning
+	}
+	if a := result.Actual; a != nil && a.Source == "controller" && !a.Matches(req) {
 		return ErrProvisioning
 	}
 	h, err := cli.GetHostInfo(ctx, req.HostID)
@@ -87,6 +108,12 @@ func (s *OrderService) executeResizeTask(ctx context.Context, t domain.ResizeTas
 	}
 	if submit {
 		t.HostID = parseHostID(inst.AutomationInstanceID)
+		cli, e := s.client(ctx, inst.GoodsTypeID)
+		if e != nil {
+			return e
+		}
+		t.Controller = scheduling.Controller(cli)
+		t.RequestID = scheduling.NewRequestID()
 	}
 	if claim, ok := s.resizeTasks.(interface {
 		ClaimResizeTask(context.Context, *domain.ResizeTask) (bool, error)
@@ -133,12 +160,16 @@ func (s *OrderService) executeResizeTask(ctx context.Context, t domain.ResizeTas
 	t.FinishedAt = &now
 	t.NextCheckAt = nil
 	t.Status = domain.ResizeTaskStatusDone
-	t.LastError = ""
+	if err == nil {
+		t.LastError = ""
+	}
 	status := domain.OrderItemStatusActive
 	event := "order.item.active"
 	if err != nil {
 		t.Status = domain.ResizeTaskStatusFailed
-		t.LastError = "变更未完成，请检查自动化日志"
+		if !errors.Is(err, domain.ErrAutomationTaskFailed) || t.LastError == "" {
+			t.LastError = "变更未完成，请检查自动化日志"
+		}
 		status = domain.OrderItemStatusFailed
 		event = "order.item.failed"
 	}

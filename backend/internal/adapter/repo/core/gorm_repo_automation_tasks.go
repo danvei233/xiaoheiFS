@@ -67,24 +67,24 @@ func (r *GormRepo) PurgeAutomationLogs(ctx context.Context, before time.Time) er
 func (r *GormRepo) CreateOrUpdateProvisionJob(ctx context.Context, job *domain.ProvisionJob) error {
 	now := time.Now()
 	m := provisionJobRow{
-		UpstreamTaskID: job.UpstreamTaskID,
-		ID:             job.ID,
-		OrderID:        job.OrderID,
-		OrderItemID:    job.OrderItemID,
-		HostID:         job.HostID,
-		HostName:       job.HostName,
-		Status:         job.Status,
-		Attempts:       job.Attempts,
-		NextRunAt:      job.NextRunAt,
-		LastError:      job.LastError,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		RequestID: job.RequestID, Controller: job.Controller, UpstreamTaskID: job.UpstreamTaskID,
+		ID:          job.ID,
+		OrderID:     job.OrderID,
+		OrderItemID: job.OrderItemID,
+		HostID:      job.HostID,
+		HostName:    job.HostName,
+		Status:      job.Status,
+		Attempts:    job.Attempts,
+		NextRunAt:   job.NextRunAt,
+		LastError:   job.LastError,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 	if err := r.gdb.WithContext(ctx).
 		Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "order_item_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
-				"host_id", "host_name", "upstream_task_id", "status", "attempts", "next_run_at", "last_error", "updated_at",
+				"host_id", "host_name", "controller", "request_id", "upstream_task_id", "status", "attempts", "next_run_at", "last_error", "updated_at",
 			}),
 		}).
 		Create(&m).Error; err != nil {
@@ -121,18 +121,18 @@ func (r *GormRepo) ListDueProvisionJobs(ctx context.Context, limit int) ([]domai
 			continue
 		}
 		out = append(out, domain.ProvisionJob{
-			UpstreamTaskID: row.UpstreamTaskID,
-			ID:             row.ID,
-			OrderID:        row.OrderID,
-			OrderItemID:    row.OrderItemID,
-			HostID:         row.HostID,
-			HostName:       row.HostName,
-			Status:         row.Status,
-			Attempts:       row.Attempts,
-			NextRunAt:      row.NextRunAt,
-			LastError:      row.LastError,
-			CreatedAt:      row.CreatedAt,
-			UpdatedAt:      row.UpdatedAt,
+			RequestID: row.RequestID, Controller: row.Controller, UpstreamTaskID: row.UpstreamTaskID,
+			ID:          row.ID,
+			OrderID:     row.OrderID,
+			OrderItemID: row.OrderItemID,
+			HostID:      row.HostID,
+			HostName:    row.HostName,
+			Status:      row.Status,
+			Attempts:    row.Attempts,
+			NextRunAt:   row.NextRunAt,
+			LastError:   row.LastError,
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
 		})
 		if len(out) >= limit {
 			break
@@ -241,21 +241,21 @@ func (r *GormRepo) GetResizeTask(ctx context.Context, id int64) (domain.ResizeTa
 		return domain.ResizeTask{}, r.ensure(err)
 	}
 	return domain.ResizeTask{
-		ID:             row.ID,
-		VPSID:          row.VPSID,
-		OrderID:        row.OrderID,
-		OrderItemID:    row.OrderItemID,
-		Status:         domain.ResizeTaskStatus(row.Status),
-		HostID:         row.HostID,
-		Attempts:       row.Attempts,
-		NextCheckAt:    row.NextCheckAt,
-		LastError:      row.LastError,
-		UpstreamTaskID: row.UpstreamTaskID,
-		ScheduledAt:    row.ScheduledAt,
-		StartedAt:      row.StartedAt,
-		FinishedAt:     row.FinishedAt,
-		CreatedAt:      row.CreatedAt,
-		UpdatedAt:      row.UpdatedAt,
+		ID:          row.ID,
+		VPSID:       row.VPSID,
+		OrderID:     row.OrderID,
+		OrderItemID: row.OrderItemID,
+		Status:      domain.ResizeTaskStatus(row.Status),
+		HostID:      row.HostID,
+		Attempts:    row.Attempts,
+		NextCheckAt: row.NextCheckAt,
+		LastError:   row.LastError,
+		RequestID:   row.RequestID, Controller: row.Controller, UpstreamTaskID: row.UpstreamTaskID,
+		ScheduledAt: row.ScheduledAt,
+		StartedAt:   row.StartedAt,
+		FinishedAt:  row.FinishedAt,
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
 	}, nil
 
 }
@@ -289,21 +289,21 @@ func (r *GormRepo) ListDueResizeTasks(ctx context.Context, limit int) ([]domain.
 	out := make([]domain.ResizeTask, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.ResizeTask{
-			ID:             row.ID,
-			VPSID:          row.VPSID,
-			OrderID:        row.OrderID,
-			OrderItemID:    row.OrderItemID,
-			Status:         domain.ResizeTaskStatus(row.Status),
-			HostID:         row.HostID,
-			Attempts:       row.Attempts,
-			NextCheckAt:    row.NextCheckAt,
-			LastError:      row.LastError,
-			UpstreamTaskID: row.UpstreamTaskID,
-			ScheduledAt:    row.ScheduledAt,
-			StartedAt:      row.StartedAt,
-			FinishedAt:     row.FinishedAt,
-			CreatedAt:      row.CreatedAt,
-			UpdatedAt:      row.UpdatedAt,
+			ID:          row.ID,
+			VPSID:       row.VPSID,
+			OrderID:     row.OrderID,
+			OrderItemID: row.OrderItemID,
+			Status:      domain.ResizeTaskStatus(row.Status),
+			HostID:      row.HostID,
+			Attempts:    row.Attempts,
+			NextCheckAt: row.NextCheckAt,
+			LastError:   row.LastError,
+			RequestID:   row.RequestID, Controller: row.Controller, UpstreamTaskID: row.UpstreamTaskID,
+			ScheduledAt: row.ScheduledAt,
+			StartedAt:   row.StartedAt,
+			FinishedAt:  row.FinishedAt,
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
 		})
 	}
 	return out, nil
@@ -333,7 +333,7 @@ func (r *GormRepo) ClaimResizeTask(ctx context.Context, t *domain.ResizeTask) (b
 	lease := now.Add(2 * time.Minute)
 	res := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).
 		Where("id=? AND status=? AND attempts=? AND (next_check_at IS NULL OR next_check_at<=?) AND (scheduled_at IS NULL OR scheduled_at<=?)", t.ID, t.Status, t.Attempts, now, now).
-		Updates(map[string]any{"status": "running", "attempts": t.Attempts + 1, "started_at": t.StartedAt, "host_id": t.HostID, "next_check_at": lease})
+		Updates(map[string]any{"status": "running", "attempts": t.Attempts + 1, "started_at": t.StartedAt, "request_id": t.RequestID, "controller": t.Controller, "host_id": t.HostID, "next_check_at": lease})
 	if res.RowsAffected == 1 {
 		t.Attempts++
 		t.NextCheckAt = &lease
@@ -345,14 +345,14 @@ func (r *GormRepo) ClaimResizeTask(ctx context.Context, t *domain.ResizeTask) (b
 // previously confirmed rejection can be explicitly retried for the same item.
 func (r *GormRepo) BeginProvision(ctx context.Context, j *domain.ProvisionJob) (bool, error) {
 	db := r.gdb.WithContext(ctx)
-	row := provisionJobRow{OrderItemID: j.OrderItemID, OrderID: j.OrderID, HostName: j.HostName, Status: "running", NextRunAt: j.NextRunAt}
+	row := provisionJobRow{RequestID: j.RequestID, Controller: j.Controller, OrderItemID: j.OrderItemID, OrderID: j.OrderID, HostName: j.HostName, Status: "running", NextRunAt: j.NextRunAt}
 	q := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
 	if q.Error != nil {
 		return false, q.Error
 	}
 	if q.RowsAffected == 0 {
 		q = db.Model(&provisionJobRow{}).Where("order_item_id=? AND order_id=? AND status='done' AND last_error IN ?", j.OrderItemID, j.OrderID, []string{"rejected", "state=11", "state=5"}).Updates(map[string]any{
-			"host_id": 0, "host_name": j.HostName, "upstream_task_id": "", "last_error": "", "attempts": 0, "status": "running", "next_run_at": j.NextRunAt, "created_at": time.Now(),
+			"request_id": j.RequestID, "controller": j.Controller, "host_id": 0, "host_name": j.HostName, "upstream_task_id": "", "last_error": "", "attempts": 0, "status": "running", "next_run_at": j.NextRunAt, "created_at": time.Now(),
 		})
 		if q.Error != nil || q.RowsAffected != 1 {
 			return false, q.Error

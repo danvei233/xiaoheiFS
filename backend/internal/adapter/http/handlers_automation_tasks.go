@@ -50,6 +50,8 @@ func (h *Handler) taskList(c *gin.Context, f domain.TaskFilter, admin bool) {
 	}
 	if !admin {
 		for j := range rows {
+			rows[j].RequestID = ""
+			rows[j].Controller = ""
 			rows[j].UpstreamTaskID = ""
 			switch rows[j].Status {
 			case "failed":

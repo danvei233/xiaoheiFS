@@ -31,7 +31,7 @@ func (p *pendingResize) QueryTask(_ context.Context, host int64, id string) (s.T
 	return s.TaskReceipt{ID: id, Status: p.state}, nil
 }
 func TestVerifyBeforeResizeRefund(t *testing.T) {
-	for _, state := range []string{"pending", "timeout", "failed"} {
+	for _, state := range []string{"pending", "timeout", "failed", "lost"} {
 		t.Run(state, func(t *testing.T) {
 			db, r := testutil.NewTestDB(t, false)
 			ctx := context.Background()
@@ -56,7 +56,12 @@ func TestVerifyBeforeResizeRefund(t *testing.T) {
 			}
 			c := &pendingResize{state: state}
 			c.HostInfo = map[int64]s.AutomationHostInfo{123: {HostID: 123, State: 2, CPU: 4, MemoryGB: 4, DiskGB: 40, Bandwidth: 10}}
-			svc := apporder.NewService(r, r, r, r, r, r, r, r, r, nil, &testutil.FakeAutomationResolver{Client: c}, nil, r, r, nil, r, r, r, r, nil, nil)
+			var client s.AutomationClient = c
+			if state == "lost" {
+				c.HostInfo[123] = s.AutomationHostInfo{HostID: 123, State: 3, CPU: 2, MemoryGB: 4, DiskGB: 40, Bandwidth: 10}
+				client = &lostResize{pendingResize: c}
+			}
+			svc := apporder.NewService(r, r, r, r, r, r, r, r, r, nil, &testutil.FakeAutomationResolver{Client: client}, nil, r, r, nil, r, r, r, r, nil, nil)
 			check := func() {
 				t.Helper()
 				if _, err := db.Exec("update resize_tasks set next_check_at=NULL"); err != nil {
@@ -83,6 +88,9 @@ func TestVerifyBeforeResizeRefund(t *testing.T) {
 			check()
 			check()
 			got, _ := r.GetResizeTask(ctx, task.ID)
+			if state == "lost" && (got.Controller != "lightboat/default" || got.UpstreamTaskID != "991" || got.RequestID == "") {
+				t.Fatalf("lost identity: %+v", got)
+			}
 			if c.submits != 1 {
 				t.Fatalf("duplicate submissions: %d", c.submits)
 			}
@@ -96,4 +104,28 @@ func TestVerifyBeforeResizeRefund(t *testing.T) {
 			}
 		})
 	}
+}
+
+type lostResize struct {
+	*pendingResize
+	request string
+	queries int
+}
+
+func (l *lostResize) ControllerID() string { return "lightboat/default" }
+func (l *lostResize) ElasticUpdate(ctx context.Context, _ s.AutomationElasticUpdateRequest) error {
+	l.submits++
+	l.request = s.RequestID(ctx)
+	return context.DeadlineExceeded
+}
+func (l *lostResize) LookupTask(_ context.Context, host int64, id, request string) (s.TaskReceipt, error) {
+	if host != 123 || request == "" || request != l.request || l.queries == 0 && id != "" || l.queries > 0 && id != "991" {
+		return s.TaskReceipt{}, fmt.Errorf("wrong task identity")
+	}
+	l.queries++
+	r := s.TaskReceipt{ID: "991", HostID: 123, Status: "succeeded", Action: "elastic_update"}
+	if l.queries == 1 {
+		return r, r.DecodeActual(`{"source":"controller","cpu":4,"memory_mb":4096,"hard_disks":40,"bandwidth":10}`)
+	}
+	return r, r.DecodeActual(`{"source":"controller","cpu":2,"memory_mb":4096,"hard_disks":40,"bandwidth":10}`)
 }

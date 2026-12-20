@@ -369,6 +369,8 @@ type automationLogRow struct {
 func (automationLogRow) TableName() string { return "automation_logs" }
 
 type provisionJobRow struct {
+	RequestID      string    `gorm:"size:128"`
+	Controller     string    `gorm:"size:400"`
 	UpstreamTaskID string    `gorm:"size:191"`
 	ID             int64     `gorm:"primaryKey;autoIncrement;column:id"`
 	OrderID        int64     `gorm:"column:order_id;not null"`
@@ -387,6 +389,8 @@ func (provisionJobRow) TableName() string { return "provision_jobs" }
 
 type resizeTaskRow struct {
 	HostID         int64
+	RequestID      string `gorm:"size:128"`
+	Controller     string `gorm:"size:400"`
 	UpstreamTaskID string `gorm:"size:191"`
 	Attempts       int    `gorm:"default:0;not null"`
 	LastError      string

@@ -75,3 +75,49 @@ func TestReconcileRestore(t *testing.T) {
 		t.Fatal("leaked task", e)
 	}
 }
+
+type deletionFake struct {
+	testutil.FakeAutomationClient
+	deleted bool
+}
+
+func (f *deletionFake) ControllerID() string { return "lightboat/default" }
+func (f *deletionFake) LookupTask(_ context.Context, host int64, id, req string) (shared.TaskReceipt, error) {
+	if host != 52 || id != "999" || req == "" {
+		return shared.TaskReceipt{}, errors.New("wrong task")
+	}
+	return shared.TaskReceipt{HostID: host, Action: "delete", ID: id, Status: "succeeded", Deleted: f.deleted}, nil
+}
+func TestDeleteWaitsForConfirmation(t *testing.T) {
+	_, r := testutil.NewTestDB(t, false)
+	ctx := context.Background()
+	i := domain.VPSInstance{Name: "test", AutomationInstanceID: "52", UserID: 1, Status: domain.VPSStatusStopped}
+	if e := r.CreateInstance(ctx, &i); e != nil {
+		t.Fatal(e)
+	}
+	c := &deletionFake{}
+	svc := vps.NewService(r, &testutil.FakeAutomationResolver{Client: c}, nil)
+	done, e := vps.SubmitOperation(ctx, r, c, i, "delete", nil, func(call context.Context) error {
+		shared.RecordReceipt(call, "999", "pending")
+		return nil
+	})
+	if done || e != nil {
+		t.Fatal("premature removal", e)
+	}
+	rows, _, e := r.ListAutomationTasks(ctx, domain.TaskFilter{VPSID: i.ID, Limit: 1})
+	if e != nil || len(rows) != 1 {
+		t.Fatal(rows, e)
+	}
+	for _, confirmed := range []bool{false, true} {
+		c.deleted = confirmed
+		if e := r.RecheckAutomationTask(ctx, "operation", rows[0].ID); e != nil {
+			t.Fatal(e)
+		}
+		if e := svc.ProcessAutomationTasks(ctx, 1); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := r.GetInstance(ctx, i.ID); errors.Is(e, domain.ErrNotFound) != confirmed {
+			t.Fatalf("deleted=%v err=%v", confirmed, e)
+		}
+	}
+}

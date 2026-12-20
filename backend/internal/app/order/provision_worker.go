@@ -73,7 +73,7 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 	job.Status = provisionJobStatusRunning
 	job.LastError = ""
 	job.NextRunAt = now.Add(2 * time.Minute)
-	if job.HostID <= 0 {
+	if job.HostID <= 0 && (job.RequestID == "" || job.Controller == "") {
 		job.Status = "unknown"
 		job.LastError = "missing host id"
 		_ = s.provision.UpdateProvisionJob(ctx, job)
@@ -108,7 +108,23 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 		s.retryProvisionJob(ctx, job, err.Error())
 		return
 	}
-	state, err := shared.ConfirmReceipt(jobCtx, cli, job.HostID, shared.TaskReceipt{ID: job.UpstreamTaskID})
+	receipt := shared.TaskReceipt{ID: job.UpstreamTaskID, RequestID: job.RequestID, Controller: job.Controller, Action: "create_host"}
+	// A synchronous legacy create returns a host without a task endpoint.
+	if job.HostID > 0 && receipt.ID == "" {
+		receipt.RequestID = ""
+	}
+	result, err := shared.ResolveTask(jobCtx, cli, job.HostID, receipt)
+	state := result.Status
+	if result.ID != "" {
+		job.UpstreamTaskID = result.ID
+	}
+	if job.HostID == 0 && result.HostID > 0 {
+		job.HostID = result.HostID
+	}
+	if job.HostID <= 0 {
+		s.retryProvisionJob(ctx, job, "awaiting host id")
+		return
+	}
 	if err != nil || state != "" && state != "succeeded" && state != "failed" {
 		s.retryProvisionJob(ctx, job, "verifying")
 		return
@@ -117,7 +133,7 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 	if state != "failed" {
 		info, err = cli.GetHostInfo(jobCtx, job.HostID)
 	}
-	if err == nil && info.HostID != 0 && info.HostID != job.HostID {
+	if err == nil && (info.HostID != 0 && info.HostID != job.HostID || job.RequestID != "" && state == "succeeded" && info.HostName != "" && info.HostName != job.HostName) {
 		s.retryProvisionJob(ctx, job, "host mismatch")
 		return
 	}
@@ -140,6 +156,10 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 		return
 	}
 	if isReadyState(info.State) {
+		if result.Action == "create_host" && info.RemoteIP == "" {
+			s.retryProvisionJob(ctx, job, "awaiting remote address")
+			return
+		}
 		if err := s.completeProvision(ctx, job, info); err != nil {
 			s.retryProvisionJob(ctx, job, err.Error())
 			return
@@ -236,6 +256,9 @@ func (s *OrderService) completeProvision(ctx context.Context, job domain.Provisi
 			return domain.ErrConflict
 		}
 		if effectiveHostID > 0 && inst.AutomationInstanceID != fmt.Sprintf("%d", effectiveHostID) {
+			if parseHostID(inst.AutomationInstanceID) > 0 && inst.Status != domain.VPSStatusProvisioning {
+				return domain.ErrConflict
+			}
 			inst.AutomationInstanceID = fmt.Sprintf("%d", effectiveHostID)
 			if name != "" {
 				inst.Name = name

@@ -12,6 +12,7 @@ import (
 
 	appcoupon "xiaoheiplay/internal/app/coupon"
 	appshared "xiaoheiplay/internal/app/shared"
+	appvps "xiaoheiplay/internal/app/vps"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -1335,7 +1336,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		SysPwd:     sysPwd,
 		VNCPwd:     vncPwd,
 	}
-	intent := domain.ProvisionJob{OrderID: order.ID, OrderItemID: item.ID, HostName: hostName, NextRunAt: time.Now().Add(2 * time.Minute)}
+	intent := domain.ProvisionJob{RequestID: appshared.NewRequestID(), Controller: appshared.Controller(cli), OrderID: order.ID, OrderItemID: item.ID, HostName: hostName, NextRunAt: time.Now().Add(2 * time.Minute)}
 	if repo, ok := s.provision.(interface {
 		BeginProvision(context.Context, *domain.ProvisionJob) (bool, error)
 	}); ok {
@@ -1347,12 +1348,16 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 			return domain.VPSInstance{}, ErrProvisioning
 		}
 	}
-	call, receipt := appshared.CaptureReceipt(ctx)
+	call, receipt := appshared.CaptureReceipt(appshared.WithRequest(ctx, intent.RequestID))
 	res, err := cli.CreateHost(call, req)
 	intent.UpstreamTaskID = receipt.ID
 	if intent.ID > 0 && err != nil {
 		if appshared.UncertainDelivery(err) {
 			intent.Status = "unknown"
+			if intent.Controller != "" {
+				intent.Status = provisionJobStatusRetry
+				intent.NextRunAt = time.Now().Add(5 * time.Second)
+			}
 			intent.LastError = "missing host id"
 			_ = s.provision.UpdateProvisionJob(context.WithoutCancel(ctx), intent)
 			return domain.VPSInstance{}, ErrProvisioning
@@ -1366,7 +1371,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	var hostID int64
 	if res.HostID > 0 {
 		hostID = res.HostID
-	} else {
+	} else if receipt.ID == "" && intent.Controller == "" {
 		hosts, _ := cli.ListHostSimple(ctx, hostName)
 		for _, h := range hosts {
 			if h.HostName == hostName {
@@ -1379,6 +1384,10 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		s.logAutomation(ctx, order.ID, item.ID, "create_host", req, res.Raw, false, "host id not found")
 		if intent.ID > 0 {
 			intent.Status = "unknown"
+			if intent.Controller != "" {
+				intent.Status = provisionJobStatusRetry
+				intent.NextRunAt = time.Now().Add(5 * time.Second)
+			}
 			intent.LastError = "missing host id"
 			_ = s.provision.UpdateProvisionJob(ctx, intent)
 			return domain.VPSInstance{}, ErrProvisioning
@@ -1392,14 +1401,14 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		}
 	}
 	var info AutomationHostInfo
-	if receipt.Status == "failed" {
+	if receipt.Status == "failed" && receipt.ID == "" {
 		if intent.ID > 0 {
 			s.finishProvisionJob(ctx, intent, "state=11")
 		}
 		return domain.VPSInstance{}, domain.ErrAutomationTaskFailed
 	}
 	if s.provision != nil {
-		if receipt.ID != "" && receipt.Status != "succeeded" {
+		if receipt.ID != "" {
 			err = ErrProvisioning
 		} else {
 			info, err = cli.GetHostInfo(ctx, hostID)
@@ -1416,7 +1425,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 				return domain.VPSInstance{}, err
 			}
 			_ = s.items.UpdateOrderItemAutomation(ctx, item.ID, fmt.Sprintf("%d", hostID))
-			if e := s.enqueueProvisionJob(ctx, order.ID, item.ID, hostID, hostName, receipt.ID); e != nil {
+			if e := s.enqueueProvisionJob(ctx, order.ID, item.ID, hostID, hostName, intent); e != nil {
 				return domain.VPSInstance{}, e
 			}
 			return domain.VPSInstance{}, ErrProvisioning
@@ -1513,12 +1522,9 @@ func (s *OrderService) handleRenew(ctx context.Context, item domain.OrderItem) e
 	if inst.ExpireAt != nil && inst.ExpireAt.After(time.Now()) {
 		next = inst.ExpireAt.Add(time.Duration(payload.RenewDays) * 24 * time.Hour)
 	}
-	if err := cli.RenewHost(ctx, hostID, next); err != nil {
+	if err := appvps.Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		s.logAutomation(ctx, item.OrderID, item.ID, "renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"error": err.Error()}, false, err.Error())
 		return err
-	}
-	if inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked {
-		_ = cli.UnlockHost(ctx, hostID)
 	}
 	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, setCurrentPeriod(inst.SpecJSON, time.Now(), next))
@@ -1576,12 +1582,9 @@ func (s *OrderService) handleEmergencyRenew(ctx context.Context, item domain.Ord
 	if inst.ExpireAt != nil && inst.ExpireAt.After(time.Now()) {
 		next = inst.ExpireAt.Add(time.Duration(renewDays) * 24 * time.Hour)
 	}
-	if err := cli.RenewHost(ctx, hostID, next); err != nil {
+	if err := appvps.Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		s.logAutomation(ctx, item.OrderID, item.ID, "emergency_renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"error": err.Error()}, false, err.Error())
 		return err
-	}
-	if inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked {
-		_ = cli.UnlockHost(ctx, hostID)
 	}
 	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, setCurrentPeriod(inst.SpecJSON, time.Now(), next))
@@ -1770,7 +1773,8 @@ func (s *OrderService) deleteVPSForRefund(ctx context.Context, inst domain.VPSIn
 	if err != nil {
 		return err
 	}
-	if err := cli.DeleteHost(ctx, hostID); err != nil {
+	done, err := appvps.SubmitOperation(ctx, s.vps, cli, inst, "delete", nil, func(call context.Context) error { return cli.DeleteHost(call, hostID) })
+	if err != nil || !done {
 		return err
 	}
 	return s.vps.DeleteInstance(ctx, inst.ID)
@@ -2227,8 +2231,8 @@ func (s *OrderService) ensureProvisioningInstance(ctx context.Context, order dom
 	return s.vps.CreateInstance(ctx, &inst)
 }
 
-func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderItemID, hostID int64, hostName, taskID string) error {
-	job := domain.ProvisionJob{UpstreamTaskID: taskID,
+func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderItemID, hostID int64, hostName string, intent domain.ProvisionJob) error {
+	job := domain.ProvisionJob{UpstreamTaskID: intent.UpstreamTaskID, RequestID: intent.RequestID, Controller: intent.Controller,
 		OrderID:     orderID,
 		OrderItemID: orderItemID,
 		HostID:      hostID,
