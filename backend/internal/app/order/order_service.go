@@ -1033,12 +1033,25 @@ func (s *OrderService) RetryProvision(orderID int64) error {
 	if err != nil {
 		return err
 	}
-	if s.resizeTasks != nil && s.items != nil {
+	if (s.resizeTasks != nil || s.provision != nil) && s.items != nil {
 		items, err := s.items.ListOrderItems(ctx, order.ID)
 		if err != nil {
 			return err
 		}
 		for _, item := range items {
+			if item.Action == "create" {
+				if repo, ok := s.provision.(interface {
+					HasOpenProvision(context.Context, int64) (bool, error)
+				}); ok {
+					active, e := repo.HasOpenProvision(ctx, item.ID)
+					if e != nil {
+						return e
+					}
+					if active {
+						return ErrConflict
+					}
+				}
+			}
 			// RetryProvision must not submit a second resize, including after a timeout.
 			if item.Action == "resize" && item.Status != domain.OrderItemStatusActive {
 				return ErrConflict
