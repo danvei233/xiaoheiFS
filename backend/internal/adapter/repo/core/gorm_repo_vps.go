@@ -238,3 +238,21 @@ func (r *GormRepo) UpdateInstanceLocal(ctx context.Context, inst domain.VPSInsta
 	}).Error
 
 }
+
+// SyncHostInfo fences stale refreshes after a rebind or a concurrent renewal.
+func (r *GormRepo) SyncHostInfo(ctx context.Context, inst domain.VPSInstance) error {
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		fields := map[string]any{"access_info_json": inst.AccessInfoJSON, "spec_json": inst.SpecJSON, "cpu": inst.CPU, "memory_gb": inst.MemoryGB, "disk_gb": inst.DiskGB, "bandwidth_mbps": inst.BandwidthMB, "updated_at": time.Now()}
+		if inst.OrderItemID == 0 && inst.ExpireAt != nil {
+			fields["expire_at"] = inst.ExpireAt
+		}
+		res := tx.Model(&vpsInstanceRow{}).Where("id=? AND automation_instance_id=? AND goods_type_id=? AND updated_at=?", inst.ID, inst.AutomationInstanceID, inst.GoodsTypeID, inst.UpdatedAt).Updates(fields)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return domain.ErrConflict
+		}
+		return NewGormRepo(tx).UpdateInstanceStatus(ctx, inst.ID, inst.Status, inst.AutomationState)
+	})
+}

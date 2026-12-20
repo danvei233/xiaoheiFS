@@ -98,6 +98,8 @@ const (
 	VPSStatusRescue           VPSStatus = "rescue"
 	VPSStatusCrackingPassword VPSStatus = "cracking_password"
 	VPSStatusLocked           VPSStatus = "locked"
+	VPSStatusFailed           VPSStatus = "failed"
+	VPSStatusDeleting         VPSStatus = "deleting"
 	VPSStatusUnknown          VPSStatus = "unknown"
 )
 

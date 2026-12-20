@@ -85,7 +85,10 @@ func (s *Service) SyncAutomationImagesForLine(ctx context.Context, lineID int64,
 	if err != nil {
 		return 0, err
 	}
-	knownImages, _ := s.images.ListAllSystemImages(ctx)
+	knownImages, err := s.images.ListAllSystemImages(ctx)
+	if err != nil {
+		return 0, err
+	}
 	imageByID := map[int64]domain.SystemImage{}
 	for _, img := range knownImages {
 		if img.ImageID > 0 {
@@ -128,7 +131,10 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 	allRegions, _ := s.catalog.ListRegions(ctx)
 	allPlanGroups, _ := s.catalog.ListPlanGroups(ctx)
 	allPackages, _ := s.catalog.ListPackages(ctx)
-	knownImages, _ := s.images.ListAllSystemImages(ctx)
+	knownImages, err := s.images.ListAllSystemImages(ctx)
+	if err != nil {
+		return SyncResult{}, err
+	}
 
 	regionByCode := map[string]domain.Region{}
 	regionByName := map[string]domain.Region{}
@@ -470,10 +476,16 @@ func (s *Service) syncLineImages(ctx context.Context, cli AutomationClient, line
 	if err != nil {
 		return 0, 0, err
 	}
+	if len(images) == 0 && mode != "override" {
+		return 0, 0, nil
+	}
 	lineImageIDs := make([]int64, 0, len(images))
 	seen := map[int64]struct{}{}
 	created := 0
 	for _, img := range images {
+		if img.ImageID <= 0 || strings.TrimSpace(img.Name) == "" {
+			return 0, 0, domain.ErrInvalidInput
+		}
 		imageType := normalizeImageType(img.Type)
 		if existing, ok := imageByID[img.ImageID]; ok {
 			existing.Name = img.Name
@@ -481,7 +493,9 @@ func (s *Service) syncLineImages(ctx context.Context, cli AutomationClient, line
 			if mode == "override" {
 				existing.Enabled = true
 			}
-			_ = s.images.UpdateSystemImage(ctx, existing)
+			if err := s.images.UpdateSystemImage(ctx, existing); err != nil {
+				return 0, 0, err
+			}
 			if _, ok := seen[existing.ID]; !ok {
 				lineImageIDs = append(lineImageIDs, existing.ID)
 				seen[existing.ID] = struct{}{}
@@ -489,7 +503,9 @@ func (s *Service) syncLineImages(ctx context.Context, cli AutomationClient, line
 			continue
 		}
 		newImg := domain.SystemImage{ImageID: img.ImageID, Name: img.Name, Type: imageType, Enabled: true}
-		_ = s.images.CreateSystemImage(ctx, &newImg)
+		if err := s.images.CreateSystemImage(ctx, &newImg); err != nil {
+			return 0, 0, err
+		}
 		imageByID[img.ImageID] = newImg
 		created++
 		if newImg.ID > 0 {

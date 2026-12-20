@@ -106,18 +106,8 @@ func (s *Service) RefreshStatus(ctx context.Context, inst domain.VPSInstance) (d
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
-	status := MapAutomationState(info.State)
-	if err := s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State); err != nil {
+	if err := ApplyHostInfo(ctx, s.vps, inst, info); err != nil {
 		return domain.VPSInstance{}, err
-	}
-	if info.RemoteIP != "" || info.PanelPassword != "" || info.VNCPassword != "" {
-		_ = s.vps.UpdateInstanceAccessInfo(ctx, inst.ID, mergeAccessInfo(inst.AccessInfoJSON, info))
-	}
-	if info.CPU > 0 || info.MemoryGB > 0 || info.DiskGB > 0 || info.Bandwidth > 0 {
-		merged := mergeSpecInfo(inst.SpecJSON, info)
-		if merged != "" {
-			_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, merged)
-		}
 	}
 	return s.vps.GetInstance(ctx, inst.ID)
 }
@@ -497,6 +487,9 @@ func mergeSpecInfo(existing string, info AutomationHostInfo) string {
 		if err := json.Unmarshal([]byte(existing), &spec); err != nil {
 			spec = map[string]any{}
 		}
+	}
+	if spec == nil {
+		spec = map[string]any{}
 	}
 	if info.CPU > 0 {
 		spec["cpu"] = info.CPU

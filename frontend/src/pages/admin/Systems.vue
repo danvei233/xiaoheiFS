@@ -88,7 +88,7 @@
       </t-form>
     </t-dialog>
 
-    <t-dialog v-model:visible="syncOpen" header="同步镜像" @confirm="submitSync">
+    <t-dialog v-model:visible="syncOpen" header="同步镜像" :confirm-btn="{ loading: syncing }" @confirm="submitSync">
       <t-form :data="{ syncLineId }" reset-type="initial" label-align="top">
         <t-form-item label="线路">
           <t-select v-model="syncLineId" placeholder="选择线路">
@@ -214,7 +214,9 @@ const openSync = () => {
   syncOpen.value = true;
 };
 
+const syncing = ref(false);
 const submitSync = async () => {
+  if (syncing.value) return;
   if (!syncLineId.value) {
     message.error("请先选择线路再同步镜像");
     return;
@@ -224,10 +226,16 @@ const submitSync = async () => {
     message.error("无法解析线路 ID");
     return;
   }
-  await syncSystemImages({ line_id: cloudLineId });
-  message.success("已触发同步");
-  syncOpen.value = false;
-  fetchData();
+  syncing.value = true;
+  try {
+    const { data } = await syncSystemImages({ line_id: cloudLineId });
+    if (data.count > 0) message.success(`同步完成，当前线路共 ${data.line_image_count ?? data.count} 个镜像`);
+    else message.warning("上游未返回可用镜像，已保留当前配置");
+    syncOpen.value = false;
+    await Promise.all([fetchData(), loadLineImageCounts()]);
+  } finally {
+    syncing.value = false;
+  }
 };
 
 const openCreate = () => {

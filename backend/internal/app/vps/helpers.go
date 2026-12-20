@@ -151,52 +151,11 @@ func MapAutomationState(state int) domain.VPSStatus {
 		return domain.VPSStatusReinstallFailed
 	case 10:
 		return domain.VPSStatusLocked
+	case 11:
+		return domain.VPSStatusFailed
+	case 12:
+		return domain.VPSStatusDeleting
 	default:
 		return domain.VPSStatusUnknown
 	}
-}
-
-func mergeAccessInfo(existing string, info AutomationHostInfo) string {
-	osPwd := ""
-	remoteIP := ""
-	panelPwd := ""
-	vncPwd := ""
-	if existing != "" {
-		var current map[string]any
-		if err := json.Unmarshal([]byte(existing), &current); err == nil {
-			if v, ok := current["os_password"]; ok {
-				osPwd = fmt.Sprintf("%v", v)
-			}
-			if v, ok := current["remote_ip"]; ok {
-				remoteIP = fmt.Sprintf("%v", v)
-			}
-			if v, ok := current["panel_password"]; ok {
-				panelPwd = fmt.Sprintf("%v", v)
-			}
-			if v, ok := current["vnc_password"]; ok {
-				vncPwd = fmt.Sprintf("%v", v)
-			}
-		}
-	}
-	if info.RemoteIP != "" {
-		remoteIP = info.RemoteIP
-	}
-	if info.PanelPassword != "" {
-		panelPwd = info.PanelPassword
-	}
-	if info.VNCPassword != "" {
-		vncPwd = info.VNCPassword
-	}
-	if info.OSPassword != "" {
-		osPwd = info.OSPassword
-	}
-	payload := map[string]any{
-		"remote_ip":      remoteIP,
-		"panel_password": panelPwd,
-		"vnc_password":   vncPwd,
-	}
-	if osPwd != "" {
-		payload["os_password"] = osPwd
-	}
-	return mustJSON(payload)
 }

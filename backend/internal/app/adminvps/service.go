@@ -12,6 +12,7 @@ import (
 
 	appports "xiaoheiplay/internal/app/ports"
 	appshared "xiaoheiplay/internal/app/shared"
+	appvps "xiaoheiplay/internal/app/vps"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -117,6 +118,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			return domain.VPSInstance{}, domain.ErrHostIDNotFound
 		}
 		input.AutomationInstanceID = fmt.Sprintf("%d", hostID)
+		input.ExpireAt = expireAt
 		input.Status = domain.VPSStatusUnknown
 		input.AutomationState = 0
 		if info, err := cli.GetHostInfo(ctx, hostID); err == nil {
@@ -125,7 +127,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			if info.HostName != "" {
 				input.Name = info.HostName
 			}
-			if info.ExpireAt != nil {
+			if info.ExpireAt != nil && info.ExpireAt.Unix()%86400 != 0 {
 				input.ExpireAt = info.ExpireAt
 			} else {
 				input.ExpireAt = expireAt
@@ -154,9 +156,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 						break
 					}
 				}
-				if hostID == 0 && len(hosts) > 0 {
-					hostID = hosts[0].ID
-				}
+
 				if hostID > 0 {
 					input.AutomationInstanceID = fmt.Sprintf("%d", hostID)
 					if info, infoErr := cli.GetHostInfo(ctx, hostID); infoErr == nil {
@@ -249,8 +249,9 @@ func (s *Service) Refresh(ctx context.Context, adminID int64, vpsID int64) (doma
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
-	status := mapAutomationState(info.State)
-	_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State)
+	if err := appvps.ApplyHostInfo(ctx, s.vps, inst, info); err != nil {
+		return domain.VPSInstance{}, err
+	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.refresh", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: "{}"})
 	}
@@ -618,6 +619,10 @@ func mapAutomationState(state int) domain.VPSStatus {
 		return domain.VPSStatusReinstallFailed
 	case 10:
 		return domain.VPSStatusLocked
+	case 11:
+		return domain.VPSStatusFailed
+	case 12:
+		return domain.VPSStatusDeleting
 	default:
 		return domain.VPSStatusUnknown
 	}
