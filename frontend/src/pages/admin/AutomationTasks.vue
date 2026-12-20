@@ -23,6 +23,9 @@
         <div v-if="column.key==='action'" class="operation">{{ taskNames[r.action] || r.action }}<small>{{ kindName(r) }} #{{ r.id }}</small></div>
         <AdminUserIdentity v-else-if="column.key==='user_id'" :id="r.user_id" />
         <div v-else-if="column.key==='vps_id'">实例 {{ r.vps_id || '—' }}<small>订单 {{ r.order_id || '—' }}</small></div>
+        <div v-else-if="column.key==='upstream_task_id'">
+          {{ r.upstream_task_id }}<InfoHint v-if="r.controller || r.request_id" label="查看主控与请求号" :text="trace(r)" />
+        </div>
         <div v-else-if="column.key==='status'">
           <t-tag :theme="taskStates[r.status]?.[1]" variant="light">{{ taskStates[r.status]?.[0] || r.status }}</t-tag>
           <small v-if="r.last_error">{{ r.last_error }}</small>
@@ -39,7 +42,7 @@
             <t-tag :theme="taskStates[r.status]?.[1]" variant="light">{{ taskStates[r.status]?.[0] || r.status }}</t-tag></header>
           <small>{{ kindName(r) }} #{{ r.id }} · {{ date(r.created_at) }}</small>
           <div class="owner"><AdminUserIdentity :id="r.user_id"/><span>实例 {{ r.vps_id || '—' }} · 订单 {{ r.order_id || '—' }}</span></div>
-          <small>上游任务 {{ r.upstream_task_id || '—' }} · {{ r.attempts }} 次检查 · {{ duration(r) }}</small>
+          <small>上游任务 {{ r.upstream_task_id }}<InfoHint v-if="r.controller || r.request_id" label="查看主控与请求号" :text="trace(r)" /> · {{ r.attempts }} 次检查 · {{ duration(r) }}</small>
           <footer v-if="r.last_error || canCheck(r)"><span>{{ r.last_error }}</span>
             <t-link v-if="canCheck(r)" theme="primary" :disabled="!!busy" @click="recheck(r)">重新核对</t-link></footer>
         </article>
@@ -69,6 +72,7 @@ const columns = [
 const kinds = [{label:'订单开通',value:'provision'},{label:'订单改配',value:'resize'},{label:'实例操作',value:'operation'}];
 const states = Object.entries(taskStates).map(([value,[label]])=>({value,label}));
 const ids = { vps_id:'实例 ID', order_id:'订单 ID', user_id:'用户 ID' };
+const trace = r => [r.controller && '主控 '+r.controller, r.request_id && '请求号 '+r.request_id].filter(Boolean).join(' · ');
 const kindName = r => kinds.find(k=>k.value===r.kind)?.label;
 const date = time => dayjs(time).format('YYYY-MM-DD HH:mm:ss');
 function duration(r) {
