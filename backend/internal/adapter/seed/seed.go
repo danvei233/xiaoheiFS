@@ -396,7 +396,7 @@ func generateSecureSeedPassword() string {
 
 func ensureSettingNotBlank(gdb *gorm.DB, key, defaultValue string) error {
 	var row settingSeedRow
-	err := gdb.Where("`key` = ?", key).Take(&row).Error
+	err := gdb.Where(clause.Eq{Column: "key", Value: key}).Take(&row).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return gdb.Create(&settingSeedRow{
@@ -410,7 +410,7 @@ func ensureSettingNotBlank(gdb *gorm.DB, key, defaultValue string) error {
 	if strings.TrimSpace(row.ValueJSON) != "" {
 		return nil
 	}
-	return gdb.Model(&settingSeedRow{}).Where("`key` = ?", key).Updates(map[string]any{
+	return gdb.Model(&settingSeedRow{}).Where(clause.Eq{Column: "key", Value: key}).Updates(map[string]any{
 		"value_json": defaultValue,
 		"updated_at": time.Now(),
 	}).Error
@@ -467,7 +467,7 @@ func ensureDefaultSMSTemplates(gdb *gorm.DB) error {
 	}
 	if len(existing) == 0 {
 		var legacy settingSeedRow
-		if err := gdb.Where("`key` = ?", "sms_templates_json").Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: "sms_templates_json"}).Take(&legacy).Error; err == nil {
 			var parsed []smsTemplateSeed
 			if json.Unmarshal([]byte(strings.TrimSpace(legacy.ValueJSON)), &parsed) == nil && len(parsed) > 0 {
 				defaultItems = parsed
@@ -503,7 +503,7 @@ func ensureDefaultSMSTemplates(gdb *gorm.DB) error {
 				return err
 			}
 		}
-		return gdb.Where("`key` = ?", "sms_templates_json").Delete(&settingSeedRow{}).Error
+		return gdb.Where(clause.Eq{Column: "key", Value: "sms_templates_json"}).Delete(&settingSeedRow{}).Error
 	}
 
 	byName := map[string]bool{}
@@ -530,7 +530,7 @@ func ensureDefaultSMSTemplates(gdb *gorm.DB) error {
 			return err
 		}
 	}
-	return gdb.Where("`key` = ?", "sms_templates_json").Delete(&settingSeedRow{}).Error
+	return gdb.Where(clause.Eq{Column: "key", Value: "sms_templates_json"}).Delete(&settingSeedRow{}).Error
 }
 
 func ensureDefaultListSettingValues(gdb *gorm.DB) error {
@@ -547,13 +547,13 @@ func ensureDefaultListSettingValues(gdb *gorm.DB) error {
 			return err
 		}
 		if count > 0 {
-			_ = gdb.Where("`key` = ?", key).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: key}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		values := append([]string{}, fallback...)
 		loadedFromLegacy := false
 		var legacy settingSeedRow
-		if err := gdb.Where("`key` = ?", key).Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: key}).Take(&legacy).Error; err == nil {
 			var parsed []string
 			if json.Unmarshal([]byte(strings.TrimSpace(legacy.ValueJSON)), &parsed) == nil {
 				values = parsed
@@ -580,7 +580,7 @@ func ensureDefaultListSettingValues(gdb *gorm.DB) error {
 			if err := gdb.Create(&rows).Error; err != nil {
 				return err
 			}
-			_ = gdb.Where("`key` = ?", key).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: key}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		if loadedFromLegacy {
@@ -608,12 +608,12 @@ func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 			return err
 		}
 		if count > 0 {
-			_ = gdb.Where("`key` = ?", "task."+taskKey).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		row := def
 		var legacy settingSeedRow
-		if err := gdb.Where("`key` = ?", "task."+taskKey).Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Take(&legacy).Error; err == nil {
 			var payload struct {
 				Enabled     *bool   `json:"enabled"`
 				Strategy    *string `json:"strategy"`
@@ -638,7 +638,7 @@ func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 		if err := gdb.Create(&row).Error; err != nil {
 			return err
 		}
-		_ = gdb.Where("`key` = ?", "task."+taskKey).Delete(&settingSeedRow{}).Error
+		_ = gdb.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Delete(&settingSeedRow{}).Error
 	}
 	return nil
 }
@@ -649,11 +649,11 @@ func ensureDefaultRobotWebhooks(gdb *gorm.DB) error {
 		return err
 	}
 	if count > 0 {
-		_ = gdb.Where("`key` = ?", "robot_webhooks").Delete(&settingSeedRow{}).Error
+		_ = gdb.Where(clause.Eq{Column: "key", Value: "robot_webhooks"}).Delete(&settingSeedRow{}).Error
 		return nil
 	}
 	var legacy settingSeedRow
-	if err := gdb.Where("`key` = ?", "robot_webhooks").Take(&legacy).Error; err != nil {
+	if err := gdb.Where(clause.Eq{Column: "key", Value: "robot_webhooks"}).Take(&legacy).Error; err != nil {
 		return nil
 	}
 	type webhookItem struct {
@@ -687,7 +687,7 @@ func ensureDefaultRobotWebhooks(gdb *gorm.DB) error {
 			return err
 		}
 	}
-	return gdb.Where("`key` = ?", "robot_webhooks").Delete(&settingSeedRow{}).Error
+	return gdb.Where(clause.Eq{Column: "key", Value: "robot_webhooks"}).Delete(&settingSeedRow{}).Error
 }
 
 func EnsurePermissionDefaults(gdb *gorm.DB) error {
@@ -909,7 +909,7 @@ func boolToInt(v bool) int {
 
 func getSettingInt(gdb *gorm.DB, key string, fallback int) int {
 	var setting settingSeedRow
-	if err := gdb.Where("`key` = ?", key).Take(&setting).Error; err != nil {
+	if err := gdb.Where(clause.Eq{Column: "key", Value: key}).Take(&setting).Error; err != nil {
 		return fallback
 	}
 	val, err := strconv.Atoi(setting.ValueJSON)
@@ -1154,8 +1154,8 @@ type cmsBlockSeedRow struct {
 	Type        string
 	Title       string
 	Subtitle    string
-	ContentJSON string `gorm:"type:longtext;column:content_json"`
-	CustomHTML  string `gorm:"type:longtext;column:custom_html"`
+	ContentJSON string `gorm:"size:16777217;column:content_json"`
+	CustomHTML  string `gorm:"size:16777217;column:custom_html"`
 	Lang        string
 	Visible     int
 	SortOrder   int       `gorm:"column:sort_order"`

@@ -15,6 +15,18 @@ import (
 //go:embed portal_articles.json
 var portalArticles []byte
 
+// MySQL needs a primary key in the GORM schema to generate the no-op
+// assignment for ON DUPLICATE KEY UPDATE. An untyped map leaves it empty.
+type portalPost struct {
+	ID                                int64 `gorm:"primaryKey"`
+	CategoryID                        int64
+	Slug, Title, Summary              string
+	ContentHTML                       string `gorm:"column:content_html"`
+	Lang, Status                      string
+	SortOrder                         int
+	PublishedAt, CreatedAt, UpdatedAt time.Time
+}
+
 func seedPortalArticles(tx *gorm.DB) error {
 	var articles []struct{ Category, Slug, Title, Summary, HTML string }
 	if err := json.Unmarshal(portalArticles, &articles); err != nil {
@@ -34,9 +46,9 @@ func seedPortalArticles(tx *gorm.DB) error {
 		if !ok {
 			continue
 		}
-		row := map[string]any{"category_id": id, "slug": a.Slug, "title": a.Title, "summary": a.Summary,
-			"content_html": a.HTML, "lang": "zh-CN", "status": "published", "sort_order": i + 1, "published_at": now, "created_at": now, "updated_at": now}
-		if err := tx.Table("cms_posts").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "slug"}}, DoNothing: true}).Create(row).Error; err != nil {
+		row := portalPost{CategoryID: id, Slug: a.Slug, Title: a.Title, Summary: a.Summary,
+			ContentHTML: a.HTML, Lang: "zh-CN", Status: "published", SortOrder: i + 1, PublishedAt: now, CreatedAt: now, UpdatedAt: now}
+		if err := tx.Table("cms_posts").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "slug"}}, DoNothing: true}).Create(&row).Error; err != nil {
 			return fmt.Errorf("initialize article %s: %w", a.Slug, err)
 		}
 	}

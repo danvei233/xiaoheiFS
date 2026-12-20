@@ -57,7 +57,7 @@ func (r *GormRepo) GetCMSCategory(ctx context.Context, id int64) (domain.CMSCate
 
 func (r *GormRepo) GetCMSCategoryByKey(ctx context.Context, key, lang string) (domain.CMSCategory, error) {
 	var row cmsCategoryRow
-	if err := r.gdb.WithContext(ctx).Where("`key` = ? AND lang = ?", key, lang).First(&row).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Where(map[string]any{"key": key, "lang": lang}).First(&row).Error; err != nil {
 		return domain.CMSCategory{}, r.ensure(err)
 	}
 	return domain.CMSCategory{
