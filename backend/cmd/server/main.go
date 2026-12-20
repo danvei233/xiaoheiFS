@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"log"
+	nethttp "net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"xiaoheiplay/internal/adapter/email"
@@ -65,15 +67,32 @@ import (
 
 func main() {
 	cfg := config.Load()
-	if strings.TrimSpace(cfg.DBType) == "" {
-		log.Printf("db config missing; entering install bootstrap mode on %s", cfg.Addr)
-		server := http.NewInstallBootstrapServer(cfg.JWTSecret)
-		if err := server.Engine.Run(cfg.Addr); err != nil {
-			log.Fatalf("server: %v", err)
+	var active atomic.Pointer[http.Server]
+	_, lockErr := os.Stat(filepath.Join(cfg.ConfigDir, "install.lock"))
+	if os.IsNotExist(lockErr) {
+		installed := make(chan struct{})
+		active.Store(http.NewInstallBootstrapServer(cfg.JWTSecret, func() { close(installed) }))
+		go func() {
+			<-installed
+			next := config.Load()
+			active.Store(application(next))
+			log.Print("installation complete, application ready")
+		}()
+	} else {
+		if lockErr != nil {
+			log.Fatalf("install lock: %v", lockErr)
 		}
-		return
+		active.Store(application(cfg))
 	}
+	log.Printf("listening on %s", cfg.Addr)
+	if err := nethttp.ListenAndServe(cfg.Addr, nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		active.Load().Engine.ServeHTTP(w, r)
+	})); err != nil {
+		log.Fatalf("server: %v", err)
+	}
+}
 
+func application(cfg config.Config) *http.Server {
 	conn, err := db.Open(cfg)
 	if err != nil {
 		log.Fatalf("db open: %v", err)
@@ -258,8 +277,5 @@ func main() {
 		log.Printf("permission register failed: %v", err)
 	}
 
-	log.Printf("listening on %s", cfg.Addr)
-	if err := server.Engine.Run(cfg.Addr); err != nil {
-		log.Fatalf("server: %v", err)
-	}
+	return server
 }

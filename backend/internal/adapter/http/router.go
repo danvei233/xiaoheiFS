@@ -99,7 +99,7 @@ func isAllowedLocalOrigin(origin string) bool {
 
 func installGateMiddleware(handler *Handler) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if handler == nil || handler.IsInstalled() {
+		if handler == nil || (handler.installed == nil && handler.IsInstalled()) {
 			c.Next()
 			return
 		}
@@ -250,6 +250,9 @@ func resolveSPATarget(
 	adminPathResolver func() string,
 ) (string, string) {
 	if isInstallerSPAPrefix(reqPath) && dirExists(adminStaticDir) {
+		if _, err := os.Stat(filepath.Join(publicStaticDir, "index.html")); err == nil {
+			return publicStaticDir, trimInstallerSPAPrefix(reqPath)
+		}
 		return adminStaticDir, trimInstallerSPAPrefix(reqPath)
 	}
 

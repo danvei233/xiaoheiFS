@@ -99,6 +99,7 @@ type HandlerDeps struct {
 }
 
 type Handler struct {
+ installed func()
 	authSvc           AuthService
 	catalogSvc        *appcatalog.Service
 	goodsTypes        *appgoodstype.Service
