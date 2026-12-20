@@ -11,6 +11,7 @@ import (
 	"xiaoheiplay/internal/adapter/plugins/core"
 	appports "xiaoheiplay/internal/app/ports"
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -139,6 +140,9 @@ func (c *PluginInstanceClient) GetHostInfo(ctx context.Context, hostID int64) (a
 		return cli.GetInstance(cctx, pb)
 	})
 	if err != nil {
+		if confirmedMissingHost(c.pluginID, err, "/hostinfo") {
+			return appshared.AutomationHostInfo{}, domain.ErrUpstreamHostMissing
+		}
 		return appshared.AutomationHostInfo{}, err
 	}
 	resp := respAny.(*pluginv1.GetInstanceResponse)

@@ -59,14 +59,8 @@ func destroyResult(pluginID string, resp proto.Message, err error) error {
 	if err != nil {
 		// Lightboat reports an absent record as a business error in an HTTP 200 response.
 		// Never infer host absence from a transport error, a generic 404 or raw trace text.
-		if pluginID == "lightboat" {
-			_, response, action, _, ok := extractHTTPTrace(err)
-			if ok && strings.HasPrefix(action, "POST /") && strings.HasSuffix(action, "/delete") && response["status"] == float64(200) {
-				body, _ := response["body_json"].(map[string]any)
-				if body["code"] == float64(0) && body["msg"] == "找不到对应的记录，请刷新后重试" {
-					return domain.ErrUpstreamHostMissing
-				}
-			}
+		if confirmedMissingHost(pluginID, err, "/delete") {
+			return domain.ErrUpstreamHostMissing
 		}
 		return err
 	}
@@ -159,3 +153,15 @@ func (c *PluginInstanceClient) GetVNCURL(ctx context.Context, hostID int64) (str
 }
 
 var _ appshared.AutomationClient = (*PluginInstanceClient)(nil)
+
+func confirmedMissingHost(pluginID string, err error, suffix string) bool {
+	if pluginID != "lightboat" || err == nil {
+		return false
+	}
+	_, response, action, _, ok := extractHTTPTrace(err)
+	if !ok || !strings.HasPrefix(action, "POST /") || !strings.HasSuffix(action, suffix) || response["status"] != float64(200) {
+		return false
+	}
+	body, _ := response["body_json"].(map[string]any)
+	return body["code"] == float64(0) && body["msg"] == "找不到对应的记录，请刷新后重试"
+}

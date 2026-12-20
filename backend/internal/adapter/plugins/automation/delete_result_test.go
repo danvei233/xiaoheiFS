@@ -46,3 +46,16 @@ func TestDestroyResult(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAbsentHostDuringReadback(t *testing.T) {
+	trace := func(action string, status int) error {
+		return fmt.Errorf("automation error | http_trace={\"action\":%q,\"response\":{\"status\":%d,\"body_json\":{\"code\":0,\"msg\":\"找不到对应的记录，请刷新后重试\"}}}", action, status)
+	}
+	const path = "POST /index.php/api/cloud/hostinfo"
+	if !confirmedMissingHost("lightboat", trace(path, 200), "/hostinfo") {
+		t.Fatal("missing host not confirmed")
+	}
+	if confirmedMissingHost("other", trace(path, 200), "/hostinfo") || confirmedMissingHost("lightboat", trace(path, 404), "/hostinfo") || confirmedMissingHost("lightboat", trace(path, 200), "/delete") {
+		t.Fatal("unrelated error treated as missing host")
+	}
+}
