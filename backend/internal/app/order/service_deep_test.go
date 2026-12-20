@@ -163,7 +163,7 @@ func TestOrderService_RenewAndResizeFlow(t *testing.T) {
 		t.Fatalf("create renew item: %v", err)
 	}
 
-	fakeAuto := &testutil.FakeAutomationClient{}
+	fakeAuto := &testutil.FakeAutomationClient{HostInfo: map[int64]appshared.AutomationHostInfo{123: {HostID: 123, State: 2, CPU: 2, MemoryGB: 4, DiskGB: 20, Bandwidth: 50}}}
 	autoResolver := &testutil.FakeAutomationResolver{Client: fakeAuto}
 	svc := apporder.NewService(repo, repo, repo, repo, repo, repo, repo, repo, repo, nil, autoResolver, nil, repo, repo, nil, repo, repo, repo, nil, nil, nil)
 	if err := svc.ApproveOrder(context.Background(), 1, renewOrder.ID); err != nil {

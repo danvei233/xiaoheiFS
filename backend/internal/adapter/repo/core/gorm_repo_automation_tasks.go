@@ -239,23 +239,29 @@ func (r *GormRepo) GetResizeTask(ctx context.Context, id int64) (domain.ResizeTa
 		return domain.ResizeTask{}, r.ensure(err)
 	}
 	return domain.ResizeTask{
-		ID:          row.ID,
-		VPSID:       row.VPSID,
-		OrderID:     row.OrderID,
-		OrderItemID: row.OrderItemID,
-		Status:      domain.ResizeTaskStatus(row.Status),
-		ScheduledAt: row.ScheduledAt,
-		StartedAt:   row.StartedAt,
-		FinishedAt:  row.FinishedAt,
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
+		ID:             row.ID,
+		VPSID:          row.VPSID,
+		OrderID:        row.OrderID,
+		OrderItemID:    row.OrderItemID,
+		Status:         domain.ResizeTaskStatus(row.Status),
+		HostID:         row.HostID,
+		Attempts:       row.Attempts,
+		NextCheckAt:    row.NextCheckAt,
+		LastError:      row.LastError,
+		UpstreamTaskID: row.UpstreamTaskID,
+		ScheduledAt:    row.ScheduledAt,
+		StartedAt:      row.StartedAt,
+		FinishedAt:     row.FinishedAt,
+		CreatedAt:      row.CreatedAt,
+		UpdatedAt:      row.UpdatedAt,
 	}, nil
 
 }
 
 func (r *GormRepo) UpdateResizeTask(ctx context.Context, task domain.ResizeTask) error {
 
-	return r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("id = ?", task.ID).Updates(map[string]any{
+	return r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("id = ? AND attempts = ?", task.ID, task.Attempts).Updates(map[string]any{
+		"host_id": task.HostID, "upstream_task_id": task.UpstreamTaskID, "last_error": task.LastError, "next_check_at": task.NextCheckAt,
 		"status":       task.Status,
 		"scheduled_at": task.ScheduledAt,
 		"started_at":   task.StartedAt,
@@ -272,7 +278,7 @@ func (r *GormRepo) ListDueResizeTasks(ctx context.Context, limit int) ([]domain.
 	}
 	var rows []resizeTaskRow
 	if err := r.gdb.WithContext(ctx).
-		Where("status = ? AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)", domain.ResizeTaskStatusPending).
+		Where("status IN ? AND (scheduled_at IS NULL OR scheduled_at <= ?) AND (next_check_at IS NULL OR next_check_at <= ?)", activeResizeStates[:3], time.Now(), time.Now()).
 		Order("scheduled_at ASC, id ASC").
 		Limit(limit).
 		Find(&rows).Error; err != nil {
@@ -281,16 +287,21 @@ func (r *GormRepo) ListDueResizeTasks(ctx context.Context, limit int) ([]domain.
 	out := make([]domain.ResizeTask, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.ResizeTask{
-			ID:          row.ID,
-			VPSID:       row.VPSID,
-			OrderID:     row.OrderID,
-			OrderItemID: row.OrderItemID,
-			Status:      domain.ResizeTaskStatus(row.Status),
-			ScheduledAt: row.ScheduledAt,
-			StartedAt:   row.StartedAt,
-			FinishedAt:  row.FinishedAt,
-			CreatedAt:   row.CreatedAt,
-			UpdatedAt:   row.UpdatedAt,
+			ID:             row.ID,
+			VPSID:          row.VPSID,
+			OrderID:        row.OrderID,
+			OrderItemID:    row.OrderItemID,
+			Status:         domain.ResizeTaskStatus(row.Status),
+			HostID:         row.HostID,
+			Attempts:       row.Attempts,
+			NextCheckAt:    row.NextCheckAt,
+			LastError:      row.LastError,
+			UpstreamTaskID: row.UpstreamTaskID,
+			ScheduledAt:    row.ScheduledAt,
+			StartedAt:      row.StartedAt,
+			FinishedAt:     row.FinishedAt,
+			CreatedAt:      row.CreatedAt,
+			UpdatedAt:      row.UpdatedAt,
 		})
 	}
 	return out, nil
@@ -302,8 +313,28 @@ func (r *GormRepo) HasPendingResizeTask(ctx context.Context, vpsID int64) (bool,
 		return false, nil
 	}
 	var total int64
-	if err := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("vps_id = ? AND status IN ?", vpsID, []string{string(domain.ResizeTaskStatusPending), string(domain.ResizeTaskStatusRunning)}).Count(&total).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("vps_id = ? AND status IN ?", vpsID, activeResizeStates).Count(&total).Error; err != nil {
 		return false, err
 	}
 	return total > 0, nil
+}
+
+var activeResizeStates = []string{"pending", "running", "verifying", "unknown"}
+
+// ClaimResizeTask fences the approval goroutine and the periodic runner. A lost
+// lease permits read-only verification, never a second ElasticUpdate.
+func (r *GormRepo) ClaimResizeTask(ctx context.Context, t *domain.ResizeTask) (bool, error) {
+	now := time.Now()
+	if t.StartedAt == nil {
+		t.StartedAt = &now
+	}
+	lease := now.Add(2 * time.Minute)
+	res := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).
+		Where("id=? AND status=? AND attempts=? AND (next_check_at IS NULL OR next_check_at<=?) AND (scheduled_at IS NULL OR scheduled_at<=?)", t.ID, t.Status, t.Attempts, now, now).
+		Updates(map[string]any{"status": "running", "attempts": t.Attempts + 1, "started_at": t.StartedAt, "host_id": t.HostID, "next_check_at": lease})
+	if res.RowsAffected == 1 {
+		t.Attempts++
+		t.NextCheckAt = &lease
+	}
+	return res.RowsAffected == 1, res.Error
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"time"
 	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
@@ -122,9 +123,13 @@ func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain
 			if task == nil {
 				continue
 			}
+			var vps vpsInstanceRow
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ? AND user_id = ?", task.VPSID, order.UserID).First(&vps).Error; err != nil {
+				return err
+			}
 			var total int64
 			if err := tx.Model(&resizeTaskRow{}).
-				Where("vps_id = ? AND status IN ?", task.VPSID, []string{string(domain.ResizeTaskStatusPending), string(domain.ResizeTaskStatusRunning)}).
+				Where("vps_id = ? AND status IN ?", task.VPSID, activeResizeStates).
 				Count(&total).Error; err != nil {
 				return err
 			}

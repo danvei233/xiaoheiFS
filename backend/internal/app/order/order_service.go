@@ -988,14 +988,6 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusApproved)
 		}
 	}
-	for _, item := range items {
-		if item.Action != "resize" {
-			continue
-		}
-		if err := s.creditResizeRefundOnApprove(ctx, item); err != nil {
-			return err
-		}
-	}
 	if s.payments != nil {
 		pays, _ := s.payments.ListPaymentsByOrder(ctx, order.ID)
 		for _, pay := range pays {
@@ -1040,6 +1032,18 @@ func (s *OrderService) RetryProvision(orderID int64) error {
 	order, err := s.orders.GetOrder(ctx, orderID)
 	if err != nil {
 		return err
+	}
+	if s.resizeTasks != nil && s.items != nil {
+		items, err := s.items.ListOrderItems(ctx, order.ID)
+		if err != nil {
+			return err
+		}
+		for _, item := range items {
+			// RetryProvision must not submit a second resize, including after a timeout.
+			if item.Action == "resize" && item.Status != domain.OrderItemStatusActive {
+				return ErrConflict
+			}
+		}
 	}
 	if order.Status == domain.OrderStatusFailed && s.items != nil {
 		items, err := s.items.ListOrderItems(ctx, order.ID)
@@ -1207,8 +1211,13 @@ func (s *OrderService) provisionOrder(orderID int64) {
 				_, _ = s.events.Publish(ctx, order.ID, "order.item.active", map[string]any{"item_id": item.ID})
 			}
 		case "resize":
+			if s.resizeTasks != nil {
+				allActive = false
+				anyProvisioning = true
+				continue
+			}
 			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusProvisioning)
-			if err := s.handleResize(ctx, item); err != nil {
+			if err := s.handleResize(ctx, item, nil, true); err != nil {
 				allActive = false
 				anyFailed = true
 				_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusFailed)
@@ -1507,12 +1516,13 @@ func (s *OrderService) handleEmergencyRenew(ctx context.Context, item domain.Ord
 	return nil
 }
 
-func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) error {
+func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, task *domain.ResizeTask, submit bool) error {
 	ctx = WithAutomationLogContext(ctx, item.OrderID, item.ID)
 	var payload struct {
 		VPSID           int64    `json:"vps_id"`
 		Spec            CartSpec `json:"spec"`
 		TargetPackageID int64    `json:"target_package_id"`
+		TargetMonthly   *int64   `json:"target_monthly"`
 		TargetCPU       int      `json:"target_cpu"`
 		TargetMemGB     int      `json:"target_mem_gb"`
 		TargetDiskGB    int      `json:"target_disk_gb"`
@@ -1529,7 +1539,7 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) 
 		return err
 	}
 	hostID := parseHostID(inst.AutomationInstanceID)
-	if hostID == 0 {
+	if hostID == 0 || task != nil && (task.HostID != hostID || task.VPSID != inst.ID) {
 		return ErrInvalidInput
 	}
 	cli, err := s.client(ctx, inst.GoodsTypeID)
@@ -1540,7 +1550,7 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) 
 	mem := payload.TargetMemGB
 	disk := payload.TargetDiskGB
 	bw := payload.TargetBWMbps
-	if disk > 0 && inst.DiskGB > 0 && disk < inst.DiskGB {
+	if cpu <= 0 || mem <= 0 || bw <= 0 || disk <= 0 || (submit && disk < inst.DiskGB) {
 		return ErrInvalidInput
 	}
 	req := AutomationElasticUpdateRequest{HostID: hostID}
@@ -1556,63 +1566,46 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) 
 	if bw > 0 {
 		req.Bandwidth = &bw
 	}
-	if err := cli.ElasticUpdate(ctx, req); err != nil {
-		s.logAutomation(ctx, item.OrderID, item.ID, "elastic_update", req, map[string]any{"error": err.Error()}, false, err.Error())
-		return err
-	}
 	targetPkgID := inst.PackageID
 	if payload.TargetPackageID > 0 {
 		targetPkgID = payload.TargetPackageID
 	}
-	if pkg, err := s.catalog.GetPackage(ctx, targetPkgID); err == nil {
-		if pkg.GoodsTypeID > 0 && inst.GoodsTypeID > 0 && pkg.GoodsTypeID != inst.GoodsTypeID {
-			return ErrInvalidInput
-		}
-		plan, _ := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
-		inst.PackageID = pkg.ID
-		inst.PackageName = pkg.Name
-		inst.CPU = cpu
-		inst.MemoryGB = mem
-		inst.DiskGB = disk
-		inst.BandwidthMB = bw
-		inst.PortNum = pkg.PortNum
-		inst.MonthlyPrice = pkg.Monthly
-		if plan.ID > 0 {
-			inst.MonthlyPrice += int64(payload.Spec.AddCores)*plan.UnitCore +
-				int64(payload.Spec.AddMemGB)*plan.UnitMem +
-				int64(payload.Spec.AddDiskGB)*plan.UnitDisk +
-				int64(payload.Spec.AddBWMbps)*plan.UnitBW
-		}
-		inst.SpecJSON = mergeSpecJSON(inst.SpecJSON, payload.Spec)
-		_ = s.vps.UpdateInstanceLocal(ctx, inst)
-	} else {
-		_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, mergeSpecJSON(inst.SpecJSON, payload.Spec))
+	pkg, err := s.catalog.GetPackage(ctx, targetPkgID)
+	if err != nil {
+		return err
 	}
-	if payload.RefundAmount > 0 && payload.RefundToWallet && s.wallets != nil {
-		refType := "resize_refund"
-		exists, err := s.wallets.HasWalletTransaction(ctx, inst.UserID, refType, item.OrderID)
-		if err != nil {
-			return err
-		}
-		if !exists {
-			if _, err := s.wallets.AdjustWalletBalance(ctx, inst.UserID, payload.RefundAmount, "credit", refType, item.OrderID, fmt.Sprintf("resize refund order %d", item.OrderID)); err != nil {
-				return err
-			}
-		}
+	if pkg.GoodsTypeID > 0 && inst.GoodsTypeID > 0 && pkg.GoodsTypeID != inst.GoodsTypeID {
+		return ErrInvalidInput
 	}
-	if info, err := cli.GetHostInfo(ctx, hostID); err == nil {
-		status := MapAutomationState(info.State)
-		_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State)
-		if info.RemoteIP != "" || info.PanelPassword != "" || info.VNCPassword != "" || info.OSPassword != "" {
-			_ = s.vps.UpdateInstanceAccessInfo(ctx, inst.ID, mergeAccessInfo(inst.AccessInfoJSON, info))
-		}
-		if info.CPU > 0 || info.MemoryGB > 0 || info.DiskGB > 0 || info.Bandwidth > 0 {
-			if merged := mergeSpecInfo(inst.SpecJSON, info); merged != "" {
-				_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, merged)
-			}
-		}
+	if err := s.verifyResize(ctx, task, cli, req, submit); err != nil {
+		return err
 	}
-	s.logAutomation(ctx, item.OrderID, item.ID, "elastic_update", req, map[string]any{"status": "ok"}, true, "ok")
+	plan, _ := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
+	inst.PackageID = pkg.ID
+	inst.PackageName = pkg.Name
+	inst.CPU = cpu
+	inst.MemoryGB = mem
+	inst.DiskGB = disk
+	inst.BandwidthMB = bw
+	inst.PortNum = pkg.PortNum
+	inst.MonthlyPrice = pkg.Monthly
+	if plan.ID > 0 {
+		inst.MonthlyPrice += int64(payload.Spec.AddCores)*plan.UnitCore +
+			int64(payload.Spec.AddMemGB)*plan.UnitMem +
+			int64(payload.Spec.AddDiskGB)*plan.UnitDisk +
+			int64(payload.Spec.AddBWMbps)*plan.UnitBW
+	}
+	inst.SpecJSON = mergeSpecJSON(inst.SpecJSON, payload.Spec)
+	if payload.TargetMonthly != nil {
+		inst.MonthlyPrice = *payload.TargetMonthly
+	}
+	if err := s.vps.UpdateInstanceLocal(ctx, inst); err != nil {
+		return ErrProvisioning
+	}
+	if err := s.creditVerifiedResizeRefund(ctx, item); err != nil {
+		return ErrProvisioning
+	}
+	s.logAutomation(ctx, item.OrderID, item.ID, "elastic_update", req, map[string]any{"status": "verified"}, true, "verified")
 	return nil
 }
 
@@ -1783,7 +1776,7 @@ func (s *OrderService) promoteRefundWalletOrderIfNeeded(ctx context.Context, wal
 	}
 }
 
-func (s *OrderService) creditResizeRefundOnApprove(ctx context.Context, item domain.OrderItem) error {
+func (s *OrderService) creditVerifiedResizeRefund(ctx context.Context, item domain.OrderItem) error {
 	var payload struct {
 		VPSID          int64 `json:"vps_id"`
 		ChargeAmount   int64 `json:"charge_amount"`
@@ -1797,8 +1790,8 @@ func (s *OrderService) creditResizeRefundOnApprove(ctx context.Context, item dom
 		return err
 	}
 	refundAmount := payload.RefundAmount
-	if refundAmount <= 0 && payload.ChargeAmount < 0 {
-		refundAmount = -payload.ChargeAmount
+	if !payload.RefundToWallet {
+		return nil
 	}
 	if payload.VPSID == 0 || refundAmount <= 0 {
 		return nil
@@ -1817,50 +1810,12 @@ func (s *OrderService) creditResizeRefundOnApprove(ctx context.Context, item dom
 		"refund_amount":    refundAmount,
 		"refund_to_wallet": true,
 	}
+	if atomic, ok := s.wallets.(interface {
+		CreditResizeRefund(context.Context, int64, domain.WalletOrder) error
+	}); ok {
+		return atomic.CreditResizeRefund(ctx, item.OrderID, domain.WalletOrder{UserID: inst.UserID, Type: domain.WalletOrderRefund, Amount: refundAmount, Currency: "CNY", Status: domain.WalletOrderPendingReview, Note: "resize refund", MetaJSON: mustJSON(meta)})
+	}
 	return s.createAndApproveWalletRefund(ctx, inst.UserID, refundAmount, "resize refund", meta, "resize_refund", item.OrderID)
-}
-
-func (s *OrderService) executeResizeTask(ctx context.Context, task domain.ResizeTask) error {
-	if s.resizeTasks == nil || s.items == nil || s.vps == nil || s.automation == nil || s.catalog == nil {
-		return ErrInvalidInput
-	}
-	now := time.Now()
-	task.Status = domain.ResizeTaskStatusRunning
-	task.StartedAt = &now
-	if err := s.resizeTasks.UpdateResizeTask(ctx, task); err != nil {
-		return err
-	}
-	item, err := s.items.GetOrderItem(ctx, task.OrderItemID)
-	if err != nil {
-		task.Status = domain.ResizeTaskStatusFailed
-		finished := time.Now()
-		task.FinishedAt = &finished
-		_ = s.resizeTasks.UpdateResizeTask(ctx, task)
-		return err
-	}
-	_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusProvisioning)
-	if err := s.handleResize(ctx, item); err != nil {
-		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusFailed)
-		if s.events != nil {
-			_, _ = s.events.Publish(ctx, task.OrderID, "order.item.failed", map[string]any{"item_id": item.ID, "reason": err.Error()})
-		}
-		task.Status = domain.ResizeTaskStatusFailed
-		finished := time.Now()
-		task.FinishedAt = &finished
-		_ = s.resizeTasks.UpdateResizeTask(ctx, task)
-		s.refreshOrderStatus(ctx, task.OrderID)
-		return err
-	}
-	_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusActive)
-	if s.events != nil {
-		_, _ = s.events.Publish(ctx, task.OrderID, "order.item.active", map[string]any{"item_id": item.ID})
-	}
-	task.Status = domain.ResizeTaskStatusDone
-	finished := time.Now()
-	task.FinishedAt = &finished
-	_ = s.resizeTasks.UpdateResizeTask(ctx, task)
-	s.refreshOrderStatus(ctx, task.OrderID)
-	return nil
 }
 
 func (s *OrderService) buildRobotItems(ctx context.Context, items []domain.OrderItem) []RobotOrderItem {

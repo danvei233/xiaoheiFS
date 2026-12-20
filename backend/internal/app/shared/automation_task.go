@@ -40,3 +40,26 @@ func UncertainDelivery(err error) bool {
 	}
 	return false
 }
+
+// ConfirmReceipt checks the precise task when available. Without that
+// capability callers must independently verify the instance's state.
+func ConfirmReceipt(ctx context.Context, c AutomationClient, hostID int64, r TaskReceipt) (string, error) {
+	if r.ID != "" && r.Status != "failed" && r.Status != "succeeded" {
+		if q, ok := c.(TaskReader); ok {
+			result, err := q.QueryTask(ctx, hostID, r.ID)
+			if errors.Is(err, ErrNotSupported) {
+				return "", nil
+			}
+			if result.ID == r.ID && result.Status == "failed" {
+				return "failed", nil
+			}
+			if err != nil || result.ID != r.ID {
+				return "unknown", err
+			}
+			r = result
+		} else {
+			return "", nil
+		}
+	}
+	return r.Status, nil
+}

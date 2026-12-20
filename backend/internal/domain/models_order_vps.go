@@ -124,6 +124,12 @@ type ProvisionJob struct {
 }
 
 type ResizeTask struct {
+	HostID         int64
+	UpstreamTaskID string
+	Attempts       int
+	LastError      string
+	NextCheckAt    *time.Time
+
 	ID          int64
 	VPSID       int64
 	OrderID     int64

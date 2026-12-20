@@ -299,3 +299,26 @@ func (r *GormRepo) UpdateWalletOrderMeta(ctx context.Context, id int64, metaJSON
 		"updated_at": time.Now(),
 	}).Error
 }
+
+// CreditResizeRefund serializes retries on the original order. The wallet
+// order, ledger entry and balance must either all commit or all roll back.
+func (r *GormRepo) CreditResizeRefund(ctx context.Context, id int64, refund domain.WalletOrder) error {
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row orderRow
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND user_id=?", id, refund.UserID).First(&row).Error; err != nil {
+			return err
+		}
+		child := NewGormRepo(tx)
+		exists, err := child.HasWalletTransaction(ctx, refund.UserID, "resize_refund", id)
+		if err != nil || exists {
+			return err
+		}
+		if err = child.CreateWalletOrder(ctx, &refund); err != nil {
+			return err
+		}
+		if _, err = child.AdjustWalletBalance(ctx, refund.UserID, refund.Amount, "credit", "resize_refund", id, "resize refund"); err != nil {
+			return err
+		}
+		return child.UpdateWalletOrderStatus(ctx, refund.ID, domain.WalletOrderApproved, nil, "")
+	})
+}

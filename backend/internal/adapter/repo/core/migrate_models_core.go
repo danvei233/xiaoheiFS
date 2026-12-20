@@ -385,6 +385,12 @@ type provisionJobRow struct {
 func (provisionJobRow) TableName() string { return "provision_jobs" }
 
 type resizeTaskRow struct {
+	HostID         int64
+	UpstreamTaskID string `gorm:"size:191"`
+	Attempts       int    `gorm:"default:0;not null"`
+	LastError      string
+	NextCheckAt    *time.Time
+
 	ID          int64      `gorm:"primaryKey;autoIncrement;column:id"`
 	VPSID       int64      `gorm:"column:vps_id;not null;index"`
 	OrderID     int64      `gorm:"column:order_id;not null"`

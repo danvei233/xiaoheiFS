@@ -113,10 +113,12 @@ const (
 type ResizeTaskStatus string
 
 const (
-	ResizeTaskStatusPending ResizeTaskStatus = "pending"
-	ResizeTaskStatusRunning ResizeTaskStatus = "running"
-	ResizeTaskStatusDone    ResizeTaskStatus = "done"
-	ResizeTaskStatusFailed  ResizeTaskStatus = "failed"
+	ResizeTaskStatusPending   ResizeTaskStatus = "pending"
+	ResizeTaskStatusRunning   ResizeTaskStatus = "running"
+	ResizeTaskStatusVerifying ResizeTaskStatus = "verifying"
+	ResizeTaskStatusUnknown   ResizeTaskStatus = "unknown"
+	ResizeTaskStatusDone      ResizeTaskStatus = "done"
+	ResizeTaskStatusFailed    ResizeTaskStatus = "failed"
 )
 
 type User struct {
