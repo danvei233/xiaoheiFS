@@ -57,12 +57,17 @@ service AutomationService {
   rpc ListFirewallRules(ListFirewallRulesRequest) returns (ListFirewallRulesResponse);
   rpc AddFirewallRule(AddFirewallRuleRequest) returns (OperationResult);
   rpc DeleteFirewallRule(DeleteFirewallRuleRequest) returns (OperationResult);
+
+  // Optional task_query capability. Query only, never replay the mutation.
+  rpc QueryTask(QueryTaskRequest) returns (OperationResult);
 }
 
 message OperationResult {
   bool ok = 1;
   string error_code = 2;
   string error_message = 3;
+  string task_id = 4;
+  string task_status = 5; // pending, running, succeeded, failed, unknown
 }
 
 message AutomationArea {
@@ -159,7 +164,7 @@ message CreateInstanceRequest {
   int32 disk_gb = 12;
   int32 bandwidth_mbps = 13;
 }
-message CreateInstanceResponse { int64 instance_id = 1; }
+message CreateInstanceResponse { int64 instance_id = 1; string task_id = 2; string task_status = 3; }
 
 message GetInstanceRequest { int64 instance_id = 1; }
 message GetInstanceResponse { AutomationInstance instance = 1; }
@@ -272,3 +277,5 @@ message AddFirewallRuleRequest {
   int32 priority = 7;
 }
 message DeleteFirewallRuleRequest { int64 instance_id = 1; int64 rule_id = 2; }
+
+message QueryTaskRequest { string task_id = 1; int64 instance_id = 2; }

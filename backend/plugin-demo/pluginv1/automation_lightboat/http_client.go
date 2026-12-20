@@ -18,10 +18,12 @@ import (
 )
 
 type Client struct {
-	baseURL string
-	apiKey  string
-	http    *http.Client
-	logFn   func(context.Context, HTTPLogEntry)
+	// Each automation RPC constructs its own client.
+	operationData json.RawMessage
+	baseURL       string
+	apiKey        string
+	http          *http.Client
+	logFn         func(context.Context, HTTPLogEntry)
 }
 
 func NewClient(baseURL, apiKey string, timeout time.Duration) *Client {
@@ -1130,6 +1132,9 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body io
 		return apiResponse{}, fmt.Errorf("decode response: %w", err)
 	}
 	parsed = normalizeAPIResponse(parsed)
+	if method == http.MethodPost && parsed.Code == 1 {
+		c.operationData = parsed.Data
+	}
 	c.emitLog(ctx, method, endpoint, req.Header, string(reqBody), resp, b, time.Since(start), nil)
 	return parsed, nil
 }

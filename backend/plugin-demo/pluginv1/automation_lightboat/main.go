@@ -334,7 +334,8 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.CreateInstanceResponse{InstanceId: res.HostID}, nil
+	op := operationResult(c.operationData)
+	return &pluginv1.CreateInstanceResponse{InstanceId: res.HostID, TaskId: op.TaskId, TaskStatus: op.TaskStatus}, nil
 }
 
 func (a *automationServer) GetInstance(ctx context.Context, req *pluginv1.GetInstanceRequest) (*pluginv1.GetInstanceResponse, error) {
@@ -406,7 +407,7 @@ func (a *automationServer) Start(ctx context.Context, req *pluginv1.StartRequest
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Shutdown(ctx context.Context, req *pluginv1.ShutdownRequest) (*pluginv1.OperationResult, error) {
@@ -421,7 +422,7 @@ func (a *automationServer) Shutdown(ctx context.Context, req *pluginv1.ShutdownR
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Reboot(ctx context.Context, req *pluginv1.RebootRequest) (*pluginv1.OperationResult, error) {
@@ -436,7 +437,7 @@ func (a *automationServer) Reboot(ctx context.Context, req *pluginv1.RebootReque
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Rebuild(ctx context.Context, req *pluginv1.RebuildRequest) (*pluginv1.OperationResult, error) {
@@ -451,7 +452,7 @@ func (a *automationServer) Rebuild(ctx context.Context, req *pluginv1.RebuildReq
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) ResetPassword(ctx context.Context, req *pluginv1.ResetPasswordRequest) (*pluginv1.OperationResult, error) {
@@ -466,7 +467,7 @@ func (a *automationServer) ResetPassword(ctx context.Context, req *pluginv1.Rese
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) ElasticUpdate(ctx context.Context, req *pluginv1.ElasticUpdateRequest) (*pluginv1.OperationResult, error) {
@@ -502,7 +503,7 @@ func (a *automationServer) ElasticUpdate(ctx context.Context, req *pluginv1.Elas
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Lock(ctx context.Context, req *pluginv1.LockRequest) (*pluginv1.OperationResult, error) {
@@ -517,7 +518,7 @@ func (a *automationServer) Lock(ctx context.Context, req *pluginv1.LockRequest) 
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Unlock(ctx context.Context, req *pluginv1.UnlockRequest) (*pluginv1.OperationResult, error) {
@@ -532,7 +533,7 @@ func (a *automationServer) Unlock(ctx context.Context, req *pluginv1.UnlockReque
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Renew(ctx context.Context, req *pluginv1.RenewRequest) (*pluginv1.OperationResult, error) {
@@ -548,7 +549,7 @@ func (a *automationServer) Renew(ctx context.Context, req *pluginv1.RenewRequest
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) Destroy(ctx context.Context, req *pluginv1.DestroyRequest) (*pluginv1.OperationResult, error) {
@@ -563,7 +564,7 @@ func (a *automationServer) Destroy(ctx context.Context, req *pluginv1.DestroyReq
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) GetPanelURL(ctx context.Context, req *pluginv1.GetPanelURLRequest) (*pluginv1.GetPanelURLResponse, error) {
@@ -674,7 +675,7 @@ func (a *automationServer) AddPortMapping(ctx context.Context, req *pluginv1.Add
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) DeletePortMapping(ctx context.Context, req *pluginv1.DeletePortMappingRequest) (*pluginv1.OperationResult, error) {
@@ -689,7 +690,7 @@ func (a *automationServer) DeletePortMapping(ctx context.Context, req *pluginv1.
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) FindPortCandidates(ctx context.Context, req *pluginv1.FindPortCandidatesRequest) (*pluginv1.FindPortCandidatesResponse, error) {
@@ -747,7 +748,7 @@ func (a *automationServer) CreateBackup(ctx context.Context, req *pluginv1.Creat
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) DeleteBackup(ctx context.Context, req *pluginv1.DeleteBackupRequest) (*pluginv1.OperationResult, error) {
@@ -762,7 +763,7 @@ func (a *automationServer) DeleteBackup(ctx context.Context, req *pluginv1.Delet
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) RestoreBackup(ctx context.Context, req *pluginv1.RestoreBackupRequest) (*pluginv1.OperationResult, error) {
@@ -777,7 +778,7 @@ func (a *automationServer) RestoreBackup(ctx context.Context, req *pluginv1.Rest
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) ListSnapshots(ctx context.Context, req *pluginv1.ListSnapshotsRequest) (*pluginv1.ListSnapshotsResponse, error) {
@@ -818,7 +819,7 @@ func (a *automationServer) CreateSnapshot(ctx context.Context, req *pluginv1.Cre
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) DeleteSnapshot(ctx context.Context, req *pluginv1.DeleteSnapshotRequest) (*pluginv1.OperationResult, error) {
@@ -833,7 +834,7 @@ func (a *automationServer) DeleteSnapshot(ctx context.Context, req *pluginv1.Del
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) RestoreSnapshot(ctx context.Context, req *pluginv1.RestoreSnapshotRequest) (*pluginv1.OperationResult, error) {
@@ -848,7 +849,7 @@ func (a *automationServer) RestoreSnapshot(ctx context.Context, req *pluginv1.Re
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) ListFirewallRules(ctx context.Context, req *pluginv1.ListFirewallRulesRequest) (*pluginv1.ListFirewallRulesResponse, error) {
@@ -900,7 +901,7 @@ func (a *automationServer) AddFirewallRule(ctx context.Context, req *pluginv1.Ad
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func (a *automationServer) DeleteFirewallRule(ctx context.Context, req *pluginv1.DeleteFirewallRuleRequest) (*pluginv1.OperationResult, error) {
@@ -915,7 +916,7 @@ func (a *automationServer) DeleteFirewallRule(ctx context.Context, req *pluginv1
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
 	}
-	return &pluginv1.OperationResult{Ok: true}, nil
+	return operationResult(c.operationData), nil
 }
 
 func toString(v any) string {
@@ -976,4 +977,28 @@ func main() {
 		pluginsdk.PluginKeyCore:       &pluginsdk.CoreGRPCPlugin{Impl: core},
 		pluginsdk.PluginKeyAutomation: &pluginsdk.AutomationGRPCPlugin{Impl: auto},
 	})
+}
+
+func operationResult(data json.RawMessage) *pluginv1.OperationResult {
+	result := &pluginv1.OperationResult{Ok: true}
+	var task struct {
+		ID    json.RawMessage `json:"task_id"`
+		State string          `json:"state"`
+	}
+	if json.Unmarshal(data, &task) != nil || len(task.ID) == 0 {
+		return result
+	}
+	id := string(task.ID)
+	if task.ID[0] == '"' {
+		if json.Unmarshal(task.ID, &id) != nil {
+			return result
+		}
+	} else if n, err := strconv.ParseUint(id, 10, 64); err != nil || n == 0 {
+		return result
+	}
+	if id = strings.TrimSpace(id); id != "" && id != "0" && len(id) <= 191 {
+		result.TaskId = id
+		result.TaskStatus = strings.ToLower(strings.TrimSpace(task.State))
+	}
+	return result
 }

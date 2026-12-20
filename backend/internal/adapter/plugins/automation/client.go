@@ -59,6 +59,12 @@ func (c *PluginInstanceClient) call(ctx context.Context, action string, req prot
 	defer cancel()
 	start := time.Now()
 	resp, err := fn(cctx, cli)
+	if r, ok := resp.(interface {
+		GetTaskId() string
+		GetTaskStatus() string
+	}); ok && action != "automation.QueryTask" && err == nil {
+		appshared.RecordReceipt(ctx, r.GetTaskId(), r.GetTaskStatus())
+	}
 	err = mapUnimplemented(err)
 	err = mapRPCBusinessError(err)
 	c.logRPC(ctx, action, req, resp, time.Since(start), err)
@@ -201,3 +207,19 @@ func (c *PluginInstanceClient) ElasticUpdate(ctx context.Context, req appshared.
 }
 
 func ptrInt32(v int32) *int32 { return &v }
+
+// QueryTask is an optional extension. Old servers return codes.Unimplemented.
+func (c *PluginInstanceClient) QueryTask(ctx context.Context, hostID int64, taskID string) (appshared.TaskReceipt, error) {
+	req := &pluginv1.QueryTaskRequest{InstanceId: hostID, TaskId: taskID}
+	r, err := c.call(ctx, "automation.QueryTask", req, func(ctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
+		return cli.QueryTask(ctx, req)
+	})
+	if err != nil {
+		return appshared.TaskReceipt{}, err
+	}
+	op, ok := r.(*pluginv1.OperationResult)
+	if !ok || op.GetTaskId() != taskID || taskID == "" {
+		return appshared.TaskReceipt{}, appshared.ErrInvalidInput
+	}
+	return appshared.TaskReceipt{ID: taskID, Status: strings.ToLower(strings.TrimSpace(op.TaskStatus))}, ensureOpOK(op)
+}
