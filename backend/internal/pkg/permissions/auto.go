@@ -203,6 +203,12 @@ func inferPermission(method, path string) (string, string, bool) {
 		return "", "", false
 	}
 
+	if segments[0] == "automation-tasks" {
+		if method == "GET" {
+			return "audit_log", "view", true
+		}
+		return "vps", "update", true
+	}
 	module := moduleFromSegments(segments)
 	if module == "" {
 		return "", "", false

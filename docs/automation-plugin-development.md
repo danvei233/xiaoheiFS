@@ -654,3 +654,27 @@ go run ./cmd/tools/pluginsign -dir ../tmp/my_automation_plugin -ed25519-priv "<B
    1. `backend/plugin-demo/pluginv1/automation_lightboat/main.go`
    2. `backend/plugins/automation/lightboat/manifest.json`
 
+
+## 异步操作回执与核对
+
+插件与财务后端之间使用 `backend/plugin/v1/automation.proto`。已经实现的同步插件可以继续使用原有响应。异步插件应在受理时保留主控返回的任务编号，在查询时检查任务属于对应实例。任务编号使用字符串，避免长整型精度损失。
+
+| 阶段 | 插件约定 | 财务端处理 |
+| --- | --- | --- |
+| 提交 | 在 `OperationResult` 或 `CreateInstanceResponse` 附带 `task_id`、`task_status` | 保存回执，受理后继续核对 |
+| 查询 | `QueryTask` 接收 `instance_id` 和 `task_id`，返回相同编号 | 只查询，拒绝串用其他任务的结果 |
+| 正在处理 | `pending`、`running` | 等待下次检查 |
+| 成功 | `succeeded` | 订单改配仍需核对主机编号、CPU、内存、磁盘和带宽，再完成订单及差额结算 |
+| 失败 | `failed` | 记录失败，不发放降配差额 |
+| 未能确认 | `unknown` 或网络中断 | 保持待核对，不重发改配指令 |
+| 不支持任务查询 | gRPC `Unimplemented` | 仅使用可独立验证的主机信息，快照或备份仍可用无法证明恢复成功 |
+
+轻舟插件已经读取主控响应中的 `data.task_id` 与 `data.state`。在 OpenQZ 的 HTTP 任务查询协议确认前，插件沿用未实现查询的兼容路径。不得将管理后台登录凭证写入插件或自动化任务记录。
+
+### 运维入口
+
+在管理后台的审计日志旁打开「自动化任务」。查看需要 `audit_log.view`，重新核对需要 `vps.update`。重新核对只调整检查时间，不会重新创建、改配或恢复实例。没有可靠主机编号的开通请求需先在主控人工核实，不能强行重新绑定。实例操作进入待核实后，同实例的同类操作仍有防重保护。
+
+在「定时任务」中可检查开通、升降配、实例操作核对任务的运行情况。线路镜像同步默认关闭。启用后只更新已启用线路的镜像关联，不更改套餐价格。空的镜像列表会保留已有配置。产品使用相同线路编号且无法区分归属时，应先核对线路配置。
+
+升级前备份数据库与插件目录。升级会新增 `automation_tasks` 表及开通、改配核对字段。使用匹配版本的财务后端和轻舟插件验证回执传递。不要对待核实记录直接重放请求或补发退款。

@@ -14,6 +14,12 @@ import (
 
 // Plugin transport errors can contain upstream URLs, headers and entire HTTP traces.
 func userOperationError(err error) string {
+	if errors.Is(err, domain.ErrConflict) {
+		return "已有任务在处理或等待核实，请先查看实例任务"
+	}
+	if errors.Is(err, domain.ErrAutomationTaskFailed) {
+		return "上游执行失败，请联系支持"
+	}
 	text := err.Error()
 	lower := strings.ToLower(text)
 	for _, marker := range []string{"http_trace", "rpc error", "http://", "https://", "dial tcp", "unexpected eof", "context deadline exceeded", "sqlstate", "authorization:", "api_key", "apikey"} {

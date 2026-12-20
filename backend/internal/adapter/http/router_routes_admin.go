@@ -78,6 +78,8 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 		admin.POST("/vps/:id/refresh", handler.AdminVPSRefresh)
 		admin.PATCH("/vps/:id/expire-at", handler.AdminVPSUpdateExpire)
 		admin.GET("/audit-logs", handler.AdminAuditLogs)
+		admin.GET("/automation-tasks", handler.AdminAutomationTasks)
+		admin.POST("/automation-tasks/:kind/:id/recheck", handler.AdminRecheckAutomationTask)
 		admin.GET("/regions", handler.AdminRegions)
 		admin.POST("/regions", handler.AdminRegionCreate)
 		admin.PATCH("/regions/:id", handler.AdminRegionUpdate)

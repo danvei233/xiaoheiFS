@@ -69,6 +69,7 @@ func (userRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware 
 		user.POST("/vps/:id/refresh", handler.VPSRefresh)
 		user.GET("/vps/:id/panel", handler.VPSPanel)
 		user.GET("/vps/:id/monitor", handler.VPSMonitor)
+		user.GET("/vps/:id/tasks", handler.VPSTasks)
 		user.GET("/vps/:id/vnc", handler.VPSVNC)
 		user.POST("/vps/:id/start", handler.VPSStart)
 		user.POST("/vps/:id/shutdown", handler.VPSShutdown)

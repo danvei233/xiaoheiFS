@@ -95,6 +95,8 @@ type OrderService interface {
 }
 
 type VPSService interface {
+	ListAutomationTasks(context.Context, domain.TaskFilter) ([]domain.AutomationTask, int, error)
+	RecheckAutomationTask(context.Context, string, int64) error
 	ListByUser(ctx context.Context, userID int64) ([]domain.VPSInstance, error)
 	Get(ctx context.Context, id int64, userID int64) (domain.VPSInstance, error)
 	RefreshStatus(ctx context.Context, inst domain.VPSInstance) (domain.VPSInstance, error)
