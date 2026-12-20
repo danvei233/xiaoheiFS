@@ -22,14 +22,23 @@ const (
 )
 
 type OperationResult struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
-	ErrorCode     string                 `protobuf:"bytes,2,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
-	ErrorMessage  string                 `protobuf:"bytes,3,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
-	TaskId        string                 `protobuf:"bytes,4,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	TaskStatus    string                 `protobuf:"bytes,5,opt,name=task_status,json=taskStatus,proto3" json:"task_status,omitempty"` // pending, running, succeeded, failed, unknown
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Ok               bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	ErrorCode        string                 `protobuf:"bytes,2,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorMessage     string                 `protobuf:"bytes,3,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	TaskId           string                 `protobuf:"bytes,4,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	TaskStatus       string                 `protobuf:"bytes,5,opt,name=task_status,json=taskStatus,proto3" json:"task_status,omitempty"` // pending, running, succeeded, failed, unknown
+	HostId           int64                  `protobuf:"varint,6,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	Action           string                 `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
+	FailureReason    string                 `protobuf:"bytes,8,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
+	ActualConfigJson string                 `protobuf:"bytes,9,opt,name=actual_config_json,json=actualConfigJson,proto3" json:"actual_config_json,omitempty"`
+	Deleted          bool                   `protobuf:"varint,10,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	SubmittedAt      string                 `protobuf:"bytes,11,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	FinishedAt       string                 `protobuf:"bytes,12,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	StartedAt        string                 `protobuf:"bytes,13,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	RecoveryPointId  int64                  `protobuf:"varint,14,opt,name=recovery_point_id,json=recoveryPointId,proto3" json:"recovery_point_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *OperationResult) Reset() {
@@ -95,6 +104,69 @@ func (x *OperationResult) GetTaskStatus() string {
 		return x.TaskStatus
 	}
 	return ""
+}
+
+func (x *OperationResult) GetHostId() int64 {
+	if x != nil {
+		return x.HostId
+	}
+	return 0
+}
+
+func (x *OperationResult) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *OperationResult) GetFailureReason() string {
+	if x != nil {
+		return x.FailureReason
+	}
+	return ""
+}
+
+func (x *OperationResult) GetActualConfigJson() string {
+	if x != nil {
+		return x.ActualConfigJson
+	}
+	return ""
+}
+
+func (x *OperationResult) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+func (x *OperationResult) GetSubmittedAt() string {
+	if x != nil {
+		return x.SubmittedAt
+	}
+	return ""
+}
+
+func (x *OperationResult) GetFinishedAt() string {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return ""
+}
+
+func (x *OperationResult) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *OperationResult) GetRecoveryPointId() int64 {
+	if x != nil {
+		return x.RecoveryPointId
+	}
+	return 0
 }
 
 type AutomationArea struct {
@@ -3478,6 +3550,7 @@ type QueryTaskRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	InstanceId    int64                  `protobuf:"varint,2,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3526,11 +3599,18 @@ func (x *QueryTaskRequest) GetInstanceId() int64 {
 	return 0
 }
 
+func (x *QueryTaskRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 var File_plugin_v1_automation_proto protoreflect.FileDescriptor
 
 const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\n" +
-	"\x1aplugin/v1/automation.proto\x12\tplugin.v1\x1a\x15plugin/v1/types.proto\"\x9f\x01\n" +
+	"\x1aplugin/v1/automation.proto\x12\tplugin.v1\x1a\x15plugin/v1/types.proto\"\xce\x03\n" +
 	"\x0fOperationResult\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x1d\n" +
 	"\n" +
@@ -3538,7 +3618,19 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\x12\x17\n" +
 	"\atask_id\x18\x04 \x01(\tR\x06taskId\x12\x1f\n" +
 	"\vtask_status\x18\x05 \x01(\tR\n" +
-	"taskStatus\"J\n" +
+	"taskStatus\x12\x17\n" +
+	"\ahost_id\x18\x06 \x01(\x03R\x06hostId\x12\x16\n" +
+	"\x06action\x18\a \x01(\tR\x06action\x12%\n" +
+	"\x0efailure_reason\x18\b \x01(\tR\rfailureReason\x12,\n" +
+	"\x12actual_config_json\x18\t \x01(\tR\x10actualConfigJson\x12\x18\n" +
+	"\adeleted\x18\n" +
+	" \x01(\bR\adeleted\x12!\n" +
+	"\fsubmitted_at\x18\v \x01(\tR\vsubmittedAt\x12\x1f\n" +
+	"\vfinished_at\x18\f \x01(\tR\n" +
+	"finishedAt\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\r \x01(\tR\tstartedAt\x12*\n" +
+	"\x11recovery_point_id\x18\x0e \x01(\x03R\x0frecoveryPointId\"J\n" +
 	"\x0eAutomationArea\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3797,11 +3889,13 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x19DeleteFirewallRuleRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x17\n" +
-	"\arule_id\x18\x02 \x01(\x03R\x06ruleId\"L\n" +
+	"\arule_id\x18\x02 \x01(\x03R\x06ruleId\"k\n" +
 	"\x10QueryTaskRequest\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\x03R\n" +
-	"instanceId2\xfd\x16\n" +
+	"instanceId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId2\xfd\x16\n" +
 	"\x11AutomationService\x12;\n" +
 	"\tListAreas\x12\x10.plugin.v1.Empty\x1a\x1c.plugin.v1.ListAreasResponse\x12;\n" +
 	"\tListLines\x12\x10.plugin.v1.Empty\x1a\x1c.plugin.v1.ListLinesResponse\x12O\n" +

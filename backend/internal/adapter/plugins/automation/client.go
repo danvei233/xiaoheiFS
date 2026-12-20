@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 
 	"xiaoheiplay/internal/adapter/plugins/core"
@@ -58,6 +59,9 @@ func (c *PluginInstanceClient) call(ctx context.Context, action string, req prot
 	}
 	cctx, cancel := c.withTimeout(ctx)
 	defer cancel()
+	if id := appshared.RequestID(ctx); id != "" && action != "automation.QueryTask" {
+		cctx = metadata.AppendToOutgoingContext(cctx, "xh-request-id", id)
+	}
 	start := time.Now()
 	resp, err := fn(cctx, cli)
 	if r, ok := resp.(interface {
@@ -214,7 +218,12 @@ func ptrInt32(v int32) *int32 { return &v }
 
 // QueryTask is an optional extension. Old servers return codes.Unimplemented.
 func (c *PluginInstanceClient) QueryTask(ctx context.Context, hostID int64, taskID string) (appshared.TaskReceipt, error) {
-	req := &pluginv1.QueryTaskRequest{InstanceId: hostID, TaskId: taskID}
+	return c.LookupTask(ctx, hostID, taskID, "")
+}
+func (c *PluginInstanceClient) ControllerID() string { return c.pluginID + "/" + c.instanceID }
+
+func (c *PluginInstanceClient) LookupTask(ctx context.Context, hostID int64, taskID, requestID string) (appshared.TaskReceipt, error) {
+	req := &pluginv1.QueryTaskRequest{InstanceId: hostID, TaskId: taskID, RequestId: requestID}
 	r, err := c.call(ctx, "automation.QueryTask", req, func(ctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.QueryTask(ctx, req)
 	})
@@ -222,8 +231,12 @@ func (c *PluginInstanceClient) QueryTask(ctx context.Context, hostID int64, task
 		return appshared.TaskReceipt{}, err
 	}
 	op, ok := r.(*pluginv1.OperationResult)
-	if !ok || op.GetTaskId() != taskID || taskID == "" {
+	if !ok || op.GetTaskId() == "" || taskID != "" && op.GetTaskId() != taskID || hostID != 0 && op.HostId != 0 && op.HostId != hostID {
 		return appshared.TaskReceipt{}, appshared.ErrInvalidInput
 	}
-	return appshared.TaskReceipt{ID: taskID, Status: strings.ToLower(strings.TrimSpace(op.TaskStatus))}, ensureOpOK(op)
+	result := appshared.TaskReceipt{ID: op.TaskId, Status: strings.ToLower(strings.TrimSpace(op.TaskStatus)), HostID: op.HostId, RequestID: requestID, Action: op.Action, Deleted: op.Deleted, FailureReason: op.FailureReason, Controller: c.ControllerID(), RecoveryPointID: op.RecoveryPointId, SubmittedAt: op.SubmittedAt, StartedAt: op.StartedAt, FinishedAt: op.FinishedAt}
+	if err := result.DecodeActual(op.ActualConfigJson); err != nil {
+		return appshared.TaskReceipt{}, err
+	}
+	return result, ensureOpOK(op)
 }

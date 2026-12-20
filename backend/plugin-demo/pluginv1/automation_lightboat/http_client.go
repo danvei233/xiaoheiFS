@@ -1101,6 +1101,27 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body io
 			body = bytes.NewReader(b)
 		}
 	}
+	if method == http.MethodPost {
+		if id := mutationRequestID(ctx, endpoint); id != "" {
+			u, e := url.Parse(endpoint)
+			if e != nil {
+				return apiResponse{}, e
+			}
+			form, e := url.ParseQuery(string(reqBody))
+			if e != nil {
+				return apiResponse{}, e
+			}
+			for k, values := range u.Query() {
+				form[k] = values
+			}
+			u.RawQuery = ""
+			endpoint = u.String()
+			form.Set("request_id", id)
+			reqBody = []byte(form.Encode())
+			body = bytes.NewReader(reqBody)
+			contentType = "application/x-www-form-urlencoded"
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
 	if err != nil {
 		return apiResponse{}, err
@@ -1132,6 +1153,10 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body io
 		return apiResponse{}, fmt.Errorf("decode response: %w", err)
 	}
 	parsed = normalizeAPIResponse(parsed)
+	// A provider may persist a failed task and return its receipt with code=0.
+	if method == http.MethodPost && parsed.Code != 1 && mutationRequestID(ctx, endpoint) != "" && operationResult(parsed.Data).TaskId != "" {
+		parsed.Code = 1
+	}
 	if method == http.MethodPost && parsed.Code == 1 {
 		c.operationData = parsed.Data
 	}
