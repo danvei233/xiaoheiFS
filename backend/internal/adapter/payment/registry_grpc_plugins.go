@@ -12,6 +12,7 @@ import (
 
 	plugins "xiaoheiplay/internal/adapter/plugins/core"
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -81,6 +82,11 @@ func (p *grpcPaymentProvider) CreatePayment(ctx context.Context, req appshared.P
 		NotifyUrl: req.NotifyURL,
 		Extra:     req.Extra,
 	}})
+	// The bundled plugins return InvalidArgument only for local validation,
+	// before transmitting a payment. Third-party errors remain indeterminate.
+	if status.Code(err) == codes.InvalidArgument && (p.pluginID == "alipay_open" || p.pluginID == "wechatpay_v3" || p.pluginID == "ezpay") {
+		return appshared.PaymentCreateResult{}, domain.ErrCheckoutRejected
+	}
 	if err != nil || !resp.GetOk() {
 		return appshared.PaymentCreateResult{}, paymentRPCError("create", err)
 	}

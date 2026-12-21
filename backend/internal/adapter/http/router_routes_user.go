@@ -31,6 +31,7 @@ func (userRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware 
 		user.GET("/packages", handler.Packages)
 		user.GET("/system-images", handler.SystemImages)
 		user.GET("/billing-cycles", handler.BillingCycles)
+		user.GET("/payments/:scene/:id/status", handler.PaymentStatus)
 		user.GET("/payments/providers", handler.PaymentMethods)
 		user.POST("/auth/logout", handler.Logout)
 		user.GET("/cart", handler.CartList)

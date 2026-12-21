@@ -38,6 +38,8 @@ func migrateGorm(db *gorm.DB) error {
 		&packageCapabilityRow{},
 		&emailTemplateRow{},
 		&orderPaymentRow{},
+		&checkoutRow{},
+		&exceptionRow{},
 		&billingCycleRow{},
 		&automationLogRow{},
 		&provisionJobRow{},

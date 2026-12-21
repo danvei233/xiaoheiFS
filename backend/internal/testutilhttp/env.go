@@ -94,6 +94,7 @@ func NewTestEnv(t *testing.T, withCMS bool) *Env {
 	paymentSvc := apppayment.NewService(repoSQLite, repoSQLite, repoSQLite, paymentReg, repoSQLite, orderSvc, broker)
 	walletSvc := appwallet.NewService(repoSQLite, repoSQLite)
 	walletOrderSvc := appwalletorder.NewService(repoSQLite, repoSQLite, repoSQLite, repoSQLite, repoSQLite, automationResolver, repoSQLite)
+	paymentSvc.SetRechargeApprover(walletOrderSvc)
 	uploadSvc := appupload.NewService(repoSQLite)
 	autoLogSvc := appautomationlog.NewService(repoSQLite)
 	orderEventSvc := apporderevent.NewService(repoSQLite)

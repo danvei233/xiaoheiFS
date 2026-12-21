@@ -195,22 +195,25 @@ type PaymentProviderDTO struct {
 }
 
 type PaymentMethodDTO struct {
-	Key        string  `json:"key"`
-	Name       string  `json:"name"`
-	SchemaJSON string  `json:"schema_json"`
-	ConfigJSON string  `json:"config_json"`
-	Balance    float64 `json:"balance"`
+	Capabilities appshared.PaymentCapabilities `json:"capabilities"`
+	Key          string                        `json:"key"`
+	Name         string                        `json:"name"`
+	SchemaJSON   string                        `json:"schema_json"`
+	ConfigJSON   string                        `json:"config_json"`
+	Balance      float64                       `json:"balance"`
 }
 
 type PaymentSelectDTO struct {
-	Method  string            `json:"method"`
-	Status  string            `json:"status"`
-	TradeNo string            `json:"trade_no"`
-	PayURL  string            `json:"pay_url"`
-	Extra   map[string]string `json:"extra"`
-	Paid    bool              `json:"paid"`
-	Message string            `json:"message"`
-	Balance float64           `json:"balance"`
+	MerchantNo string            `json:"merchant_no"`
+	ExpiresAt  int64             `json:"expires_at"`
+	Method     string            `json:"method"`
+	Status     string            `json:"status"`
+	TradeNo    string            `json:"trade_no"`
+	PayURL     string            `json:"pay_url"`
+	Extra      map[string]string `json:"extra"`
+	Paid       bool              `json:"paid"`
+	Message    string            `json:"message"`
+	Balance    float64           `json:"balance"`
 }
 
 type WalletDTO struct {
@@ -844,11 +847,12 @@ func toPaymentProviderDTOs(items []appshared.PaymentProviderInfo) []PaymentProvi
 
 func toPaymentMethodDTO(info appshared.PaymentMethodInfo) PaymentMethodDTO {
 	return PaymentMethodDTO{
-		Key:        info.Key,
-		Name:       info.Name,
-		SchemaJSON: info.SchemaJSON,
-		ConfigJSON: info.ConfigJSON,
-		Balance:    centsToFloat(info.Balance),
+		Capabilities: info.Capabilities,
+		Key:          info.Key,
+		Name:         info.Name,
+		SchemaJSON:   info.SchemaJSON,
+		ConfigJSON:   info.ConfigJSON,
+		Balance:      centsToFloat(info.Balance),
 	}
 }
 
@@ -862,6 +866,7 @@ func toPaymentMethodDTOs(items []appshared.PaymentMethodInfo) []PaymentMethodDTO
 
 func toPaymentSelectDTO(result appshared.PaymentSelectResult) PaymentSelectDTO {
 	return PaymentSelectDTO{
+		MerchantNo: result.MerchantNo, ExpiresAt: result.ExpiresAt,
 		Method:  result.Method,
 		Status:  result.Status,
 		TradeNo: result.TradeNo,

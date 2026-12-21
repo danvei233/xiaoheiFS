@@ -211,6 +211,8 @@ func application(cfg config.Config) *http.Server {
 	paymentRegistry.SetPluginManager(pluginMgr)
 	paymentRegistry.SetPluginPaymentMethodRepo(repoSQLite)
 	paymentSvc := apppayment.NewService(repoSQLite, repoSQLite, repoSQLite, paymentRegistry, repoSQLite, orderSvc, eventBus)
+	paymentSvc.SetRechargeApprover(walletOrderSvc)
+	go paymentSvc.StartReconciliation(context.Background())
 	openAPISvc := appopenapi.NewService(orderSvc, paymentSvc, repoSQLite)
 	statusSvc := appsystemstatus.NewService(system.NewProvider())
 	taskSvc := appscheduledtask.NewService(repoSQLite, vpsSvc, orderSvc, notifySvc, repoSQLite, realnameSvc)

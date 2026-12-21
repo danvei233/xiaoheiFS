@@ -2,7 +2,6 @@ package http
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -108,6 +107,11 @@ func (h *Handler) WalletRecharge(c *gin.Context) {
 	if meta == nil {
 		meta = map[string]any{}
 	}
+	for key := range meta {
+		if strings.HasPrefix(strings.ToLower(key), "payment_") {
+			delete(meta, key)
+		}
+	}
 	meta["payment_method"] = method
 	resp := gin.H{}
 	// Create the wallet order first so we have a stable ID for deterministic order no.
@@ -122,49 +126,12 @@ func (h *Handler) WalletRecharge(c *gin.Context) {
 		return
 	}
 	if method != "approval" && h.paymentSvc != nil {
-		if payload.Extra == nil {
-			payload.Extra = map[string]string{}
-		}
-		if strings.TrimSpace(payload.Extra["client_ip"]) == "" {
-			payload.Extra["client_ip"] = strings.TrimSpace(c.ClientIP())
-		}
-		returnURL, notifyURL := h.defaultWalletPaymentCallbackURLs(c, method)
-		walletOrderNo := walletPaymentOrderNo(order.ID)
-		payRes, err := h.paymentSvc.CreateProviderPaymentByScene(c, "wallet", method, appshared.PaymentCreateRequest{
-			OrderNo:   walletOrderNo,
-			UserID:    getUserID(c),
-			Amount:    amount,
-			Currency:  payload.Currency,
-			Subject:   fmt.Sprintf("Wallet Recharge %s", walletOrderNo),
-			ReturnURL: returnURL,
-			NotifyURL: notifyURL,
-			Extra:     payload.Extra,
-		})
+		payment, err := h.rechargeCheckout(c, &order, meta, method, payload.Extra)
 		if err != nil {
-			status := http.StatusBadRequest
-			if err == appshared.ErrForbidden {
-				status = http.StatusForbidden
-			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "order": toWalletOrderDTO(order)})
 			return
 		}
-		meta["payment_order_no"] = walletOrderNo
-		meta["payment_trade_no"] = payRes.TradeNo
-		meta["payment_pay_url"] = payRes.PayURL
-		if len(payRes.Extra) > 0 {
-			meta["payment_extra"] = payRes.Extra
-		}
-		if metaBytes, merr := encodeMapJSON(meta); merr == nil {
-			_ = h.walletOrder.UpdateOrderMeta(c, order.ID, string(metaBytes))
-			order.MetaJSON = string(metaBytes)
-		}
-		resp["payment"] = toPaymentSelectDTO(appshared.PaymentSelectResult{
-			Method:  method,
-			Status:  "pending_payment",
-			TradeNo: payRes.TradeNo,
-			PayURL:  payRes.PayURL,
-			Extra:   payRes.Extra,
-		})
+		resp["payment"] = payment
 	}
 	resp["order"] = toWalletOrderDTO(order)
 	c.JSON(http.StatusOK, resp)
@@ -232,9 +199,13 @@ func (h *Handler) WalletOrderPay(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		Extra map[string]string `json:"extra"`
+		Method string            `json:"method" binding:"omitempty,max=64"`
+		Extra  map[string]string `json:"extra"`
 	}
-	_ = bindJSONOptional(c, &payload)
+	if err := bindJSONOptional(c, &payload); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
+		return
+	}
 	order, err := h.walletOrder.GetUserOrder(c, getUserID(c), uri.ID)
 	if err != nil {
 		status := http.StatusBadRequest
@@ -254,6 +225,9 @@ func (h *Handler) WalletOrderPay(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": appshared.ErrInvalidInput.Error()})
 		return
 	}
+	if other := strings.TrimSpace(payload.Method); other != "" {
+		method = other
+	}
 	methods, err := h.paymentSvc.ListUserMethodsByScene(c, getUserID(c), "wallet")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -270,55 +244,40 @@ func (h *Handler) WalletOrderPay(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": appshared.ErrForbidden.Error()})
 		return
 	}
-	if payload.Extra == nil {
-		payload.Extra = map[string]string{}
-	}
-	if strings.TrimSpace(payload.Extra["client_ip"]) == "" {
-		payload.Extra["client_ip"] = strings.TrimSpace(c.ClientIP())
-	}
-	walletOrderNo := strings.TrimSpace(fmt.Sprint(meta["payment_order_no"]))
-	if walletOrderNo == "" {
-		// Deterministic order no derived from wallet order id.
-		walletOrderNo = walletPaymentOrderNo(order.ID)
-	}
-	returnURL, notifyURL := h.defaultWalletPaymentCallbackURLs(c, method)
-	payRes, err := h.paymentSvc.CreateProviderPaymentByScene(c, "wallet", method, appshared.PaymentCreateRequest{
-		OrderNo:   walletOrderNo,
-		UserID:    getUserID(c),
-		Amount:    order.Amount,
-		Currency:  order.Currency,
-		Subject:   fmt.Sprintf("Wallet Recharge %s", walletOrderNo),
-		ReturnURL: returnURL,
-		NotifyURL: notifyURL,
-		Extra:     payload.Extra,
-	})
+	payment, err := h.rechargeCheckout(c, &order, meta, method, payload.Extra)
 	if err != nil {
-		status := http.StatusBadRequest
-		if err == appshared.ErrForbidden {
-			status = http.StatusForbidden
-		}
-		c.JSON(status, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "order": toWalletOrderDTO(order)})
 		return
 	}
-	// Update order meta with payment info so notify callback can match.
-	meta["payment_order_no"] = walletOrderNo
-	meta["payment_trade_no"] = payRes.TradeNo
-	meta["payment_pay_url"] = payRes.PayURL
-	if len(payRes.Extra) > 0 {
-		meta["payment_extra"] = payRes.Extra
+	c.JSON(http.StatusOK, gin.H{"payment": payment, "order": toWalletOrderDTO(order)})
+}
+
+func (h *Handler) rechargeCheckout(c *gin.Context, order *domain.WalletOrder, meta map[string]any, method string, extra map[string]string) (PaymentSelectDTO, error) {
+	ret, notify := h.defaultWalletPaymentCallbackURLs(c, method)
+	res, err := h.paymentSvc.CheckoutRecharge(c, getUserID(c), order.ID, appshared.PaymentSelectInput{Method: method, ReturnURL: ret, NotifyURL: notify, Extra: paymentClientExtra(c, extra)})
+	if err != nil {
+		return PaymentSelectDTO{}, err
 	}
-	if metaBytes, merr := encodeMapJSON(meta); merr == nil {
-		_ = h.walletOrder.UpdateOrderMeta(c, order.ID, string(metaBytes))
+	// Keep the old wallet response and metadata shape for installed clients.
+	// Callbacks use the durable payment attempt, never this presentation copy.
+	if meta == nil {
+		meta = map[string]any{}
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"payment": toPaymentSelectDTO(appshared.PaymentSelectResult{
-			Method:  method,
-			Status:  "pending_payment",
-			TradeNo: payRes.TradeNo,
-			PayURL:  payRes.PayURL,
-			Extra:   payRes.Extra,
-		}),
-	})
+	meta["payment_method"] = res.Method
+	meta["payment_order_no"] = res.MerchantNo
+	meta["payment_trade_no"] = res.TradeNo
+	meta["payment_pay_url"] = res.PayURL
+	meta["payment_extra"] = res.Extra
+	meta["payment_expires_at"] = res.ExpiresAt
+	data, err := encodeMapJSON(meta)
+	if err != nil {
+		return PaymentSelectDTO{}, err
+	}
+	if err = h.walletOrder.UpdateOrderMeta(c, order.ID, string(data)); err != nil {
+		return PaymentSelectDTO{}, domain.ErrPaymentUnconfirmed
+	}
+	order.MetaJSON = string(data)
+	return toPaymentSelectDTO(res), nil
 }
 
 func (h *Handler) WalletOrderCancel(c *gin.Context) {
@@ -382,7 +341,7 @@ func buildCallbackBaseURL(raw string) string {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return ""
 	}
-	if strings.TrimSpace(u.Host) == "" {
+	if u.User != nil || strings.TrimSpace(u.Hostname()) == "" {
 		return ""
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
@@ -412,85 +371,7 @@ func walletPaymentMatched(item domain.WalletOrder, provider, orderNo, tradeNo st
 	return false
 }
 
-func (h *Handler) WalletPaymentNotify(c *gin.Context) {
-	if h.paymentSvc == nil || h.walletOrder == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrWalletOrdersDisabled.Error()})
-		return
-	}
-	var uri walletProviderURI
-	if err := c.ShouldBindUri(&uri); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
-		return
-	}
-	provider := strings.TrimSpace(uri.Provider)
-	body, _ := io.ReadAll(c.Request.Body)
-	headers := map[string][]string{}
-	for k, v := range c.Request.Header {
-		copied := make([]string, len(v))
-		copy(copied, v)
-		headers[k] = copied
-	}
-	result, err := h.paymentSvc.VerifyNotify(c, provider, appshared.RawHTTPRequest{
-		Method:   c.Request.Method,
-		Path:     c.Request.URL.Path,
-		RawQuery: c.Request.URL.RawQuery,
-		Headers:  headers,
-		Body:     body,
-	})
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	orderNo := strings.TrimSpace(result.OrderNo)
-	tradeNo := strings.TrimSpace(result.TradeNo)
-	if orderNo == "" && tradeNo == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": appshared.ErrInvalidInput.Error()})
-		return
-	}
-	limit := 200
-	for _, statusFilter := range []string{
-		string(domain.WalletOrderPendingReview),
-		string(domain.WalletOrderApproved),
-	} {
-		offset := 0
-		for i := 0; i < 20; i++ {
-			items, total, listErr := h.walletOrder.ListAllOrders(c, statusFilter, limit, offset)
-			if listErr != nil {
-				c.JSON(http.StatusBadRequest, gin.H{"error": listErr.Error()})
-				return
-			}
-			for _, item := range items {
-				if item.Type != domain.WalletOrderRecharge {
-					continue
-				}
-				if !walletPaymentMatched(item, provider, orderNo, tradeNo) {
-					continue
-				}
-				// Idempotent ack: already approved recharge should always return success.
-				if item.Status == domain.WalletOrderApproved {
-					c.JSON(http.StatusOK, gin.H{"ok": true, "trade_no": result.TradeNo})
-					return
-				}
-				_, _, approveErr := h.walletOrder.Approve(c, 0, item.ID)
-				if approveErr != nil {
-					if approveErr == appshared.ErrConflict {
-						c.JSON(http.StatusOK, gin.H{"ok": true, "trade_no": result.TradeNo})
-						return
-					}
-					c.JSON(http.StatusBadRequest, gin.H{"error": approveErr.Error()})
-					return
-				}
-				c.JSON(http.StatusOK, gin.H{"ok": true, "trade_no": result.TradeNo})
-				return
-			}
-			offset += len(items)
-			if offset >= total || len(items) == 0 {
-				break
-			}
-		}
-	}
-	c.JSON(http.StatusBadRequest, gin.H{"error": appshared.ErrInvalidInput.Error()})
-}
+func (h *Handler) WalletPaymentNotify(c *gin.Context) { h.channelNotify(c, "wallet") }
 
 func (h *Handler) Notifications(c *gin.Context) {
 	if h.messageSvc == nil {

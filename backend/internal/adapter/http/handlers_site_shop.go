@@ -524,6 +524,12 @@ func (h *Handler) OrderPayment(c *gin.Context) {
 		ScreenshotURL: payload.ScreenshotURL,
 	}
 	idem := c.GetHeader("Idempotency-Key")
+	if h.paymentSvc != nil {
+		if err := h.paymentSvc.CheckManualSubmission(c, getUserID(c), uri.ID); err != nil {
+			c.JSON(http.StatusConflict, gin.H{"error": domain.ErrPaymentUnconfirmed.Error()})
+			return
+		}
+	}
 	payment, err := h.orderSvc.SubmitPayment(c, getUserID(c), uri.ID, input, idem)
 	if err != nil {
 		if err == appshared.ErrNoPaymentRequired {
@@ -585,18 +591,7 @@ func (h *Handler) OrderPay(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
-	if payload.Extra == nil {
-		payload.Extra = map[string]string{}
-	}
-	if strings.TrimSpace(payload.Extra["client_ip"]) == "" {
-		ip := strings.TrimSpace(c.ClientIP())
-		if ip != "" {
-			payload.Extra["client_ip"] = ip
-		}
-	}
-	if strings.TrimSpace(payload.Extra["device"]) == "" {
-		payload.Extra["device"] = detectEZPayDeviceFromUA(c.GetHeader("User-Agent"))
-	}
+	payload.Extra = paymentClientExtra(c, payload.Extra)
 	method := strings.TrimSpace(payload.Method)
 	returnURL, notifyURL := h.defaultOrderPaymentCallbackURLs(c, uri.ID, method)
 	result, err := h.paymentSvc.SelectPayment(c, getUserID(c), uri.ID, appshared.PaymentSelectInput{
@@ -641,7 +636,9 @@ func detectEZPayDeviceFromUA(ua string) string {
 	}
 }
 
-func (h *Handler) PaymentNotify(c *gin.Context) {
+func (h *Handler) PaymentNotify(c *gin.Context) { h.channelNotify(c, "order") }
+
+func (h *Handler) channelNotify(c *gin.Context, scene string) {
 	if h.paymentSvc == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrPaymentDisabled.Error()})
 		return
@@ -651,14 +648,18 @@ func (h *Handler) PaymentNotify(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 		return
 	}
-	body, _ := io.ReadAll(c.Request.Body)
+	body, readErr := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20))
+	if readErr != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
 	headers := map[string][]string{}
 	for k, v := range c.Request.Header {
 		copied := make([]string, len(v))
 		copy(copied, v)
 		headers[k] = copied
 	}
-	result, err := h.paymentSvc.HandleNotify(c, uri.Provider, appshared.RawHTTPRequest{
+	result, err := h.paymentSvc.HandleSceneNotify(c, scene, uri.Provider, appshared.RawHTTPRequest{
 		Method:   c.Request.Method,
 		Path:     c.Request.URL.Path,
 		RawQuery: c.Request.URL.RawQuery,
@@ -666,7 +667,7 @@ func (h *Handler) PaymentNotify(c *gin.Context) {
 		Body:     body,
 	})
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 		return
 	}
 	if result.AckBody != "" {

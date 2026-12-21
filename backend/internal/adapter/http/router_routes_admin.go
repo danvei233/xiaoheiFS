@@ -27,6 +27,8 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 		admin.GET("/scheduled-tasks", handler.AdminScheduledTasks)
 		admin.PATCH("/scheduled-tasks/:key", handler.AdminScheduledTaskUpdate)
 		admin.GET("/scheduled-tasks/:key/runs", handler.AdminScheduledTaskRuns)
+		admin.GET("/payments/exceptions", handler.AdminPaymentExceptions)
+		admin.POST("/payments/exceptions/:id/refund", handler.AdminPaymentReverse)
 		admin.GET("/payments/providers", handler.AdminPaymentProviders)
 		admin.PATCH("/payments/providers/:key", handler.AdminPaymentProviderUpdate)
 		admin.POST("/plugins/payment/upload", handler.AdminPaymentPluginUpload)

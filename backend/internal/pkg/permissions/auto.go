@@ -350,6 +350,15 @@ func actionFromSegments(method string, segments []string) (string, bool) {
 		}
 		return "", false
 	}
+	if segments[0] == "payments" && len(segments) > 1 && segments[1] == "exceptions" {
+		if method == "GET" && len(segments) == 2 {
+			return "list", true
+		}
+		if method == "POST" && len(segments) == 4 && segments[3] == "refund" {
+			return "update", true
+		}
+		return "", false
+	}
 	if segments[0] == "payments" && len(segments) > 1 && segments[1] == "providers" {
 		switch method {
 		case "GET":
