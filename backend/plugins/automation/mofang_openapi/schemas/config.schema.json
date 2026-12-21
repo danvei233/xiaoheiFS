@@ -8,6 +8,8 @@
     "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://mofang.example.com" },
     "account": { "type": "string", "title": "OpenAPI Account", "description": "email or phone enabled for API login" },
     "api_password": { "type": "string", "title": "OpenAPI Password", "format": "password", "description": "独立 API 密码" },
+    "expected_client_id": {"type":"integer","title":"校验上游客户 ID","description":"仅 zjmf，填写后连接检查同时核对客户编号并查询余额。0 表示关闭。","default":0,"minimum":0},
+    "max_order_cents": {"type":"integer","title":"新购单笔上限（人民币分）","description":"仅 module_v1，须指定客户及商品编号。启用后核对购物车、报价及账单，0 使用原有下单流程。","default":0,"minimum":0},
     "product_id": { "type": "integer", "title": "Default Product ID", "description": "used by create-host flow", "default": 0, "minimum": 0 },
     "billing_cycle": { "type": "string", "title": "Default Billing Cycle", "default": "monthly" },
     "cancel_type": { "type": "string", "title": "Cancel Type", "default": "Immediate", "enum": ["Immediate", "Endofbilling"] },

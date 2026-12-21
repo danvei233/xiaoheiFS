@@ -15,6 +15,8 @@ import (
 )
 
 type config struct {
+	ExpectedClientID int64  `json:"expected_client_id"`
+	MaxOrderCents    int64  `json:"max_order_cents"`
 	Profile          string `json:"zjmf_profile"`
 	Mode             string `json:"api_mode"`
 	BaseURL          string `json:"base_url"`
@@ -79,6 +81,8 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
     "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://mofang.example.com" },
     "account": { "type": "string", "title": "OpenAPI Account", "description": "email or phone enabled for API login" },
     "api_password": { "type": "string", "title": "OpenAPI Password", "format": "password", "description": "独立 API 密码" },
+    "expected_client_id": {"type":"integer","title":"校验上游客户 ID","description":"仅 zjmf，填写后连接检查同时核对客户编号并查询余额。0 表示关闭。","default":0,"minimum":0},
+    "max_order_cents": {"type":"integer","title":"新购单笔上限（人民币分）","description":"仅 module_v1，须指定客户及商品编号。启用后核对购物车、报价及账单，0 使用原有下单流程。","default":0,"minimum":0},
     "product_id": { "type": "integer", "title": "Default Product ID", "description": "used by create-host flow", "default": 0, "minimum": 0 },
     "billing_cycle": { "type": "string", "title": "Default Billing Cycle", "default": "monthly" },
     "cancel_type": { "type": "string", "title": "Cancel Type", "default": "Immediate", "enum": ["Immediate", "Endofbilling"] },
@@ -139,6 +143,9 @@ func parseConfigWithDefaults(raw string) (config, error) {
 	if cfg.Mode != "" && cfg.Mode != "v1" && cfg.Mode != "zjmf" {
 		return cfg, fmt.Errorf("invalid api_mode")
 	}
+	if cfg.MaxOrderCents < 0 || cfg.ExpectedClientID < 0 || cfg.ExpectedClientID > 0 && cfg.Mode != "zjmf" || cfg.MaxOrderCents > 0 && (cfg.ExpectedClientID == 0 || cfg.ProductID <= 0 || cfg.Profile != "module_v1") {
+		return cfg, fmt.Errorf("限额下单需要 module_v1、客户编号及商品编号")
+	}
 	return cfg, nil
 }
 func (s *coreServer) Init(ctx context.Context, req *pluginv1.InitRequest) (*pluginv1.InitResponse, error) {
@@ -175,18 +182,26 @@ func (s *coreServer) ReloadConfig(ctx context.Context, req *pluginv1.ReloadConfi
 
 func (s *coreServer) Health(ctx context.Context, req *pluginv1.HealthCheckRequest) (*pluginv1.HealthCheckResponse, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	_ = ctx
-	msg := "ok"
-	if req.GetInstanceId() == "" || s.instance == "" {
-		msg = "not initialized"
+	initialized := req.GetInstanceId() != "" && s.instance != ""
+	verify := s.cfg.Mode == "zjmf" && s.cfg.ExpectedClientID > 0
+	s.mu.Unlock()
+	res := &pluginv1.HealthCheckResponse{Status: pluginv1.HealthStatus_HEALTH_STATUS_OK, Message: "ok", UnixMillis: time.Now().UnixMilli()}
+	if verify {
+		c, err := s.newClient()
+		if err != nil {
+			return nil, err
+		}
+		b, err := c.financeBalance(ctx)
+		if err != nil {
+			res.Status = pluginv1.HealthStatus_HEALTH_STATUS_ERROR
+			res.Message = err.Error()
+		} else {
+			res.Message = fmt.Sprintf("客户 %d · 余额 %s %d.%02d", c.expectedClientID, b.code, b.cents/100, b.cents%100)
+		}
+	} else if !initialized {
+		res.Message = "not initialized"
 	}
-	return &pluginv1.HealthCheckResponse{
-		Status:     pluginv1.HealthStatus_HEALTH_STATUS_OK,
-		Message:    msg,
-		UnixMillis: time.Now().UnixMilli(),
-	}, nil
+	return res, nil
 }
 
 func (s *coreServer) newClient() (*Client, error) {
@@ -222,6 +237,8 @@ func (s *coreServer) newClient() (*Client, error) {
 		timeout,
 	)
 	c.finance = cfg.Mode == "zjmf"
+	c.expectedClientID = cfg.ExpectedClientID
+	c.maxOrderCents = cfg.MaxOrderCents
 	c.profile = cfg.Profile
 	c.session = s.session
 	c.dryRun = cfg.DryRun

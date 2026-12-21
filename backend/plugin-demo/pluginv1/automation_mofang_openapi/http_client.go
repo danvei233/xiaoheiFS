@@ -21,6 +21,8 @@ import (
 var errNotSupported = errors.New("not supported by mofang openapi")
 
 type Client struct {
+	expectedClientID int64
+	maxOrderCents    int64
 	profile          string
 	invoiceID        int64
 	baseURL          string
@@ -675,7 +677,12 @@ func (c *Client) ensureToken(ctx context.Context) (string, error) {
 		}
 		token := toString(r["jwt"])
 		if toInt64(r["status"]) != 200 || token == "" {
-			return "", fmt.Errorf("魔方财务登录失败，请检查地址、API 账号及白名单")
+			return "", fmt.Errorf("魔方财务登录失败 (status %d)，请核对 API 登录账号、密钥及来源白名单", toInt64(r["status"]))
+		}
+		if c.expectedClientID > 0 {
+			if err := c.verifyAccount(ctx, token); err != nil {
+				return "", err
+			}
 		}
 		c.session.token = token
 		return token, nil

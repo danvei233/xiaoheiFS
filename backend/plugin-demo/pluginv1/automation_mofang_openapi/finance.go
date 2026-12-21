@@ -25,9 +25,10 @@ import (
 type fields = map[string]any
 
 type session struct {
-	mu    sync.Mutex
-	token string
-	cart  chan struct{}
+	mu              sync.Mutex
+	token           string
+	cart            chan struct{}
+	checkoutBlocked bool // protected by cart
 }
 
 func newSession() *session { return &session{cart: make(chan struct{}, 1)} }
@@ -56,7 +57,9 @@ func encodeForm(v url.Values, key string, value any) {
 // A session refresh may replay a read. A write may already have taken effect.
 func financeRead(path string, data fields) bool {
 	switch path {
-	case "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list", "/dcim/refresh_power_status":
+	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list", "/dcim/refresh_power_status":
+		return true
+	case "/cart/get_total":
 		return true
 	case "/provision/default":
 		return data["func"] == "status"
@@ -102,7 +105,7 @@ func (c *Client) financeRequest(ctx context.Context, path string, data fields, t
 	encodeForm(form, "", data)
 	method, target, body := "POST", c.buildURL(path, nil), form.Encode()
 	switch path {
-	case "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list":
+	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list":
 		method = "GET"
 		if body != "" {
 			target += "?" + body
@@ -534,7 +537,11 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	jar, _ := cookiejar.New(nil)
 	c.http.Jar = jar
 	module := c.profile == "module" || c.profile == "module_v1"
-	if module {
+	guarded := c.maxOrderCents > 0
+	if guarded && c.session.checkoutBlocked {
+		return result, fmt.Errorf("上次上游新购结果未确认，请核对上游账单后再重新加载配置")
+	}
+	if module && !guarded {
 		if err := c.clearCart(ctx); err != nil {
 			return result, err
 		}
@@ -601,13 +608,33 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	} else if c.osTmpl != nil {
 		add["os"] = renderTemplateMap(c.osTmpl, req)
 	}
+	var quote, receiptHost int64
+	if guarded {
+		quote, e = c.checkQuote(ctx, add, toString(toMap(d["products"])["name"]))
+		if e != nil {
+			return result, e
+		}
+		if e = c.checkEmptyCart(ctx); e != nil {
+			return result, e
+		}
+		c.session.checkoutBlocked = true
+	}
 	added, e := c.financeCall(ctx, "/cart/add_to_shop", add)
 	if e != nil {
+		if guarded {
+			return result, c.uncertainCheckout(ctx, e)
+		}
 		return result, e
 	}
 	pos := first(payload(added), "i", "position")
 	if pos == nil {
 		pos = added["data"]
+	}
+	if guarded {
+		if e = c.verifyCart(ctx, pos, cycle); e != nil {
+			return result, e
+		}
+		pos = 0
 	}
 	settle := fields{"pos": []any{toInt64(pos)}, "checkout": 1}
 	if !module {
@@ -616,13 +643,27 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	}
 	order, e := c.financeCall(ctx, "/cart/settle", settle)
 	if e != nil {
-		return result, e
+		return result, c.uncertainCheckout(ctx, e)
+	}
+	if guarded {
+		receiptHost, e = c.checkInvoice(ctx, order, quote, currency)
+		if e != nil {
+			return result, fmt.Errorf("账单未通过核验，已停止余额支付: %w", e)
+		}
 	}
 	paid, e := c.pay(ctx, order, false)
 	if e != nil {
-		return result, e
+		return result, c.uncertainCheckout(ctx, e)
 	}
 	result.HostID = financeHostID(paid)
+	if guarded {
+		if result.HostID > 0 && result.HostID != receiptHost {
+			return shared.AutomationCreateHostResult{}, fmt.Errorf("支付结果与账单主机不符，禁止重试")
+		}
+		result.HostID = receiptHost
+		c.session.checkoutBlocked = false
+		return result, nil
+	}
 	if module {
 		// Never return a host belonging to a different receipt. On delayed
 		// visibility let the worker reconcile by invoice without reordering.
