@@ -57,6 +57,8 @@ type Package struct {
 	PlanGroupID          int64
 	ProductID            int64
 	IntegrationPackageID int64
+	PriceSync            string
+	PricePercent         int
 	Name                 string
 	Cores                int
 	MemoryGB             int

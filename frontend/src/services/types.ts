@@ -236,7 +236,11 @@ export interface Product {
   capacity_remaining?: number;
 }
 
-export interface Package extends Product {}
+export interface Package extends Product {
+  integration_package_id?: number;
+  price_sync?: "inherit" | "manual" | "floor" | "follow";
+  price_percent?: number;
+}
 
 export interface PackageCapabilities {
   package_id?: number;

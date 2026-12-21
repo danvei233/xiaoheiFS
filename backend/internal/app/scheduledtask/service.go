@@ -540,7 +540,7 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 		"integration_inventory_sync": {
 			Key:         "integration_inventory_sync",
 			Name:        "Integration Inventory Sync",
-			Description: "Sync package inventory only, without touching structure or pricing.",
+			Description: "同步库存，只有选择跟价或只涨不降的套餐才更新月费。",
 			Enabled:     false,
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 300,

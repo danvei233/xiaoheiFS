@@ -66,6 +66,11 @@ func TestSignedUpstream(t *testing.T) {
 	if e != nil || len(products) != 1 || products[0].Price != seed.Package.Monthly {
 		t.Fatalf("products: %+v %v", products, e)
 	}
+	priced := NewClient(up.URL, key.Key.AKID, key.Secret, "", 1.25, gt, time.Second*10)
+	quote, err := priced.ListProducts(ctx, lines[0].ID)
+	if err != nil || len(quote) != 1 || quote[0].Price != (seed.Package.Monthly*125+50)/100 {
+		t.Fatal(quote, err)
+	}
 	images, e := c.ListImages(ctx, lines[0].ID)
 	if e != nil || len(images) != 1 {
 		t.Fatalf("images: %+v %v", images, e)

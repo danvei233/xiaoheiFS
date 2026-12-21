@@ -359,3 +359,138 @@ func TestFinanceSyncPreservesManualSpecs(t *testing.T) {
 		t.Fatal(pkg)
 	}
 }
+
+func TestPriceSyncAndStableBindings(t *testing.T) {
+	ctx := t.Context()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "provider", Name: "Provider", AutomationInstanceID: "default", Active: true, AutomationPluginID: "mofang_openapi", AutomationCategory: "automation"}
+	if e := repo.CreateGoodsType(ctx, &gt); e != nil {
+		t.Fatal(e)
+	}
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 3, Name: "Same", State: 1}, {ID: 4, Name: "Same", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 10, AreaID: 3, Name: "A", State: 1}, {ID: 11, AreaID: 4, Name: "B", State: 1}},
+		products: map[int64][]appshared.AutomationProduct{10: {{ID: 20, Name: "KVM", Price: 1234, CapacityRemaining: 2}, {ID: 21, Name: "KVM", Price: 2345, CapacityRemaining: 1}}},
+	}
+	s := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	full := func(mode string) {
+		t.Helper()
+		if _, e := s.SyncAutomationForGoodsType(ctx, gt.ID, mode); e != nil {
+			t.Fatal(e)
+		}
+	}
+	full("merge")
+	packages, e := repo.ListPackages(ctx)
+	if e != nil || len(packages) != 2 {
+		t.Fatal("confused identical names", packages, e)
+	}
+	plans, e := repo.ListPlanGroups(ctx)
+	if e != nil || len(plans) != 2 || plans[0].RegionID == plans[1].RegionID {
+		t.Fatal(plans, e)
+	}
+	pkg := packages[0]
+	if pkg.IntegrationPackageID != 20 {
+		pkg = packages[1]
+	}
+	if pkg.Monthly != 1234 {
+		t.Fatal(pkg)
+	}
+	read := func() domain.Package {
+		t.Helper()
+		p, e := repo.GetPackage(ctx, pkg.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return p
+	}
+	save := func(p domain.Package) {
+		t.Helper()
+		if e := repo.UpdatePackage(ctx, p); e != nil {
+			t.Fatal(e)
+		}
+	}
+	tick := func(want int64) {
+		t.Helper()
+		if _, e := s.SyncAutomationInventoryForGoodsType(ctx, gt.ID); e != nil {
+			t.Fatal(e)
+		}
+		if p := read(); p.Monthly != want || p.IntegrationPackageID != 20 {
+			t.Fatalf("want %d got %+v", want, p)
+		}
+	}
+	parent := &auto.products[10][0]
+	parent.Price = 2101
+	tick(1234)
+	full("merge")
+	if read().Monthly != 1234 {
+		t.Fatal("old installations must retain local prices")
+	}
+	pkg.PriceSync = "follow"
+	pkg.PricePercent = 125
+	save(pkg)
+	tick(2626)
+	parent.Price = 1002
+	tick(1253)
+	pkg = read()
+	pkg.PriceSync = "floor"
+	save(pkg)
+	parent.Price = 500
+	tick(1253)
+	parent.Price = 2000
+	parent.CapacityRemaining = -2
+	tick(2500)
+	before := read()
+	if before.CapacityRemaining != 2 {
+		t.Fatal(before)
+	}
+	pkg = before
+	pkg.Monthly = 100
+	pkg.PriceSync = "manual"
+	save(pkg)
+	if e := repo.UpsertSetting(ctx, domain.Setting{Key: "integration_price_policy", ValueJSON: "overwrite_if_local_below_upstream"}); e != nil {
+		t.Fatal(e)
+	}
+	parent.Price = 3000
+	parent.CapacityRemaining = 0
+	full("override")
+	tick(100)
+	if read().CapacityRemaining != 0 {
+		t.Fatal("manual price blocked inventory")
+	}
+	stale := before
+	stale.Monthly = 5000
+	if changed, e := repo.UpdateSyncedPackage(ctx, before, stale); e != nil || changed || read().Monthly != 100 {
+		t.Fatal("concurrent override lost", changed, e)
+	}
+	pkg = read()
+	pkg.PriceSync = "follow"
+	save(pkg)
+	parent.Price = 0
+	tick(100)
+	parent.Price = 1234
+	full("merge")
+	tick(1543)
+	// A failed provider must not stop the scheduled job before healthy suppliers.
+	broken := domain.GoodsType{Code: "down", Name: "Offline", SortOrder: -10, Active: true, AutomationPluginID: "offline", AutomationInstanceID: "default"}
+	if e := repo.CreateGoodsType(ctx, &broken); e != nil {
+		t.Fatal(e)
+	}
+	partial := appintegration.NewService(repo, repo, repo, repo, selectiveProvider{down: broken.ID, client: auto}, repo)
+	parent.Price = 2400
+	n, e := partial.SyncAutomationInventoryForGoodsType(ctx, 0)
+	if e == nil || n < 1 || read().Monthly != 3000 {
+		t.Fatalf("failed provider blocked valid prices: %v %d %d", e, n, read().Monthly)
+	}
+}
+
+type selectiveProvider struct {
+	down   int64
+	client appshared.AutomationClient
+}
+
+func (r selectiveProvider) ClientForGoodsType(ctx context.Context, id int64) (appshared.AutomationClient, error) {
+	if id == r.down {
+		return nil, appshared.ErrInvalidInput
+	}
+	return r.client, nil
+}

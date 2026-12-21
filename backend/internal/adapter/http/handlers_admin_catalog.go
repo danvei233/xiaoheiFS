@@ -446,6 +446,16 @@ func (h *Handler) AdminLineDelete(c *gin.Context) {
 	h.AdminPlanGroupDelete(c)
 }
 
+// Margin policy is admin-only. Do not expose it through public catalog DTOs.
+type adminPackageDTO struct {
+	PackageDTO
+	PriceSync    string `json:"price_sync" validate:"omitempty,oneof=inherit manual floor follow"`
+	PricePercent int    `json:"price_percent" validate:"omitempty,min=1,max=10000"`
+}
+
+func adminPackage(pkg domain.Package) adminPackageDTO {
+	return adminPackageDTO{PackageDTO: toPackageDTO(pkg), PriceSync: pkg.PriceSync, PricePercent: pkg.PricePercent}
+}
 func (h *Handler) AdminPackages(c *gin.Context) {
 	var query struct {
 		PlanGroupID *int64 `form:"plan_group_id" binding:"omitempty,gt=0"`
@@ -486,7 +496,11 @@ func (h *Handler) AdminPackages(c *gin.Context) {
 		}
 		items = filtered
 	}
-	c.JSON(http.StatusOK, gin.H{"items": toPackageDTOs(items)})
+	rows := make([]adminPackageDTO, 0, len(items))
+	for _, pkg := range items {
+		rows = append(rows, adminPackage(pkg))
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 func (h *Handler) AdminProducts(c *gin.Context) {
@@ -494,12 +508,19 @@ func (h *Handler) AdminProducts(c *gin.Context) {
 }
 
 func (h *Handler) AdminPackageCreate(c *gin.Context) {
-	var payload PackageDTO
+	var payload adminPackageDTO
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
-	pkg := packageDTOToDomain(payload)
+	pkg := packageDTOToDomain(payload.PackageDTO)
+	pkg.PriceSync, pkg.PricePercent = payload.PriceSync, payload.PricePercent
+	if pkg.PriceSync == "" {
+		pkg.PriceSync = "inherit"
+	}
+	if pkg.PricePercent == 0 {
+		pkg.PricePercent = 100
+	}
 	if pkg.PlanGroupID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidPlanGroupId.Error()})
 		return
@@ -514,7 +535,7 @@ func (h *Handler) AdminPackageCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, toPackageDTO(pkg))
+	c.JSON(http.StatusOK, adminPackage(pkg))
 }
 
 func (h *Handler) AdminProductCreate(c *gin.Context) {
@@ -537,7 +558,9 @@ func (h *Handler) AdminPackageUpdate(c *gin.Context) {
 		DiskGB               *int     `json:"disk_gb"`
 		BandwidthMB          *int     `json:"bandwidth_mbps"`
 		CPUModel             *string  `json:"cpu_model"`
-		MonthlyPrice         *float64 `json:"monthly_price"`
+		MonthlyPrice         *float64 `json:"monthly_price" validate:"omitempty,gte=0"`
+		PriceSync            *string  `json:"price_sync" validate:"omitempty,oneof=inherit manual floor follow"`
+		PricePercent         *int     `json:"price_percent" validate:"omitempty,min=1,max=10000"`
 		PortNum              *int     `json:"port_num"`
 		SortOrder            *int     `json:"sort_order"`
 		Active               *bool    `json:"active"`
@@ -588,7 +611,17 @@ func (h *Handler) AdminPackageUpdate(c *gin.Context) {
 		pkg.CPUModel = *payload.CPUModel
 	}
 	if payload.MonthlyPrice != nil {
-		pkg.Monthly = floatToCents(*payload.MonthlyPrice)
+		price := floatToCents(*payload.MonthlyPrice)
+		if price != pkg.Monthly && payload.PriceSync == nil {
+			pkg.PriceSync = "manual"
+		}
+		pkg.Monthly = price
+	}
+	if payload.PriceSync != nil {
+		pkg.PriceSync = *payload.PriceSync
+	}
+	if payload.PricePercent != nil {
+		pkg.PricePercent = *payload.PricePercent
 	}
 	if payload.PortNum != nil {
 		pkg.PortNum = *payload.PortNum
@@ -609,7 +642,7 @@ func (h *Handler) AdminPackageUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, toPackageDTO(pkg))
+	c.JSON(http.StatusOK, adminPackage(pkg))
 }
 
 func (h *Handler) AdminProductUpdate(c *gin.Context) {

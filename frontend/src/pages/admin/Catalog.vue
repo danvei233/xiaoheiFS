@@ -174,6 +174,12 @@
               <template v-if="column.key === 'plan_group_id'">
                 {{ lineNameById(record.plan_group_id) }}
               </template>
+              <template v-else-if="column.key === 'monthly_price'">
+                <div>{{ Number(record.monthly_price).toFixed(2) }}</div>
+                <small v-if="record.integration_package_id" class="subtle">
+                  {{ priceModeLabel(record.price_sync) }}{{ isAutoPrice(record.price_sync) ? ' · ' + record.price_percent + '%' : '' }}
+                </small>
+              </template>
               <template v-else-if="column.key === 'active'">
                 <StatusLabel :color="record.active ? 'green' : 'red'">{{ record.active ? '启用' : '停用' }}</StatusLabel>
               </template>
@@ -410,7 +416,19 @@
           <t-col :span="6"><t-form-item name="cpu_model" label="CPU 型号"><t-input v-model="packageForm.cpu_model" /></t-form-item></t-col>
           <t-col :span="6"><t-form-item name="port_num" label="端口数"><t-input-number v-model="packageForm.port_num" :min="0" style="width: 100%" /></t-form-item></t-col>
         </t-row>
-        <t-form-item name="monthly_price" label="月费"><t-input-number v-model="packageForm.monthly_price" :min="0" style="width: 100%" /></t-form-item>
+        <template v-if="packageForm.integration_package_id">
+          <t-form-item name="price_sync" label="月费定价" :help="priceHelp">
+            <t-select v-model="packageForm.price_sync" :options="priceModes" />
+          </t-form-item>
+          <t-form-item v-if="isAutoPrice(packageForm.price_sync)" name="price_percent" label="报价比例 (%)">
+            <t-input-number v-model="packageForm.price_percent" :min="1" :max="10000" :decimal-places="0" style="width: 100%" />
+          </t-form-item>
+        </template>
+        <t-form-item name="monthly_price" :label="isAutoPrice(packageForm.price_sync) ? '当前月费' : '月费'">
+          <t-input-number v-model="packageForm.monthly_price" :min="0" :decimal-places="2"
+            :disabled="isAutoPrice(packageForm.price_sync)" style="width: 100%"
+            @change="onMonthlyEdit" />
+        </t-form-item>
         <t-form-item name="active" label="启用"><t-switch v-model="packageForm.active" /></t-form-item>
         <t-form-item name="visible" label="可见"><t-switch v-model="packageForm.visible" /></t-form-item>
         <t-form-item name="capacity_remaining" label="余量" help="负数表示不限，0 表示售罄">
@@ -798,6 +816,14 @@ const lineForm = reactive({
   capacity_remaining: -1,
   image_ids: []
 });
+const priceModes = [
+  { value: "inherit", label: "沿用原策略" },
+  { value: "manual", label: "手动定价" },
+  { value: "follow", label: "跟随上游" },
+  { value: "floor", label: "只涨不降" }
+];
+const priceModeLabel = (mode: string) => priceModes.find(item => item.value === mode)?.label;
+const isAutoPrice = (mode: string) => mode === "follow" || mode === "floor";
 const packageForm = reactive({
   id: null,
   name: "",
@@ -809,6 +835,9 @@ const packageForm = reactive({
   cpu_model: "",
   port_num: 30,
   monthly_price: 0,
+  integration_package_id: 0,
+  price_sync: "inherit",
+  price_percent: 100,
   active: true,
   visible: true,
   capacity_remaining: -1
@@ -1105,6 +1134,9 @@ const load = async () => {
     cpu_model: row.cpu_model ?? row.CPUModel,
     port_num: row.port_num ?? row.PortNum,
     monthly_price: row.monthly_price ?? row.Monthly,
+    integration_package_id: row.integration_package_id ?? row.IntegrationPackageID ?? 0,
+    price_sync: row.price_sync || "inherit",
+    price_percent: row.price_percent || 100,
     active: row.active ?? row.Active,
     visible: row.visible ?? row.Visible,
     capacity_remaining: row.capacity_remaining ?? row.CapacityRemaining
@@ -1656,6 +1688,16 @@ const bulkRemoveLines = () => {
   });
 };
 
+const priceHelp = computed(() => {
+  if (packageForm.price_sync === "manual") return "库存与目录同步都会保留手动月费。";
+  if (packageForm.price_sync === "inherit") return "按原目录策略同步，直接改价会切换为手动定价。";
+  const policy = packageForm.price_sync === "floor" ? "只在计算结果高于当前月费时更新。" : "月费可上调或下调。";
+  return `下次同步时按插件报价 × ${packageForm.price_percent || 100}% 更新。${policy}`;
+});
+const onMonthlyEdit = () => {
+  if (packageForm.integration_package_id && packageForm.price_sync === "inherit") packageForm.price_sync = "manual";
+};
+
 const openPackage = async (record) => {
   if (record) Object.assign(packageForm, record);
   else {
@@ -1679,6 +1721,9 @@ const resetPackage = () =>
     cpu_model: "",
     port_num: 30,
     monthly_price: 0,
+    integration_package_id: 0,
+    price_sync: "inherit",
+    price_percent: 100,
     active: true,
     visible: true,
     capacity_remaining: -1
@@ -1695,10 +1740,24 @@ const packageRules = {
 };
 const submitPackage = async () => {
   if (packageSaving.value || await packageFormRef.value?.validate() !== true) return;
+  if (isAutoPrice(packageForm.price_sync) && (!Number.isInteger(packageForm.price_percent) || packageForm.price_percent < 1 || packageForm.price_percent > 10000)) {
+    message.error("报价比例请填 1 到 10000 的整数");
+    return;
+  }
   packageSaving.value = true;
   try {
     if (packageForm.id) {
-      await updatePackage(packageForm.id, packageForm);
+      // Binding belongs to the selected upstream package. Never overwrite a
+      // concurrent rebind or a freshly synchronized price with drawer state.
+      const { integration_package_id, ...changes } = packageForm;
+      const payload: Record<string, unknown> = { ...changes };
+      if (!integration_package_id) {
+        delete payload.price_sync;
+        delete payload.price_percent;
+      } else if (isAutoPrice(changes.price_sync)) {
+        delete payload.monthly_price;
+      }
+      await updatePackage(packageForm.id, payload);
     } else {
       await createPackage(packageForm);
     }

@@ -286,6 +286,8 @@ func (r *GormRepo) ListPackages(ctx context.Context) ([]domain.Package, error) {
 			PlanGroupID:          row.PlanGroupID,
 			ProductID:            row.ProductID,
 			IntegrationPackageID: row.IntegrationPackageID,
+			PriceSync:            row.PriceSync,
+			PricePercent:         row.PricePercent,
 			Name:                 row.Name,
 			Cores:                row.Cores,
 			MemoryGB:             row.MemoryGB,
@@ -311,6 +313,8 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 		PlanGroupID:          pkg.PlanGroupID,
 		ProductID:            pkg.ProductID,
 		IntegrationPackageID: pkg.IntegrationPackageID,
+		PriceSync:            pkg.PriceSync,
+		PricePercent:         pkg.PricePercent,
 		Name:                 pkg.Name,
 		Cores:                pkg.Cores,
 		MemoryGB:             pkg.MemoryGB,
@@ -345,11 +349,17 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 
 func (r *GormRepo) UpdatePackage(ctx context.Context, pkg domain.Package) error {
 
-	return r.gdb.WithContext(ctx).Model(&packageRow{}).Where("id = ?", pkg.ID).Updates(map[string]any{
+	return r.gdb.WithContext(ctx).Model(&packageRow{}).Where("id = ?", pkg.ID).Updates(packageColumns(pkg)).Error
+}
+
+func packageColumns(pkg domain.Package) map[string]any {
+	return map[string]any{
 		"goods_type_id":          pkg.GoodsTypeID,
 		"plan_group_id":          pkg.PlanGroupID,
 		"product_id":             pkg.ProductID,
 		"integration_package_id": pkg.IntegrationPackageID,
+		"price_sync":             pkg.PriceSync,
+		"price_percent":          pkg.PricePercent,
 		"name":                   pkg.Name,
 		"cores":                  pkg.Cores,
 		"memory_gb":              pkg.MemoryGB,
@@ -363,7 +373,27 @@ func (r *GormRepo) UpdatePackage(ctx context.Context, pkg domain.Package) error 
 		"visible":                boolToInt(pkg.Visible),
 		"capacity_remaining":     pkg.CapacityRemaining,
 		"updated_at":             time.Now(),
-	}).Error
+	}
+}
+
+// A slow upstream response must not undo a newer manual price or binding.
+// Only write fields changed by this sync, leaving unrelated edits untouched.
+func (r *GormRepo) UpdateSyncedPackage(ctx context.Context, before, after domain.Package) (bool, error) {
+	old, changes := packageColumns(before), packageColumns(after)
+	delete(changes, "updated_at")
+	for key, v := range changes {
+		if v == old[key] {
+			delete(changes, key)
+		}
+	}
+	if len(changes) == 0 {
+		return false, nil
+	}
+	changes["updated_at"] = time.Now()
+	query := r.gdb.WithContext(ctx).Model(&packageRow{}).Where("id = ? AND goods_type_id = ? AND plan_group_id = ? AND integration_package_id = ?", before.ID, before.GoodsTypeID, before.PlanGroupID, before.IntegrationPackageID).
+		Where("monthly_price = ? AND price_sync = ? AND price_percent = ?", before.Monthly, before.PriceSync, before.PricePercent)
+	result := query.Updates(changes)
+	return result.RowsAffected != 0, result.Error
 
 }
 
@@ -385,6 +415,8 @@ func (r *GormRepo) GetPackage(ctx context.Context, id int64) (domain.Package, er
 		PlanGroupID:          row.PlanGroupID,
 		ProductID:            row.ProductID,
 		IntegrationPackageID: row.IntegrationPackageID,
+		PriceSync:            row.PriceSync,
+		PricePercent:         row.PricePercent,
 		Name:                 row.Name,
 		Cores:                row.Cores,
 		MemoryGB:             row.MemoryGB,

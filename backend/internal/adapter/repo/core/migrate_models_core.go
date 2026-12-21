@@ -118,6 +118,8 @@ type packageRow struct {
 	GoodsTypeID          int64     `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
 	PlanGroupID          int64     `gorm:"column:plan_group_id;not null;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
 	ProductID            int64     `gorm:"column:product_id;not null;default:0;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	PriceSync            string    `gorm:"column:price_sync;size:16;not null;default:inherit"`
+	PricePercent         int       `gorm:"column:price_percent;not null;default:100"`
 	IntegrationPackageID int64     `gorm:"column:integration_package_id;not null;default:0;index:idx_packages_integration"`
 	Name                 string    `gorm:"column:name;not null"`
 	Cores                int       `gorm:"column:cores;not null"`

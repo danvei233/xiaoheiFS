@@ -2,7 +2,9 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"strings"
 
 	appports "xiaoheiplay/internal/app/ports"
@@ -13,9 +15,13 @@ import (
 type AutomationClient = appshared.AutomationClient
 type AutomationArea = appshared.AutomationArea
 
+type SyncCatalogRepository interface {
+	appports.CatalogRepository
+	UpdateSyncedPackage(context.Context, domain.Package, domain.Package) (bool, error)
+}
 type Service struct {
 	settings   appports.SettingsRepository
-	catalog    appports.CatalogRepository
+	catalog    SyncCatalogRepository
 	images     appports.SystemImageRepository
 	goodsTypes appports.GoodsTypeRepository
 	automation appports.AutomationClientResolver
@@ -28,7 +34,7 @@ type SyncResult struct {
 	Images   int `json:"images"`
 }
 
-func NewService(settings appports.SettingsRepository, catalog appports.CatalogRepository, images appports.SystemImageRepository, goodsTypes appports.GoodsTypeRepository, automation appports.AutomationClientResolver, logs appports.IntegrationLogRepository) *Service {
+func NewService(settings appports.SettingsRepository, catalog SyncCatalogRepository, images appports.SystemImageRepository, goodsTypes appports.GoodsTypeRepository, automation appports.AutomationClientResolver, logs appports.IntegrationLogRepository) *Service {
 	return &Service{settings: settings, catalog: catalog, images: images, goodsTypes: goodsTypes, automation: automation, logs: logs}
 }
 
@@ -159,9 +165,18 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 		areas = []AutomationArea{}
 	}
 
-	allRegions, _ := s.catalog.ListRegions(ctx)
-	allPlanGroups, _ := s.catalog.ListPlanGroups(ctx)
-	allPackages, _ := s.catalog.ListPackages(ctx)
+	allRegions, err := s.catalog.ListRegions(ctx)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	allPlanGroups, err := s.catalog.ListPlanGroups(ctx)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	allPackages, err := s.catalog.ListPackages(ctx)
+	if err != nil {
+		return SyncResult{}, err
+	}
 	knownImages, err := s.images.ListAllSystemImages(ctx)
 	if err != nil {
 		return SyncResult{}, err
@@ -188,7 +203,9 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 		}
 	}
 	packageByIntegrationID := map[string]domain.Package{}
-	packageByName := map[string]domain.Package{}
+	// Unbound legacy rows with a matching product ID can be adopted.
+	// Display names are not identifiers, even within a single plan.
+	unboundByProduct := map[string]domain.Package{}
 	for _, pkg := range allPackages {
 		if pkg.GoodsTypeID != goodsTypeID {
 			continue
@@ -199,8 +216,8 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 		if pkg.IntegrationPackageID > 0 {
 			packageByIntegrationID[fmt.Sprintf("%d:%d", pkg.PlanGroupID, pkg.IntegrationPackageID)] = pkg
 		}
-		if strings.TrimSpace(pkg.Name) != "" {
-			packageByName[fmt.Sprintf("%d:%s", pkg.PlanGroupID, strings.ToLower(strings.TrimSpace(pkg.Name)))] = pkg
+		if pkg.IntegrationPackageID <= 0 && pkg.ProductID > 0 {
+			unboundByProduct[fmt.Sprintf("%d:%d", pkg.PlanGroupID, pkg.ProductID)] = pkg
 		}
 	}
 	imageByID := map[int64]domain.SystemImage{}
@@ -233,18 +250,22 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 		}
 		region, ok := regionByCode[code]
 		if !ok {
-			if existing, ok := regionByName[areaName]; ok {
+			if existing, ok := regionByName[areaName]; ok && !strings.HasPrefix(existing.Code, "area-") {
 				existing.GoodsTypeID = goodsTypeID
 				existing.Code = code
 				existing.Name = areaName
 				if mode == "override" {
 					existing.Active = area.State == 1
 				}
-				_ = s.catalog.UpdateRegion(ctx, existing)
+				if err := s.catalog.UpdateRegion(ctx, existing); err != nil {
+					return SyncResult{}, err
+				}
 				region = existing
 			} else {
 				region = domain.Region{GoodsTypeID: goodsTypeID, Code: code, Name: areaName, Active: area.State == 1}
-				_ = s.catalog.CreateRegion(ctx, &region)
+				if err := s.catalog.CreateRegion(ctx, &region); err != nil {
+					return SyncResult{}, err
+				}
 			}
 			regionByCode[code] = region
 			if region.Name != "" {
@@ -254,7 +275,9 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 			region.GoodsTypeID = goodsTypeID
 			region.Name = areaName
 			region.Active = area.State == 1
-			_ = s.catalog.UpdateRegion(ctx, region)
+			if err := s.catalog.UpdateRegion(ctx, region); err != nil {
+				return SyncResult{}, err
+			}
 			regionByCode[code] = region
 			if region.Name != "" {
 				regionByName[region.Name] = region
@@ -270,7 +293,9 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 			if mode == "override" {
 				existing.Active = line.State == 1
 			}
-			_ = s.catalog.UpdatePlanGroup(ctx, existing)
+			if err := s.catalog.UpdatePlanGroup(ctx, existing); err != nil {
+				return SyncResult{}, err
+			}
 		} else {
 			pg := domain.PlanGroup{
 				GoodsTypeID:       goodsTypeID,
@@ -286,7 +311,9 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 				CapacityRemaining: -1,
 				SortOrder:         0,
 			}
-			_ = s.catalog.CreatePlanGroup(ctx, &pg)
+			if err := s.catalog.CreatePlanGroup(ctx, &pg); err != nil {
+				return SyncResult{}, err
+			}
 			planByLine[line.ID] = pg
 			createdLines++
 		}
@@ -294,7 +321,9 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 
 	if defaultRegionID == 0 {
 		region := domain.Region{GoodsTypeID: goodsTypeID, Code: "default", Name: "Default", Active: true}
-		_ = s.catalog.CreateRegion(ctx, &region)
+		if err := s.catalog.CreateRegion(ctx, &region); err != nil {
+			return SyncResult{}, err
+		}
 		defaultRegionID = region.ID
 	}
 
@@ -323,12 +352,12 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 		for _, product := range products {
 			incomplete := finance && (product.CPU <= 0 || product.MemoryGB <= 0 || product.DiskGB <= 0 || product.Bandwidth <= 0)
 			integrationKey := fmt.Sprintf("%d:%d", plan.ID, product.ID)
-			nameKey := fmt.Sprintf("%d:%s", plan.ID, strings.ToLower(strings.TrimSpace(product.Name)))
 			existing, ok := packageByIntegrationID[integrationKey]
 			if !ok {
-				existing, ok = packageByName[nameKey]
+				existing, ok = unboundByProduct[integrationKey]
 			}
 			if ok {
+				before := existing
 				existing.GoodsTypeID = goodsTypeID
 				existing.IntegrationPackageID = product.ID
 				if existing.ProductID <= 0 {
@@ -347,9 +376,7 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 				if !finance || product.Bandwidth > 0 {
 					existing.BandwidthMB = product.Bandwidth
 				}
-				if shouldOverwritePrice(pricePolicy, existing.Monthly, product.Price) {
-					existing.Monthly = product.Price
-				}
+				existing.Monthly = syncedPrice(existing, product.Price, pricePolicy)
 				if product.PortNum > 0 {
 					existing.PortNum = product.PortNum
 				}
@@ -359,11 +386,10 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 				if mode == "override" && !incomplete {
 					existing.Active = true
 				}
-				if err := s.catalog.UpdatePackage(ctx, existing); err != nil {
+				if _, err := s.catalog.UpdateSyncedPackage(ctx, before, existing); err != nil {
 					return SyncResult{}, err
 				}
 				packageByIntegrationID[integrationKey] = existing
-				packageByName[nameKey] = existing
 			} else {
 				portNum := 30
 				if product.PortNum > 0 {
@@ -392,7 +418,6 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 					return SyncResult{}, err
 				}
 				packageByIntegrationID[integrationKey] = pkg
-				packageByName[nameKey] = pkg
 				createdProducts++
 			}
 		}
@@ -429,17 +454,22 @@ func (s *Service) SyncAutomationInventoryForGoodsType(ctx context.Context, goods
 			return 0, err
 		}
 		total := 0
+		var failed []error
 		for _, item := range items {
-			if item.ID <= 0 {
+			if ctx.Err() != nil {
+				return total, ctx.Err()
+			}
+			if item.ID <= 0 || strings.TrimSpace(item.AutomationPluginID) == "" || strings.TrimSpace(item.AutomationInstanceID) == "" {
 				continue
 			}
 			count, syncErr := s.SyncAutomationInventoryForGoodsType(ctx, item.ID)
-			if syncErr != nil {
-				return total, syncErr
-			}
 			total += count
+			if syncErr != nil {
+				failed = append(failed, fmt.Errorf("goods_type_id=%d: %w", item.ID, syncErr))
+				s.appendSyncLog(ctx, "inventory", "inventory_and_opt_in_prices", "failed", fmt.Sprintf("goods_type_id=%d updated=%d", item.ID, count))
+			}
 		}
-		return total, nil
+		return total, errors.Join(failed...)
 	}
 	cli, err := s.automation.ClientForGoodsType(ctx, goodsTypeID)
 	if err != nil {
@@ -468,35 +498,50 @@ func (s *Service) SyncAutomationInventoryForGoodsType(ctx context.Context, goods
 	}
 	updated := 0
 	unsupported := 0
+	var failed []error
 	for lineID, plan := range planByLine {
+		if ctx.Err() != nil {
+			return updated, ctx.Err()
+		}
 		products, err := cli.ListProducts(ctx, lineID)
 		if err != nil {
-			return updated, err
+			failed = append(failed, fmt.Errorf("line_id=%d: %w", lineID, err))
+			continue
 		}
 		for _, product := range products {
 			if product.CapacityRemaining < -1 {
 				unsupported++
-				continue
 			}
 			key := fmt.Sprintf("%d:%d", plan.ID, product.ID)
 			pkg, ok := pkgByIntegration[key]
 			if !ok {
 				continue
 			}
-			if pkg.CapacityRemaining == product.CapacityRemaining {
+			next := pkg
+			if product.CapacityRemaining >= -1 {
+				next.CapacityRemaining = product.CapacityRemaining
+			}
+			// Scheduled jobs only reprice explicit opt-ins.
+			next.Monthly = syncedPrice(pkg, product.Price, "none")
+			if next == pkg {
 				continue
 			}
-			pkg.CapacityRemaining = product.CapacityRemaining
-			if err := s.catalog.UpdatePackage(ctx, pkg); err != nil {
+			changed, err := s.catalog.UpdateSyncedPackage(ctx, pkg, next)
+			if err != nil {
 				return updated, err
 			}
-			updated++
+			if changed {
+				updated++
+			}
 		}
 	}
-	if unsupported > 0 {
-		s.appendSyncLog(ctx, "inventory", "inventory_only", "warn", fmt.Sprintf("goods_type_id=%d unsupported=%d", goodsTypeID, unsupported))
+	if len(failed) > 0 {
+		return updated, errors.Join(failed...)
 	}
-	s.appendSyncLog(ctx, "inventory", "inventory_only", "ok", fmt.Sprintf("goods_type_id=%d updated=%d", goodsTypeID, updated))
+	if unsupported > 0 {
+		s.appendSyncLog(ctx, "inventory", "inventory_and_opt_in_prices", "warn", fmt.Sprintf("goods_type_id=%d unsupported=%d", goodsTypeID, unsupported))
+	}
+	s.appendSyncLog(ctx, "inventory", "inventory_and_opt_in_prices", "ok", fmt.Sprintf("goods_type_id=%d updated=%d", goodsTypeID, updated))
 	return updated, nil
 }
 
@@ -517,13 +562,28 @@ func (s *Service) getPricePolicy(ctx context.Context) string {
 	}
 }
 
-func shouldOverwritePrice(policy string, local, upstream int64) bool {
-	switch policy {
-	case "overwrite_if_local_below_upstream":
-		return local < upstream
-	default:
-		return false
+// Price and Monthly are integer cents. Zero can mean "quote unavailable"
+// for some controllers, so never erase an existing price with it.
+func syncedPrice(pkg domain.Package, quote int64, policy string) int64 {
+	if quote <= 0 {
+		return pkg.Monthly
 	}
+	switch pkg.PriceSync {
+	case "follow", "floor":
+		pct := int64(pkg.PricePercent)
+		if pct < 1 || pct > 10000 || quote > (math.MaxInt64-50)/pct {
+			return pkg.Monthly
+		}
+		price := (quote*pct + 50) / 100
+		if price > 0 && (pkg.PriceSync == "follow" || price > pkg.Monthly) {
+			return price
+		}
+	case "", "inherit":
+		if policy == "overwrite_if_local_below_upstream" && quote > pkg.Monthly {
+			return quote
+		}
+	}
+	return pkg.Monthly
 }
 
 func (s *Service) syncLineImages(ctx context.Context, cli AutomationClient, lineID int64, mode string, imageByID map[int64]domain.SystemImage) (int, int, error) {
