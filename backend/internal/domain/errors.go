@@ -26,6 +26,7 @@ var (
 	ErrResizeSamePlan                                     = errors.New("resize target matches current plan")
 	ErrResizeDisabled                                     = errors.New("resize disabled")
 	ErrResizeInProgress                                   = errors.New("resize already in progress")
+	ErrDeletionUnconfirmed                                = errors.New("上游尚未确认销毁，请稍后核对后再审核退款")
 	ErrAutomationTaskFailed                               = errors.New("upstream automation task failed")
 	ErrCaptchaFailed                                      = errors.New("captcha failed")
 	ErrInsufficientBalance                                = errors.New("insufficient balance")

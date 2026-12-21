@@ -295,3 +295,47 @@ func TestWalletOrderService_RequestRefund_UsesInstanceMonthlyPrice(t *testing.T)
 		t.Fatalf("expected refund based on instance monthly price 3000, got %d", refund.Amount)
 	}
 }
+
+type pendingCancel struct {
+	testutil.FakeAutomationClient
+	calls   int
+	deleted bool
+}
+
+func (c *pendingCancel) DeleteHost(ctx context.Context, id int64) error {
+	c.calls++
+	appshared.RecordReceipt(ctx, "zjmf-cancel:42", "pending")
+	return nil
+}
+
+func (c *pendingCancel) ControllerID() string { return "mofang_openapi/fixture" }
+func (c *pendingCancel) LookupTask(ctx context.Context, id int64, task, request string) (appshared.TaskReceipt, error) {
+	return appshared.TaskReceipt{ID: task, HostID: id, Action: "delete", Status: "succeeded", Deleted: c.deleted}, nil
+}
+
+func TestRefundWaitsForConfirmedDeletion(t *testing.T) {
+	ctx := t.Context()
+	cli := &pendingCancel{}
+	expire := time.Now().AddDate(0, 1, 0)
+	vps := &fakeVPSRepo{inst: domain.VPSInstance{ID: 8, UserID: 1, AutomationInstanceID: "42", OrderItemID: 10, CreatedAt: time.Now(), ExpireAt: &expire}}
+	orders := &fakeWalletOrderRepo{}
+	wallets := &fakeWalletRepo{}
+	svc := appwalletorder.NewService(orders, wallets, &fakeSettingsRepo{values: map[string]string{"refund_requires_approval": "false"}}, vps, &fakeOrderItemRepo{item: domain.OrderItem{ID: 10, Amount: 1000, Status: domain.OrderItemStatusActive, Action: "create", SpecJSON: "{}"}}, &testutil.FakeAutomationResolver{Client: cli}, nil)
+	order, w, err := svc.RequestRefund(ctx, 1, 8, "fixture")
+	if err != nil || w != nil || order.Status != domain.WalletOrderPendingReview || orders.orders[order.ID].Status != domain.WalletOrderPendingReview {
+		t.Fatalf("pending cancellation credited: %v %v", order.Status, err)
+	}
+	if _, _, err = svc.Approve(ctx, 3, order.ID); err == nil || wallets.balances[1] != 0 {
+		t.Fatal("unconfirmed refund")
+	}
+	cli.deleted = true
+	vps.inst.AutomationInstanceID = "43"
+	if _, _, err = svc.Approve(ctx, 3, order.ID); err == nil || wallets.balances[1] != 0 {
+		t.Fatal("changed binding")
+	}
+	vps.inst.AutomationInstanceID = "42"
+	approved, w, err := svc.Approve(ctx, 3, order.ID)
+	if err != nil || approved.Status != domain.WalletOrderApproved || w == nil || w.Balance != order.Amount || cli.calls != 1 {
+		t.Fatalf("approval: %v %v, calls %d", w, err, cli.calls)
+	}
+}
