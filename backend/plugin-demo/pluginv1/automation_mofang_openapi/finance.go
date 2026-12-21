@@ -51,7 +51,18 @@ func encodeForm(v url.Values, key string, value any) {
 }
 
 // The legacy finance API uses a form-encoded PHP array protocol, not JSON.
-// Only an explicit expired-token response allows replay of a write.
+// A session refresh may replay a read. A write may already have taken effect.
+func financeRead(path string, data fields) bool {
+	switch path {
+	case "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list", "/dcim/refresh_power_status":
+		return true
+	case "/provision/default":
+		return data["func"] == "status"
+	default:
+		return false
+	}
+}
+
 func (c *Client) financeCall(ctx context.Context, path string, data fields) (fields, error) {
 	for i := 0; i < 2; i++ {
 		token, err := c.ensureToken(ctx)
@@ -63,15 +74,21 @@ func (c *Client) financeCall(ctx context.Context, path string, data fields) (fie
 			return nil, err
 		}
 		status := toInt64(r["status"])
-		if status == 405 && i == 0 {
+		if status == 404 && (path == "/api/product/prodetail" || path == "/cart/get_product_config") {
+			return nil, errCatalogEndpoint
+		}
+		if (status == 405 || status == 401) && i == 0 {
 			c.session.mu.Lock()
 			if c.session.token == token {
 				c.session.token = ""
 			}
 			c.session.mu.Unlock()
+			if !financeRead(path, data) {
+				return nil, fmt.Errorf("魔方财务 %s 鉴权失效，结果未知，请核对上游", path)
+			}
 			continue
 		}
-		if status != 200 && !(status == 1001 && (path == "/apply_credit" || path == "/cart/settle" || path == "/host/renew" || strings.HasPrefix(path, "/upgrade/checkout_"))) {
+		if status != 200 && !(status == 1001 && (path == "/apply_credit" || path == "/cart/settle" || path == "/host/renew" || strings.HasPrefix(path, "/upgrade/checkout_") || strings.HasSuffix(path, "/actions/upgradeconfig/checkout"))) {
 			return nil, fmt.Errorf("魔方财务 %s 请求失败 (status %d)", path, status)
 		}
 		return r, nil
@@ -83,7 +100,7 @@ func (c *Client) financeRequest(ctx context.Context, path string, data fields, t
 	encodeForm(form, "", data)
 	method, target, body := "POST", c.buildURL(path, nil), form.Encode()
 	switch path {
-	case "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list":
+	case "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list":
 		method = "GET"
 		if body != "" {
 			target += "?" + body
@@ -108,6 +125,9 @@ func (c *Client) financeRequest(ctx context.Context, path string, data fields, t
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized && token != "" {
 		return fields{"status": 405}, nil
+	}
+	if (path == "/api/product/prodetail" || path == "/cart/get_product_config") && (resp.StatusCode == 404 || resp.StatusCode == 405) {
+		return nil, errCatalogEndpoint
 	}
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("%s 结果未知: HTTP %d", path, resp.StatusCode)
@@ -189,22 +209,6 @@ func (c *Client) financeCatalog(ctx context.Context) ([]shared.AutomationArea, [
 	}
 	return areas, lines, nil
 }
-func (c *Client) financeConfig(ctx context.Context, pid int64) (fields, error) {
-	if pid <= 0 || c.productID > 0 && c.productID != pid {
-		return nil, fmt.Errorf("invalid upstream product %d", pid)
-	}
-	r, e := c.financeCall(ctx, "/cart/get_product_config", fields{"pid": pid})
-	if e != nil {
-		return nil, e
-	}
-	d := payload(r)
-	p := toMap(d["products"])
-	if toInt64(first(p, "id", "pid")) != pid {
-		return nil, fmt.Errorf("商品详情 ID 不匹配")
-	}
-	return d, nil
-}
-
 func options(d fields) []fields {
 	var out []fields
 	for _, g := range toSlice(d["config_groups"]) {
@@ -256,15 +260,7 @@ func (c *Client) financeProduct(ctx context.Context, pid int64) ([]shared.Automa
 		return nil, err
 	}
 	p := toMap(d["products"])
-	pricing := toSlice(d["product_pricings"])
-	var price string
-	for _, v := range pricing {
-		m := toMap(v)
-		if len(pricing) == 1 || toString(m["currency"]) == "1" || toInt64(m["is_default"]) == 1 {
-			price = toString(m["monthly"])
-			break
-		}
-	}
+	price := toString(financePricing(d)["monthly"])
 	if n, e := strconv.ParseFloat(price, 64); e != nil || n < 0 {
 		return nil, fmt.Errorf("商品 %d 缺少可用月付价格", pid)
 	}
@@ -367,6 +363,23 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	if req.LineID > 0 && req.LineID != pid {
 		return result, fmt.Errorf("商品与线路不匹配")
 	}
+	if pid <= 0 || c.productID > 0 && c.productID != pid {
+		return result, fmt.Errorf("商品编号不匹配")
+	}
+	select {
+	case c.session.cart <- struct{}{}:
+		defer func() { <-c.session.cart }()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	}
+	jar, _ := cookiejar.New(nil)
+	c.http.Jar = jar
+	module := c.profile == "module" || c.profile == "module_v1"
+	if module {
+		if err := c.clearCart(ctx); err != nil {
+			return result, err
+		}
+	}
 	d, e := c.financeConfig(ctx, pid)
 	if e != nil {
 		return result, e
@@ -412,34 +425,30 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	if e != nil {
 		return result, e
 	}
-	select {
-	case c.session.cart <- struct{}{}:
-		defer func() { <-c.session.cart }()
-	case <-ctx.Done():
-		return result, ctx.Err()
-	}
-	jar, _ := cookiejar.New(nil)
-	c.http.Jar = jar
-	user, e := c.financeCall(ctx, "/user_info", nil)
-	if e != nil {
-		return result, e
-	}
-	currency := toInt64(toMap(payload(user)["currency"])["id"])
-	if currency == 0 {
-		currency = 1
+	var currency int64
+	if module {
+		currency = toInt64(first(financePricing(d), "currency", "currencyid", "currency_id"))
+		if currency <= 0 {
+			return result, fmt.Errorf("上游商品缺少可核对的币种编号，未提交购买")
+		}
+	} else {
+		user, err := c.financeCall(ctx, "/user_info", nil)
+		if err != nil {
+			return result, err
+		}
+		currency = toInt64(toMap(payload(user)["currency"])["id"])
+		if currency <= 0 {
+			return result, fmt.Errorf("未获取上游账户币种，未提交购买")
+		}
+		if err := c.clearCart(ctx); err != nil {
+			return result, err
+		}
 	}
 	add := fields{"pid": pid, "configoption": config, "billingcycle": cycle, "customfield": renderTemplateMap(c.customFieldTmpl, req), "qty": 1, "host": req.HostName, "password": req.SysPwd, "currencyid": currency, "checkout": 0}
 	if req.ImageID > 0 {
 		add["os"] = fields{"id": req.ImageID}
 	} else if c.osTmpl != nil {
 		add["os"] = renderTemplateMap(c.osTmpl, req)
-	}
-	clear, e := c.financeCall(ctx, "/cart/clear", nil)
-	if e != nil {
-		return result, e
-	}
-	if prev := payload(clear); financeHostID(prev) > 0 || toInt64(first(prev, "invoiceid", "invoice_id")) > 0 {
-		return result, fmt.Errorf("上游已有订单，结果未知，请检查专用账号")
 	}
 	added, e := c.financeCall(ctx, "/cart/add_to_shop", add)
 	if e != nil {
@@ -449,12 +458,12 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	if pos == nil {
 		pos = added["data"]
 	}
-	cart := fields{}
-	for k, v := range add {
-		cart[k] = v
+	settle := fields{"pos": []any{toInt64(pos)}, "checkout": 1}
+	if !module {
+		add["configoptions"] = config
+		settle["cart_data"] = add
 	}
-	cart["configoptions"] = config
-	order, e := c.financeCall(ctx, "/cart/settle", fields{"pos": []any{toInt64(pos)}, "checkout": 1, "cart_data": cart})
+	order, e := c.financeCall(ctx, "/cart/settle", settle)
 	if e != nil {
 		return result, e
 	}
@@ -463,6 +472,22 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 		return result, e
 	}
 	result.HostID = financeHostID(paid)
+	if module {
+		// Never return a host belonging to a different receipt. On delayed
+		// visibility let the worker reconcile by invoice without reordering.
+		if result.HostID > 0 {
+			h, check := c.hostHeader(ctx, result.HostID)
+			if remotePID := toInt64(first(h, "product_id", "productid", "pid")); remotePID > 0 && remotePID != pid {
+				return shared.AutomationCreateHostResult{}, fmt.Errorf("付款后上游主机商品不匹配，结果未知，请核对账单")
+			}
+			if check != nil {
+				result.HostID = 0
+			}
+		}
+		// Cleanup is best effort after a confirmed payment. A failed cleanup
+		// cannot turn an accepted order into a retryable purchase.
+		_ = c.clearCart(ctx)
+	}
 	if result.HostID <= 0 {
 		c.invoiceID = toInt64(first(payload(order), "invoiceid", "invoice_id"))
 		if c.invoiceID <= 0 {
@@ -490,26 +515,15 @@ func (c *Client) cycle(start, end time.Time) (string, error) {
 }
 func (c *Client) financeHost(ctx context.Context, id int64) (shared.AutomationHostInfo, error) {
 	var info shared.AutomationHostInfo
-	r, e := c.financeCall(ctx, "/host/header", fields{"host_id": id, "source": "API"})
+	h, e := c.hostHeader(ctx, id)
 	if e != nil {
 		return info, e
-	}
-	h := toMap(first(payload(r), "host_data", "host"))
-	if id <= 0 || toInt64(first(h, "id", "hostid")) != id {
-		return info, fmt.Errorf("主机编号不匹配")
 	}
 	info = shared.AutomationHostInfo{HostID: id, HostName: toString(h["domain"]), RemoteIP: pickRemoteIP(h), OSPassword: toString(h["password"]), State: statusToState(toString(first(h, "domainstatus", "status"))), CPU: int(toInt64(h["cpu"])), MemoryGB: int(toInt64(first(h, "memory_gb", "memory"))), DiskGB: int(toInt64(first(h, "disk_gb", "disk"))), Bandwidth: int(toInt64(first(h, "bandwidth", "bw")))}
 	// An Active subscription can still be powered off. Suspension and
 	// termination are authoritative even if a stale power reading says on.
 	if info.State == 2 {
-		if power, e := c.financeCall(ctx, "/dcim/refresh_power_status", fields{"id": id, "is_api": 1}); e == nil {
-			switch strings.ToLower(toString(first(payload(power), "power_status", "status"))) {
-			case "off", "power_off", "shutdown", "stopped":
-				info.State = 3
-			case "task", "installing", "pending", "processing":
-				info.State = 0
-			}
-		}
+		info.State = c.financePower(ctx, id)
 	}
 	if exp := parseTimeFlex(h["nextduedate"]); !exp.IsZero() {
 		info.ExpireAt = &exp
@@ -535,7 +549,11 @@ func (c *Client) financeRenew(ctx context.Context, id int64, next time.Time) err
 	if err != nil {
 		return err
 	}
-	order, err := c.financeCall(ctx, "/host/renew", fields{"hostid": id, "billingcycles": cycle})
+	duration := map[string]int{"monthly": 1, "quarterly": 3, "semiannually": 6, "annually": 12, "biennially": 24, "triennially": 36}[cycle]
+	if duration == 0 {
+		return fmt.Errorf("无效续费周期")
+	}
+	order, err := c.financeCall(ctx, "/host/renew", fields{"hostid": id, "billingcycles": cycle, "duration": duration})
 	if err != nil {
 		return err
 	}
@@ -543,6 +561,9 @@ func (c *Client) financeRenew(ctx context.Context, id int64, next time.Time) err
 	return err
 }
 func (c *Client) financeResize(ctx context.Context, req shared.AutomationElasticUpdateRequest) error {
+	if c.profile == "module" {
+		return fmt.Errorf("通用模块未确认支持配置升级，请核对上游版本")
+	}
 	h, err := c.financeHost(ctx, req.HostID)
 	if err != nil {
 		return err
@@ -558,11 +579,19 @@ func (c *Client) financeResize(ctx context.Context, req shared.AutomationElastic
 		return ctx.Err()
 	}
 	c.http.Jar, _ = cookiejar.New(nil)
+	preview, checkout := "/upgrade/upgrade_config_post", "/upgrade/checkout_config_upgrade"
 	data := fields{"hid": req.HostID, "configoption": config}
-	if _, err = c.financeCall(ctx, "/upgrade/upgrade_config_post", data); err != nil {
+	submit := data
+	if c.profile == "module_v1" {
+		preview = fmt.Sprintf("/v1/hosts/%d/actions/upgradeconfig", req.HostID)
+		checkout = preview + "/checkout"
+		data = fields{"configoption": config}
+		submit = nil
+	}
+	if _, err = c.financeCall(ctx, preview, data); err != nil {
 		return err
 	}
-	order, err := c.financeCall(ctx, "/upgrade/checkout_config_upgrade", data)
+	order, err := c.financeCall(ctx, checkout, submit)
 	if err != nil {
 		return err
 	}

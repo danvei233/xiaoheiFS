@@ -222,3 +222,65 @@ func TestCheckoutDefaults(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailFallbackAndIdentity(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		switch r.URL.Path {
+		case "/api/product/prodetail":
+			if r.URL.Query().Get("pids[0]") == "81" {
+				http.NotFound(w, r)
+				return
+			}
+			fmt.Fprint(w, `{"status":200,"data":{"detail":{"82":{"id":999}}}}`)
+		case "/cart/get_product_config":
+			if r.URL.Query().Get("pid") != "81" {
+				t.Error("wrong product")
+			}
+			fmt.Fprint(w, `{"status":200,"data":{"products":{"id":81}}}`)
+		default:
+			t.Error("unexpected request", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, "test", "test", 0, "", "", "", nil, nil, nil, true, true, time.Second)
+	c.finance = true
+	c.profile = "module"
+	c.session.token = "fixture"
+	if _, e := c.financeConfig(t.Context(), 81); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := c.financeConfig(t.Context(), 82); e == nil {
+		t.Fatal("wrong product accepted")
+	}
+	if calls != 3 {
+		t.Fatal("unexpected fallback", calls)
+	}
+}
+
+func TestAmbiguousWritesNeverReplay(t *testing.T) {
+	for _, status := range []int{401, 405, 500} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				if r.URL.Path == "/zjmf_api_login" {
+					fmt.Fprint(w, `{"status":200,"jwt":"new"}`)
+					return
+				}
+				if r.URL.Path != "/apply_credit" {
+					t.Error("switched payment path")
+				}
+				fmt.Fprintf(w, `{"status":%d}`, status)
+			}))
+			defer srv.Close()
+			c := NewClient(srv.URL, "test", "test", 0, "", "", "", nil, nil, nil, true, true, time.Second)
+			c.finance = true
+			c.session.token = "test"
+			if _, e := c.pay(t.Context(), fields{"data": fields{"invoiceid": 123}}, false); e == nil || calls != 1 {
+				t.Fatal("unconfirmed debit replayed or accepted", calls, e)
+			}
+		})
+	}
+}

@@ -21,6 +21,7 @@ import (
 var errNotSupported = errors.New("not supported by mofang openapi")
 
 type Client struct {
+	profile          string
 	invoiceID        int64
 	baseURL          string
 	account          string
@@ -372,7 +373,7 @@ func (c *Client) ListHostSimple(ctx context.Context, searchTag string) ([]appsha
 
 func (c *Client) StartHost(ctx context.Context, hostID int64) error {
 	if c.finance {
-		_, err := c.financeCall(ctx, "/dcim/on", fields{"id": hostID, "is_api": 1})
+		_, err := c.moduleAction(ctx, hostID, "on", nil)
 		return err
 	}
 
@@ -382,7 +383,7 @@ func (c *Client) StartHost(ctx context.Context, hostID int64) error {
 
 func (c *Client) ShutdownHost(ctx context.Context, hostID int64) error {
 	if c.finance {
-		_, err := c.financeCall(ctx, "/dcim/off", fields{"id": hostID, "is_api": 1})
+		_, err := c.moduleAction(ctx, hostID, "off", nil)
 		return err
 	}
 
@@ -392,7 +393,7 @@ func (c *Client) ShutdownHost(ctx context.Context, hostID int64) error {
 
 func (c *Client) RebootHost(ctx context.Context, hostID int64) error {
 	if c.finance {
-		_, err := c.financeCall(ctx, "/dcim/reboot", fields{"id": hostID, "is_api": 1})
+		_, err := c.moduleAction(ctx, hostID, "reboot", nil)
 		return err
 	}
 
@@ -402,7 +403,7 @@ func (c *Client) RebootHost(ctx context.Context, hostID int64) error {
 
 func (c *Client) ResetOS(ctx context.Context, hostID int64, templateID int64, password string) error {
 	if c.finance {
-		_, err := c.financeCall(ctx, "/dcim/reinstall", fields{"id": hostID, "is_api": 1, "os": templateID, "password": password})
+		_, err := c.moduleAction(ctx, hostID, "reinstall", fields{"os": templateID, "password": password})
 		return err
 	}
 
@@ -417,7 +418,7 @@ func (c *Client) ResetOS(ctx context.Context, hostID int64, templateID int64, pa
 
 func (c *Client) ResetOSPassword(ctx context.Context, hostID int64, password string) error {
 	if c.finance {
-		_, err := c.financeCall(ctx, "/dcim/crack_pass", fields{"id": hostID, "is_api": 1, "password": password})
+		_, err := c.moduleAction(ctx, hostID, "crack_pass", fields{"password": password})
 		return err
 	}
 
@@ -496,7 +497,7 @@ func (c *Client) GetPanelURL(ctx context.Context, hostName string, panelPassword
 
 func (c *Client) GetVNCURL(ctx context.Context, hostID int64) (string, error) {
 	if c.finance {
-		r, err := c.financeCall(ctx, "/dcim/novnc", fields{"id": hostID, "is_api": 1})
+		r, err := c.moduleAction(ctx, hostID, "vnc", nil)
 		if err != nil {
 			return "", err
 		}

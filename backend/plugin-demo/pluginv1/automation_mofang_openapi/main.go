@@ -15,6 +15,7 @@ import (
 )
 
 type config struct {
+	Profile          string `json:"zjmf_profile"`
 	Mode             string `json:"api_mode"`
 	BaseURL          string `json:"base_url"`
 	Account          string `json:"account"`
@@ -73,6 +74,7 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
   "type": "object",
   "properties": {
     "api_mode":{"type":"string","title":"接口模式（魔方财务选 zjmf）","enum":["v1","zjmf"],"default":"v1"},
+    "zjmf_profile":{"type":"string","title":"魔方财务接口（仅 zjmf）","enum":["module","module_v1","dcim"],"default":"dcim","description":"module 走通用模块。module_v1 用于提供 /v1 配置升级的旧站。dcim 保留机房接口。"},
     "catalog_namespace":{"type":"integer","title":"目录编号空间","description":"不同上游使用不同编号。0 保留历史 ID，同步后请勿变更。","minimum":0,"maximum":9999,"default":0},
     "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://mofang.example.com" },
     "account": { "type": "string", "title": "OpenAPI Account", "description": "email or phone enabled for API login" },
@@ -128,6 +130,11 @@ func parseConfigWithDefaults(raw string) (config, error) {
 	cfg := config{EnableCatalog: true, Mode: "v1"}
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return cfg, err
+	}
+	switch cfg.Profile {
+	case "", "module", "module_v1", "dcim":
+	default:
+		return cfg, fmt.Errorf("invalid zjmf_profile")
 	}
 	if cfg.Mode != "" && cfg.Mode != "v1" && cfg.Mode != "zjmf" {
 		return cfg, fmt.Errorf("invalid api_mode")
@@ -215,6 +222,7 @@ func (s *coreServer) newClient() (*Client, error) {
 		timeout,
 	)
 	c.finance = cfg.Mode == "zjmf"
+	c.profile = cfg.Profile
 	c.session = s.session
 	c.dryRun = cfg.DryRun
 	return c, nil
