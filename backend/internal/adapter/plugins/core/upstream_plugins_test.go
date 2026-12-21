@@ -17,6 +17,7 @@ import (
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/cryptox"
 
+	"xiaoheiplay/plugin-demo/compat/zjmf358"
 	p "xiaoheiplay/plugin/v1"
 )
 
@@ -144,6 +145,15 @@ func TestUpstreamPluginProcesses(t *testing.T) {
 			if e != nil || len(lines.Items) != 1 || lines.Items[0].Id != space+9 {
 				t.Fatal(lines, e)
 			}
+			if tt.id == "mofang_openapi" {
+				fixture := httptest.NewServer(zjmf358.New(2100))
+				defer fixture.Close()
+				finance := fmt.Sprintf(`{"base_url":%q,"api_mode":"zjmf","zjmf_profile":"module","account":"agent","api_password":"sample+&~","enable_create_host":true,"catalog_namespace":1}`, fixture.URL)
+				if err := mgr.UpdateConfigInstance(ctx, "automation", tt.id, "fixture", finance); err != nil {
+					t.Fatal(err)
+				}
+				checkFinance358(t, ctx, proc.automation, space)
+			}
 			if tt.id == "mofang_cloud" {
 				imgs, e := proc.automation.ListImages(ctx, &p.ListImagesRequest{LineId: space + 9})
 				if e != nil || len(imgs.Items) != 1 || imgs.Items[0].Id != space+20 {
@@ -151,5 +161,52 @@ func TestUpstreamPluginProcesses(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func checkFinance358(t *testing.T, ctx context.Context, client p.AutomationServiceClient, space int64) {
+	t.Helper()
+	lines, err := client.ListLines(ctx, &p.Empty{})
+	if err != nil || len(lines.Items) != 1 || lines.Items[0].Id != space+81 {
+		t.Fatal(lines, err)
+	}
+	line := lines.Items[0].Id
+	packages, err := client.ListPackages(ctx, &p.ListPackagesRequest{LineId: line})
+	if err != nil || len(packages.Items) != 1 || packages.Items[0].MonthlyPrice != 1050 || packages.Items[0].Cpu != 1 || packages.Items[0].MemoryGb != 1 {
+		t.Fatal(packages, err)
+	}
+	images, err := client.ListImages(ctx, &p.ListImagesRequest{LineId: line})
+	if err != nil || len(images.Items) != 1 || images.Items[0].Id != space+14 {
+		t.Fatal(images, err)
+	}
+	created, err := client.CreateInstance(ctx, &p.CreateInstanceRequest{LineId: line, PackageId: packages.Items[0].Id, ImageId: images.Items[0].Id, Name: "fixture", Password: "test-only"})
+	if err != nil || created.InstanceId != 42 {
+		t.Fatal(created, err)
+	}
+	receipt, err := client.QueryTask(ctx, &p.QueryTaskRequest{TaskId: "zjmf-invoice:99"})
+	if err != nil || receipt.HostId != 42 || receipt.TaskStatus != "succeeded" {
+		t.Fatal(receipt, err)
+	}
+	host, err := client.GetInstance(ctx, &p.GetInstanceRequest{InstanceId: created.InstanceId})
+	if err != nil || host.Instance.State != 2 || host.Instance.RemoteIp != "192.0.2.42" {
+		t.Fatal(host, err)
+	}
+	next := time.Unix(host.Instance.ExpireAtUnix, 0).UTC().AddDate(0, 1, 0).Unix()
+	if op, e := client.Renew(ctx, &p.RenewRequest{InstanceId: 42, NextDueAtUnix: next}); e != nil || !op.Ok {
+		t.Fatal(op, e)
+	}
+	host, err = client.GetInstance(ctx, &p.GetInstanceRequest{InstanceId: 42})
+	if err != nil || host.Instance.ExpireAtUnix != next {
+		t.Fatal(host, err)
+	}
+	cancel, err := client.Destroy(ctx, &p.DestroyRequest{InstanceId: 42})
+	if err != nil || cancel.TaskStatus != "pending" || cancel.Deleted || cancel.TaskId == "" {
+		t.Fatal(cancel, err)
+	}
+	for _, done := range []bool{false, true} {
+		op, e := client.QueryTask(ctx, &p.QueryTaskRequest{InstanceId: 42, TaskId: cancel.TaskId})
+		if e != nil || op.Deleted != done || op.HostId != 42 || op.Action != "delete" || (op.TaskStatus == "succeeded") != done {
+			t.Fatal(op, e)
+		}
 	}
 }
