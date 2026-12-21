@@ -398,17 +398,7 @@ func (s *Service) deleteVPS(ctx context.Context, order domain.WalletOrder) error
 	}
 	// Reuse the original receipt on review. Never submit another cancellation
 	// for an order with a pending task, even if its instance was rebound.
-	if task, exists := meta["delete_task"]; exists {
-		id, ok := task.(string)
-		if !ok || id == "" || meta["delete_controller"] != appshared.Controller(cli) ||
-			getInt64(meta["delete_host"]) != hostID || getInt64(meta["delete_goods_type"]) != inst.GoodsTypeID {
-			return appshared.ErrConflict
-		}
-		result, err := appshared.ResolveTask(ctx, cli, hostID, appshared.TaskReceipt{ID: id, Action: "delete"})
-		if err != nil || result.Status != "succeeded" || !result.Deleted || result.HostID != hostID {
-			return domain.ErrDeletionUnconfirmed
-		}
-	} else {
+	if _, exists := meta["delete_task"]; !exists {
 		call, receipt := appshared.CaptureReceipt(ctx)
 		if err := cli.DeleteHost(call, hostID); err != nil {
 			return err
@@ -423,9 +413,19 @@ func (s *Service) deleteVPS(ctx context.Context, order domain.WalletOrder) error
 			if err := s.orders.UpdateWalletOrderMeta(save, order.ID, toJSON(meta)); err != nil {
 				return err
 			}
-			return domain.ErrDeletionUnconfirmed
 		}
 		if receipt.Status != "" && receipt.Status != "succeeded" {
+			return domain.ErrDeletionUnconfirmed
+		}
+	}
+	if task, exists := meta["delete_task"]; exists {
+		id, ok := task.(string)
+		if !ok || id == "" || meta["delete_controller"] != appshared.Controller(cli) ||
+			getInt64(meta["delete_host"]) != hostID || getInt64(meta["delete_goods_type"]) != inst.GoodsTypeID {
+			return appshared.ErrConflict
+		}
+		result, err := appshared.ResolveTask(ctx, cli, hostID, appshared.TaskReceipt{ID: id, Action: "delete"})
+		if err != nil || result.Status != "succeeded" || !result.Deleted || result.HostID != hostID {
 			return domain.ErrDeletionUnconfirmed
 		}
 	}
