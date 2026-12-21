@@ -193,7 +193,22 @@ func (r *GormRepo) ScheduleCheck(ctx context.Context, id, old, next int64) (bool
 }
 func (r *GormRepo) RecordPaymentException(ctx context.Context, e domain.PaymentException) error {
 	row := exceptionRow(e)
-	return r.gdb.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+			return err
+		}
+		// A real receipt that cannot claim its cancelled or already completed
+		// parent is no longer payable. Preserve a definitive close (and any
+		// different checkout replacing it) for the exception refund checks.
+		if e.Reason != "late_payment" && e.Reason != "trade_mismatch" {
+			return nil
+		}
+		values := map[string]any{"status": "review", "payload": ""}
+		if e.Reason == "late_payment" && e.TradeNo != "" {
+			values["trade_no"] = e.TradeNo
+		}
+		return tx.Model(&checkoutRow{}).Where("method = ? AND merchant_no = ? AND scene = ? AND target_id = ? AND status IN ?", e.Method, e.MerchantNo, e.Scene, e.TargetID, []string{"pending", "unknown", "creating"}).Updates(values).Error
+	})
 }
 func (r *GormRepo) ListPaymentExceptions(ctx context.Context, limit, offset int) ([]domain.PaymentException, error) {
 	var rows []exceptionRow

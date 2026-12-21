@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
+	"xiaoheiplay/internal/pkg/money"
 	"xiaoheiplay/internal/testutil"
 	"xiaoheiplay/internal/testutilhttp"
 )
@@ -137,9 +139,21 @@ func TestUserFlow_E2E(t *testing.T) {
 
 	notifyOrderID := createDirectOrder(t, env, token, userID, seed.Package.ID, seed.SystemImage.ID)
 	tradeNo := payWithProvider(t, env, token, notifyOrderID, "fake")
+	notifyOrder, err := env.Repo.GetOrder(t.Context(), notifyOrderID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	beforeCalls := len(env.Automation.CreateHostRequests)
+	// The old hard-coded amount did not agree with the catalog price. Prove
+	// an underpayment cannot release the order before testing valid replays.
+	if got := sendNotify(t, env, "fake", tradeNo, money.FormatCents(notifyOrder.TotalAmount-1)); got.Code != http.StatusBadRequest {
+		t.Fatalf("accepted underpayment: %d", got.Code)
+	}
+	if unpaid, err := env.Repo.GetOrder(t.Context(), notifyOrderID); err != nil || unpaid.Status != domain.OrderStatusPendingPayment {
+		t.Fatal("underpayment advanced order", err, unpaid.Status)
+	}
 	for i := 0; i < 3; i++ {
-		notifyRec := sendNotify(t, env, "fake", tradeNo, "10")
+		notifyRec := sendNotify(t, env, "fake", tradeNo, money.FormatCents(notifyOrder.TotalAmount))
 		if notifyRec.Code != http.StatusOK {
 			t.Fatalf("notify: %d", notifyRec.Code)
 		}
@@ -296,7 +310,12 @@ func payWithProvider(t *testing.T, env *testutilhttp.Env, token string, orderID 
 			TradeNo: "TN-E2E",
 		},
 		VerifyFunc: func(req shared.RawHTTPRequest) (shared.PaymentNotifyResult, error) {
-			return shared.PaymentNotifyResult{TradeNo: "TN-E2E", Paid: true, Amount: 1000}, nil
+			form, err := url.ParseQuery(string(req.Body))
+			if err != nil {
+				return shared.PaymentNotifyResult{}, err
+			}
+			amount, err := money.ParseAmountToCents(form.Get("amount"))
+			return shared.PaymentNotifyResult{TradeNo: form.Get("trade_no"), Paid: true, Amount: amount}, err
 		},
 	}, true, "")
 	pay := testutil.DoJSON(t, env.Router, http.MethodPost, "/api/v1/orders/"+testutil.Itoa(orderID)+"/pay", map[string]any{

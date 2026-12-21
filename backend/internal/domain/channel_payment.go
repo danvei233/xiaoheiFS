@@ -1,13 +1,5 @@
 package domain
 
-import "errors"
-
-var (
-	ErrPaymentUnconfirmed = errors.New("原支付单状态尚未确认，请稍后查单，勿重复付款")
-	ErrPaymentReview      = errors.New("该笔交易需要人工核对，请联系管理员")
-	ErrCheckoutRejected   = errors.New("支付参数不完整，请检查站点地址和渠道配置")
-)
-
 // PaymentAttempt tracks a single provider checkout, independent of the
 // commercial order, wallet ledger, and provisioning workflow.
 type PaymentAttempt struct {

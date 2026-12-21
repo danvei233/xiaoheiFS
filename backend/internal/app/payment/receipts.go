@@ -16,7 +16,7 @@ import (
 
 // Older EZPay installations sent a suffixed number. Only use the exact
 // signed reference, never regenerate a suffix from the wall clock.
-var oldEZNumber = regexp.MustCompile(`^(.+)-(wx|qq|zfb)-[0-9a-z]+$`)
+var oldEZNumber = regexp.MustCompile(`^(.+)-(wx|qq|zfb)(-[0-9a-z]+)?$`)
 
 func legacyNo(method, merchant string) string {
 	if strings.HasPrefix(method, "ezpay.") {
@@ -226,7 +226,12 @@ func (s *Service) legacyReceipt(ctx context.Context, scene, method string, resul
 		if existing.Method == method && existing.MerchantNo == a.MerchantNo {
 			return existing, nil
 		}
-		// Never let a callback that names only the parent claim a newer checkout.
+		// A legacy receipt naming the parent must never claim a newer
+		// checkout. Route the extra charge to a manual review.
+		if result.TradeNo != "" && a.Amount == result.Amount && a.TargetID == existing.TargetID {
+			a.Status = "closed"
+			return a, nil
+		}
 		return a, domain.ErrConflict
 	} else if !errors.Is(e, domain.ErrNotFound) {
 		return a, e

@@ -314,3 +314,41 @@ func TestTimeoutReconcilesOriginalInsteadOfCreatingASecondCharge(t *testing.T) {
 		t.Fatal("lost real charge", got, e)
 	}
 }
+
+// A cancelled parent must never still present a payable code after a real receipt.
+func TestPaidAfterCancellationRequiresReview(t *testing.T) {
+	_, r := testutil.NewTestDB(t, false)
+	ctx := t.Context()
+	u := testutil.CreateUser(t, r, "canceled", "canceled@example.test", "pass")
+	reg := testutil.NewFakePaymentRegistry()
+	p := &channel{FakePaymentProvider: testutil.FakePaymentProvider{KeyVal: "test.pay"}}
+	reg.RegisterProvider(p, true, "")
+	approve := &counterApprover{}
+	svc := payment.NewService(r, r, r, reg, r, approve, nil)
+	o := domain.Order{UserID: u.ID, OrderNo: "cancel-parent", TotalAmount: 321, Status: domain.OrderStatusPendingPayment, Currency: "CNY"}
+	if e := r.CreateOrder(ctx, &o); e != nil {
+		t.Fatal(e)
+	}
+	res, e := svc.SelectPayment(ctx, u.ID, o.ID, s.PaymentSelectInput{Method: p.Key()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	o.Status = domain.OrderStatusCanceled
+	if e = r.UpdateOrderMeta(ctx, o); e != nil {
+		t.Fatal(e)
+	}
+	p.VerifyRes = s.PaymentNotifyResult{OrderNo: res.MerchantNo, TradeNo: "received", Paid: true, Amount: o.TotalAmount}
+	for range 2 {
+		if _, e = svc.HandleNotify(ctx, p.Key(), s.RawHTTPRequest{}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	check, e := svc.CheckoutStatus(ctx, u.ID, "order", o.ID)
+	if e != nil || approve.Load() != 0 || check.Status != "review" || check.Paid || check.PayURL != "" {
+		t.Fatal("late charge was not isolated", check.Status, e)
+	}
+	exceptions, e := svc.ListPaymentExceptions(ctx, 20, 0)
+	if e != nil || len(exceptions) != 1 || exceptions[0].Reason != "late_payment" || exceptions[0].CanRefund {
+		t.Fatal("expected one manual review", exceptions, e)
+	}
+}
