@@ -207,6 +207,8 @@ type PaymentProviderRegistry interface {
 }
 
 type AutomationCreateHostRequest struct {
+	PackageID  int64
+	ImageID    int64
 	LineID     int64
 	OS         string
 	CPU        int

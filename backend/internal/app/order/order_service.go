@@ -1325,6 +1325,8 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	expireAt := time.Now().AddDate(0, months, 0)
 	req := AutomationCreateHostRequest{
 		LineID:     plan.LineID,
+		PackageID:  pkg.IntegrationPackageID,
+		ImageID:    img.ImageID,
 		OS:         img.Name,
 		CPU:        cpu,
 		MemoryGB:   mem,

@@ -36,11 +36,18 @@ func NewPluginInstanceClient(mgr *plugins.Manager, pluginID, instanceID string, 
 	}
 }
 
-func (c *PluginInstanceClient) withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
-	if c.timeout <= 0 {
+func (c *PluginInstanceClient) withTimeout(ctx context.Context, action string) (context.Context, context.CancelFunc) {
+	budget := c.timeout
+	if c.pluginID == "mofang_openapi" || c.pluginID == "xiaohei_proxy" || c.pluginID == "mofang_cloud" {
+		switch action {
+		case "automation.CreateInstance", "automation.ListPackages", "automation.ListImages", "automation.ElasticUpdate", "automation.Renew":
+			budget = 90 * time.Second
+		}
+	}
+	if budget <= 0 {
 		return context.WithCancel(ctx)
 	}
-	return context.WithTimeout(ctx, c.timeout)
+	return context.WithTimeout(ctx, budget)
 }
 
 func (c *PluginInstanceClient) client(ctx context.Context) (pluginv1.AutomationServiceClient, error) {
@@ -57,7 +64,7 @@ func (c *PluginInstanceClient) call(ctx context.Context, action string, req prot
 		c.logRPC(ctx, action, req, nil, 0, err)
 		return nil, err
 	}
-	cctx, cancel := c.withTimeout(ctx)
+	cctx, cancel := c.withTimeout(ctx, action)
 	defer cancel()
 	if id := appshared.RequestID(ctx); id != "" && action != "automation.QueryTask" {
 		cctx = metadata.AppendToOutgoingContext(cctx, "xh-request-id", id)
@@ -117,6 +124,8 @@ func ensureOpOK(resp proto.Message) error {
 func (c *PluginInstanceClient) CreateHost(ctx context.Context, req appshared.AutomationCreateHostRequest) (appshared.AutomationCreateHostResult, error) {
 	pb := &pluginv1.CreateInstanceRequest{
 		LineId:        req.LineID,
+		PackageId:     req.PackageID,
+		ImageId:       req.ImageID,
 		Os:            req.OS,
 		Name:          req.HostName,
 		Password:      req.SysPwd,
