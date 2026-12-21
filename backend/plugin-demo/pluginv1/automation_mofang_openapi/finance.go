@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"io"
+	"math"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -184,25 +186,65 @@ func (c *Client) financeCatalog(ctx context.Context) ([]shared.AutomationArea, [
 	}
 	var areas []shared.AutomationArea
 	var lines []shared.AutomationLine
-	seen := map[int64]bool{}
-	for _, item := range toSlice(payload(r)["products"]) {
-		group := toMap(item)
-		area := toInt64(group["id"])
-		if area <= 0 {
-			area = 2147483647
+	// Groups and products share the products key. Only leaves are orderable.
+	seen := map[int64]string{}
+	byPID := map[int64]shared.AutomationLine{}
+	var walk func([]any, string, int64, int) error
+	walk = func(rows []any, path string, groupID int64, depth int) error {
+		if depth > 32 {
+			return fmt.Errorf("商品目录层级异常")
 		}
-		if !seen[area] {
-			areas = append(areas, shared.AutomationArea{ID: area, Name: toString(group["name"]), State: 1})
-			seen[area] = true
-		}
-		for _, raw := range toSlice(group["products"]) {
-			p := toMap(raw)
-			pid := toInt64(first(p, "id", "pid"))
+		for _, row := range rows {
+			entry := toMap(row)
+			name := strings.TrimSpace(toString(entry["name"]))
+			if children, ok := entry["products"].([]any); ok {
+				label := strings.Trim(strings.Join([]string{path, name}, " / "), " /")
+				if err := walk(children, label, toInt64(first(entry, "id", "gid")), depth+1); err != nil {
+					return err
+				}
+				continue
+			}
+			pid := toInt64(first(entry, "id", "pid"))
 			if pid <= 0 || c.productID > 0 && c.productID != pid {
 				continue
 			}
-			lines = append(lines, shared.AutomationLine{ID: pid, Name: toString(p["name"]), AreaID: area, State: 1})
+			area := groupID
+			label := path
+			if label == "" {
+				label = "未分组"
+			}
+			if area <= 0 {
+				// Keep the legacy ungrouped ID. Distinguish named paths without IDs
+				// inside a namespace's ten-digit range and check for collisions below.
+				area = 2147483647
+				if path != "" {
+					area = 5000000000 + int64(crc32.ChecksumIEEE([]byte(path)))
+				}
+			}
+			if old, found := seen[area]; found && old != label {
+				return fmt.Errorf("上游分组编号 %d 指向多个目录", area)
+			}
+			if name == "" {
+				name = fmt.Sprintf("商品 %d", pid)
+			}
+			line := shared.AutomationLine{ID: pid, Name: name, AreaID: area, State: 1}
+			if old, found := byPID[pid]; found {
+				if old.AreaID != area || old.Name != name {
+					return fmt.Errorf("商品编号 %d 的分组或名称冲突", pid)
+				}
+				continue
+			}
+			if _, found := seen[area]; !found {
+				areas = append(areas, shared.AutomationArea{ID: area, Name: label, State: 1})
+				seen[area] = label
+			}
+			lines = append(lines, line)
+			byPID[pid] = line
 		}
+		return nil
+	}
+	if err := walk(toSlice(payload(r)["products"]), "", 0, 0); err != nil {
+		return nil, nil, err
 	}
 	if len(lines) == 0 {
 		return nil, nil, fmt.Errorf("没有可同步商品，请核对上游分组及 product_id")
@@ -214,27 +256,35 @@ func options(d fields) []fields {
 	for _, g := range toSlice(d["config_groups"]) {
 		for _, item := range toSlice(toMap(g)["options"]) {
 			opt := toMap(item)
-			if toInt64(opt["hidden"]) == 0 {
+			if toInt64(opt["hidden"]) == 0 && opt["hidden"] != true {
 				out = append(out, opt)
 			}
 		}
 	}
 	return out
 }
-func financeImages(d fields) ([]shared.AutomationImage, string) {
+func financeImages(d fields) ([]shared.AutomationImage, map[int64]string) {
 	var out []shared.AutomationImage
-	var key string
+	var keys map[int64]string
 	for _, opt := range options(d) {
 		if toInt64(opt["option_type"]) != 5 {
 			continue
 		}
-		key = toString(opt["id"])
+		if keys == nil {
+			keys = make(map[int64]string)
+		}
+		key := toString(opt["id"])
 		for _, raw := range toSlice(opt["sub"]) {
 			m := toMap(raw)
 			id := toInt64(m["id"])
-			if id <= 0 || toInt64(m["hidden"]) != 0 {
+			if id <= 0 || toInt64(m["hidden"]) != 0 || m["hidden"] == true {
 				continue
 			}
+			if _, ok := keys[id]; ok {
+				keys[id] = ""
+				continue
+			}
+			keys[id] = key
 			name := toString(first(m, "option_name", "name"))
 			if _, label, ok := strings.Cut(name, "|"); ok && label != "" {
 				name = label
@@ -246,7 +296,7 @@ func financeImages(d fields) ([]shared.AutomationImage, string) {
 			out = append(out, shared.AutomationImage{ImageID: id, Name: name, Type: typ})
 		}
 	}
-	return out, key
+	return out, keys
 }
 func stock(p fields) int {
 	if toInt64(p["stock_control"]) == 1 || p["stock_control"] == true {
@@ -261,7 +311,7 @@ func (c *Client) financeProduct(ctx context.Context, pid int64) ([]shared.Automa
 	}
 	p := toMap(d["products"])
 	price := toString(financePricing(d)["monthly"])
-	if n, e := strconv.ParseFloat(price, 64); e != nil || n < 0 {
+	if n, e := strconv.ParseFloat(price, 64); e != nil || n < 0 || math.IsNaN(n) || math.IsInf(n, 0) || n >= math.MaxInt64/100 {
 		return nil, fmt.Errorf("商品 %d 缺少可用月付价格", pid)
 	}
 	product := shared.AutomationProduct{ID: pid, Name: toString(p["name"]), Price: toCents(price), CPU: parseIntFromSpec(p, []string{"cpu", "cores"}), MemoryGB: parseIntFromSpec(p, []string{"memory_gb", "memory", "ram"}), DiskGB: parseIntFromSpec(p, []string{"disk_gb", "disk"}), Bandwidth: parseIntFromSpec(p, []string{"bandwidth", "bw"}), CapacityRemaining: stock(p)}
@@ -480,8 +530,8 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 			return result, fmt.Errorf("配置项 %s 超出上游取值范围", id)
 		}
 	}
-	images, key := financeImages(d)
-	if key != "" {
+	images, keys := financeImages(d)
+	if keys != nil {
 		matched := false
 		selected := req.ImageID
 		for _, img := range images {
@@ -491,6 +541,10 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 				}
 				matched = true
 				req.ImageID = img.ImageID
+				key := keys[img.ImageID]
+				if key == "" {
+					return result, fmt.Errorf("镜像的配置项缺失或不唯一")
+				}
 				config[key] = img.ImageID
 			}
 		}

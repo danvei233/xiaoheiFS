@@ -34,19 +34,19 @@ func TestFinanceCartLifecycle(t *testing.T) {
 		}
 		switch path {
 		case "/cart/all":
-			fmt.Fprint(w, `{"status":200,"data":{"products":[{"id":2,"name":"US","products":[{"id":81,"name":"KVM"}]}]}}`)
+			fmt.Fprint(w, `{"status":200,"data":{"products":[{"id":1,"name":"VPS","products":[{"id":2,"name":"US","products":[{"id":81,"name":"KVM"}]},{"id":3,"name":"EU","products":[{"id":82,"name":"KVM"}]}]},{"id":91,"name":"Flat"},{"id":5,"name":"Empty","products":[]}]}}`)
 		case "/cart/get_product_config":
 			if r.URL.Query().Get("pid") != "81" {
 				t.Error("pid")
 			}
-			fmt.Fprint(w, `{"status":200,"data":{"products":{"id":81,"name":"KVM","stock_control":1,"qty":4,"cpu":2},"product_pricings":[{"monthly":"10.50"}],"config_groups":[{"options":[{"id":21,"option_type":5,"sub":[{"id":72,"option_name":"debian|Debian 12"}]}]}]}}`)
+			fmt.Fprint(w, `{"status":200,"data":{"products":{"id":81,"name":"KVM","stock_control":1,"qty":4,"cpu":2},"product_pricings":[{"monthly":"10.50"}],"config_groups":[{"options":[{"id":21,"option_type":5,"sub":[{"id":72,"option_name":"debian|Debian 12"}]},{"id":22,"option_type":5,"sub":[{"id":74,"option_name":"Windows"},{"id":75,"hidden":1,"option_name":"Retired"}]}]}]}}`)
 		case "/user_info":
 			fmt.Fprint(w, `{"status":200,"data":{"currency":{"id":1}}}`)
 		case "/cart/clear":
 			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "xyz", Path: "/"})
 			fmt.Fprint(w, `{"status":200}`)
 		case "/cart/add_to_shop":
-			if r.FormValue("configoption[21]") != "72" || r.FormValue("pid") != "81" || r.FormValue("os[id]") != "72" || r.FormValue("password") != "s&!" {
+			if r.FormValue("configoption[21]") != "72" || r.FormValue("configoption[22]") != "" || r.FormValue("pid") != "81" || r.FormValue("os[id]") != "72" || r.FormValue("password") != "s&!" {
 				t.Error("incorrect fields")
 			}
 			fmt.Fprint(w, `{"status":200,"data":{"i":4}}`)
@@ -102,15 +102,19 @@ func TestFinanceCartLifecycle(t *testing.T) {
 	}
 	ctx := context.Background()
 	lines, err := c.ListLines(ctx)
-	if err != nil || len(lines) != 1 || lines[0].ID != 81 {
+	if err != nil || len(lines) != 3 || lines[0].ID != 81 || lines[0].AreaID != 2 || lines[1].ID != 82 || lines[2].ID != 91 {
 		t.Fatal(lines, err)
+	}
+	areas, err := c.ListAreas(ctx)
+	if err != nil || len(areas) != 3 || areas[0].Name != "VPS / US" || areas[1].Name != "VPS / EU" {
+		t.Fatal(areas, err)
 	}
 	pk, err := c.ListProducts(ctx, 81)
 	if err != nil || len(pk) != 1 || pk[0].Price != 1050 || pk[0].CapacityRemaining != 4 {
 		t.Fatal(pk, err)
 	}
 	imgs, err := c.ListImages(ctx, 81)
-	if err != nil || len(imgs) != 1 || imgs[0].ImageID != 72 {
+	if err != nil || len(imgs) != 2 || imgs[0].ImageID != 72 || imgs[1].ImageID != 74 {
 		t.Fatal(imgs, err)
 	}
 	c, _ = core.newClient()
