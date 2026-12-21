@@ -100,6 +100,19 @@ func TestHandlers_UserOpsMore(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"monitor_error":"监控数据暂不可用"`) || strings.Contains(rec.Body.String(), "private-upstream") {
 		t.Fatal("expected a safe monitoring error without plugin details")
 	}
+	other := testutil.CreateUser(t, env.Repo, "outsider", "other@example.com", "pass")
+	otherToken := testutil.IssueJWT(t, env.JWTSecret, other.ID, "user", time.Hour)
+	for _, mode := range []string{"panel", "vnc"} {
+		path := "/api/v1/vps/" + testutil.Itoa(inst.ID) + "/" + mode + "?format=json"
+		rec = testutil.DoJSON(t, env.Router, http.MethodGet, path, nil, token)
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || !strings.Contains(rec.Body.String(), `"url":"https://`+mode+".local/") {
+			t.Errorf("missing private %s link: %d", mode, rec.Code)
+		}
+		rec = testutil.DoJSON(t, env.Router, http.MethodGet, path, nil, otherToken)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("foreign %s link: %d", mode, rec.Code)
+		}
+	}
 	rec = testutil.DoJSON(t, env.Router, http.MethodGet, "/api/v1/vps/"+testutil.Itoa(inst.ID)+"/vnc", nil, token)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("vps vnc: %d", rec.Code)

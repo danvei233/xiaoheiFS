@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -113,6 +114,22 @@ func (h *Handler) VPSRefresh(c *gin.Context) {
 	c.JSON(http.StatusOK, h.toVPSInstanceDTOWithLifecycle(c, updated))
 }
 
+// Browser clients authenticate via header. Keep redirect support for existing apps.
+func sendConsoleLink(c *gin.Context, link string) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Referrer-Policy", "no-referrer")
+	u, err := url.Parse(link)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || strings.Contains(link, "\\") {
+		c.JSON(http.StatusBadGateway, gin.H{"error": domain.ErrInvalidInput.Error()})
+		return
+	}
+	if c.Query("format") == "json" {
+		c.JSON(http.StatusOK, gin.H{"url": link})
+		return
+	}
+	c.Redirect(http.StatusFound, link)
+}
+
 func (h *Handler) VPSPanel(c *gin.Context) {
 	var uri vpsIDURI
 	if err := c.ShouldBindUri(&uri); err != nil {
@@ -124,6 +141,10 @@ func (h *Handler) VPSPanel(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrNotFound.Error()})
 		return
 	}
+	if inst.Status == domain.VPSStatusLocked || inst.Status == domain.VPSStatusExpiredLocked {
+		c.JSON(http.StatusForbidden, gin.H{"error": domain.ErrForbidden.Error()})
+		return
+	}
 	if h.denyIfFeatureDisabled(c, inst, "panel_login", "面板登录") {
 		return
 	}
@@ -132,7 +153,7 @@ func (h *Handler) VPSPanel(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
-	c.Redirect(http.StatusFound, url)
+	sendConsoleLink(c, url)
 }
 
 func (h *Handler) VPSMonitor(c *gin.Context) {
@@ -190,6 +211,10 @@ func (h *Handler) VPSVNC(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrNotFound.Error()})
 		return
 	}
+	if inst.Status == domain.VPSStatusLocked || inst.Status == domain.VPSStatusExpiredLocked {
+		c.JSON(http.StatusForbidden, gin.H{"error": domain.ErrForbidden.Error()})
+		return
+	}
 	if h.denyIfFeatureDisabled(c, inst, "vnc", "VNC") {
 		return
 	}
@@ -198,7 +223,7 @@ func (h *Handler) VPSVNC(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": userOperationError(err)})
 		return
 	}
-	c.Redirect(http.StatusFound, url)
+	sendConsoleLink(c, url)
 }
 
 func (h *Handler) VPSStart(c *gin.Context) {

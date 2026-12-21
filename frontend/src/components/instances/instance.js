@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { message, Modal } from '@/ui/feedback';
 import { vpsSpec } from '@/utils/vpsSpec';
-import { startVps, rebootVps, shutdownVps, emergencyRenewVps } from '@/services/user';
+import { getVpsVnc, getVpsPanel, startVps, rebootVps, shutdownVps, emergencyRenewVps } from '@/services/user';
 
 export const labels = {
   running: '运行中',
@@ -167,10 +167,30 @@ export async function copy(text, label = 'IP 地址') {
     message.warning('请选中文本手动复制');
   }
 }
-export function openConsole(v, token, mode) {
-  const base = import.meta.env.VITE_API_BASE || '';
-  const query = token ? '?token=' + encodeURIComponent(token) : '';
-  window.open(base + '/api/v1/vps/' + v.id + '/' + mode + query, '_blank', 'noopener');
+export function consoleAction(v) {
+  if (supports(v, 'panel_login')) return '管理面板';
+  return supports(v, 'vnc') ? 'VNC' : '';
+}
+
+export async function openConsole(v, mode) {
+  if (v.locked || !supports(v, mode === 'panel' ? 'panel_login' : 'vnc')) return;
+  // Open on the click gesture so mobile browsers allow the new tab.
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) return message.warning('请允许打开新窗口后重试');
+  tab.opener = null;
+  tab.document.title = '正在连接实例';
+  tab.document.body.textContent = '正在连接实例…';
+  try {
+    const { data } = await (mode === 'panel' ? getVpsPanel : getVpsVnc)(v.id);
+    const target = new URL(data.url);
+    if (!['https:', 'http:'].includes(target.protocol) || target.username || target.password) {
+      throw new Error('Invalid console link');
+    }
+    if (!tab.closed) tab.location.replace(target.href);
+  } catch {
+    tab.close();
+    message.error('暂时无法连接实例，请刷新状态后重试');
+  }
 }
 export function confirmPower(v, action, done) {
   const execute = { 开机: startVps, 重启: rebootVps, 关机: shutdownVps }[action];

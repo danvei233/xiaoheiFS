@@ -30,7 +30,6 @@ import { Dropdown as TDropdown } from 'tdesign-vue-next';
 import { useVpsStore } from '@/stores/vps';
 import { useCatalogStore } from '@/stores/catalog';
 import { useSiteStore } from '@/stores/site';
-import { useAuthStore } from '@/stores/auth';
 import { message } from '@/ui/feedback';
 import InstanceOrders from '@/components/instances/InstanceOrders.vue';
 import {
@@ -44,14 +43,14 @@ import {
   isExpired,
   isExpiring,
   confirmPower,
+  consoleAction,
   openConsole,
   emergencyRenewEligible,
   submitEmergencyRenew,
 } from '@/components/instances/instance';
 const store = useVpsStore(),
   catalog = useCatalogStore(),
-  site = useSiteStore(),
-  auth = useAuthStore();
+  site = useSiteStore();
 const orders = ref();
 const expiryDays = ref(null);
 const page = ref(1),
@@ -184,8 +183,7 @@ function expiry(v) {
 function actions(v) {
   return [
     '管理实例',
-    supports(v, 'panel_login') && '控制面板',
-    supports(v, 'vnc') && 'VNC',
+    supports(v, 'panel_login') && supports(v, 'vnc') && 'VNC',
     v.status === 'running' && '重启',
     v.status === 'running' && '关机',
     ['stopped', 'error'].includes(v.status) && '开机',
@@ -202,7 +200,7 @@ function actions(v) {
       content,
       value: content,
       disabled:
-        (v.locked && ['重启', '关机', '开机', '重装系统', '创建快照'].includes(content)) ||
+        (v.locked && ['VNC', '重启', '关机', '开机', '重装系统', '创建快照'].includes(content)) ||
         (content === '升降配' && isExpired(v)),
     }));
 }
@@ -211,10 +209,10 @@ async function choose(v, action) {
   switch (action) {
     case '管理实例':
       return router.push(path);
-    case '控制面板':
-      return openConsole(v, auth.token, 'panel');
+    case '管理面板':
+      return openConsole(v, 'panel');
     case 'VNC':
-      return openConsole(v, auth.token, 'vnc');
+      return openConsole(v, 'vnc');
     case '重装系统':
       return router.push(path + '?action=reinstall');
     case '创建快照':
@@ -399,7 +397,8 @@ const exportCsv = () => {
               }}</small>
             </td>
             <td>
-              <router-link class="yc-link" :to="'/console/vps/' + v.id">管理</router-link>　<button
+              <router-link class="yc-link" :to="'/console/vps/' + v.id">管理</router-link>　<button v-if="consoleAction(v)" class="yc-link panel-entry" :disabled="v.locked"
+                @click="choose(v, consoleAction(v))">{{ consoleAction(v) }}</button> <button
                 class="yc-link"
                 @click="choose(v, '续费')"
               >
@@ -488,7 +487,8 @@ const exportCsv = () => {
                 }}<small v-if="v.destroy_in_days != null" class="yc-orange">{{
                   v.destroy_in_days > 0 ? v.destroy_in_days + ' 天后自动删除' : '已到自动删除时间'
                 }}</small></span
-              ><button @click="choose(v, '续费')">续费 <ChevronRightIcon /></button>
+              ><button v-if="consoleAction(v)" class="yc-link panel-entry" :disabled="v.locked"
+                @click="choose(v, consoleAction(v))">{{ consoleAction(v) }}</button><button @click="choose(v, '续费')">续费 <ChevronRightIcon /></button>
             </div>
           </div>
         </div>
@@ -514,6 +514,19 @@ const exportCsv = () => {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.vm-exp .panel-entry {
+  margin-left: auto;
+}
+.vm-exp .panel-entry + button {
+  margin-left: 4px;
+}
+td .panel-entry {
+  margin-right: 12px;
+}
+.panel-entry:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 .vm-exp small {
   display: block;

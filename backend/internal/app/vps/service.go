@@ -129,6 +129,9 @@ func (s *Service) GetPanelURL(ctx context.Context, inst domain.VPSInstance) (str
 	if err != nil {
 		return "", err
 	}
+	if (info.HostID > 0 && info.HostID != hostID) || strings.TrimSpace(info.HostName) == "" {
+		return "", appshared.ErrInvalidInput
+	}
 	url, err := cli.GetPanelURL(ctx, info.HostName, info.PanelPassword)
 	if err != nil {
 		return "", err

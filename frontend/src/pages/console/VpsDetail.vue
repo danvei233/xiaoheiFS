@@ -34,13 +34,13 @@ import {
   allowResize,
   isExpired,
   confirmPower,
+  consoleAction,
   openConsole,
   emergencyRenewEligible,
   submitEmergencyRenew,
 } from '@/components/instances/instance';
 import { useCatalogStore } from '@/stores/catalog';
 import { useSiteStore } from '@/stores/site';
-import { useAuthStore } from '@/stores/auth';
 import {
   resetVpsOS,
   resetVpsOsPassword,
@@ -55,7 +55,6 @@ import { message } from '@/ui/feedback';
 const route = useRoute(),
   router = useRouter(),
   catalog = useCatalogStore(),
-  auth = useAuthStore(),
   site = useSiteStore();
 const id = route.params.id;
 const tab = ref('overview'),
@@ -166,9 +165,9 @@ const connections = computed(() => [
     windows.value ? '使用远程桌面客户端登录' : '使用终端连接 Linux 实例',
     '连接信息',
   ],
-  [DesktopIcon, 'VNC 控制台', '查看启动画面，排查系统故障', '打开 VNC'],
-  [ControlPlatformIcon, '实例面板', '通过服务商面板管理实例', '打开面板'],
-]);
+  supports(v.value, 'vnc') && [DesktopIcon, 'VNC 控制台', '查看启动画面，排查系统故障', '打开 VNC'],
+  supports(v.value, 'panel_login') && [ControlPlatformIcon, '实例面板', '通过服务商面板管理实例', '打开面板'],
+].filter(Boolean));
 
 const info = computed(() => [
   ['地域与线路', [v.value.region, v.value.line].filter(Boolean).join(' / ')],
@@ -217,7 +216,7 @@ function choose(action) {
   if (locked.value) return message.warning('实例已锁定，请提交工单');
   if (action === '变更配置') return orders.value.open(v.value, '升降配');
   if (action === '打开 VNC' || action === '打开面板')
-    return openConsole(v.value, auth.token, action === '打开 VNC' ? 'vnc' : 'panel');
+    return openConsole(v.value, action === '打开 VNC' ? 'vnc' : 'panel');
   if (['开机', '关机', '重启'].includes(action))
     return confirmPower(v.value, action, (name) => {
       record(name);
@@ -413,6 +412,9 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="instance-actions">
+          <TButton v-if="consoleAction(v)" class="panel-entry" theme="primary" variant="outline"
+            :disabled="locked" @click="choose(consoleAction(v) === 'VNC' ? '打开 VNC' : '打开面板')"
+          ><ControlPlatformIcon />{{ consoleAction(v) }}</TButton>
           <TButton :disabled="!running && !canStart" @click="choose(running ? '远程登录' : '开机')"
             ><component :is="running ? DesktopIcon : PoweroffIcon" />{{
               running ? '远程登录' : '开机'
@@ -723,6 +725,7 @@ onBeforeUnmount(() => {
   gap: 18px;
 }
 .instance-actions {
+  flex-wrap: wrap;
   gap: 9px;
 }
 .instance-symbol,
@@ -948,6 +951,9 @@ dd,
     flex: 1;
     font-size: 13px;
     padding: 0 8px;
+  }
+  .yc .instance-actions :deep(.t-button.panel-entry) {
+    flex: 1 0 100%;
   }
   .instance-actions :deep(.t-icon:not(.t-icon-chevron-down)) {
     display: none;
