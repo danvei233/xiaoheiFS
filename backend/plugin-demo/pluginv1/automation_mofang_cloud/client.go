@@ -180,6 +180,14 @@ func (c *client) request(ctx context.Context, method, path string, params object
 		return nil, fmt.Errorf("魔方云拒绝 %s (status %s)", path, status)
 	}
 	if d, ok := m["data"].(object); ok {
+		// Legacy can put VNC links alongside an unrelated data object.
+		if !modern && strings.HasSuffix(path, "/vnc") {
+			for _, key := range []string{"vnc_url_https", "vnc_url_http", "vnc_url", "url", "link"} {
+				if value, ok := m[key].(string); ok && value != "" {
+					d[key] = value
+				}
+			}
+		}
 		return d, nil
 	}
 	return m, nil

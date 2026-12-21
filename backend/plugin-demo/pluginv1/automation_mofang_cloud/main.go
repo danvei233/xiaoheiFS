@@ -175,6 +175,11 @@ func (c *client) images(ctx context.Context) (*p.ListImagesResponse, error) {
 					return
 				}
 			}
+			// The legacy inventory includes retired images. Only enabled
+			// entries belong in the install and reinstall selectors.
+			if c.cfg.Mode == "legacy" && number(row, "status") != 1 && row["status"] != true {
+				return
+			}
 			id, name := number(row, "id", "os_id", "mirror_os_id"), field(row, "name", "os_name")
 			if id <= 0 || name == "" || seen[id] {
 				return
@@ -208,7 +213,7 @@ func (c *client) reinstall(ctx context.Context, id, image int64, password string
 		return fmt.Errorf("镜像编号不能为空")
 	}
 	if c.cfg.Mode == "legacy" {
-		_, e := c.host(ctx, "PUT", id, "/reinstall", object{"os": image, "password": password, "port": c.cfg.Port})
+		_, e := c.host(ctx, "PUT", id, "/reinstall", object{"os": image, "port": c.cfg.Port})
 		return e
 	}
 	if password == "" {
