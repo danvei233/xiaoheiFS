@@ -20,6 +20,9 @@ export function connectorDefaults(plugin: string, properties: Config, config: Co
   }
   // Missing mode on previously configured instances means the original v1 API.
   if (plugin === "mofang_openapi" && !config.api_mode) draft.api_mode = config.base_url ? "v1" : "zjmf";
+  if (plugin === "mofang_openapi" && !config.base_url && !config.zjmf_profile) {
+    draft.zjmf_profile = "module";
+  }
   if (plugin === "mofang_openapi" && draft.api_mode === "v1" && config.base_url && config.enable_create_host == null) {
     draft.enable_create_host = true;
   }

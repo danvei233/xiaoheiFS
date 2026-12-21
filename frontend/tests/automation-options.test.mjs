@@ -46,3 +46,11 @@ test("catalog editor validates JSON template objects before saving", () => {
     assert.throws(() => parseConfigTemplates(props, {os_template:value}), /JSON/);
  }
 });
+
+test("keep old ZJMF hosts on DCIM and use module requests for new accounts", () => {
+  const props = properties("mofang_openapi");
+  const host = { base_url: "https://old.example", api_mode: "zjmf" };
+  assert.equal(connectorDefaults("mofang_openapi", props, {}).zjmf_profile, "module");
+  assert.equal(connectorDefaults("mofang_openapi", props, host).zjmf_profile, "dcim");
+  assert.equal(connectorDefaults("mofang_openapi", props, { ...host, zjmf_profile: "module_v1" }).zjmf_profile, "module_v1");
+});

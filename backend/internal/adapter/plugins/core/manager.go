@@ -71,9 +71,10 @@ func restrictFinanceResize(manifest *Manifest, configJSON string) {
 	}
 	var cfg struct {
 		Mode    string         `json:"api_mode"`
+		Profile string         `json:"zjmf_profile"`
 		Options map[string]any `json:"configoption_template"`
 	}
-	if json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Mode == "zjmf" {
+	if json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Mode == "zjmf" && (cfg.Profile == "" || cfg.Profile == "dcim" || cfg.Profile == "module_v1") {
 		for _, v := range cfg.Options {
 			switch v {
 			case "{{cpu}}", "{{memory_gb}}", "{{disk_gb}}", "{{bandwidth}}":
@@ -85,7 +86,7 @@ func restrictFinanceResize(manifest *Manifest, configJSON string) {
 	if cap.NotSupportedReason == nil {
 		cap.NotSupportedReason = map[string]string{}
 	}
-	cap.NotSupportedReason["resize"] = "需要启用魔方财务 zjmf 模式并配置可调资源模板"
+	cap.NotSupportedReason["resize"] = "需要上游支持 dcim 或 module_v1 升级接口，并配置可调资源模板"
 }
 
 func (m *Manager) PluginDir(category, pluginID string) string {

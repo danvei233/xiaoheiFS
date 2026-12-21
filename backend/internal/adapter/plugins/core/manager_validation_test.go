@@ -240,3 +240,19 @@ func TestUpstreamConfigSchemaAndSecrets(t *testing.T) {
 		})
 	}
 }
+
+func TestFinanceResizeProfile(t *testing.T) {
+	for _, tc := range []struct {
+		profile string
+		enabled bool
+	}{{"module", false}, {"module_v1", true}, {"dcim", true}, {"", true}} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(`{"capabilities":{"automation":{"features":["resize"]}}}`), &m); err != nil {
+			t.Fatal(err)
+		}
+		restrictFinanceResize(&m, fmt.Sprintf(`{"api_mode":"zjmf","zjmf_profile":%q,"configoption_template":{"101":"{{cpu}}"}}`, tc.profile))
+		if (len(m.Capabilities.Automation.Features) > 0) != tc.enabled {
+			t.Error(tc.profile, "wrong capability")
+		}
+	}
+}
