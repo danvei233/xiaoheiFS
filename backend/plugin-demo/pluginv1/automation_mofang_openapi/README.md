@@ -17,7 +17,7 @@
   "enable_create_host": false,
   "billing_cycle": "monthly",
   "cancel_type": "Immediate",
-  "timeout_sec": 15
+  "timeout_sec": 30
 }
 ```
 
@@ -60,7 +60,10 @@ ZJMF_READ_ONLY=1 ZJMF_ORIGIN=https://finance.example.com \
 
 ## 运维边界
 
-- `zjmf` 支持实例信息、开关机、重启、重装、重置密码、VNC、续费和申请取消。面板入口复用 VNC。自助退款、锁定、快照、备份、防火墙和 NAT 不在统一协议范围内。
+- `zjmf` 支持实例信息、开关机、重启、重装、重置密码、VNC、续费和申请取消。面板入口复用 VNC。自助退款、锁定、快照、备份和防火墙不在统一协议范围内。
+- 魔方财务 3.7.6 的 `dcimcloud` 实例可从 `dcimcloud.nat_acl` 读取公网连接地址。对提供 `nat_acl` 的在用实例，使用 `module` 或 `module_v1` 并设置 `enable_dcimcloud_nat=true` 后，可查询、创建 TCP 转发和删除本机已有映射。外部端口可留空自动分配。插件只解析用户模块返回的表格，不执行脚本。表格无法识别时停止，写入超时请先刷新列表核实。
+- `zjmf` 单次 HTTP 请求默认超时 30 秒。旧配置明确填写的值仍然有效。若模块处理较慢，建议将旧的 12 秒调至 30 秒。
+- 启用 `enable_create_host` 后，结算生成待付账单时插件自动调用 `/apply_credit` 以余额全额支付。已经付清的账单不会再次扣款。建议配置 `expected_client_id` 和 `max_order_cents` 以开启下单前后校验。
 - 配置升降级要求上游返回当前资源值、支持配置升级接口，且模板覆盖每一个变动维度。小黑会核对实际规格。若缺失映射或当前值，停止提交。旧 `v1`、通用 `module` 和未配置资源模板的实例隐藏升降配。
 - `zjmf` 的 `Immediate` 和 `Endofbilling` 都提交取消申请。通过任务回执持续核对相同主机，只有详情明确显示 Deleted 或 Terminated 才确认销毁。到期取消可能超过本地核对窗口，任务转为未知时请人工核对，勿重复提交。
 - 插件未开放自助退款。财务后台有“退款前删除实例”要求的订单收到异步回执后，在销毁未确认时保持待审核。管理员再次审核会查询原任务，确认后才退回钱包。变更绑定后需人工核对。

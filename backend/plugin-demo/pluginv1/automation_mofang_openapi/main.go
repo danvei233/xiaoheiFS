@@ -16,6 +16,7 @@ import (
 )
 
 type config struct {
+	EnableDCIMNAT    bool   `json:"enable_dcimcloud_nat"`
 	ExpectedClientID int64  `json:"expected_client_id"`
 	MaxOrderCents    int64  `json:"max_order_cents"`
 	Profile          string `json:"zjmf_profile"`
@@ -58,12 +59,12 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 			Features: []pluginv1.AutomationFeature{
 				pluginv1.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC,
 				pluginv1.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE,
+				pluginv1.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING,
 			},
 			NotSupportedReasons: map[int32]string{
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING): "mofang openapi has no unified NAT mapping interface",
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_BACKUP):       "mofang openapi has no unified backup interface",
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT):     "mofang openapi has no unified snapshot interface",
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_FIREWALL):     "mofang openapi has no unified firewall interface",
+				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "mofang openapi has no unified backup interface",
+				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT): "mofang openapi has no unified snapshot interface",
+				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_FIREWALL): "mofang openapi has no unified firewall interface",
 			},
 		},
 	}, nil
@@ -82,6 +83,7 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
     "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://mofang.example.com" },
     "account": { "type": "string", "title": "OpenAPI Account", "description": "email or phone enabled for API login" },
     "api_password": { "type": "string", "title": "OpenAPI Password", "format": "password", "description": "独立 API 密码" },
+    "enable_dcimcloud_nat": {"type":"boolean","title":"魔方云 NAT 转发（TCP）","description":"仅适用于 zjmf 的 module 或 module_v1，且实例提供 dcimcloud NAT 模块。外部端口留空时自动分配。","default":false},
     "expected_client_id": {"type":"integer","title":"校验上游客户 ID","description":"仅 zjmf，填写后连接检查同时核对客户编号并查询余额。0 表示关闭。","default":0,"minimum":0},
     "max_order_cents": {"type":"integer","title":"新购单笔上限（人民币分）","description":"仅 module_v1，须指定客户及商品编号。启用后核对购物车、报价及账单，0 使用原有下单流程。","default":0,"minimum":0},
     "product_id": { "type": "integer", "title": "Default Product ID", "description": "used by create-host flow", "default": 0, "minimum": 0 },
@@ -93,7 +95,7 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
     "os_template": { "type": "object", "title": "OS Template", "description": "cart/products 的 os 模板，支持 {{os}}" },
     "enable_catalog_sync": { "type": "boolean", "title": "Enable Catalog Sync", "default": true },
     "enable_create_host": { "type": "boolean", "title": "允许自动下单开通", "description": "启用前请核对上游专用账号、购物车和计费选项。", "default": false },
-    "timeout_sec": { "type": "integer", "title": "Timeout (sec)", "default": 12, "minimum": 1, "maximum": 60 },
+    "timeout_sec": { "type": "integer", "title": "单次请求超时（秒）", "default": 30, "minimum": 1, "maximum": 60 },
     "retry": { "type": "integer", "title": "Retry", "default": 1, "minimum": 0, "maximum": 5 },
     "dry_run": { "type": "boolean", "title": "Dry Run", "default": false }
   },
@@ -143,6 +145,9 @@ func parseConfigWithDefaults(raw string) (config, error) {
 	}
 	if cfg.Mode != "" && cfg.Mode != "v1" && cfg.Mode != "zjmf" {
 		return cfg, fmt.Errorf("invalid api_mode")
+	}
+	if cfg.EnableDCIMNAT && (cfg.Mode != "zjmf" || (cfg.Profile != "module" && cfg.Profile != "module_v1")) {
+		return cfg, fmt.Errorf("魔方云 NAT 转发需要 zjmf 的 module 或 module_v1 模式")
 	}
 	if cfg.MaxOrderCents < 0 || cfg.ExpectedClientID < 0 || cfg.ExpectedClientID > 0 && cfg.Mode != "zjmf" || cfg.MaxOrderCents > 0 && (cfg.ExpectedClientID == 0 || cfg.ProductID <= 0 || cfg.Profile != "module_v1") {
 		return cfg, fmt.Errorf("限额下单需要 module_v1、客户编号及商品编号")
@@ -216,6 +221,9 @@ func (s *coreServer) newClient() (*Client, error) {
 		return nil, fmt.Errorf("missing config")
 	}
 	timeout := time.Duration(cfg.TimeoutSec) * time.Second
+	if timeout == 0 && cfg.Mode == "zjmf" {
+		timeout = 30 * time.Second
+	}
 	// Existing v1 instances defaulted to checkout enabled. ZJMF clears the
 	// dedicated cart and debits credit, so new integrations must opt in.
 	checkout := cfg.Mode != "zjmf"
@@ -241,6 +249,7 @@ func (s *coreServer) newClient() (*Client, error) {
 	c.expectedClientID = cfg.ExpectedClientID
 	c.maxOrderCents = cfg.MaxOrderCents
 	c.profile = cfg.Profile
+	c.dcimNAT = cfg.EnableDCIMNAT && c.finance && (cfg.Profile == "module" || cfg.Profile == "module_v1")
 	c.session = s.session
 	c.dryRun = cfg.DryRun
 	return c, nil

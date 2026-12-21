@@ -115,3 +115,34 @@ func TestFinance376CatalogHierarchy(t *testing.T) {
 		})
 	}
 }
+
+func TestFinance376NATDetails(t *testing.T) {
+	a := financeServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/host/header":
+			fmt.Fprint(w, `{"status":200,"data":{"host_data":{"id":91,"domain":"vm","orderid":101,"domainstatus":"Active","productid":35,"type":"dcimcloud","port":22},"dcimcloud":{"nat_acl":"203.0.113.1:31001","nat_web":""},"config_options":[{"name_k":"cpu","sub_name":"2核"},{"name_k":"memory","sub_name":"4G"},{"name_k":"bw","sub_name":"30"},{"name_k":"data_disk_size","sub_name":"50"}]}}`)
+		case "/host/list":
+			if r.URL.Query().Get("search") != "vm" {
+				t.Error("unscoped list")
+			}
+			fmt.Fprint(w, `{"status":200,"data":{"list":[{"id":92,"pid":35,"domain":"vm","orderid":101,"system_disk_size":"90G"},{"id":91,"pid":35,"domain":"vm","orderid":101,"system_disk_size":"Lin30G,Win30G"}],"sum":2}}`)
+		case "/provision/default":
+			fmt.Fprint(w, `{"status":200,"data":{"status":"on"}}`)
+		default:
+			t.Error("unexpected", r.URL.Path)
+		}
+	})
+	c, _ := a.core.newClient()
+	h, e := c.GetHostInfo(t.Context(), 91)
+	if e != nil || h.RemoteIP != "203.0.113.1:31001" || h.CPU != 2 || h.MemoryGB != 4 || h.Bandwidth != 30 || h.DiskGB != 30 {
+		t.Errorf("wrong instance: %+v (%v)", h, e)
+	}
+}
+
+func TestSystemDiskGB(t *testing.T) {
+	for label, want := range map[string]int{"30GB": 30, "Lin30G,Win30G": 30, "Lin30G,Win60G": 0, "50": 0, "30GB,": 0, "30G+50G": 0, "": 0} {
+		if got := systemDiskGB(label); got != want {
+			t.Errorf("%s: got %d, want %d", label, got, want)
+		}
+	}
+}

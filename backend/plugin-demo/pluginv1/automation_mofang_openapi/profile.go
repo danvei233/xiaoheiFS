@@ -192,12 +192,16 @@ func (c *Client) hostHeader(ctx context.Context, id int64) (fields, error) {
 	if first(h, "id", "hostid", "host_id") == nil {
 		return nil, fmt.Errorf("主机编号不匹配")
 	}
+	dcimCloudDetail(h, payload(r))
 	return h, nil
 }
 
 // Preserve an explicit endpoint, including its port. The host's reported
 // login port does not establish that a separate NAT mapping exists.
 func financeAddress(h fields) string {
+	if endpoint := toString(h["nat_endpoint"]); endpoint != "" {
+		return endpoint
+	}
 	addr := pickRemoteIP(h)
 	if addr == "" {
 		return ""
@@ -210,4 +214,73 @@ func financeAddress(h fields) string {
 		return addr
 	}
 	return net.JoinHostPort(strings.Trim(addr, "[]"), strconv.FormatUint(port, 10))
+}
+
+// A NAT-only dcimcloud host has no dedicated IP. The public login endpoint
+// belongs to dcimcloud.nat_acl, while resource quantities live in config_options.
+func dcimCloudDetail(h, data fields) {
+	if h["type"] != "dcimcloud" {
+		return
+	}
+	h["nat_acl_supported"] = false
+	for _, m := range toSlice(data["module_client_area"]) {
+		if toMap(m)["key"] == "nat_acl" {
+			h["nat_acl_supported"] = true
+		}
+	}
+	raw := toString(toMap(data["dcimcloud"])["nat_acl"])
+	if addr, port, err := net.SplitHostPort(raw); err == nil && net.ParseIP(addr) != nil {
+		if n, e := strconv.ParseUint(port, 10, 16); e == nil && n > 0 {
+			h["nat_endpoint"] = raw
+		}
+	}
+	for _, item := range toSlice(data["config_options"]) {
+		opt := toMap(item)
+		key := toString(opt["name_k"])
+		s := strings.ToUpper(toString(opt["sub_name"]))
+		var suffix string
+		switch key {
+		case "cpu":
+			suffix = "核"
+		case "bw":
+			suffix = "MBPS"
+		case "memory":
+			key = "memory_gb"
+			suffix = "G"
+		case "system_disk_size":
+			key = "disk_gb"
+			suffix = "G"
+		default:
+			continue
+		}
+		if suffix == "G" {
+			s = strings.TrimSuffix(s, "B")
+		}
+		val, err := strconv.Atoi(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
+		if err == nil && val > 0 && toInt64(h[key]) == 0 {
+			h[key] = val
+		}
+	}
+}
+
+// Sizes can be provided for both operating systems (Lin30G,Win30G).
+// Don't infer the installed OS from a display string when the sizes differ.
+func systemDiskGB(label string) int {
+	var size int
+	for _, part := range strings.Split(strings.ToUpper(label), ",") {
+		v := strings.TrimSpace(part)
+		if strings.HasPrefix(v, "LIN") || strings.HasPrefix(v, "WIN") {
+			v = v[3:]
+		}
+		v = strings.TrimSuffix(v, "B")
+		if !strings.HasSuffix(v, "G") {
+			return 0
+		}
+		n, err := strconv.ParseUint(strings.TrimSpace(strings.TrimSuffix(v, "G")), 10, 31)
+		if err != nil || n == 0 || size != 0 && size != int(n) {
+			return 0
+		}
+		size = int(n)
+	}
+	return size
 }

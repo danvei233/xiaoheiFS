@@ -44,6 +44,7 @@ type Client struct {
 	logFn            func(context.Context, HTTPLogEntry)
 
 	finance, dryRun bool
+	dcimNAT         bool
 	session         *session
 }
 
@@ -327,7 +328,7 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 
 func (c *Client) GetHostInfo(ctx context.Context, hostID int64) (appshared.AutomationHostInfo, error) {
 	if c.finance {
-		return c.financeHost(ctx, hostID)
+		return c.financeHostDetails(ctx, hostID, true)
 	}
 
 	var env responseEnvelope
@@ -533,29 +534,11 @@ func (c *Client) GetMonitor(ctx context.Context, hostID int64) (appshared.Automa
 	return appshared.AutomationMonitor{}, errNotSupported
 }
 
-func (c *Client) ListPortMappings(ctx context.Context, hostID int64) ([]appshared.AutomationPortMapping, error) {
-	_ = ctx
-	_ = hostID
-	return nil, errNotSupported
-}
-
-func (c *Client) AddPortMapping(ctx context.Context, req appshared.AutomationPortMappingCreate) error {
-	_ = ctx
-	_ = req
-	return errNotSupported
-}
-
-func (c *Client) DeletePortMapping(ctx context.Context, hostID int64, mappingID int64) error {
-	_ = ctx
-	_ = hostID
-	_ = mappingID
-	return errNotSupported
-}
-
 func (c *Client) FindPortCandidates(ctx context.Context, hostID int64, keywords string) ([]int64, error) {
-	_ = ctx
-	_ = hostID
-	_ = keywords
+	if c.finance && c.dcimNAT {
+		// The upstream assigns the external port when left blank.
+		return nil, nil
+	}
 	return nil, errNotSupported
 }
 

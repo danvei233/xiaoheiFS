@@ -64,6 +64,26 @@ func upstreamConnector(category, id string) bool {
 	return isAutomationCategory(category) && (id == "xiaohei_proxy" || id == "mofang_openapi" || id == "mofang_cloud")
 }
 
+func restrictFinanceNAT(manifest *Manifest, configJSON string) {
+	cap := manifest.Capabilities.Automation
+	if cap == nil {
+		return
+	}
+	var cfg struct {
+		Mode    string `json:"api_mode"`
+		Profile string `json:"zjmf_profile"`
+		NAT     bool   `json:"enable_dcimcloud_nat"`
+	}
+	if json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Mode == "zjmf" && cfg.NAT && (cfg.Profile == "module" || cfg.Profile == "module_v1") {
+		return
+	}
+	cap.Features = slices.DeleteFunc(cap.Features, func(f string) bool { return f == "port_mapping" })
+	if cap.NotSupportedReason == nil {
+		cap.NotSupportedReason = map[string]string{}
+	}
+	cap.NotSupportedReason["port_mapping"] = "需要选择魔方财务 module 或 module_v1，并启用魔方云 NAT 转发"
+}
+
 func restrictFinanceResize(manifest *Manifest, configJSON string) {
 	cap := manifest.Capabilities.Automation
 	if cap == nil {
@@ -200,6 +220,7 @@ func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 		if inst.Category == automationCategory && inst.PluginID == "mofang_openapi" {
 			cfg, _ := m.decryptConfig(inst.ConfigCipher)
 			restrictFinanceResize(&manifest, cfg)
+			restrictFinanceNAT(&manifest, cfg)
 		}
 		entry, _ := ResolveEntry(dir, manifest)
 		var lastHealthAt *time.Time

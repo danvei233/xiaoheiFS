@@ -59,7 +59,7 @@ func financeRead(path string, data fields) bool {
 	switch path {
 	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/prolist", "/cart/get_product_config", "/host/header", "/host/list", "/dcim/refresh_power_status":
 		return true
-	case "/cart/get_total":
+	case "/cart/get_total", "/zjmf_api/provision/custom/content":
 		return true
 	case "/provision/default":
 		return data["func"] == "status"
@@ -103,6 +103,9 @@ func (c *Client) financeCall(ctx context.Context, path string, data fields) (fie
 func (c *Client) financeRequest(ctx context.Context, path string, data fields, token string) (fields, error) {
 	form := url.Values{}
 	encodeForm(form, "", data)
+	if path == "/zjmf_api/provision/custom/content" {
+		form.Set("now_jwt", token)
+	}
 	method, target, body := "POST", c.buildURL(path, nil), form.Encode()
 	switch path {
 	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/prolist", "/cart/get_product_config", "/host/header", "/host/list":
@@ -725,6 +728,9 @@ func (c *Client) cycle(start, end time.Time) (string, error) {
 	return cycle, nil
 }
 func (c *Client) financeHost(ctx context.Context, id int64) (shared.AutomationHostInfo, error) {
+	return c.financeHostDetails(ctx, id, false)
+}
+func (c *Client) financeHostDetails(ctx context.Context, id int64, includeDisk bool) (shared.AutomationHostInfo, error) {
 	var info shared.AutomationHostInfo
 	h, e := c.hostHeader(ctx, id)
 	if e != nil {
@@ -735,6 +741,19 @@ func (c *Client) financeHost(ctx context.Context, id int64) (shared.AutomationHo
 	// termination are authoritative even if a stale power reading says on.
 	if info.State == 2 {
 		info.State = c.financePower(ctx, id)
+		if includeDisk && info.DiskGB == 0 && h["type"] == "dcimcloud" && info.HostName != "" && toInt64(h["orderid"]) > 0 && toInt64(h["productid"]) > 0 {
+			// 3.7.6 exposes the system disk only in /host/list. Do not
+			// substitute the data disk or use a different host with the same name.
+			rows, err := c.financeHosts(ctx, info.HostName)
+			if err == nil {
+				for _, row := range rows {
+					if toInt64(row["id"]) == id && toString(row["domain"]) == info.HostName && toString(row["orderid"]) == toString(h["orderid"]) && toString(row["pid"]) == toString(h["productid"]) {
+						info.DiskGB = systemDiskGB(toString(row["system_disk_size"]))
+						break
+					}
+				}
+			}
+		}
 	}
 	if exp := parseTimeFlex(h["nextduedate"]); !exp.IsZero() {
 		info.ExpireAt = &exp

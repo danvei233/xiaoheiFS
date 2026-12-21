@@ -256,3 +256,27 @@ func TestFinanceResizeProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestFinanceNATCapability(t *testing.T) {
+	for _, tc := range []struct {
+		config  string
+		enabled bool
+	}{
+		{`{"api_mode":"zjmf","zjmf_profile":"module","enable_dcimcloud_nat":true}`, true},
+		{`{"api_mode":"zjmf","zjmf_profile":"module_v1","enable_dcimcloud_nat":true}`, true},
+		{`{"api_mode":"zjmf","zjmf_profile":"module_v1"}`, false},
+		{`{"api_mode":"zjmf","enable_dcimcloud_nat":true}`, false},
+		{`{"api_mode":"v1","enable_dcimcloud_nat":true,"zjmf_profile":"module"}`, false},
+		{"invalid", false},
+	} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(`{"capabilities":{"automation":{"features":["lifecycle","port_mapping"]}}}`), &m); err != nil {
+			t.Fatal(err)
+		}
+		restrictFinanceNAT(&m, tc.config)
+		a := m.Capabilities.Automation
+		if (len(a.Features) == 2) != tc.enabled || (a.NotSupportedReason["port_mapping"] == "") != tc.enabled || a.Features[0] != "lifecycle" {
+			t.Errorf("unexpected NAT capability for %s", tc.config)
+		}
+	}
+}
