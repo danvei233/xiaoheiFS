@@ -298,6 +298,7 @@ func (m *Middleware) RequireUserAPIKeySigned() gin.HandlerFunc {
 		c.Set("user_id", key.UserID)
 		c.Set("role", "user")
 		c.Set("user_api_key_id", key.ID)
+		c.Set("panel_scope_denied", !appuserapikey.AllowsPanel(key))
 		c.Set("actor_mode", string(domain.RequestActorModeUserAPIKey))
 		c.Set("request_actor", domain.RequestActor{
 			Mode:         domain.RequestActorModeUserAPIKey,

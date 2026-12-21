@@ -19,13 +19,13 @@
         "backup",
         "snapshot",
         "firewall",
-        "panel_login",
         "vnc",
         "reinstall",
         "reset_password",
         "resize"
       ],
       "not_supported_reasons": {
+        "panel_login": "上游实例未开放面板登录，请刷新实例状态",
         "refund": "代理节点释放实例需要上游管理权限，默认不开放自助退款"
       }
     }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -117,16 +118,17 @@ func (s *Service) SetStatus(ctx context.Context, inst domain.VPSInstance, status
 }
 
 func (s *Service) GetPanelURL(ctx context.Context, inst domain.VPSInstance) (string, error) {
-	hostID := parseHostID(inst.AutomationInstanceID)
-	if hostID == 0 {
+	hostID, err := strconv.ParseInt(strings.TrimSpace(inst.AutomationInstanceID), 10, 64)
+	if err != nil || hostID <= 0 {
 		return "", appshared.ErrInvalidInput
 	}
 	cli, err := s.client(ctx, inst.GoodsTypeID)
 	if err != nil {
 		return "", err
 	}
-	// ZJMF buttons are host-bound. Do not cache a one-time link or search by name.
-	if strings.HasPrefix(appshared.Controller(cli), "mofang_openapi/") {
+	// Finance nodes must resolve each hop using its own binding, never a name or password.
+	controller := appshared.Controller(cli)
+	if strings.HasPrefix(controller, "mofang_openapi/") || strings.HasPrefix(controller, "xiaohei_proxy/") {
 		panel, ok := cli.(interface {
 			GetBoundPanelURL(context.Context, int64) (string, error)
 		})
@@ -142,12 +144,8 @@ func (s *Service) GetPanelURL(ctx context.Context, inst domain.VPSInstance) (str
 	if (info.HostID > 0 && info.HostID != hostID) || strings.TrimSpace(info.HostName) == "" {
 		return "", appshared.ErrInvalidInput
 	}
-	url, err := cli.GetPanelURL(ctx, info.HostName, info.PanelPassword)
-	if err != nil {
-		return "", err
-	}
-	_ = s.vps.UpdateInstancePanelCache(ctx, inst.ID, url)
-	return url, nil
+	// A terminal provider can also issue a one-time bearer link.
+	return cli.GetPanelURL(ctx, info.HostName, info.PanelPassword)
 }
 
 func (s *Service) RenewNow(ctx context.Context, inst domain.VPSInstance, days int) error {

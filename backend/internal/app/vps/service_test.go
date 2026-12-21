@@ -122,6 +122,9 @@ func TestVPSService_Actions(t *testing.T) {
 	if url, err := svc.GetPanelURL(context.Background(), inst); err != nil || url == "" {
 		t.Fatalf("panel url: %v %v", url, err)
 	}
+	if updated, err := repo.GetInstance(t.Context(), inst.ID); err != nil || updated.PanelURLCache != "" {
+		t.Fatal("one-time provider URL must not be cached", err)
+	}
 	if url, err := svc.VNCURL(context.Background(), inst); err != nil || url == "" {
 		t.Fatalf("vnc url: %v %v", url, err)
 	}

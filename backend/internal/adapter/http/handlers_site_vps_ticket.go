@@ -141,11 +141,11 @@ func (h *Handler) VPSPanel(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrNotFound.Error()})
 		return
 	}
-	if inst.Status == domain.VPSStatusLocked || inst.Status == domain.VPSStatusExpiredLocked {
+	// Legacy direct integrations without capability metadata retain their
+	// existing behavior. Signed calls require an explicit host capability.
+	cap := h.resolveVPSAutomationFeatures(c, inst)
+	if (cap != nil || c.GetInt64("user_api_key_id") > 0) && !featureAllowedByCapability(cap, "panel_login", false) {
 		c.JSON(http.StatusForbidden, gin.H{"error": domain.ErrForbidden.Error()})
-		return
-	}
-	if h.denyIfFeatureDisabled(c, inst, "panel_login", "面板登录") {
 		return
 	}
 	url, err := h.vpsSvc.GetPanelURL(c, inst)

@@ -210,7 +210,8 @@ func wrapHTTPTraceErr(err error, _ *HTTPLogEntry) error {
 
 type automationServer struct {
 	pluginv1.UnimplementedAutomationServiceServer
-	core *coreServer
+	core         *coreServer
+	activePanels sync.Map // upstream host ID -> in-flight request
 }
 
 func (a *automationServer) ListAreas(ctx context.Context, _ *pluginv1.Empty) (*pluginv1.ListAreasResponse, error) {
@@ -377,6 +378,8 @@ func (a *automationServer) GetInstance(ctx context.Context, req *pluginv1.GetIns
 			VncPassword:   info.VNCPassword,
 			OsPassword:    info.OSPassword,
 			ExpireAtUnix:  expire,
+
+			UpstreamPanelAvailable: info.UpstreamPanelAvailable,
 		},
 	}, nil
 }
@@ -575,18 +578,21 @@ func (a *automationServer) Destroy(ctx context.Context, req *pluginv1.DestroyReq
 }
 
 func (a *automationServer) GetPanelURL(ctx context.Context, req *pluginv1.GetPanelURLRequest) (*pluginv1.GetPanelURLResponse, error) {
-	c, last, err := a.core.newClientWithTrace()
+	c, err := a.core.newClient()
 	if err != nil {
 		return nil, err
 	}
-	var url string
-	err = a.core.retry(func() error {
-		var callErr error
-		url, callErr = c.GetPanelURL(ctx, req.GetInstanceName(), req.GetPanelPassword())
-		return callErr
-	})
+	// Stop circular proxy bindings and concurrent requests for the same
+	// host. Never coalesce requests by sharing their one-time tickets.
+	id := req.GetInstanceId()
+	if _, busy := a.activePanels.LoadOrStore(id, struct{}{}); busy {
+		return nil, appshared.ErrConflict
+	}
+	defer a.activePanels.Delete(id)
+	// Never retry a ticket request or attach an HTTP trace to its result.
+	url, err := c.GetBoundPanelURL(ctx, id)
 	if err != nil {
-		return nil, wrapHTTPTraceErr(err, last)
+		return nil, err
 	}
 	return &pluginv1.GetPanelURLResponse{Url: url}, nil
 }

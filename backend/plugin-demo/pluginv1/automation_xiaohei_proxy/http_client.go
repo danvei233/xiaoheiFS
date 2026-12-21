@@ -13,12 +13,14 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 )
 
 type Client struct {
@@ -114,6 +116,7 @@ type vpsDTO struct {
 	ID                   int64          `json:"id"`
 	Name                 string         `json:"name"`
 	Status               string         `json:"status"`
+	AdminStatus          string         `json:"admin_status"`
 	AutomationState      int            `json:"automation_state"`
 	CPU                  int            `json:"cpu"`
 	MemoryGB             int            `json:"memory_gb"`
@@ -127,6 +130,11 @@ type vpsDTO struct {
 	ExpireAt             *time.Time     `json:"expire_at"`
 	AccessInfo           map[string]any `json:"access_info"`
 	CreatedAt            time.Time      `json:"created_at"`
+	Capabilities         struct {
+		Automation struct {
+			Features []string `json:"features"`
+		} `json:"automation"`
+	} `json:"capabilities"`
 }
 
 func (c *Client) ListAreas(ctx context.Context) ([]appshared.AutomationArea, error) {
@@ -297,6 +305,8 @@ func (c *Client) GetHostInfo(ctx context.Context, hostID int64) (appshared.Autom
 		VNCPassword:   toString(inst.AccessInfo["vnc_password"]),
 		OSPassword:    toString(inst.AccessInfo["os_password"]),
 		ExpireAt:      inst.ExpireAt,
+
+		UpstreamPanelAvailable: !c.dryRun && inst.panelAvailable(),
 	}
 	return info, nil
 }
@@ -433,26 +443,33 @@ func (c *Client) DeleteHost(ctx context.Context, hostID int64) error {
 	return c.adminJSON(ctx, http.MethodPost, fmt.Sprintf("/admin/api/v1/vps/%d/delete", hostID), nil, nil, nil)
 }
 
-func (c *Client) GetPanelURL(ctx context.Context, hostName string, panelPassword string) (string, error) {
-	_ = panelPassword
-	items, err := c.listVPS(ctx)
+func (inst vpsDTO) panelAvailable() bool {
+	return inst.Status != "locked" && inst.Status != "expired_locked" && inst.AdminStatus != "locked" &&
+		inst.AutomationState != 10 && slices.Contains(inst.Capabilities.Automation.Features, "panel_login")
+}
+
+// GetBoundPanelURL rechecks the immediate upstream binding and capabilities on
+// each click. The upstream resolves its own provider without sharing credentials.
+func (c *Client) GetBoundPanelURL(ctx context.Context, hostID int64) (string, error) {
+	if c.dryRun || c.goodsTypeID <= 0 || hostID <= 0 {
+		return "", appshared.ErrNotSupported
+	}
+	inst, err := c.getVPS(ctx, hostID)
 	if err != nil {
-		return "", err
+		return "", domain.ErrServiceUnavailable
 	}
-	name := strings.TrimSpace(hostName)
-	var hostID int64
-	for _, it := range items {
-		if name != "" && it.GoodsTypeID == c.goodsTypeID && strings.EqualFold(strings.TrimSpace(it.Name), name) {
-			if hostID != 0 {
-				return "", fmt.Errorf("同名主机不唯一")
-			}
-			hostID = it.ID
-		}
+	if !inst.panelAvailable() {
+		return "", appshared.ErrNotSupported
 	}
-	if hostID == 0 {
-		return "", fmt.Errorf("instance not found by name: %s", hostName)
+	link, err := c.openRedirect(ctx, http.MethodGet, fmt.Sprintf("/api/v1/open/vps/%d/panel", hostID), map[string]string{"format": "json"})
+	if err != nil {
+		return "", domain.ErrServiceUnavailable
 	}
-	return c.openRedirect(ctx, http.MethodGet, fmt.Sprintf("/api/v1/open/vps/%d/panel", hostID), nil)
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsAny(link, "\\\r\n\t ") {
+		return "", appshared.ErrInvalidInput
+	}
+	return link, nil
 }
 
 func (c *Client) GetVNCURL(ctx context.Context, hostID int64) (string, error) {
@@ -767,6 +784,18 @@ func (c *Client) openRedirect(ctx context.Context, method, path string, query ma
 		return "", err
 	}
 	defer resp.Body.Close()
+	// Updated nodes return JSON. Older nodes may still send a redirect.
+	// Both are handled in this single request without following the Location.
+	if resp.StatusCode == http.StatusOK && query["format"] == "json" {
+		var result struct {
+			URL string `json:"url"`
+		}
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if err != nil || json.Unmarshal(body, &result) != nil {
+			return "", appshared.ErrInvalidInput
+		}
+		return result.URL, nil
+	}
 	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusTemporaryRedirect {
 		return "", fmt.Errorf("unexpected redirect status %d", resp.StatusCode)
 	}

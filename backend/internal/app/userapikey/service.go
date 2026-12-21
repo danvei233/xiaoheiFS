@@ -116,6 +116,21 @@ func (s *Service) ValidateSignature(ctx context.Context, akid, timestamp, nonce,
 	return key, nil
 }
 
+// AllowsPanel checks the scope list stored by Create. Older console-created
+// keys have no restrictions. A restricted key needs an explicit panel grant.
+func AllowsPanel(key domain.UserAPIKey) bool {
+	if key.ScopesJSON == "" {
+		return true
+	}
+	for scope := range strings.SplitSeq(key.ScopesJSON, ",") {
+		switch strings.TrimSpace(scope) {
+		case "*", "vps:panel":
+			return true
+		}
+	}
+	return false
+}
+
 func ParseAndCheckTimestamp(raw string, now time.Time, windowSec int) (time.Time, error) {
 	if windowSec <= 0 {
 		windowSec = DefaultSignatureWindowSec
