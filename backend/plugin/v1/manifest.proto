@@ -10,6 +10,9 @@ message SmsCapability {
 
 message PaymentCapability {
   repeated string methods = 1;
+  bool query = 2;
+  bool close = 3;
+  bool refund = 4;
 }
 
 message KycCapability {
