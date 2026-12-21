@@ -1,0 +1,32 @@
+# 手机访问与客户端
+
+## 用手机浏览器
+
+打开站点根地址并登录，进入 `/console`。底部可以切换「总览」「云服务器」「工单」「费用」「我的」。在总览常用服务中进入订单或购物车。付款后回到原浏览器的订单详情检查状态。
+
+![手机浏览器上的控制台和底部菜单](/images/mobile.webp)
+
+管理员在手机浏览器打开安装时保存的后台网址，展开菜单进入订单、工单或实例。页面过窄时部分列表会切换成卡片，其他表格可左右滑动。
+
+## 使用 Flutter 客户端
+
+从可信的 [项目发布页](https://github.com/danvei233/xiaoheiFS/releases) 获取匹配版本。核对包名和校验信息，注意区分管理员端与用户端。
+
+| 客户端 | 登录方法 | 主要用途 |
+| --- | --- | --- |
+| 用户端 `xiaoheifs_userapp` | 在登录页打开「API 地址设置」，保存后按站点要求用账号或手机号登录 | 查看通知、选购、订单、钱包、实例、工单和安全设置 |
+| 管理端 `xiaoheifs_app` | 在登录页右上角设置 API 地址，用管理员账号登录 | 处理订单与钱包审核、用户、工单、探针、统计和设置 |
+
+两端都填能从手机访问的服务地址，例如 `https://cloud.example.com`。不要附加 `/console`、后台登录路径或 `/api/v1`。手机上的 `127.0.0.1` 指向手机本身。连接失败时先用手机浏览器打开站点的 `/api/v1/install/status` 检查证书、DNS 和网络。
+
+## 自行打包 Android
+
+准备 Flutter SDK、JDK 17 和 Android SDK。运行 `flutter doctor -v` 检查环境。以下以用户端为例，管理员端将目录换为 `app/xiaoheifs_app`。
+
+```bash
+cd app/xiaoheifs_userapp
+flutter pub get
+flutter build apk --release
+```
+
+安装包通常位于 `build/app/outputs/flutter-apk/app-release.apk`。发布前核对应用签名、API 地址和更新源，禁止把管理员密钥打入安装包。需要管理员推送时，另外配置 [FCM](../admin/notify)。

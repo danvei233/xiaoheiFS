@@ -11,6 +11,8 @@
 
 许可模板来自 Qxw 的 [all_license_na](https://github.com/48ytw4q7zg-sudo/all_license_na/blob/30790bd005e3cbc41d9ebf7f11a23c4282fc4d16/GPL-3.0na.md)，其附加条款源自 [MITNC-1.0](https://github.com/the-shop/mitnc)（© 2026 The Shop）。
 
+[中文使用手册](https://danvei233.github.io/xiaoheiFS/guide/) · [开通第一台云服务器](https://danvei233.github.io/xiaoheiFS/guide/start/first.html) · [支付插件配置](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html) · [插件开发](https://danvei233.github.io/xiaoheiFS/guide/dev/plugin.html)
+
 ## 为什么是 xiaoheiFS
 
 - 一体化：用户下单、订单管理、VPS 生命周期、审计运维在同一套系统内完成

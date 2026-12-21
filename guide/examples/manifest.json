@@ -1,0 +1,7 @@
+{
+  "plugin_id": "demo_sms",
+  "name": "Demo SMS",
+  "version": "0.1.0",
+  "binaries": { "linux_amd64": "bin/linux_amd64/plugin" },
+  "capabilities": { "sms": { "send": true } }
+}
