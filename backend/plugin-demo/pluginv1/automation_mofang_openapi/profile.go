@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 )
@@ -153,13 +154,60 @@ func (c *Client) clearCart(ctx context.Context) error {
 }
 
 func (c *Client) hostHeader(ctx context.Context, id int64) (fields, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("无效主机编号")
+	}
 	r, e := c.financeCall(ctx, "/host/header", fields{"host_id": id, "source": "API"})
 	if e != nil {
 		return nil, e
 	}
 	h := toMap(first(payload(r), "host_data", "host"))
-	if id <= 0 || toString(first(h, "id", "hostid")) != strconv.FormatInt(id, 10) {
+	// 3.5.8 selects orderid, productid and domain but omits h.id. The
+	// controller's dcimid must never substitute for the finance host ID.
+	if h["id"] == nil && h["hostid"] == nil && h["host_id"] == nil {
+		name := toString(h["domain"])
+		pid, order := toString(h["productid"]), toString(h["orderid"])
+		if name == "" || toInt64(pid) <= 0 || toInt64(order) <= 0 {
+			return nil, fmt.Errorf("缺少主机身份信息")
+		}
+		rows, err := c.financeHosts(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if toString(row["domain"]) != name || toString(row["orderid"]) != order || toString(first(row, "pid", "productid", "product_id")) != pid {
+				continue
+			}
+			if h["id"] != nil {
+				return nil, fmt.Errorf("主机匹配不唯一")
+			}
+			h["id"] = first(row, "id", "hostid")
+		}
+	}
+	for _, k := range []string{"id", "hostid", "host_id"} {
+		if h[k] != nil && toString(h[k]) != strconv.FormatInt(id, 10) {
+			return nil, fmt.Errorf("主机编号不匹配")
+		}
+	}
+	if first(h, "id", "hostid", "host_id") == nil {
 		return nil, fmt.Errorf("主机编号不匹配")
 	}
 	return h, nil
+}
+
+// Preserve an explicit endpoint, including its port. The host's reported
+// login port does not establish that a separate NAT mapping exists.
+func financeAddress(h fields) string {
+	addr := pickRemoteIP(h)
+	if addr == "" {
+		return ""
+	}
+	if _, _, err := net.SplitHostPort(addr); err == nil {
+		return addr
+	}
+	port, err := strconv.ParseUint(toString(h["port"]), 10, 16)
+	if err != nil || port == 0 {
+		return addr
+	}
+	return net.JoinHostPort(strings.Trim(addr, "[]"), strconv.FormatUint(port, 10))
 }

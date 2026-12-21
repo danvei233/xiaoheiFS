@@ -711,7 +711,7 @@ func (c *Client) financeHost(ctx context.Context, id int64) (shared.AutomationHo
 	if e != nil {
 		return info, e
 	}
-	info = shared.AutomationHostInfo{HostID: id, HostName: toString(h["domain"]), RemoteIP: pickRemoteIP(h), OSPassword: toString(h["password"]), State: statusToState(toString(first(h, "domainstatus", "status"))), CPU: int(toInt64(h["cpu"])), MemoryGB: int(toInt64(first(h, "memory_gb", "memory"))), DiskGB: int(toInt64(first(h, "disk_gb", "disk"))), Bandwidth: int(toInt64(first(h, "bandwidth", "bw")))}
+	info = shared.AutomationHostInfo{HostID: id, HostName: toString(h["domain"]), RemoteIP: financeAddress(h), OSPassword: toString(h["password"]), State: statusToState(toString(first(h, "domainstatus", "status"))), CPU: int(toInt64(h["cpu"])), MemoryGB: int(toInt64(first(h, "memory_gb", "memory"))), DiskGB: int(toInt64(first(h, "disk_gb", "disk"))), Bandwidth: int(toInt64(first(h, "bandwidth", "bw")))}
 	// An Active subscription can still be powered off. Suspension and
 	// termination are authoritative even if a stale power reading says on.
 	if info.State == 2 {

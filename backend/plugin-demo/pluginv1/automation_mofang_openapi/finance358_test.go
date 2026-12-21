@@ -210,3 +210,49 @@ func TestFinanceSettledOrderDoesNotDebitAgain(t *testing.T) {
 		})
 	}
 }
+
+func TestFinanceHeaderWithoutID(t *testing.T) {
+	for _, v := range []string{"matched", "wrong pid", "wrong order", "duplicate", "explicit mismatch", "foreign host"} {
+		t.Run(v, func(t *testing.T) {
+			a := financeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/host/header":
+					key := ""
+					if v == "explicit mismatch" {
+						key = `"id":42,`
+					}
+					fmt.Fprintf(w, `{"status":200,"data":{"host_data":{%s"productid":35,"domain":"test-vm","orderid":10,"domainstatus":"Pending","dedicatedip":"2001:db8::8","port":"10022"}}}`, key)
+				case "/host/list":
+					if v == "explicit mismatch" {
+						t.Error("must not replace explicit wrong id")
+					}
+					id, pid, order := 99, 35, 10
+					switch v {
+					case "foreign host":
+						id = 42
+					case "wrong pid":
+						pid = 36
+					case "wrong order":
+						order = 11
+					}
+					extra := ""
+					if v == "duplicate" {
+						extra = `,{"id":42,"pid":35,"domain":"test-vm","orderid":10}`
+					}
+					fmt.Fprintf(w, `{"status":200,"data":{"list":[{"id":%d,"domain":"test-vm","orderid":%d,"pid":%d}%s]}}`, id, order, pid, extra)
+				default:
+					t.Errorf("unexpected %s", r.URL.Path)
+				}
+			})
+			c, _ := a.core.newClient()
+			h, e := c.financeHost(t.Context(), 99)
+			if v == "matched" {
+				if e != nil || h.HostID != 99 || h.RemoteIP != "[2001:db8::8]:10022" {
+					t.Fatal("incorrect host or address", e)
+				}
+			} else if e == nil {
+				t.Fatal("accepted ambiguous host")
+			}
+		})
+	}
+}
