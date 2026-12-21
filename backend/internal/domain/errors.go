@@ -1,6 +1,18 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
+
+func MissingBeianNumber(index int) error {
+	return fmt.Errorf("备案信息 %d 的备案号不能为空", index)
+}
+
+var (
+	ErrCopyrightRequired = errors.New("版权信息不能为空")
+	ErrCopyrightTooLong  = errors.New("版权信息不能超过200字")
+)
 
 var (
 	ErrNotFound                                           = errors.New("not found")
