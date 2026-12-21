@@ -1,6 +1,6 @@
 # 魔方接口离线对照
 
-小黑的 Go 客户端用同一组虚构账号、商品、主机和响应，重放 [TuraIDC ccc111e](https://github.com/25Cloud/TuraIDC/tree/ccc111e04f414cfb500487ded7c40a17ca4f2f5d/backend/plugins/servers) 的 PHP 客户端发出的请求。5 组共 60 条请求通过对照。每条请求是一次协议交互，一次业务操作可能包含多条请求。
+小黑的 Go 客户端用同一组虚构账号、商品、主机和响应，重放 [TuraIDC 8ec0399](https://github.com/25Cloud/TuraIDC/tree/8ec039937e55df876b46672e8d116f9c9aed8960/backend/plugins/servers) 的 PHP 客户端发出的请求。5 组共 60 条请求通过对照。每条请求是一次协议交互，一次业务操作可能包含多条请求。
 
 | 用例 | 请求数 | 核对内容 |
 |---|---:|---|
@@ -9,6 +9,8 @@
 | zjmf | 13 | 登录、主机详情、真实电源查询、开关机及重启、重置密码、重装、VNC、商品详情、月付续费 |
 | checkout | 7 | 已登录账号清购物车、查商品、携镜像与币种加购、结算、余额支付、核对实例和清理购物车 |
 | module_v1 | 5 | 已登录账号核对主机及状态、配置升级预览、结算和立即取消申请 |
+
+另有[魔方财务 3.5.8 模拟器与双客户端对照](zjmf358/README.md)，可同时运行 TuraIDC 的 PHP 客户端和小黑 Go 插件，比较新购、续费余额不足和取消申请等场景。与上表存在重叠，单独统计。
 
 ## 如何复查
 
@@ -23,7 +25,7 @@ go test -count=1 ./plugin-demo/pluginv1/automation_xiaohei_proxy ./internal/adap
 
 ```sh
 set -eu
-ref=ccc111e04f414cfb500487ded7c40a17ca4f2f5d
+ref=8ec039937e55df876b46672e8d116f9c9aed8960
 dir=$(mktemp -d)
 git -C "$TURA_REPO" archive "$ref" backend/app/Constants/BillingCycle.php \
     backend/plugins/servers/mofang_cloud/lib backend/plugins/servers/zjmf_finance/lib > "$dir/source.tar"
