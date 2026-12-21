@@ -922,7 +922,31 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 		order.ApprovedBy = &adminID
 	}
 	order.RejectedReason = ""
-	items, _ := s.items.ListOrderItems(ctx, order.ID)
+	items, err := s.items.ListOrderItems(ctx, order.ID)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.Action != "refund" {
+			continue
+		}
+		var spec struct {
+			VPSID int64 `json:"vps_id"`
+		}
+		if json.Unmarshal([]byte(item.SpecJSON), &spec) != nil || spec.VPSID <= 0 || s.vps == nil {
+			return ErrInvalidInput
+		}
+		inst, err := s.vps.GetInstance(ctx, spec.VPSID)
+		if err != nil {
+			return err
+		}
+		if inst.UserID != order.UserID {
+			return ErrForbidden
+		}
+		if err := appshared.CheckVPSRefund(ctx, s.automation, s.capabilityPolicyGoodsTypeID(ctx, inst)); err != nil {
+			return err
+		}
+	}
 	hasResize := false
 	hasNonResize := false
 	var resizeTasks []*domain.ResizeTask
@@ -1743,6 +1767,9 @@ func (s *OrderService) handleRefund(ctx context.Context, item domain.OrderItem) 
 	}
 	inst, err := s.vps.GetInstance(ctx, payload.VPSID)
 	if err != nil {
+		return err
+	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, s.capabilityPolicyGoodsTypeID(ctx, inst)); err != nil {
 		return err
 	}
 	meta := map[string]any{
@@ -2659,11 +2686,14 @@ func (s *OrderService) CreateRefundOrder(ctx context.Context, userID int64, vpsI
 	if pkgPolicy.RefundEnabled != nil {
 		refundDefault = *pkgPolicy.RefundEnabled
 	}
-	if !isRefundAllowed(inst, refundDefault) {
+	if !refundDefault || !isRefundAllowed(inst, refundDefault) {
 		return domain.Order{}, 0, ErrForbidden
 	}
 	if inst.UserID != userID {
 		return domain.Order{}, 0, ErrForbidden
+	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, s.capabilityPolicyGoodsTypeID(ctx, inst)); err != nil {
+		return domain.Order{}, 0, err
 	}
 	if pending, err := s.items.HasPendingResizeOrder(ctx, userID, vpsID); err != nil {
 		return domain.Order{}, 0, err

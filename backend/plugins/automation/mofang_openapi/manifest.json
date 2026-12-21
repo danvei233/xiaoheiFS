@@ -26,7 +26,7 @@
         "backup": "mofang openapi has no unified backup interface",
         "snapshot": "mofang openapi has no unified snapshot interface",
         "firewall": "mofang openapi has no unified firewall interface",
-        "refund": "魔方取消服务可能延迟生效，暂不支持自助退款"
+        "refund": "魔方财务默认禁用退款，请先在自动化实例中确认退款风险"
       }
     }
   }

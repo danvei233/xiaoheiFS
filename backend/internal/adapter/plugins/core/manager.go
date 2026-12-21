@@ -18,6 +18,7 @@ import (
 	"time"
 
 	appports "xiaoheiplay/internal/app/ports"
+	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/cryptox"
 
@@ -62,6 +63,36 @@ func isAutomationCategory(category string) bool {
 // original built-in schema for Lightboat and other existing integrations.
 func upstreamConnector(category, id string) bool {
 	return isAutomationCategory(category) && (id == "xiaohei_proxy" || id == "mofang_openapi" || id == "mofang_cloud")
+}
+
+func restrictFinanceRefund(manifest *Manifest, raw string) {
+	cap := manifest.Capabilities.Automation
+	if cap == nil {
+		return
+	}
+	cap.Features = slices.DeleteFunc(cap.Features, func(f string) bool { return f == "refund" || f == "refund_request" })
+	if appshared.FinanceRefundAllowed(raw) {
+		cap.Features = append(cap.Features, "refund")
+		delete(cap.NotSupportedReason, "refund")
+		return
+	}
+	if cap.NotSupportedReason == nil {
+		cap.NotSupportedReason = map[string]string{}
+	}
+	cap.NotSupportedReason["refund"] = appshared.FinanceRefundDisabled
+}
+
+// FinanceRefundAllowed checks the current installation, never an instance's cached tags.
+func (m *Manager) FinanceRefundAllowed(ctx context.Context, instanceID string) bool {
+	if m.repo == nil {
+		return false
+	}
+	inst, err := m.repo.GetPluginInstallation(ctx, automationCategory, "mofang_openapi", instanceID)
+	if err != nil || !inst.Enabled {
+		return false
+	}
+	cfg, err := m.decryptConfig(inst.ConfigCipher)
+	return err == nil && appshared.FinanceRefundAllowed(cfg)
 }
 
 func restrictFinanceNAT(manifest *Manifest, configJSON string) {
@@ -221,6 +252,10 @@ func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 			cfg, _ := m.decryptConfig(inst.ConfigCipher)
 			restrictFinanceResize(&manifest, cfg)
 			restrictFinanceNAT(&manifest, cfg)
+			if !inst.Enabled {
+				cfg = ""
+			}
+			restrictFinanceRefund(&manifest, cfg)
 		}
 		entry, _ := ResolveEntry(dir, manifest)
 		var lastHealthAt *time.Time
@@ -486,6 +521,12 @@ func (m *Manager) UpdateConfigInstance(ctx context.Context, category, pluginID, 
 		return err
 	}
 
+	if isAutomationCategory(category) && pluginID == "mofang_openapi" {
+		var consent appshared.FinanceRefundConsent
+		if err := json.Unmarshal([]byte(configJSON), &consent); err != nil || (consent.ForceEnableRefund && !consent.Confirmed()) {
+			return &ConfigValidationError{Code: "invalid_plugin_config", Message: "请逐字输入完整的魔方退款风险确认声明"}
+		}
+	}
 	merged := configJSON
 	if !isAutomationCategory(category) || upstreamConnector(category, pluginID) {
 		oldCfg, err := m.decryptConfig(inst.ConfigCipher)

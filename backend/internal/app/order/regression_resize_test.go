@@ -10,6 +10,7 @@ import (
 	appwalletorder "xiaoheiplay/internal/app/walletorder"
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/money"
+	"xiaoheiplay/internal/testutil"
 )
 
 type fakeResizeCatalogRepo struct {
@@ -713,7 +714,7 @@ func TestRefundCurveUsesElapsedRatio(t *testing.T) {
 	orders := &fakeWalletOrderRepo{}
 	items := &fakeResizeOrderItemRepo{}
 	vps := &fakeResizeVPSRepo{}
-	svc := appwalletorder.NewService(orders, nil, settings, vps, items, nil, nil)
+	svc := appwalletorder.NewService(orders, nil, settings, vps, items, &testutil.FakeAutomationResolver{Client: &testutil.FakeAutomationClient{}}, nil)
 
 	now := time.Now()
 	periods := []time.Duration{30 * 24 * time.Hour, 365 * 24 * time.Hour}

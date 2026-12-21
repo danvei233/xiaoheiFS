@@ -196,6 +196,9 @@ func (s *Service) RequestRefund(ctx context.Context, userID int64, vpsID int64, 
 	if inst.UserID != userID {
 		return domain.WalletOrder{}, nil, appshared.ErrForbidden
 	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, inst.GoodsTypeID); err != nil {
+		return domain.WalletOrder{}, nil, err
+	}
 	item, err := s.orderItems.GetOrderItem(ctx, inst.OrderItemID)
 	if err != nil {
 		return domain.WalletOrder{}, nil, err
@@ -244,6 +247,9 @@ func (s *Service) AutoRefundOnAdminDelete(ctx context.Context, adminID int64, vp
 	if err != nil {
 		return domain.WalletOrder{}, nil, err
 	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, inst.GoodsTypeID); err != nil {
+		return domain.WalletOrder{}, nil, err
+	}
 	item, err := s.orderItems.GetOrderItem(ctx, inst.OrderItemID)
 	if err != nil {
 		return domain.WalletOrder{}, nil, err
@@ -252,7 +258,7 @@ func (s *Service) AutoRefundOnAdminDelete(ctx context.Context, adminID int64, vp
 	if amount <= 0 {
 		return domain.WalletOrder{}, nil, nil
 	}
-	meta := map[string]any{"vps_id": inst.ID, "order_item_id": item.ID, "refund_policy": policy, "reason": reason, "delete_on_approve": false, "trigger": "admin_delete"}
+	meta := map[string]any{"vps_id": inst.ID, "order_item_id": item.ID, "refund_policy": policy, "reason": reason, "delete_on_approve": false, "trigger": "admin_delete", "goods_type_id": inst.GoodsTypeID}
 	status := domain.WalletOrderPendingReview
 	if !policy.RequireApproval {
 		status = domain.WalletOrderApproved
@@ -314,6 +320,12 @@ func (s *Service) approveOrder(ctx context.Context, adminID int64, order domain.
 		return domain.Wallet{}, appshared.ErrInvalidInput
 	}
 	if allowDelete && order.Type == domain.WalletOrderRefund {
+		meta := parseJSON(order.MetaJSON)
+		if meta["trigger"] == "admin_delete" {
+			if err := appshared.CheckVPSRefund(ctx, s.automation, getInt64(meta["goods_type_id"])); err != nil {
+				return domain.Wallet{}, err
+			}
+		}
 		if deleteOnApprove(order.MetaJSON) {
 			if err := s.deleteVPS(ctx, order); err != nil {
 				return domain.Wallet{}, err
@@ -383,6 +395,9 @@ func (s *Service) deleteVPS(ctx context.Context, order domain.WalletOrder) error
 	}
 	inst, err := s.vps.GetInstance(ctx, vpsID)
 	if err != nil {
+		return err
+	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, inst.GoodsTypeID); err != nil {
 		return err
 	}
 	hostID := parseHostID(inst.AutomationInstanceID)

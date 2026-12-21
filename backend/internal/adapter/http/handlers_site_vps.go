@@ -285,6 +285,12 @@ func mergeAutomationCapabilities(staticCap *VPSAutomationCapabilityDTO, dynamicC
 		}
 	}
 
+	// A stale per-host feature list cannot opt a finance installation into refunds.
+	if staticCap != nil && staticCap.NotSupportedReasons["refund"] == appshared.FinanceRefundDisabled {
+		delete(features, "refund")
+		delete(features, "refund_request")
+		reasons["refund"] = appshared.FinanceRefundDisabled
+	}
 	outFeatures := make([]string, 0, len(features))
 	for f := range features {
 		outFeatures = append(outFeatures, f)

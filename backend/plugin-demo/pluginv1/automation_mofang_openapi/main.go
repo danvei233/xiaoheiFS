@@ -16,6 +16,7 @@ import (
 )
 
 type config struct {
+	appshared.FinanceRefundConsent
 	EnableDCIMNAT    bool   `json:"enable_dcimcloud_nat"`
 	ExpectedClientID int64  `json:"expected_client_id"`
 	MaxOrderCents    int64  `json:"max_order_cents"`
@@ -83,6 +84,8 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
     "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://mofang.example.com" },
     "account": { "type": "string", "title": "OpenAPI Account", "description": "email or phone enabled for API login" },
     "api_password": { "type": "string", "title": "OpenAPI Password", "format": "password", "description": "独立 API 密码" },
+    "force_enable_refund": {"type":"boolean","title":"强制开启魔方退款","description":"默认关闭。上游停用和退款可能不同步。开关影响共享本自动化实例的所有商品，仍须允许商品类型退款。","default":false},
+    "refund_confirmation": {"type":"string","title":"退款风险确认","x-confirm-for":"force_enable_refund","x-confirm-text":"我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"},
     "enable_dcimcloud_nat": {"type":"boolean","title":"魔方云 NAT 转发（TCP）","description":"仅适用于 zjmf 的 module 或 module_v1，且实例提供 dcimcloud NAT 模块。外部端口留空时自动分配。","default":false},
     "expected_client_id": {"type":"integer","title":"校验上游客户 ID","description":"仅 zjmf，填写后连接检查同时核对客户编号并查询余额。0 表示关闭。","default":0,"minimum":0},
     "max_order_cents": {"type":"integer","title":"新购单笔上限（人民币分）","description":"仅 module_v1，须指定客户及商品编号。启用后核对购物车、报价及账单，0 使用原有下单流程。","default":0,"minimum":0},
@@ -111,7 +114,7 @@ func (s *coreServer) ValidateConfig(ctx context.Context, req *pluginv1.ValidateC
 	_ = ctx
 	cfg, err := parseConfigWithDefaults(req.GetConfigJson())
 	if err != nil {
-		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "invalid json"}, nil
+		return &pluginv1.ValidateConfigResponse{Ok: false, Error: err.Error()}, nil
 	}
 	if strings.TrimSpace(cfg.BaseURL) == "" || strings.TrimSpace(cfg.Account) == "" || strings.TrimSpace(cfg.APIPassword) == "" {
 		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "base_url/account/api_password required"}, nil
@@ -145,6 +148,9 @@ func parseConfigWithDefaults(raw string) (config, error) {
 	}
 	if cfg.Mode != "" && cfg.Mode != "v1" && cfg.Mode != "zjmf" {
 		return cfg, fmt.Errorf("invalid api_mode")
+	}
+	if cfg.ForceEnableRefund && !cfg.Confirmed() {
+		return cfg, fmt.Errorf("请逐字输入完整的魔方退款风险确认声明")
 	}
 	if cfg.EnableDCIMNAT && (cfg.Mode != "zjmf" || (cfg.Profile != "module" && cfg.Profile != "module_v1")) {
 		return cfg, fmt.Errorf("魔方云 NAT 转发需要 zjmf 的 module 或 module_v1 模式")

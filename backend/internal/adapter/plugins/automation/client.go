@@ -260,3 +260,8 @@ func (c *PluginInstanceClient) LookupTask(ctx context.Context, hostID int64, tas
 	}
 	return result, ensureOpOK(op)
 }
+
+// VPSRefundAllowed uses the current encrypted configuration, including for old orders.
+func (c *PluginInstanceClient) VPSRefundAllowed(ctx context.Context) bool {
+	return c.pluginID != "mofang_openapi" || c.mgr != nil && c.mgr.FinanceRefundAllowed(ctx, c.instanceID)
+}

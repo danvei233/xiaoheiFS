@@ -297,6 +297,7 @@ func TestWalletOrderService_RequestRefund_UsesInstanceMonthlyPrice(t *testing.T)
 }
 
 type pendingCancel struct {
+	enabled bool
 	testutil.FakeAutomationClient
 	calls   int
 	deleted bool
@@ -311,6 +312,8 @@ func (c *pendingCancel) DeleteHost(ctx context.Context, id int64) error {
 	appshared.RecordReceipt(ctx, "zjmf-cancel:42", state)
 	return nil
 }
+
+func (c *pendingCancel) VPSRefundAllowed(context.Context) bool { return c.enabled }
 
 func (c *pendingCancel) ControllerID() string { return "mofang_openapi/fixture" }
 func (c *pendingCancel) LookupTask(ctx context.Context, id int64, task, request string) (appshared.TaskReceipt, error) {
@@ -329,6 +332,10 @@ func TestRefundWaitsForConfirmedDeletion(t *testing.T) {
 			settings := &fakeSettingsRepo{values: map[string]string{"refund_requires_approval": "false"}}
 			items := &fakeOrderItemRepo{item: domain.OrderItem{ID: 10, Amount: 1000, Status: domain.OrderItemStatusActive, Action: "create", SpecJSON: "{}"}}
 			svc := appwalletorder.NewService(orders, wallets, settings, vps, items, &testutil.FakeAutomationResolver{Client: cli}, nil)
+			if _, _, err := svc.RequestRefund(ctx, 1, 8, "blocked"); err != appshared.ErrForbidden || cli.calls != 0 || len(orders.orders) != 0 {
+				t.Fatal("refund accepted while disabled", err)
+			}
+			cli.enabled = true
 			order, w, err := svc.RequestRefund(ctx, 1, 8, "fixture")
 			if immediate {
 				if err != nil || w == nil || w.Balance != order.Amount || order.Status != domain.WalletOrderApproved || cli.calls != 1 {
@@ -343,6 +350,11 @@ func TestRefundWaitsForConfirmedDeletion(t *testing.T) {
 				t.Fatal("unconfirmed refund")
 			}
 			cli.deleted = true
+			cli.enabled = false
+			if _, _, err := svc.Approve(ctx, 3, order.ID); err != appshared.ErrForbidden || wallets.balances[1] != 0 {
+				t.Fatal("disabled during review", err)
+			}
+			cli.enabled = true
 			vps.inst.AutomationInstanceID = "43"
 			if _, _, err = svc.Approve(ctx, 3, order.ID); err == nil || wallets.balances[1] != 0 {
 				t.Fatal("changed binding")

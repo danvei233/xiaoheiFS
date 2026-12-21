@@ -280,3 +280,35 @@ func TestFinanceNATCapability(t *testing.T) {
 		}
 	}
 }
+
+func TestFinanceRefundOptIn(t *testing.T) {
+	const statement = "我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"
+	for _, tc := range []struct {
+		cfg  string
+		want bool
+	}{
+		{"{}", false}, {"invalid", false}, {`{"force_enable_refund":true}`, false},
+		{fmt.Sprintf(`{"force_enable_refund":false,"refund_confirmation":%q}`, statement), false},
+		{fmt.Sprintf(`{"force_enable_refund":true,"refund_confirmation":%q}`, statement+" "), false},
+		{fmt.Sprintf(`{"force_enable_refund":true,"refund_confirmation":%q}`, statement), true},
+	} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(`{"capabilities":{"automation":{"features":["lifecycle","refund"],"not_supported_reasons":{"refund":"off"}}}}`), &m); err != nil {
+			t.Fatal(err)
+		}
+		restrictFinanceRefund(&m, tc.cfg)
+		cap := m.Capabilities.Automation
+		if (len(cap.Features) == 2) != tc.want || (cap.NotSupportedReason["refund"] == "") != tc.want {
+			t.Errorf("wrong refund capability %s", tc.cfg)
+		}
+	}
+}
+
+func TestRejectFinanceRefundWithoutConsentBeforeSave(t *testing.T) {
+	repo := &fakePluginInstallationRepo{inst: domain.PluginInstallation{Category: "automation", PluginID: "mofang_openapi", InstanceID: "demo", ConfigCipher: "unchanged"}}
+	m := NewManager(t.TempDir(), repo, nil, nil)
+	err := m.UpdateConfigInstance(t.Context(), "automation", "mofang_openapi", "demo", `{"force_enable_refund":true}`)
+	if _, ok := AsConfigValidationError(err); !ok || repo.inst.ConfigCipher != "unchanged" {
+		t.Fatal("unsafe save", err)
+	}
+}
