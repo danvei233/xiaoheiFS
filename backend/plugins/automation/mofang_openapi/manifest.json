@@ -1,13 +1,14 @@
 {
   "plugin_id": "mofang_openapi",
-  "name": "Mofang OpenAPI Automation",
-  "version": "0.1.0",
-  "description": "Built-in automation plugin for Mofang (ZJMF) OpenAPI with JWT auth.",
+  "name": "魔方财务 · ZJMF / OpenAPI",
+  "version": "0.2.0",
+  "description": "魔方财务商品和库存同步、余额下单、续费与实例控制",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
     "linux_amd64": "bin/linux_amd64/plugin",
     "darwin_amd64": "bin/darwin_amd64/plugin",
-    "darwin_arm64": "bin/darwin_arm64/plugin"
+    "darwin_arm64": "bin/darwin_arm64/plugin",
+    "freebsd_amd64": "bin/freebsd_amd64/plugin"
   },
   "capabilities": {
     "automation": {
@@ -17,14 +18,14 @@
         "panel_login",
         "vnc",
         "reinstall",
-        "reset_password"
+        "reset_password",
+        "resize"
       ],
       "not_supported_reasons": {
         "port_mapping": "mofang openapi has no unified NAT mapping interface",
         "backup": "mofang openapi has no unified backup interface",
         "snapshot": "mofang openapi has no unified snapshot interface",
         "firewall": "mofang openapi has no unified firewall interface",
-        "resize": "魔方对接暂不支持变更配置",
         "refund": "魔方取消服务可能延迟生效，暂不支持自助退款"
       }
     }

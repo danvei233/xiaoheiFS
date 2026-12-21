@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
+
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
@@ -21,6 +21,7 @@ import (
 var errNotSupported = errors.New("not supported by mofang openapi")
 
 type Client struct {
+	invoiceID        int64
 	baseURL          string
 	account          string
 	apiPassword      string
@@ -36,8 +37,8 @@ type Client struct {
 	http             *http.Client
 	logFn            func(context.Context, HTTPLogEntry)
 
-	mu    sync.Mutex
-	token string
+	finance, dryRun bool
+	session         *session
 }
 
 type HTTPLogEntry struct {
@@ -64,7 +65,7 @@ func NewClient(baseURL, account, apiPassword string, productID int64, billingCyc
 	if cancelReason == "" {
 		cancelReason = "automation cancel request"
 	}
-	return &Client{
+	return &Client{session: newSession(),
 		baseURL:          strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		account:          strings.TrimSpace(account),
 		apiPassword:      strings.TrimSpace(apiPassword),
@@ -77,7 +78,7 @@ func NewClient(baseURL, account, apiPassword string, productID int64, billingCyc
 		osTmpl:           osTmpl,
 		enableCatalog:    enableCatalog,
 		enableCreateHost: enableCreateHost,
-		http:             &http.Client{Timeout: timeout},
+		http:             &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 }
 
@@ -93,6 +94,14 @@ type responseEnvelope struct {
 }
 
 func (c *Client) ListAreas(ctx context.Context) ([]appshared.AutomationArea, error) {
+	if c.finance {
+		if !c.enableCatalog {
+			return nil, nil
+		}
+		a, _, e := c.financeCatalog(ctx)
+		return a, e
+	}
+
 	if !c.enableCatalog {
 		return []appshared.AutomationArea{}, nil
 	}
@@ -110,6 +119,14 @@ func (c *Client) ListAreas(ctx context.Context) ([]appshared.AutomationArea, err
 }
 
 func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, error) {
+	if c.finance {
+		if !c.enableCatalog {
+			return nil, nil
+		}
+		_, l, e := c.financeCatalog(ctx)
+		return l, e
+	}
+
 	if !c.enableCatalog {
 		return []appshared.AutomationLine{}, nil
 	}
@@ -131,11 +148,30 @@ func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, err
 }
 
 func (c *Client) ListImages(ctx context.Context, lineID int64) ([]appshared.AutomationImage, error) {
+	if c.finance {
+		if !c.enableCatalog {
+			return nil, nil
+		}
+		d, e := c.financeConfig(ctx, lineID)
+		if e != nil {
+			return nil, e
+		}
+		images, _ := financeImages(d)
+		return images, nil
+	}
+
 	_ = lineID
 	return []appshared.AutomationImage{}, nil
 }
 
 func (c *Client) ListProducts(ctx context.Context, lineID int64) ([]appshared.AutomationProduct, error) {
+	if c.finance {
+		if !c.enableCatalog {
+			return nil, nil
+		}
+		return c.financeProduct(ctx, lineID)
+	}
+
 	if !c.enableCatalog {
 		return []appshared.AutomationProduct{}, nil
 	}
@@ -171,7 +207,7 @@ func (c *Client) ListProducts(ctx context.Context, lineID int64) ([]appshared.Au
 					Bandwidth:         parseIntFromSpec(pm, []string{"bandwidth", "bw", "network"}),
 					Price:             price,
 					PortNum:           1,
-					CapacityRemaining: 999999,
+					CapacityRemaining: stock(pm),
 				})
 			}
 		}
@@ -184,7 +220,19 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 	if !c.enableCreateHost {
 		return appshared.AutomationCreateHostResult{}, fmt.Errorf("create host disabled by config")
 	}
-	pid := c.productID
+	if c.finance {
+		return c.financeCreate(ctx, req)
+	}
+	select {
+	case c.session.cart <- struct{}{}:
+		defer func() { <-c.session.cart }()
+	case <-ctx.Done():
+		return appshared.AutomationCreateHostResult{}, ctx.Err()
+	}
+	pid := req.PackageID
+	if pid <= 0 {
+		pid = c.productID
+	}
 	if pid <= 0 {
 		return appshared.AutomationCreateHostResult{}, fmt.Errorf("product_id required for create host")
 	}
@@ -231,10 +279,17 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 	if err := c.postJSON(ctx, "/v1/cart/checkout", checkoutPayload, &checkoutResp); err != nil {
 		return appshared.AutomationCreateHostResult{}, err
 	}
+	if ambiguousHosts(checkoutResp.Data) {
+		return appshared.AutomationCreateHostResult{}, fmt.Errorf("结算结果未知，返回多个主机编号")
+	}
+	if host := financeHostID(checkoutResp.Data); host > 0 {
+		return appshared.AutomationCreateHostResult{HostID: host}, nil
+	}
 	deadline := time.Now().Add(40 * time.Second)
 	for time.Now().Before(deadline) {
 		hosts, listErr := c.listHosts(ctx, map[string]string{"limit": "200", "page": "1"})
 		if listErr == nil {
+			var match int64
 			for _, h := range hosts {
 				id := toInt64(h["id"])
 				if id <= 0 {
@@ -244,17 +299,31 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 					continue
 				}
 				hostname := strings.TrimSpace(toString(h["domain"]))
-				if req.HostName == "" || hostname == "" || strings.EqualFold(hostname, req.HostName) {
-					return appshared.AutomationCreateHostResult{HostID: id, Raw: map[string]any{"checkout": checkoutResp.Data}}, nil
+				if req.HostName != "" && strings.EqualFold(hostname, req.HostName) {
+					if match != 0 {
+						return appshared.AutomationCreateHostResult{}, fmt.Errorf("开通结果未知，存在多个同名主机")
+					}
+					match = id
 				}
 			}
+			if match > 0 {
+				return appshared.AutomationCreateHostResult{HostID: match}, nil
+			}
 		}
-		time.Sleep(2 * time.Second)
+		select {
+		case <-ctx.Done():
+			return appshared.AutomationCreateHostResult{}, ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
 	}
-	return appshared.AutomationCreateHostResult{}, fmt.Errorf("host created but id not discovered in time")
+	return appshared.AutomationCreateHostResult{}, fmt.Errorf("结果未知: host ID unconfirmed")
 }
 
 func (c *Client) GetHostInfo(ctx context.Context, hostID int64) (appshared.AutomationHostInfo, error) {
+	if c.finance {
+		return c.financeHost(ctx, hostID)
+	}
+
 	var env responseEnvelope
 	if err := c.getJSON(ctx, fmt.Sprintf("/v1/hosts/%d", hostID), nil, &env); err != nil {
 		return appshared.AutomationHostInfo{}, err
@@ -302,21 +371,41 @@ func (c *Client) ListHostSimple(ctx context.Context, searchTag string) ([]appsha
 }
 
 func (c *Client) StartHost(ctx context.Context, hostID int64) error {
+	if c.finance {
+		_, err := c.financeCall(ctx, "/dcim/on", fields{"id": hostID, "is_api": 1})
+		return err
+	}
+
 	_, err := c.putSimple(ctx, fmt.Sprintf("/v1/hosts/%d/module/on", hostID), nil)
 	return err
 }
 
 func (c *Client) ShutdownHost(ctx context.Context, hostID int64) error {
+	if c.finance {
+		_, err := c.financeCall(ctx, "/dcim/off", fields{"id": hostID, "is_api": 1})
+		return err
+	}
+
 	_, err := c.putSimple(ctx, fmt.Sprintf("/v1/hosts/%d/module/off", hostID), nil)
 	return err
 }
 
 func (c *Client) RebootHost(ctx context.Context, hostID int64) error {
+	if c.finance {
+		_, err := c.financeCall(ctx, "/dcim/reboot", fields{"id": hostID, "is_api": 1})
+		return err
+	}
+
 	_, err := c.putSimple(ctx, fmt.Sprintf("/v1/hosts/%d/module/reboot", hostID), nil)
 	return err
 }
 
 func (c *Client) ResetOS(ctx context.Context, hostID int64, templateID int64, password string) error {
+	if c.finance {
+		_, err := c.financeCall(ctx, "/dcim/reinstall", fields{"id": hostID, "is_api": 1, "os": templateID, "password": password})
+		return err
+	}
+
 	payload := map[string]any{"password": strings.TrimSpace(password)}
 	if templateID > 0 {
 		payload["os"] = templateID
@@ -327,12 +416,21 @@ func (c *Client) ResetOS(ctx context.Context, hostID int64, templateID int64, pa
 }
 
 func (c *Client) ResetOSPassword(ctx context.Context, hostID int64, password string) error {
+	if c.finance {
+		_, err := c.financeCall(ctx, "/dcim/crack_pass", fields{"id": hostID, "is_api": 1, "password": password})
+		return err
+	}
+
 	payload := map[string]any{"password": strings.TrimSpace(password)}
 	_, err := c.putSimple(ctx, fmt.Sprintf("/v1/hosts/%d/module/repassword", hostID), payload)
 	return err
 }
 
 func (c *Client) RenewHost(ctx context.Context, hostID int64, nextDueDate time.Time) error {
+	if c.finance {
+		return c.financeRenew(ctx, hostID, nextDueDate)
+	}
+
 	_ = nextDueDate
 	payload := map[string]any{"billingcycle": c.billingCycle}
 	_, err := c.postSimple(ctx, fmt.Sprintf("/v1/hosts/%d/renew", hostID), payload)
@@ -340,6 +438,10 @@ func (c *Client) RenewHost(ctx context.Context, hostID int64, nextDueDate time.T
 }
 
 func (c *Client) ElasticUpdate(ctx context.Context, req appshared.AutomationElasticUpdateRequest) error {
+	if c.finance {
+		return c.financeResize(ctx, req)
+	}
+
 	_ = ctx
 	_ = req
 	return errNotSupported
@@ -358,6 +460,14 @@ func (c *Client) UnlockHost(ctx context.Context, hostID int64) error {
 }
 
 func (c *Client) DeleteHost(ctx context.Context, hostID int64) error {
+	if c.finance {
+		_, err := c.financeCall(ctx, "/host/cancel", fields{"type": c.cancelType, "id": hostID, "reason": c.cancelReason})
+		if err == nil && c.cancelType != "Immediate" {
+			return fmt.Errorf("取消申请已提交，销毁结果未知")
+		}
+		return err
+	}
+
 	payload := map[string]any{"type": c.cancelType, "reason": c.cancelReason}
 	_, err := c.postSimple(ctx, fmt.Sprintf("/v1/hosts/%d/cancel", hostID), payload)
 	return err
@@ -369,15 +479,35 @@ func (c *Client) GetPanelURL(ctx context.Context, hostName string, panelPassword
 	if err != nil {
 		return "", err
 	}
+	var match int64
 	for _, h := range hosts {
 		if strings.EqualFold(strings.TrimSpace(h.HostName), strings.TrimSpace(hostName)) {
-			return c.GetVNCURL(ctx, h.ID)
+			if match != 0 {
+				return "", fmt.Errorf("同名主机不唯一")
+			}
+			match = h.ID
 		}
+	}
+	if match > 0 {
+		return c.GetVNCURL(ctx, match)
 	}
 	return "", fmt.Errorf("host not found by name")
 }
 
 func (c *Client) GetVNCURL(ctx context.Context, hostID int64) (string, error) {
+	if c.finance {
+		r, err := c.financeCall(ctx, "/dcim/novnc", fields{"id": hostID, "is_api": 1})
+		if err != nil {
+			return "", err
+		}
+		link := toString(first(payload(r), "url", "vnc_url", "vnc"))
+		u, e := url.Parse(link)
+		if e != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
+			return "", fmt.Errorf("missing VNC URL")
+		}
+		return link, nil
+	}
+
 	env, err := c.putSimple(ctx, fmt.Sprintf("/v1/hosts/%d/module/vnc", hostID), nil)
 	if err != nil {
 		return "", err
@@ -496,6 +626,18 @@ func (c *Client) DeleteFirewallRule(ctx context.Context, hostID int64, ruleID in
 }
 
 func (c *Client) listHosts(ctx context.Context, query map[string]string) ([]map[string]any, error) {
+	if c.finance {
+		r, e := c.financeCall(ctx, "/host/list", fields{"page": 1, "limit": 200, "show_type": "list", "orderby": "id", "sort": "DESC", "keywords": query["keywords"]})
+		if e != nil {
+			return nil, e
+		}
+		var hosts []fields
+		for _, raw := range toSlice(first(payload(r), "host", "list", "hosts")) {
+			hosts = append(hosts, toMap(raw))
+		}
+		return hosts, nil
+	}
+
 	var env responseEnvelope
 	if err := c.getJSON(ctx, "/v1/hosts", query, &env); err != nil {
 		return nil, err
@@ -520,24 +662,34 @@ func (c *Client) getPowerState(ctx context.Context, hostID int64) (int, error) {
 	}
 	switch {
 	case strings.Contains(statusText, "on"), strings.Contains(statusText, "running"), strings.Contains(statusText, "active"):
-		return 1, nil
+		return 2, nil
 	case strings.Contains(statusText, "off"), strings.Contains(statusText, "stop"):
-		return 0, nil
+		return 3, nil
 	default:
 		return -1, nil
 	}
 }
 
 func (c *Client) ensureToken(ctx context.Context) (string, error) {
-	c.mu.Lock()
-	t := c.token
-	c.mu.Unlock()
-	if strings.TrimSpace(t) != "" {
-		return t, nil
+	c.session.mu.Lock()
+	defer c.session.mu.Unlock()
+	if c.session.token != "" {
+		return c.session.token, nil
+	}
+	if c.finance {
+		r, e := c.financeRequest(ctx, "/zjmf_api_login", fields{"username": c.account, "password": c.apiPassword}, "")
+		if e != nil {
+			return "", e
+		}
+		token := toString(r["jwt"])
+		if toInt64(r["status"]) != 200 || token == "" {
+			return "", fmt.Errorf("魔方财务登录失败，请检查地址、API 账号及白名单")
+		}
+		c.session.token = token
+		return token, nil
 	}
 	return c.login(ctx)
 }
-
 func (c *Client) login(ctx context.Context) (string, error) {
 	payload := map[string]any{"account": c.account, "password": c.apiPassword}
 	reqBody, _ := json.Marshal(payload)
@@ -551,7 +703,7 @@ func (c *Client) login(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	var parsed map[string]any
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return "", fmt.Errorf("login parse failed: %w", err)
@@ -563,16 +715,14 @@ func (c *Client) login(ctx context.Context) (string, error) {
 	if token == "" {
 		return "", fmt.Errorf("login jwt missing")
 	}
-	c.mu.Lock()
-	c.token = token
-	c.mu.Unlock()
+	c.session.token = token
 	return token, nil
 }
 
 func (c *Client) clearToken() {
-	c.mu.Lock()
-	c.token = ""
-	c.mu.Unlock()
+	c.session.mu.Lock()
+	c.session.token = ""
+	c.session.mu.Unlock()
 }
 
 func (c *Client) getJSON(ctx context.Context, path string, query map[string]string, out any) error {
@@ -628,7 +778,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query map[stri
 			c.emitLog(ctx, path, req, nil, nil, time.Since(started), err)
 			return err
 		}
-		bodyBytes, _ := io.ReadAll(resp.Body)
+		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 		_ = resp.Body.Close()
 		var parsed map[string]any
 		if len(bodyBytes) > 0 {
@@ -673,7 +823,7 @@ func shouldRelogin(parsed map[string]any) bool {
 		return true
 	}
 	msg := strings.ToLower(toString(parsed["msg"]))
-	return strings.Contains(msg, "登陆") || strings.Contains(msg, "login")
+	return msg == "login expired"
 }
 
 func isSuccess(status any) bool {
@@ -685,13 +835,15 @@ func statusToState(s string) int {
 	s = strings.ToLower(strings.TrimSpace(s))
 	switch s {
 	case "active", "running", "on":
-		return 1
+		return 2
 	case "suspended", "locked":
+		return 10
+	case "off", "stopped":
 		return 3
-	case "pending", "off", "stopped":
+	case "pending":
 		return 0
-	case "cancelled", "terminated", "deleted":
-		return 4
+	case "cancelled", "terminated", "deleted", "failed":
+		return 11
 	default:
 		return 0
 	}
@@ -700,6 +852,14 @@ func statusToState(s string) int {
 func pickRemoteIP(host map[string]any) string {
 	if ip := strings.TrimSpace(toString(host["dedicatedip"])); ip != "" {
 		return ip
+	}
+	if list, ok := host["assignedips"].([]any); ok {
+		for _, ip := range list {
+			if s := toString(ip); s != "" {
+				return s
+			}
+		}
+		return ""
 	}
 	if raw := strings.TrimSpace(toString(host["assignedips"])); raw != "" {
 		parts := strings.Split(raw, ",")
@@ -793,7 +953,7 @@ func replaceCreateTokens(s string, req appshared.AutomationCreateHostRequest) an
 		return ""
 	}
 	tokens := map[string]any{
-		"{{cpu}}":         req.CPU,
+		"{{image_id}}": req.ImageID, "{{cpu}}": req.CPU,
 		"{{memory_gb}}":   req.MemoryGB,
 		"{{disk_gb}}":     req.DiskGB,
 		"{{bandwidth}}":   req.Bandwidth,
@@ -926,14 +1086,6 @@ func (c *Client) emitLog(ctx context.Context, action string, req *http.Request, 
 	entry.Response = map[string]any{"duration_ms": duration.Milliseconds()}
 	if resp != nil {
 		entry.Response["status_code"] = resp.StatusCode
-	}
-	if len(body) > 0 {
-		var bodyJSON any
-		if json.Unmarshal(body, &bodyJSON) == nil {
-			entry.Response["body_json"] = bodyJSON
-		} else {
-			entry.Response["body_text"] = string(body)
-		}
 	}
 	c.logFn(ctx, entry)
 }

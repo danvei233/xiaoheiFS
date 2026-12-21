@@ -1,24 +1,35 @@
-# mofang_openapi（魔方 OpenAPI 自动化）
+# 魔方财务（mofang_openapi）
 
-该内置插件用于对接魔方系统（`/v1/login_api` + JWT）的自动化能力。
+本插件作为下游代理购买上游商品。新建实例在商品类型页选择 `zjmf`。已有配置未指定模式时沿用 `v1`，使用 `/v1/login_api` 和 JWT。两种模式不会自动切换。
 
-## 实例操作
+**使用专用的 API 账号和独立插件实例。** 每次新购会清空该账号的购物车并用上游余额支付。不同的小黑实例不要共用同一购物车，避免串单。对接前请在上游设置 API 密码、来源 IP 白名单和测试余额。
 
-支持 VNC、重装系统和重置密码。控制面板入口复用 VNC 地址。当前插件没有实现升降配，取消服务也可能延迟至计费周期结束，因此默认不声明升降配和自助退款能力。
+```json
+{
+  "api_mode": "zjmf",
+  "base_url": "https://finance.example.com",
+  "account": "<上游 API 账号>",
+  "api_password": "<上游 API 密码>",
+  "catalog_namespace": 2,
+  "product_id": 0,
+  "enable_catalog_sync": true,
+  "enable_create_host": false,
+  "billing_cycle": "monthly",
+  "cancel_type": "Immediate",
+  "timeout_sec": 15
+}
+```
 
-## 配置项
+## 同步与下单
 
-- `base_url`: 魔方地址，例如 `https://mofang.example.com`
-- `account`: 开启 API 对接功能的账号（邮箱或手机号）
-- `api_password`: 该账号的 API 密码
-- `product_id`: 创建实例时默认产品 ID
-- `billing_cycle`: 默认续费/开通周期（默认 `monthly`）
-- `cancel_type`: 销毁策略（`Immediate`/`Endofbilling`）
-- `cancel_reason`: 销毁原因
-- `configoption_template`: 开通参数模板（支持 `{{cpu}}/{{memory_gb}}/{{disk_gb}}/{{bandwidth}}/{{host_name}}/{{sys_pwd}}`）
-- `customfield_template`: 自定义字段模板（支持同上占位符）
-- `os_template`: 系统选择模板（支持 `{{os}}`）
-- `timeout_sec`: 请求超时秒数
-- `retry`: 重试次数
-- `dry_run`: 调试模式
+1. 地址填接口根路径，使 `base_url + /zjmf_api_login` 指向实际登录接口。兼容站点如有前缀应保留，例如 `https://example.com/api/v2/zjmf`。不要填后台登录页。
+2. 保存并同步。商品分组对应地区，商品 PID 对应线路和套餐，`product_id=0` 表示不限商品。同步月付基础价、库存和操作系统选项。缺少 CPU、内存、系统盘或带宽的商品首次同步会隐藏，补齐规格并核对售价和上游资源单位后再上架。附加选项的计费、折扣和汇率需自行核对。
+3. 按上游 `cart/get_product_config` 中的实际选项编号填写模板。举例，若选项 101 是核数，102 是内存 GB，则 `configoption_template` 填 `{"101":"{{cpu}}","102":"{{memory_gb}}"}`。下拉选项应填上游子项 ID。可用占位符还包括 `{{disk_gb}}`、`{{bandwidth}}`、`{{image_id}}`、`{{os}}`、`{{host_name}}`、`{{sys_pwd}}`。不同商品使用不同选项时分开配置实例。每个实例使用独立目录编号空间，已有目录保留 0。
+4. 核实后再打开 `enable_create_host`。新购以同一会话完成清理、加购、结算和支付。上游已经返回支付完成时跳过余额扣款。只返回账单号时按账单号查找唯一主机。若出现未确认、主机编号冲突或余额不足，先查上游账单和任务，避免重复结算。
 
+## 运维边界
+
+- `zjmf` 支持实例信息、开关机、重启、重装、重置密码、VNC、续费和申请取消。面板入口复用 VNC。自助退款、锁定、快照、备份、防火墙和 NAT 不在统一协议范围内。
+- 配置升降级要求上游返回当前资源值、支持配置升级接口，且模板覆盖每一个变动维度。小黑会核对实际规格。若缺失映射或当前值，停止提交。旧 `v1` 和未配置资源模板的实例隐藏升降配。
+- `Endofbilling` 只申请账期结束时取消，不代表主机已经销毁。对已结算但未确认的任务先查上游再决定后续操作。
+- 参考 [TuraIDC 的魔方兼容协议](https://github.com/25Cloud/TuraIDC/blob/main/docs/develop/integrations/zjmf-upstream-api.md) 独立实现。不同版本或上游模块的业务状态码、配置选项和主机字段可能不同。
