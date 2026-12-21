@@ -17,3 +17,32 @@ test("Dynamic selectors retain their upstream catalog", () => {
   assert.equal(needsCatalogOptions({ goods_type_id: {} }, false), true);
   assert.equal(needsCatalogOptions({ package_id: {} }, true), true);
 });
+
+import { connectorDefaults, parseConfigTemplates } from "../src/utils/automationOptions.ts";
+
+test("new integrations show working defaults without switching existing v1 instances", () => {
+  const props = properties("mofang_openapi");
+  assert.equal(connectorDefaults("mofang_openapi", props, {}).api_mode, "zjmf");
+  assert.equal(connectorDefaults("mofang_openapi", props, {}).enable_create_host, false);
+  const legacy = connectorDefaults("mofang_openapi", props, {base_url: "https://old.example", enable_catalog_sync: false});
+  assert.equal(legacy.api_mode, "v1");
+  assert.equal(legacy.enable_catalog_sync, false);
+  assert.equal(legacy.enable_create_host, true);
+  assert.equal(legacy.catalog_namespace, 0);
+  const ids = ["mofang_openapi", "mofang_cloud", "xiaohei_proxy"].map(id =>
+    connectorDefaults(id, properties(id), {}).catalog_namespace);
+  assert.equal(new Set(ids).size, 3);
+  assert.equal(connectorDefaults("mofang_cloud", properties("mofang_cloud"), {}).api_mode, "dcims");
+  assert.equal(needsCatalogOptions(properties("mofang_cloud"), false), false);
+});
+test("catalog editor validates JSON template objects before saving", () => {
+ const props = properties("mofang_openapi");
+ const values = {configoption_template: '{"101":"{{cpu}}"}',customfield_template: {a:"b"},os_template:""};
+ const parsed = parseConfigTemplates(props, values);
+ assert.deepEqual(parsed.configoption_template, {"101":"{{cpu}}"});
+ assert.deepEqual(parsed.customfield_template, {a:"b"});
+ assert.equal(parsed.os_template, undefined);
+ for(const value of ["[1]", "true", "{oops", "null"]){
+    assert.throws(() => parseConfigTemplates(props, {os_template:value}), /JSON/);
+ }
+});

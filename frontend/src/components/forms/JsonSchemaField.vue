@@ -49,6 +49,14 @@
         :placeholder="placeholder"
       />
 
+      <t-textarea
+        v-else-if="schema.type === 'object' && !schema.properties"
+        :value="typeof value === 'string' ? value : JSON.stringify(value ?? {}, null, 2)"
+        :autosize="{ minRows: 2, maxRows: 8 }"
+        placeholder="请输入 JSON 对象"
+        @change="(text: string) => setValue(text)"
+      />
+
       <t-input
         v-else
         :value="value"

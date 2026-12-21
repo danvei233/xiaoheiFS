@@ -553,7 +553,7 @@
 </template>
 
 <script setup lang="ts">
-import { needsCatalogOptions } from "@/utils/automationOptions";
+import { connectorDefaults, needsCatalogOptions, parseConfigTemplates } from "@/utils/automationOptions";
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
@@ -1306,10 +1306,11 @@ const loadAutomationConfigTemplate = async () => {
       }
     }
     if (request !== configRequest) return;
-    initialConfig = JSON.stringify(cfgObj);
+    const model = connectorDefaults(pluginIDNorm, properties, cfgObj);
+    initialConfig = JSON.stringify(model);
     automationConfigSchema.value = schemaObj;
     automationConfigUI.value = uiObj;
-    automationConfigModel.value = cfgObj;
+    automationConfigModel.value = model;
   } catch (e: any) {
     if (request !== configRequest) return;
     const data = e?.response?.data || {};
@@ -1363,7 +1364,13 @@ const openGoodsType = async (record?: any) => {
 
 const submitGoodsType = async () => {
   if (goodsTypeSaving.value || automationConfigLoading.value) return;
-  const draft = { ...automationConfigModel.value };
+  let draft: Record<string, any>;
+  try {
+    draft = parseConfigTemplates(automationConfigSchema.value?.properties || {}, automationConfigModel.value);
+  } catch (error) {
+    message.error((error as Error).message);
+    return;
+  }
   const original = safeJson(initialConfig) || {};
   for (const [key, field] of Object.entries<any>(automationConfigSchema.value?.properties || {})) {
     if ((field.format === "password" || field["x-secret"]) && !draft[key] && original[key]) draft[key] = original[key];

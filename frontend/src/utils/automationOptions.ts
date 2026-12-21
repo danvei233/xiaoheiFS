@@ -6,3 +6,42 @@ export function needsCatalogOptions(properties: Record<string, unknown>, manualG
     ...(manualGoodsType ? [] : ["goods_type_id"]),
   ].some(field => !!properties[field]);
 }
+
+type Config = Record<string, any>;
+
+export function connectorDefaults(plugin: string, properties: Config, config: Config): Config {
+  if (!["mofang_openapi", "mofang_cloud", "xiaohei_proxy"].includes(plugin)) return config;
+  const draft = { ...config };
+  for (const [key, field] of Object.entries(properties)) {
+    if (draft[key] == null && field.default !== undefined) draft[key] = field.default;
+  }
+  if (!config.base_url && config.catalog_namespace == null) {
+    draft.catalog_namespace = ["mofang_cloud", "mofang_openapi", "xiaohei_proxy"].indexOf(plugin) + 1;
+  }
+  // Missing mode on previously configured instances means the original v1 API.
+  if (plugin === "mofang_openapi" && !config.api_mode) draft.api_mode = config.base_url ? "v1" : "zjmf";
+  if (plugin === "mofang_openapi" && draft.api_mode === "v1" && config.base_url && config.enable_create_host == null) {
+    draft.enable_create_host = true;
+  }
+  return draft;
+}
+
+export function parseConfigTemplates(properties: Config, config: Config): Config {
+  const draft = { ...config };
+  for (const [key, field] of Object.entries(properties)) {
+    if (field.type !== "object" || field.properties || typeof draft[key] !== "string") continue;
+    const text = draft[key].trim();
+    if (!text) {
+      delete draft[key];
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+      draft[key] = parsed;
+    } catch {
+      throw new Error((field.title || key) + " 需要填写有效的 JSON 对象");
+    }
+  }
+  return draft;
+}
