@@ -150,3 +150,63 @@ func TestFinance358CancelConfirmation(t *testing.T) {
 		})
 	}
 }
+
+func TestFinanceInvoiceEvidence(t *testing.T) {
+	// A successful envelope must never override an explicitly unpaid invoice.
+	for _, tc := range []struct {
+		name, reply string
+		ok          bool
+	}{
+		{"unpaid scalar", `{"status":1001,"data":{"invoice":"Unpaid"}}`, false},
+		{"unpaid payload", `{"status":1001,"data":{"status":"Unpaid"}}`, false},
+		{"unpaid flag", `{"status":1001,"data":{"invoice":{"paid":false}}}`, false},
+		{"mismatched fields", `{"status":1001,"data":{"invoice":{"id":73,"invoice_id":74,"status":"Paid"}}}`, false},
+		{"unpaid", `{"status":1001,"data":{"invoices":{"status":"Unpaid"}}}`, false},
+		{"payment failed", `{"status":1001,"data":{"paid":false}}`, false},
+		{"wrong invoice", `{"status":1001,"data":{"invoice":{"id":74,"status":"Paid"}}}`, false},
+		{"ambiguous invoices", `{"status":1001,"data":{"invoices":[{"id":73,"status":"Paid"},{"id":74,"status":"Paid"}]}}`, false},
+		{"matching paid invoice", `{"status":200,"data":{"invoices":[{"id":73,"status":"Paid"}]}}`, true},
+		{"paid flag conflicts", `{"status":200,"data":{"paid":true,"invoice":{"status":"Cancelled"}}}`, false},
+		{"no invoice status", `{"status":200,"data":{"invoiceid":73}}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			a := financeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				if r.URL.Path != "/apply_credit" || r.PostFormValue("invoiceid") != "73" {
+					t.Error("incorrect invoice request")
+				}
+				fmt.Fprint(w, tc.reply)
+			})
+			c, _ := a.core.newClient()
+			_, err := c.pay(t.Context(), fields{"status": 200, "data": fields{"invoiceid": 73}}, false)
+			if (err == nil) != tc.ok || calls != 1 {
+				t.Fatalf("calls=%d, error=%v", calls, err)
+			}
+		})
+	}
+}
+
+func TestFinanceSettledOrderDoesNotDebitAgain(t *testing.T) {
+	for _, test := range []struct {
+		name         string
+		status       int
+		invoiceState string
+		ok           bool
+	}{
+		{"already settled", 200, "Paid", true},
+		{"conflicting response", 1001, "Unpaid", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := financeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				t.Error("unexpected second payment", r.URL.Path)
+				w.WriteHeader(400)
+			})
+			c, _ := a.core.newClient()
+			_, err := c.pay(t.Context(), fields{"status": test.status, "data": fields{"invoiceid": 73, "invoice": fields{"id": 73, "status": test.invoiceState}}}, false)
+			if (err == nil) != test.ok {
+				t.Fatal(err)
+			}
+		})
+	}
+}

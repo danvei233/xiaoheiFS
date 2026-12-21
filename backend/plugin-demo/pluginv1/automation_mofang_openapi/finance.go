@@ -315,15 +315,94 @@ func (c *Client) financeProduct(ctx context.Context, pid int64) ([]shared.Automa
 	}
 	return []shared.AutomationProduct{product}, nil
 }
+
+// Only for settlement and credit responses. The legacy /check_order endpoint
+// uses 1001 for an unpaid invoice and must never be passed to this function.
+func paymentState(r fields, invoice string) (paid, conflict bool) {
+	paid = toString(r["status"]) == "1001"
+	unpaid, markedPaid := false, false
+	nodes := []fields{r, toMap(r["data"])}
+	for _, part := range nodes {
+		for _, key := range []string{"invoice", "invoices"} {
+			node := part[key]
+			if node == nil {
+				continue
+			}
+			if rows, ok := node.([]any); ok {
+				if len(rows) != 1 {
+					return false, true
+				}
+				node = rows[0]
+			}
+			switch v := node.(type) {
+			case fields:
+				nodes = append(nodes, v)
+			case string:
+				nodes = append(nodes, fields{"status": v})
+			default:
+				return false, true
+			}
+		}
+	}
+	for index, node := range nodes {
+		// id on the outer envelope may identify an order or a host.
+		keys := []string{"invoiceid", "invoice_id"}
+		if index >= 2 {
+			keys = append(keys, "id")
+		}
+		for _, key := range keys {
+			if id := toString(node[key]); id != "" {
+				if invoice != "" && id != invoice {
+					return false, true
+				}
+				invoice = id
+			}
+		}
+		switch toString(node["paid"]) {
+		case "true", "1":
+			paid = true
+		case "false", "0":
+			unpaid = true
+		case "":
+		default:
+			return false, true
+		}
+		switch strings.ToLower(toString(node["status"])) {
+		case "paid":
+			markedPaid = true
+		case "unpaid":
+			unpaid = true
+		case "failed", "canceled", "cancelled", "refunded":
+			return false, true
+		case "":
+		default:
+			if index >= 2 {
+				return false, true
+			}
+		}
+	}
+	if markedPaid {
+		if !paid && invoice == "" {
+			return false, true
+		}
+		paid = true
+	}
+	return paid, paid && unpaid
+}
+
 func (c *Client) pay(ctx context.Context, order fields, allowZero bool) (fields, error) {
 	d := payload(order)
 	if ambiguousHosts(d) {
 		return nil, fmt.Errorf("结算结果未知，返回多个主机编号")
 	}
-	if toInt64(order["status"]) == 1001 {
+	invoice := first(d, "invoiceid", "invoice_id")
+	settled, conflict := paymentState(order, toString(invoice))
+	if conflict {
+		return nil, fmt.Errorf("结算返回的付款状态不一致，结果未知，请核查上游")
+	}
+	if settled {
 		return d, nil
 	}
-	invoice := first(d, "invoiceid", "invoice_id")
 	if invoice != nil && toString(invoice) == "0" && allowZero {
 		return d, nil
 	}
@@ -336,11 +415,9 @@ func (c *Client) pay(ctx context.Context, order fields, allowZero bool) (fields,
 		return nil, fmt.Errorf("账单 %d 支付未确认成功: %w", id, err)
 	}
 	paid := payload(r)
-	if ambiguousHosts(paid) || (toInt64(r["status"]) != 1001 && toInt64(paid["paid"]) != 1 && paid["paid"] != true) {
+	settled, conflict = paymentState(r, strconv.FormatInt(id, 10))
+	if ambiguousHosts(paid) || !settled || conflict {
 		return nil, fmt.Errorf("账单 %d 支付结果未知，请核查上游", id)
-	}
-	if other := toInt64(first(paid, "invoiceid", "invoice_id")); other > 0 && other != id {
-		return nil, fmt.Errorf("支付结果未知，账单不一致")
 	}
 	if financeHostID(paid) > 0 {
 		if h := financeHostID(d); h > 0 && h != financeHostID(paid) {
