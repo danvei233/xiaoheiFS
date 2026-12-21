@@ -46,6 +46,18 @@
 - 结算或支付响应不确定时，插件只读回查账单，不会重发请求。受限模式会阻止当前插件会话再次新购。该保护不跨插件重启或配置重载。先在上游核对账单、主机和余额，再决定是否恢复下单。
 - `dcimcloud` 单选配置按子项编号提交。区域有多项时须在模板指定，CPU 和内存根据请求规格匹配。镜像使用本商品的操作系统子项 ID。带宽、数据盘、独立 IP 属于数量配置时按数量提交，数据盘和 IP 默认使用上游最小值。独立数据盘不计入系统盘。网络类型、下行限速、NAT 配额、快照和备份等未暴露的参数需在上游核实。商品规格中的系统盘若仅从描述识别，上架前请核实。
 
+## 独立只读检查
+
+从源码的 `backend` 目录运行以下命令，并将示例域名和编号换成待验证的上游。仅适用于同时开放两条商品详情接口、单一区域、固定 CPU 与内存的 `dcimcloud` 商品。滑动配置取最小值。
+
+```sh
+ZJMF_READ_ONLY=1 ZJMF_ORIGIN=https://finance.example.com \
+  ZJMF_PID=35 ZJMF_IMAGE=1542 ZJMF_PRICE_CENTS=5800 \
+  go test -count=1 -v -run '^TestFinanceReadOnly$' ./plugin-demo/pluginv1/automation_mofang_openapi
+```
+
+默认只核对两种商品详情响应、镜像子项、配置参数和月付报价。需要同时验证登录和余额时，将 `ZJMF_PRIVATE_CONFIG` 指向仓库外仅本人可读的 JSON 文件，使用上述插件配置，设置同一站点的 `base_url`、`product_id`、`expected_client_id`，关闭 `enable_create_host`。检查程序在 HTTP 层只放行登录、账号、余额、商品详情和报价接口。它不会清购物车、购买、续费或操作实例。
+
 ## 运维边界
 
 - `zjmf` 支持实例信息、开关机、重启、重装、重置密码、VNC、续费和申请取消。面板入口复用 VNC。自助退款、锁定、快照、备份、防火墙和 NAT 不在统一协议范围内。
