@@ -289,6 +289,9 @@ func financeImages(d fields) ([]shared.AutomationImage, map[int64]string) {
 			if _, label, ok := strings.Cut(name, "|"); ok && label != "" {
 				name = label
 			}
+			if _, label, ok := strings.Cut(name, "^"); ok && label != "" {
+				name = label
+			}
 			typ := "linux"
 			if strings.Contains(strings.ToLower(name), "windows") {
 				typ = "windows"
@@ -316,6 +319,32 @@ func (c *Client) financeProduct(ctx context.Context, pid int64) ([]shared.Automa
 	}
 	product := shared.AutomationProduct{ID: pid, Name: toString(p["name"]), Price: toCents(price), CPU: parseIntFromSpec(p, []string{"cpu", "cores"}), MemoryGB: parseIntFromSpec(p, []string{"memory_gb", "memory", "ram"}), DiskGB: parseIntFromSpec(p, []string{"disk_gb", "disk"}), Bandwidth: parseIntFromSpec(p, []string{"bandwidth", "bw"}), CapacityRemaining: stock(p)}
 	for _, opt := range options(d) {
+		if resourceKey(opt) == "data_disk_size" {
+			continue
+		}
+		if toString(p["type"]) == "dcimcloud" {
+			if choices := visibleChoices(opt); len(choices) == 1 {
+				n := choiceUnits(opt, choices[0])
+				switch resourceKey(opt) {
+				case "cpu":
+					if product.CPU == 0 {
+						product.CPU = n
+					}
+				case "memory":
+					if product.MemoryGB == 0 {
+						product.MemoryGB = n
+					}
+				case "bw":
+					if product.Bandwidth == 0 {
+						product.Bandwidth = n
+					}
+				case "system_disk_size":
+					if product.DiskGB == 0 {
+						product.DiskGB = n
+					}
+				}
+			}
+		}
 		n := int(toInt64(opt["qty_minimum"]))
 		if n <= 0 {
 			continue
@@ -362,6 +391,9 @@ func (c *Client) financeProduct(ctx context.Context, pid int64) ([]shared.Automa
 				product.DiskGB = n
 			}
 		}
+	}
+	if product.DiskGB == 0 {
+		product.DiskGB = includedDiskGB(p)
 	}
 	return []shared.AutomationProduct{product}, nil
 }
@@ -514,21 +546,9 @@ func (c *Client) financeCreate(ctx context.Context, req shared.AutomationCreateH
 	if stock(toMap(d["products"])) == 0 {
 		return result, fmt.Errorf("商品已售罄")
 	}
-	config := renderTemplateMap(c.configOptionTmpl, req)
-	for _, opt := range options(d) {
-		id := toString(opt["id"])
-		if toInt64(opt["option_type"]) != 4 {
-			continue
-		}
-		value, present := config[id]
-		if !present {
-			continue
-		}
-		n := toInt64(value)
-		minQty, maxQty, step := toInt64(opt["qty_minimum"]), toInt64(opt["qty_maximum"]), toInt64(opt["qty_stage"])
-		if n < minQty || maxQty > 0 && n > maxQty || step > 1 && (n-minQty)%step != 0 {
-			return result, fmt.Errorf("配置项 %s 超出上游取值范围", id)
-		}
+	config, e := c.purchaseOptions(d, req)
+	if e != nil {
+		return result, e
 	}
 	images, keys := financeImages(d)
 	if keys != nil {
