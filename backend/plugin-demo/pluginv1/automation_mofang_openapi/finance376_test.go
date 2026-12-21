@@ -77,3 +77,41 @@ func TestFinance376Product(t *testing.T) {
 		}
 	}
 }
+
+func TestFinance376CatalogHierarchy(t *testing.T) {
+	for _, mode := range []string{"full", "different pid", "missing"} {
+		t.Run(mode, func(t *testing.T) {
+			a := financeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != "GET" {
+					t.Error("catalog must be read only")
+				}
+				switch r.URL.Path {
+				case "/cart/all":
+					fmt.Fprint(w, `{"status":200,"data":{"products":[{"id":9,"name":"cn|枣庄","products":[{"id":35,"name":"2H4G"}]}]}}`)
+				case "/cart/prolist":
+					if mode == "missing" {
+						http.NotFound(w, r)
+						return
+					}
+					pid := 35
+					if mode == "different pid" {
+						pid = 41
+					}
+					fmt.Fprintf(w, `{"status":200,"data":{"fgs":[{"id":1,"name":"游戏云","group":[{"id":9,"name":"cn|枣庄","products":[{"id":%d,"name":"2H4G"},{"id":42,"name":"其他"}]}]}]}}`, pid)
+				default:
+					t.Errorf("unexpected %s", r.URL.Path)
+				}
+			})
+			a.core.cfg.Profile = "module_v1"
+			c, _ := a.core.newClient()
+			groups, lines, e := c.financeCatalog(t.Context())
+			name := "cn|枣庄"
+			if mode == "full" {
+				name = "游戏云 / cn|枣庄"
+			}
+			if e != nil || len(groups) != 1 || groups[0].ID != 9 || groups[0].Name != name || len(lines) != 1 || lines[0].ID != 35 || lines[0].AreaID != 9 {
+				t.Fatal(groups, lines, e)
+			}
+		})
+	}
+}

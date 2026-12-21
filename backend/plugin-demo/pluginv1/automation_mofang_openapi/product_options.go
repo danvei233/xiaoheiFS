@@ -130,3 +130,30 @@ func (c *Client) purchaseOptions(d fields, req shared.AutomationCreateHostReques
 	}
 	return config, nil
 }
+
+// Match both the group and product identifiers. Do not infer identity from
+// identical display names in different branches of the upstream catalog.
+func catalogParents(data fields) map[[2]int64]string {
+	parents := map[[2]int64]string{}
+	for _, raw := range toSlice(data["fgs"]) {
+		fg := toMap(raw)
+		name := toString(fg["name"])
+		for _, v := range toSlice(fg["group"]) {
+			group := toMap(v)
+			gid := toInt64(group["id"])
+			for _, row := range toSlice(group["products"]) {
+				pid := toInt64(toMap(row)["id"])
+				if gid <= 0 || pid <= 0 {
+					continue
+				}
+				key := [2]int64{gid, pid}
+				if prev, exists := parents[key]; exists && prev != name {
+					parents[key] = ""
+				} else {
+					parents[key] = name
+				}
+			}
+		}
+	}
+	return parents
+}

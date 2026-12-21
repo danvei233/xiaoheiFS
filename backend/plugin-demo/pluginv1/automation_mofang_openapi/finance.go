@@ -57,7 +57,7 @@ func encodeForm(v url.Values, key string, value any) {
 // A session refresh may replay a read. A write may already have taken effect.
 func financeRead(path string, data fields) bool {
 	switch path {
-	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list", "/dcim/refresh_power_status":
+	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/prolist", "/cart/get_product_config", "/host/header", "/host/list", "/dcim/refresh_power_status":
 		return true
 	case "/cart/get_total":
 		return true
@@ -105,7 +105,7 @@ func (c *Client) financeRequest(ctx context.Context, path string, data fields, t
 	encodeForm(form, "", data)
 	method, target, body := "POST", c.buildURL(path, nil), form.Encode()
 	switch path {
-	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/get_product_config", "/host/header", "/host/list":
+	case "/cart/credit", "/cart/get_shop_data", "/get_invoices", "/get_invoices_detail", "/api/product/prodetail", "/user_info", "/cart/all", "/cart/prolist", "/cart/get_product_config", "/host/header", "/host/list":
 		method = "GET"
 		if body != "" {
 			target += "?" + body
@@ -251,6 +251,25 @@ func (c *Client) financeCatalog(ctx context.Context) ([]shared.AutomationArea, [
 	}
 	if len(lines) == 0 {
 		return nil, nil, fmt.Errorf("没有可同步商品，请核对上游分组及 product_id")
+	}
+	// Enrich only labels. Never import a product solely from /cart/prolist.
+	if c.profile == "module_v1" {
+		if extra, err := c.financeCall(ctx, "/cart/prolist", nil); err == nil {
+			parents := catalogParents(payload(extra))
+			byGroup := map[int64]string{}
+			for _, line := range lines {
+				parent := parents[[2]int64{line.AreaID, line.ID}]
+				if old, found := byGroup[line.AreaID]; found && old != parent {
+					parent = ""
+				}
+				byGroup[line.AreaID] = parent
+			}
+			for i, g := range areas {
+				if parent := byGroup[g.ID]; parent != "" && !strings.Contains(g.Name, " / ") {
+					areas[i].Name = parent + " / " + g.Name
+				}
+			}
+		}
 	}
 	return areas, lines, nil
 }
