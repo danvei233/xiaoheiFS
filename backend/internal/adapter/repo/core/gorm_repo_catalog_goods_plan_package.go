@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -156,7 +157,6 @@ func (r *GormRepo) SetRegionActive(ctx context.Context, id int64, active bool) e
 		"updated_at": time.Now(),
 	}).Error
 }
-
 
 func (r *GormRepo) ListPlanGroups(ctx context.Context) ([]domain.PlanGroup, error) {
 
@@ -324,7 +324,18 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 		Visible:              boolToInt(pkg.Visible),
 		CapacityRemaining:    pkg.CapacityRemaining,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM substitutes the default 1 for zero on insert. Keep an imported
+	// draft hidden atomically, including when a transaction rolls back.
+	err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if pkg.Active && pkg.Visible && pkg.CapacityRemaining != 0 {
+			return nil
+		}
+		return tx.Model(&row).Updates(map[string]any{"active": boolToInt(pkg.Active), "visible": boolToInt(pkg.Visible), "capacity_remaining": pkg.CapacityRemaining}).Error
+	})
+	if err != nil {
 		return err
 	}
 	pkg.ID = row.ID

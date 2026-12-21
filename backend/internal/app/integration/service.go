@@ -299,6 +299,16 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 	}
 
 	pricePolicy := s.getPricePolicy(ctx)
+	// Some finance catalogs expose only prices and option IDs. Missing
+	// resource fields are not zero-resource offers and must not erase local data.
+	finance := false
+	if s.goodsTypes != nil {
+		gt, e := s.goodsTypes.GetGoodsType(ctx, goodsTypeID)
+		if e != nil {
+			return SyncResult{}, e
+		}
+		finance = gt.AutomationPluginID == "mofang_openapi"
+	}
 	createdProducts := 0
 	for _, line := range lines {
 		plan, ok := planByLine[line.ID]
@@ -311,6 +321,7 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 			return SyncResult{}, err
 		}
 		for _, product := range products {
+			incomplete := finance && (product.CPU <= 0 || product.MemoryGB <= 0 || product.DiskGB <= 0 || product.Bandwidth <= 0)
 			integrationKey := fmt.Sprintf("%d:%d", plan.ID, product.ID)
 			nameKey := fmt.Sprintf("%d:%s", plan.ID, strings.ToLower(strings.TrimSpace(product.Name)))
 			existing, ok := packageByIntegrationID[integrationKey]
@@ -324,10 +335,18 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 					existing.ProductID = product.ID
 				}
 				existing.Name = product.Name
-				existing.Cores = product.CPU
-				existing.MemoryGB = product.MemoryGB
-				existing.DiskGB = product.DiskGB
-				existing.BandwidthMB = product.Bandwidth
+				if !finance || product.CPU > 0 {
+					existing.Cores = product.CPU
+				}
+				if !finance || product.MemoryGB > 0 {
+					existing.MemoryGB = product.MemoryGB
+				}
+				if !finance || product.DiskGB > 0 {
+					existing.DiskGB = product.DiskGB
+				}
+				if !finance || product.Bandwidth > 0 {
+					existing.BandwidthMB = product.Bandwidth
+				}
 				if shouldOverwritePrice(pricePolicy, existing.Monthly, product.Price) {
 					existing.Monthly = product.Price
 				}
@@ -337,10 +356,12 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 				if product.CapacityRemaining >= -1 {
 					existing.CapacityRemaining = product.CapacityRemaining
 				}
-				if mode == "override" {
+				if mode == "override" && !incomplete {
 					existing.Active = true
 				}
-				_ = s.catalog.UpdatePackage(ctx, existing)
+				if err := s.catalog.UpdatePackage(ctx, existing); err != nil {
+					return SyncResult{}, err
+				}
 				packageByIntegrationID[integrationKey] = existing
 				packageByName[nameKey] = existing
 			} else {
@@ -366,7 +387,10 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 					Visible:              true,
 					CapacityRemaining:    product.CapacityRemaining,
 				}
-				_ = s.catalog.CreatePackage(ctx, &pkg)
+				pkg.Active, pkg.Visible = !incomplete, !incomplete
+				if err := s.catalog.CreatePackage(ctx, &pkg); err != nil {
+					return SyncResult{}, err
+				}
 				packageByIntegrationID[integrationKey] = pkg
 				packageByName[nameKey] = pkg
 				createdProducts++

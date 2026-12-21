@@ -317,3 +317,45 @@ func TestIntegrationService_ListAutomationCatalogOptions(t *testing.T) {
 }
 
 var _ appshared.AutomationClient = (*fakeAutomationSync)(nil)
+
+func TestFinanceSyncPreservesManualSpecs(t *testing.T) {
+	ctx := context.Background()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "supplier", Name: "Finance", Active: true, AutomationCategory: "automation", AutomationPluginID: "mofang_openapi"}
+	if err := repo.CreateGoodsType(ctx, &gt); err != nil {
+		t.Fatal(err)
+	}
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 20000000001, Name: "Group", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 20000000007, Name: "KVM", AreaID: 20000000001, State: 1}},
+		products: map[int64][]appshared.AutomationProduct{20000000007: {{ID: 7, Name: "KVM", Price: 500, CPU: 2, CapacityRemaining: 2}}},
+		images:   map[int64][]appshared.AutomationImage{20000000007: {{ImageID: 20000000005, Name: "Debian", Type: "linux"}}},
+	}
+	s := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	sync := func() domain.Package {
+		if _, e := s.SyncAutomationForGoodsType(ctx, gt.ID, "merge"); e != nil {
+			t.Fatal(e)
+		}
+		pkgs, e := repo.ListPackages(ctx)
+		if e != nil || len(pkgs) != 1 {
+			t.Fatal(pkgs, e)
+		}
+		return pkgs[0]
+	}
+	pkg := sync()
+	if pkg.Active || pkg.Visible {
+		t.Fatal("incomplete specifications are on sale")
+	}
+	pkg.MemoryGB = 4
+	pkg.DiskGB = 40
+	pkg.BandwidthMB = 10
+	pkg.Visible = true
+	pkg.Active = true
+	if e := repo.UpdatePackage(ctx, pkg); e != nil {
+		t.Fatal(e)
+	}
+	pkg = sync()
+	if !pkg.Active || !pkg.Visible || pkg.MemoryGB != 4 || pkg.DiskGB != 40 || pkg.BandwidthMB != 10 {
+		t.Fatal(pkg)
+	}
+}
