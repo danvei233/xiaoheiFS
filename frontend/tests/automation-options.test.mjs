@@ -54,3 +54,18 @@ test("keep old ZJMF hosts on DCIM and use module requests for new accounts", () 
   assert.equal(connectorDefaults("mofang_openapi", props, host).zjmf_profile, "dcim");
   assert.equal(connectorDefaults("mofang_openapi", props, { ...host, zjmf_profile: "module_v1" }).zjmf_profile, "module_v1");
 });
+
+import {confirmationPending, clearConfirmations} from "../src/utils/automationOptions.ts";
+test("finance refunds require a fresh exact statement, other plugins keep their own policy", () => {
+  const fields=properties("mofang_openapi");
+  const text="我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。";
+  assert.equal(fields.force_enable_refund.default,false);
+  assert.equal(confirmationPending(fields,{}),false);
+  for (const value of ["", text.slice(0,-1),text+" ",text+"\n", " "+text]) {
+    assert.equal(confirmationPending(fields,{force_enable_refund:true,refund_confirmation:value}),true);
+  }
+  const model={force_enable_refund:true,refund_confirmation:text};
+  assert.equal(confirmationPending(fields,model),false);
+  assert.equal(confirmationPending(fields,clearConfirmations(fields,model)),true);
+  assert.equal(confirmationPending(properties("lightboat"),{force_enable_refund:true}),false);
+});

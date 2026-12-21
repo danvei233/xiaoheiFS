@@ -190,7 +190,7 @@
     </t-dialog>
 
     <!-- Config modal -->
-    <t-dialog v-model:visible="configOpen" :header="`配置：${current?.name || current?.plugin_id || ''}`" width="760px" @confirm="saveConfig" :confirm-loading="saving">
+    <t-dialog v-model:visible="configOpen" :header="`配置：${current?.name || current?.plugin_id || ''}`" width="760px" @confirm="saveConfig" :confirm-btn="{ loading: saving, disabled: schemaLoading || !!schemaError || pendingConfirmation }">
       <NoticeBox v-if="schemaError" theme="error"  :title="schemaError" style="margin-bottom: 12px" />
       <t-loading :loading="schemaLoading">
         <JsonSchemaForm v-if="schemaObj" v-model:modelValue="configModel" :schema="schemaObj" :uiSchema="uiObj" />
@@ -249,6 +249,7 @@ import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
 import { message } from "@/ui/feedback";
 import type { UploadRequestOption } from "@/ui/contracts";
+import { clearConfirmations, confirmationPending } from "@/utils/automationOptions";
 import JsonSchemaForm from "@/components/forms/JsonSchemaForm.vue";
 import {
   createAdminPluginInstance,
@@ -591,7 +592,7 @@ const openConfig = async (record: PluginListItem) => {
       schemaObj.value = sj;
       uiObj.value = uj;
     }
-    configModel.value = cfg;
+    configModel.value = clearConfirmations(sj?.properties, cfg);
   } catch (e: any) {
     schemaError.value = e?.response?.data?.error || "加载配置失败";
   } finally {
@@ -599,8 +600,9 @@ const openConfig = async (record: PluginListItem) => {
   }
 };
 
+const pendingConfirmation = computed(() => confirmationPending(schemaObj.value?.properties, configModel.value));
 const saveConfig = async () => {
-  if (!current.value) return;
+  if (!current.value || schemaLoading.value || schemaError.value || pendingConfirmation.value || saving.value) return;
   saving.value = true;
   try {
     const payload = JSON.stringify(configModel.value || {});

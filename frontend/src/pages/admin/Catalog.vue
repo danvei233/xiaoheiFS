@@ -286,7 +286,7 @@
       </t-tab-panel>
     </t-tabs>
 
-    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading, loading: goodsTypeSaving }" @confirm="submitGoodsType">
+    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || !!automationConfigError, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="goodsTypeForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="goodsTypeForm.code" /></t-form-item>
@@ -317,7 +317,7 @@
         </t-card>
         <t-row :gutter="12">
           <t-col :span="6"><t-form-item name="resize_enabled" label="允许升降配"><t-switch v-model="goodsTypeForm.resize_enabled" /></t-form-item></t-col>
-          <t-col :span="6"><t-form-item name="refund_enabled" label="允许退款"><t-switch v-model="goodsTypeForm.refund_enabled" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="refund_enabled" label="允许退款"><t-switch :value="!financeRefundLocked && goodsTypeForm.refund_enabled" :disabled="financeRefundLocked" @change="(v: boolean) => goodsTypeForm.refund_enabled = v" /></t-form-item></t-col>
         </t-row>
         <t-form-item name="active" label="启用"><t-switch v-model="goodsTypeForm.active" /></t-form-item>
       </t-form>
@@ -571,7 +571,7 @@
 </template>
 
 <script setup lang="ts">
-import { connectorDefaults, needsCatalogOptions, parseConfigTemplates } from "@/utils/automationOptions";
+import { clearConfirmations, confirmationPending, connectorDefaults, needsCatalogOptions, parseConfigTemplates } from "@/utils/automationOptions";
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
@@ -738,6 +738,9 @@ const cycleOpen = ref(false);
 
 const goodsTypeOpen = ref(false);
 const goodsTypeSaving = ref(false);
+const pendingConfirmation = computed(() => confirmationPending(automationConfigSchema.value?.properties, automationConfigModel.value));
+const financeRefundLocked = computed(() => goodsTypeForm.automation_plugin_id === "mofang_openapi" &&
+  (automationConfigModel.value.force_enable_refund !== true || pendingConfirmation.value));
 const automationLoading = ref(false);
 const automationOptions = ref<{ label: string; value: string }[]>([]);
 const selectedAutomationRef = computed(() => toAutomationRef(goodsTypeForm.automation_plugin_id, goodsTypeForm.automation_instance_id));
@@ -1338,7 +1341,7 @@ const loadAutomationConfigTemplate = async () => {
       }
     }
     if (request !== configRequest) return;
-    const model = connectorDefaults(pluginIDNorm, properties, cfgObj);
+    const model = clearConfirmations(properties, connectorDefaults(pluginIDNorm, properties, cfgObj));
     initialConfig = JSON.stringify(model);
     automationConfigSchema.value = schemaObj;
     automationConfigUI.value = uiObj;
@@ -1395,7 +1398,7 @@ const openGoodsType = async (record?: any) => {
 };
 
 const submitGoodsType = async () => {
-  if (goodsTypeSaving.value || automationConfigLoading.value) return;
+  if (goodsTypeSaving.value || automationConfigLoading.value || pendingConfirmation.value || automationConfigError.value) return;
   let draft: Record<string, any>;
   try {
     draft = parseConfigTemplates(automationConfigSchema.value?.properties || {}, automationConfigModel.value);
@@ -1413,7 +1416,7 @@ const submitGoodsType = async () => {
   try {
     const payload = { ...goodsTypeForm } as Record<string, any>;
     const resizeEnabled = !!goodsTypeForm.resize_enabled;
-    const refundEnabled = !!goodsTypeForm.refund_enabled;
+    const refundEnabled = !financeRefundLocked.value && !!goodsTypeForm.refund_enabled;
     delete payload.resize_enabled;
     delete payload.refund_enabled;
     let currentGoodsTypeID = Number(payload.id || 0);

@@ -23,8 +23,22 @@
 
   <template v-else>
     <t-form-item :name="path.join('.')" :label="title" :required-mark="required" :help="description" class="field-item">
+      <div v-if="schema['x-confirm-for']" class="risk-confirm">
+        <div class="risk-statement">{{ schema['x-confirm-text'] }}</div>
+        <t-textarea
+          :aria-label="title"
+          :value="value || ''"
+          :autosize="{ minRows: 2, maxRows: 5 }"
+          placeholder="请逐字输入上方声明，包含标点"
+          :status="value && value !== schema['x-confirm-text'] ? 'error' : 'default'"
+          @change="(v: string) => setValue(v)"
+        />
+        <span aria-live="polite" :class="{ matched: value === schema['x-confirm-text'] }">
+          {{ value === schema['x-confirm-text'] ? '声明已匹配' : '完整匹配后才能保存，空格和换行也会影响校验。' }}
+        </span>
+      </div>
       <t-select
-        v-if="hasEnum"
+        v-else-if="hasEnum"
         :value="value"
         @change="(v:any)=>setValue(v)"
         clearable
@@ -154,6 +168,9 @@ const enumLabel = (idx: number, opt: any) => {
 </script>
 
 <style scoped>
+.risk-confirm { width: 100%; display: grid; gap: 8px; font-size: 12px; color: var(--td-text-color-secondary); }
+.risk-statement { border-left: 3px solid var(--td-warning-color); background: var(--td-warning-color-1); padding: 10px 12px; font-size: 14px; line-height: 1.6; color: var(--td-text-color-primary); }
+.risk-confirm .matched { color: var(--td-success-color); }
 .object-card {
   border-radius: 10px;
   border: 1px solid rgba(0, 0, 0, 0.06);

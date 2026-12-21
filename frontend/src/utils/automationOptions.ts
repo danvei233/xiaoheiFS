@@ -48,3 +48,21 @@ export function parseConfigTemplates(properties: Config, config: Config): Config
   }
   return draft;
 }
+
+// Never use a stored acknowledgement as input to a new editing session.
+export function clearConfirmations(properties: Config, model: Config): Config {
+  const draft = { ...model };
+  for (const [key, field] of Object.entries(properties || {})) {
+    if (field["x-confirm-for"]) delete draft[key];
+  }
+  return draft;
+}
+
+export function confirmationPending(properties: Config, model: Config): boolean {
+  return Object.entries(properties || {}).some(([key, field]) => {
+    const toggle = field["x-confirm-for"];
+    if (!toggle || model?.[toggle] !== true) return false;
+    const expected = field["x-confirm-text"];
+    return typeof expected !== "string" || !expected || model[key] !== expected;
+  });
+}
