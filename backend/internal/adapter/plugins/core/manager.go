@@ -233,6 +233,14 @@ func AsConfigValidationError(err error) (*ConfigValidationError, bool) {
 	return nil, false
 }
 
+// EZPay requires opt-in at both the gateway and the merchant installation.
+func restrictEZPayRefund(cap *appshared.PluginPaymentCapability, configJSON string) {
+	var cfg struct {
+		Enabled bool `json:"refund_enabled"`
+	}
+	cap.Refund = cap.Refund && json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Enabled
+}
+
 func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 	if m.repo == nil {
 		return nil, fmt.Errorf("plugin repo missing")
@@ -247,6 +255,10 @@ func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 		manifest, err := ReadManifest(dir)
 		if err != nil {
 			continue
+		}
+		if inst.Category == "payment" && inst.PluginID == "ezpay" && manifest.Capabilities.Payment != nil {
+			cfg, _ := m.decryptConfig(inst.ConfigCipher)
+			restrictEZPayRefund(manifest.Capabilities.Payment, cfg)
 		}
 		if inst.Category == automationCategory && inst.PluginID == "mofang_openapi" {
 			cfg, _ := m.decryptConfig(inst.ConfigCipher)

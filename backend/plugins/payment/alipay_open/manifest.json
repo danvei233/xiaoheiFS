@@ -1,8 +1,8 @@
 {
   "plugin_id": "alipay_open",
   "name": "Alipay Open Platform",
-  "version": "1.0.0",
-  "description": "Alipay trade.* integration (RSA2).",
+  "version": "1.1.0",
+  "description": "支付宝手机网站、电脑网站与当面付扫码支付，支持查单、关单和原路退款。",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
     "linux_amd64": "bin/linux_amd64/plugin",
@@ -11,8 +11,10 @@
   },
   "capabilities": {
     "payment": {
-      "methods": ["alipay_wap", "alipay_page"]
+      "methods": ["alipay_wap", "alipay_page", "alipay_precreate"],
+      "query": true,
+      "close": true,
+      "refund": true
     }
   }
 }
-

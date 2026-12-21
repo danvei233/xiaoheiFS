@@ -97,7 +97,7 @@ func TestBundledAutomationActions(t *testing.T) {
 				t.Fatal("missing automation capability or wrong plugin id")
 			}
 			for action, want := range map[string]bool{
-				"panel_login": tc.id != "mofang_cloud" && tc.id != "mofang_openapi", "vnc": true, "reinstall": true, "reset_password": true,
+				"panel_login": tc.id != "mofang_cloud" && tc.id != "mofang_openapi" && tc.id != "xiaohei_proxy", "vnc": true, "reinstall": true, "reset_password": true,
 				"resize": tc.resize, "refund": tc.refund,
 			} {
 				if slices.Contains(cap.Features, action) != want {

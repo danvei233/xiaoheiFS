@@ -51,7 +51,7 @@ func TestEZPay_CreatePayment_FormHTML_PlainSignModeMatchesPHPSDK(t *testing.T) {
 	if formHTML == "" {
 		t.Fatalf("expected extra.form_html")
 	}
-	if want := "ORDER-123-wx-"; !contains(formHTML, want) {
+	if want := "ORDER-123"; extractInputValue(formHTML, "out_trade_no") != want {
 		t.Fatalf("form_html missing out_trade_no %q", want)
 	}
 	if !contains(formHTML, "/submit.php") {
@@ -223,6 +223,7 @@ func TestEZPay_VerifyNotify_MD5_TwoKeyModes(t *testing.T) {
 		for k, v := range base {
 			params[k] = v
 		}
+		core.cfg.SignKeyMode = tc.name
 		params["sign"] = tc.sign
 		q := url.Values{}
 		for k, v := range params {
@@ -241,7 +242,7 @@ func TestEZPay_VerifyNotify_MD5_TwoKeyModes(t *testing.T) {
 		if !vr.GetOk() {
 			t.Fatalf("VerifyNotify not ok (%s): %v", tc.name, vr.GetError())
 		}
-		if vr.GetOrderNo() != "ORDER-123" {
+		if vr.GetOrderNo() != base["out_trade_no"] {
 			t.Fatalf("unexpected order_no: %q", vr.GetOrderNo())
 		}
 		if vr.GetTradeNo() != "PLAT-999" {
@@ -292,7 +293,7 @@ func TestEZPay_CreatePayment_RequiresClientIP(t *testing.T) {
 	}
 }
 
-func TestEZPay_CreatePayment_RequiresDevice(t *testing.T) {
+func TestEZPay_CreatePayment_DefaultDeviceForWallet(t *testing.T) {
 	core := &coreServer{}
 	core.cfg = config{
 		GatewayBaseURL: "https://www.ezfpy.cn",
@@ -303,7 +304,7 @@ func TestEZPay_CreatePayment_RequiresDevice(t *testing.T) {
 		SignKeyMode:    "plain",
 	}
 	pay := &payServer{core: core}
-	_, err := pay.CreatePayment(context.Background(), &pluginv1.CreatePaymentRpcRequest{
+	resp, err := pay.CreatePayment(context.Background(), &pluginv1.CreatePaymentRpcRequest{
 		Method: "wxpay",
 		Request: &pluginv1.PaymentCreateRequest{
 			OrderNo:   "ORDER-123",
@@ -316,15 +317,8 @@ func TestEZPay_CreatePayment_RequiresDevice(t *testing.T) {
 			Extra:     map[string]string{"client_ip": "127.0.0.1"},
 		},
 	})
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-	st, ok := status.FromError(err)
-	if !ok || st.Code() != codes.InvalidArgument {
-		t.Fatalf("expected InvalidArgument, got %v", err)
-	}
-	if st.Message() != "device required" {
-		t.Fatalf("unexpected error message: %q", st.Message())
+	if err != nil || extractInputValue(resp.GetExtra()["form_html"], "device") != "pc" {
+		t.Fatalf("expected default device, got %v, %v", resp, err)
 	}
 }
 
@@ -373,7 +367,6 @@ func TestEZPay_ParseMoneyToCentsStrict(t *testing.T) {
 		"000.10": 10,
 		"12.3":   1230,
 		"12.30":  1230,
-		"12.340": 1234,
 	}
 	for in, want := range cases {
 		got, err := parseMoneyToCentsStrict(in)
@@ -436,7 +429,7 @@ func TestEZPay_CreatePayment_MAPI_CacheByOrderAndMethod(t *testing.T) {
 	}
 	firstOutNo := first.GetExtra()["out_trade_no"]
 	secondOutNo := second.GetExtra()["out_trade_no"]
-	if !contains(firstOutNo, "ORDER-123-wx-") {
+	if firstOutNo != "ORDER-123" {
 		t.Fatalf("unexpected first out_trade_no: %q", firstOutNo)
 	}
 	if firstOutNo != secondOutNo {

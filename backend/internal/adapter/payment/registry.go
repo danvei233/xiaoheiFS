@@ -44,7 +44,7 @@ type Registry struct {
 	dirSpecs    []pluginSpec
 	mu          sync.Mutex
 	plugins     pluginState
-	grpcPlugins *plugins.Manager
+	grpcPlugins paymentPluginManager
 	methodRepo  appports.PluginPaymentMethodRepository
 }
 
@@ -64,6 +64,10 @@ func NewRegistry(settings appports.SettingsRepository) *Registry {
 }
 
 func (r *Registry) SetPluginManager(mgr *plugins.Manager) {
+	if mgr == nil {
+		r.grpcPlugins = nil
+		return
+	}
 	r.grpcPlugins = mgr
 }
 
@@ -142,8 +146,8 @@ func (r *Registry) ListProviders(ctx context.Context, includeDisabled bool) ([]a
 		return nil, err
 	}
 	providers = append(providers, pluginProviders...)
-	if !includeDisabled && r.grpcPlugins != nil {
-		providers = append(providers, r.grpcProviders(ctx)...)
+	if r.grpcPlugins != nil {
+		providers = append(providers, r.grpcProviders(ctx, includeDisabled)...)
 	}
 	sort.SliceStable(providers, func(i, j int) bool {
 		return providers[i].Key() < providers[j].Key()
@@ -197,52 +201,18 @@ func (r *Registry) GetProvider(ctx context.Context, key string) (appshared.Payme
 		return provider, nil
 	}
 	if r.grpcPlugins != nil {
-		if disabled, known := r.grpcPaymentMethodDisabled(ctx, key); known && disabled {
-			return nil, appshared.ErrForbidden
-		}
-		if p := r.grpcProviderByKey(ctx, key); p != nil {
-			return p, nil
-		}
+		return r.grpcProviderByKey(ctx, key, false)
 	}
 	return nil, appshared.ErrNotFound
 }
 
-func (r *Registry) grpcPaymentMethodDisabled(ctx context.Context, key string) (disabled bool, known bool) {
-	parts := strings.SplitN(strings.TrimSpace(key), ".", 2)
-	if len(parts) != 2 {
-		return false, false
+// GetSettlementProvider lets in-flight payments settle after a method is turned
+// off for new purchases. A stopped or disabled plugin remains unavailable.
+func (r *Registry) GetSettlementProvider(ctx context.Context, key string) (appshared.PaymentProvider, error) {
+	if r.grpcPlugins != nil && strings.Contains(key, ".") {
+		return r.grpcProviderByKey(ctx, key, true)
 	}
-	pluginID := strings.TrimSpace(parts[0])
-	method := strings.TrimSpace(parts[1])
-	if pluginID == "" || method == "" {
-		return false, false
-	}
-	items, err := r.grpcPlugins.List(ctx)
-	if err != nil {
-		return false, false
-	}
-	for _, it := range items {
-		if !it.Enabled || it.InstanceID != plugins.DefaultInstanceID || it.PluginID != pluginID || it.Capabilities.Capabilities.Payment == nil {
-			continue
-		}
-		found := false
-		for _, m := range it.Capabilities.Capabilities.Payment.Methods {
-			if m == method {
-				found = true
-				break
-			}
-		}
-		if !found {
-			continue
-		}
-		known = true
-		enabledMap := r.pluginPaymentMethodEnabledMap(ctx, it.Category, it.PluginID, it.InstanceID)
-		if ok, exists := enabledMap[method]; exists {
-			return !ok, true
-		}
-		return false, true
-	}
-	return false, false
+	return r.GetProvider(ctx, key)
 }
 
 func (r *Registry) GetProviderConfig(ctx context.Context, key string) (string, bool, error) {
@@ -272,11 +242,12 @@ func (r *Registry) GetProviderConfig(ctx context.Context, key string) (string, b
 	if val, ok := configMap[key]; ok && len(val) > 0 {
 		cfg = string(val)
 	}
-	if !enabled && r.grpcPlugins != nil {
-		if p := r.grpcProviderByKey(ctx, key); p != nil {
-			enabled = true
-			cfg = ""
+	if r.grpcPlugins != nil && strings.Contains(key, ".") {
+		_, err := r.grpcProviderByKey(ctx, key, false)
+		if errors.Is(err, appshared.ErrForbidden) || errors.Is(err, appshared.ErrNotFound) {
+			return "", false, nil
 		}
+		return "", err == nil, err
 	}
 	return cfg, enabled, nil
 }

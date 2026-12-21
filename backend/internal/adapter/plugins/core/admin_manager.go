@@ -179,10 +179,8 @@ func mapListItem(it ListItem) appshared.PluginListItem {
 			Description: it.Capabilities.Description,
 			Binaries:    it.Capabilities.Binaries,
 			Capabilities: appshared.PluginCapabilities{
-				SMS: mapSMSCapability(it.Capabilities.Capabilities.SMS),
-				Payment: &appshared.PluginPaymentCapability{
-					Methods: nil,
-				},
+				SMS:        mapSMSCapability(it.Capabilities.Capabilities.SMS),
+				Payment:    it.Capabilities.Capabilities.Payment,
 				KYC:        mapKYCCapability(it.Capabilities.Capabilities.KYC),
 				Automation: mapAutomationCapability(it.Capabilities.Capabilities.Automation),
 			},
@@ -193,11 +191,6 @@ func mapListItem(it ListItem) appshared.PluginListItem {
 			EntrySupported:     it.Entry.EntrySupported,
 			SupportedPlatforms: it.Entry.SupportedPlatforms,
 		},
-	}
-	if it.Capabilities.Capabilities.Payment == nil {
-		out.Capabilities.Capabilities.Payment = nil
-	} else {
-		out.Capabilities.Capabilities.Payment.Methods = it.Capabilities.Capabilities.Payment.Methods
 	}
 	return out
 }

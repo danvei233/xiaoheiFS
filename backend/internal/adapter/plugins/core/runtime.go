@@ -130,7 +130,11 @@ func validateManifestConsistency(jsonM Manifest, grpcM *pluginv1.Manifest) error
 		return fmt.Errorf("manifest mismatch: payment capability presence")
 	}
 	if jsonM.Capabilities.Payment != nil && grpcM.Payment != nil {
-		jm := append([]string{}, jsonM.Capabilities.Payment.Methods...)
+		cap := jsonM.Capabilities.Payment
+		if cap.Query != grpcM.Payment.GetQuery() || cap.Close != grpcM.Payment.GetClose() || cap.Refund != grpcM.Payment.GetRefund() {
+			return fmt.Errorf("manifest mismatch: payment operations")
+		}
+		jm := append([]string{}, cap.Methods...)
 		gm := append([]string{}, grpcM.Payment.GetMethods()...)
 		sort.Strings(jm)
 		sort.Strings(gm)

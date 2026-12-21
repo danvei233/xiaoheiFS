@@ -133,22 +133,25 @@ type PaymentProviderInfo struct {
 }
 
 type PaymentMethodInfo struct {
-	Key        string
-	Name       string
-	SchemaJSON string
-	ConfigJSON string
-	Balance    int64
+	Capabilities PaymentCapabilities
+	Key          string
+	Name         string
+	SchemaJSON   string
+	ConfigJSON   string
+	Balance      int64
 }
 
 type PaymentSelectResult struct {
-	Method  string
-	Status  string
-	TradeNo string
-	PayURL  string
-	Extra   map[string]string
-	Paid    bool
-	Message string
-	Balance int64
+	MerchantNo string
+	ExpiresAt  int64
+	Method     string
+	Status     string
+	TradeNo    string
+	PayURL     string
+	Extra      map[string]string
+	Paid       bool
+	Message    string
+	Balance    int64
 }
 
 type PaymentCreateRequest struct {
@@ -170,6 +173,7 @@ type PaymentCreateResult struct {
 }
 
 type PaymentNotifyResult struct {
+	Status  string
 	OrderNo string
 	TradeNo string
 	Paid    bool

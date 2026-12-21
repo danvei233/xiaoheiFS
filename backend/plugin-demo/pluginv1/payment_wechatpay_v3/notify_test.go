@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"crypto"
 	"crypto/aes"
 	"crypto/cipher"
@@ -9,151 +8,149 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
-	"math/big"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/wechatpay-apiv3/wechatpay-go/core"
-	"github.com/wechatpay-apiv3/wechatpay-go/core/auth/verifiers"
-	"github.com/wechatpay-apiv3/wechatpay-go/services/payments"
-	"github.com/wechatpay-apiv3/wechatpay-go/utils"
-
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
-func TestWeChatPayV3_VerifyNotify_Success(t *testing.T) {
-	// platform cert for signature verification (test-only)
-	platPriv, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatalf("rsa.GenerateKey: %v", err)
-	}
-	certDER, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
-		SerialNumber: big.NewInt(123456),
-		Subject:      pkix.Name{CommonName: "test"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-	}, &x509.Certificate{
-		SerialNumber: big.NewInt(123456),
-		Subject:      pkix.Name{CommonName: "test"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-	}, &platPriv.PublicKey, platPriv)
-	if err != nil {
-		t.Fatalf("CreateCertificate: %v", err)
-	}
-	cert, err := x509.ParseCertificate(certDER)
-	if err != nil {
-		t.Fatalf("ParseCertificate: %v", err)
-	}
-	serial := utils.GetCertificateSerialNumber(*cert)
+const (
+	testKey   = "01234567890123456789012345678901"
+	paidOrder = `{"appid":"wx-test","mchid":"10001","out_trade_no":"ORDER-123","trade_type":"NATIVE","transaction_id":"PLAT-999","trade_state":"SUCCESS","amount":{"total":1234,"payer_total":1200,"currency":"CNY"},"success_time":"2026-02-20T09:12:45+08:00"}`
+)
 
-	apiV3Key := "01234567890123456789012345678901" // 32 bytes
-	associatedData := "transaction"
-	resourceNonce := "0123456789AB" // 12 bytes
-
-	outTradeNo := "ORDER-123"
-	transactionID := "PLAT-999"
-	state := "SUCCESS"
-	total := int64(1234)
-	txn := payments.Transaction{
-		OutTradeNo:    &outTradeNo,
-		TransactionId: &transactionID,
-		TradeState:    &state,
-		Amount: &payments.TransactionAmount{
-			Total:    &total,
-			Currency: core.String("CNY"),
-		},
-	}
-	plain, err := json.Marshal(&txn)
+func testRSA(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
-		t.Fatalf("Marshal txn: %v", err)
+		t.Fatal(err)
 	}
+	return key
+}
 
-	block, err := aes.NewCipher([]byte(apiV3Key))
+func testConfig(t *testing.T, merchant, platform *rsa.PrivateKey) string {
+	t.Helper()
+	pub, err := x509.MarshalPKIXPublicKey(&platform.PublicKey)
 	if err != nil {
-		t.Fatalf("NewCipher: %v", err)
+		t.Fatal(err)
+	}
+	cfg, err := json.Marshal(map[string]any{
+		"app_id": "wx-test", "mch_id": "10001", "merchant_serial_no": "ABCDEF",
+		"merchant_private_key_pem": base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PrivateKey(merchant)),
+		"api_v3_key":               testKey, "wechat_public_key_id": "PUB_KEY_ID_TEST",
+		"wechat_public_key_pem": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pub})),
+		"default_notify_url":    "https://shop.example/notify",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(cfg)
+}
+
+func testPlugin(t *testing.T) (*payServer, *rsa.PrivateKey, *rsa.PrivateKey) {
+	t.Helper()
+	merchant, platform := testRSA(t), testRSA(t)
+	core := new(coreServer)
+	r, err := core.Init(t.Context(), &pluginv1.InitRequest{InstanceId: "shop", ConfigJson: testConfig(t, merchant, platform)})
+	if err != nil || !r.GetOk() {
+		t.Fatalf("init: %v, %v", r, err)
+	}
+	return &payServer{core: core}, merchant, platform
+}
+
+// Sign synthetic responses independently of the SDK.
+func signedHeaders(key *rsa.PrivateKey, body string, at time.Time) http.Header {
+	ts := fmt.Sprint(at.Unix())
+	nonce := "sig-nonce"
+	sum := sha256.Sum256([]byte(ts + "\n" + nonce + "\n" + body + "\n"))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
+	if err != nil {
+		panic(err)
+	}
+	h := make(http.Header)
+	h.Set("Wechatpay-Timestamp", ts)
+	h.Set("Wechatpay-Nonce", nonce)
+	h.Set("Wechatpay-Serial", "PUB_KEY_ID_TEST")
+	h.Set("Wechatpay-Signature", base64.StdEncoding.EncodeToString(sig))
+	return h
+}
+
+func encryptedFixture(t *testing.T, transaction, additional string) (string, string) {
+	t.Helper()
+	block, err := aes.NewCipher([]byte(testKey))
+	if err != nil {
+		t.Fatal(err)
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		t.Fatalf("NewGCM: %v", err)
+		t.Fatal(err)
 	}
-	ciphertext := gcm.Seal(nil, []byte(resourceNonce), plain, []byte(associatedData))
-	ciphertextB64 := base64.StdEncoding.EncodeToString(ciphertext)
+	nonce := make([]byte, 9)
+	if _, err := rand.Read(nonce); err != nil {
+		t.Fatal(err)
+	}
+	nonce = []byte(base64.RawURLEncoding.EncodeToString(nonce))
+	ciphertext := gcm.Seal(nil, nonce, []byte(transaction), []byte(additional))
+	return string(nonce), base64.StdEncoding.EncodeToString(ciphertext)
+}
 
-	bodyObj := map[string]any{
-		"id":            "test-id",
-		"create_time":   time.Now().Format(time.RFC3339),
-		"resource_type": "encrypt-resource",
-		"event_type":    "TRANSACTION.SUCCESS",
-		"summary":       "支付成功",
-		"resource": map[string]any{
-			"original_type":   "transaction",
-			"algorithm":       "AEAD_AES_256_GCM",
-			"ciphertext":      ciphertextB64,
-			"associated_data": associatedData,
-			"nonce":           resourceNonce,
-		},
+func testNotify(t *testing.T, platform *rsa.PrivateKey, transaction string, at time.Time) *pluginv1.VerifyNotifyRequest {
+	t.Helper()
+	nonce, ciphertext := encryptedFixture(t, transaction, "transaction")
+	body := fmt.Sprintf(`{"id":"test-id","resource_type":"encrypt-resource","event_type":"TRANSACTION.SUCCESS","resource":{"original_type":"transaction","algorithm":"AEAD_AES_256_GCM","associated_data":"transaction","nonce":%q,"ciphertext":%q}}`, nonce, ciphertext)
+	raw := &pluginv1.RawHttpRequest{Method: "POST", Body: []byte(body), Headers: map[string]*pluginv1.StringList{}}
+	for k, v := range signedHeaders(platform, body, at) {
+		raw.Headers[strings.ToLower(k)] = &pluginv1.StringList{Values: v}
 	}
-	bodyBytes, err := json.Marshal(bodyObj)
-	if err != nil {
-		t.Fatalf("Marshal body: %v", err)
-	}
-	body := string(bodyBytes)
+	return &pluginv1.VerifyNotifyRequest{Method: "wechat_native", Raw: raw}
+}
 
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	nonceHeader := "sig-nonce"
-	msg := strings.Join([]string{timestamp, nonceHeader, body, ""}, "\n")
-	sum := sha256.Sum256([]byte(msg))
-	sig, err := rsa.SignPKCS1v15(rand.Reader, platPriv, crypto.SHA256, sum[:])
-	if err != nil {
-		t.Fatalf("SignPKCS1v15: %v", err)
+func TestVerifyNotify(t *testing.T) {
+	p, _, platform := testPlugin(t)
+	now := time.Now()
+	ok := testNotify(t, platform, paidOrder, now)
+	res, err := p.VerifyNotify(t.Context(), ok)
+	if err != nil || !res.GetOk() || res.GetStatus() != pluginv1.PaymentStatus_PAYMENT_STATUS_PAID || res.TradeNo != "PLAT-999" || res.OrderNo != "ORDER-123" || res.Amount != 1234 || res.PaidAtUnix == 0 || res.AckBody != `{"code":"SUCCESS","message":"SUCCESS"}` {
+		t.Fatalf("verify: %v, %v", res, err)
 	}
-	sigB64 := base64.StdEncoding.EncodeToString(sig)
-
-	ver := verifiers.NewSHA256WithRSAVerifier(core.NewCertificateMapWithList([]*x509.Certificate{cert}))
-	coreSrv := &coreServer{
-		cfg: config{
-			APIv3Key:   apiV3Key,
-			TimeoutSec: 10,
-		},
-		verifier: ver,
+	for method, tradeType := range map[string]string{"wechat_jsapi": "JSAPI", "wechat_h5": "MWEB"} {
+		txn := strings.NewReplacer("ORDER-123", "RECHARGE-123", "NATIVE", tradeType).Replace(paidOrder)
+		req := testNotify(t, platform, txn, now)
+		req.Method = method
+		r, err := p.VerifyNotify(t.Context(), req)
+		if err != nil || !r.GetOk() || r.OrderNo != "RECHARGE-123" || r.Amount != 1234 || r.TradeNo != "PLAT-999" {
+			t.Fatalf("%s recharge callback: %v", method, err)
+		}
 	}
-	pay := &payServer{core: coreSrv}
-
-	res, err := pay.VerifyNotify(context.Background(), &pluginv1.VerifyNotifyRequest{
-		Method: "wechat_native",
-		Raw: &pluginv1.RawHttpRequest{
-			Method: "POST",
-			Body:   bodyBytes,
-			Headers: map[string]*pluginv1.StringList{
-				"Content-Type":        {Values: []string{"application/json"}},
-				"Wechatpay-Timestamp": {Values: []string{timestamp}},
-				"Wechatpay-Nonce":     {Values: []string{nonceHeader}},
-				"Wechatpay-Serial":    {Values: []string{serial}},
-				"Wechatpay-Signature": {Values: []string{sigB64}},
-			},
-		},
-	})
-	if err != nil {
-		t.Fatalf("VerifyNotify err: %v", err)
-	}
-	if !res.GetOk() {
-		t.Fatalf("VerifyNotify not ok: %v", res.GetError())
-	}
-	if res.GetTradeNo() != transactionID {
-		t.Fatalf("unexpected trade_no: %q", res.GetTradeNo())
-	}
-	if res.GetOrderNo() != outTradeNo {
-		t.Fatalf("unexpected order_no: %q", res.GetOrderNo())
-	}
-	if res.GetAckBody() == "" {
-		t.Fatalf("ack_body empty")
+	tampered := testNotify(t, platform, paidOrder, now)
+	tampered.Raw.Body = append(tampered.Raw.Body, ' ')
+	unknown := testNotify(t, platform, paidOrder, now)
+	unknown.Raw.Headers["wechatpay-serial"].Values = []string{"PUB_KEY_ID_UNKNOWN"}
+	wrongMethod := testNotify(t, platform, paidOrder, now)
+	wrongMethod.Method = "wechat_jsapi"
+	duplicate := testNotify(t, platform, paidOrder, now)
+	duplicate.Raw.Headers["Wechatpay-Nonce"] = duplicate.Raw.Headers["wechatpay-nonce"]
+	for name, req := range map[string]*pluginv1.VerifyNotifyRequest{
+		"duplicate": duplicate,
+		"tampered":  tampered, "unknown key": unknown, "wrong method": wrongMethod,
+		"stale":          testNotify(t, platform, paidOrder, now.Add(-6*time.Minute)),
+		"wrong merchant": testNotify(t, platform, strings.Replace(paidOrder, "10001", "10002", 1), now),
+		"wrong app":      testNotify(t, platform, strings.Replace(paidOrder, "wx-test", "wx-other", 1), now),
+		"wrong currency": testNotify(t, platform, strings.Replace(paidOrder, "CNY", "USD", 1), now),
+		"empty trade":    testNotify(t, platform, strings.Replace(paidOrder, "PLAT-999", "", 1), now),
+		"unpaid":         testNotify(t, platform, strings.Replace(paidOrder, "SUCCESS", "NOTPAY", 1), now),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := p.VerifyNotify(t.Context(), req)
+			if err == nil || got.GetOk() || got.GetAckBody() != "" {
+				t.Fatalf("accepted invalid notification: %v", got)
+			}
+		})
 	}
 }
