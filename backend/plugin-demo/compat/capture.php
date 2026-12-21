@@ -1,6 +1,6 @@
 <?php
-// Run with PHP 8.2+ and a trusted, pinned TuraIDC checkout. No HTTP client,
-// network, real accounts, or application bootstrap are used by this fixture.
+// Run with PHP 8.2+ and a trusted, pinned TuraIDC checkout. Default capture
+// stays in memory. The optional 358 comparison only uses a loopback simulator.
 declare(strict_types=1);
 
 namespace {
@@ -16,6 +16,7 @@ namespace {
     final class Trace {
         public static array $calls = [];
         public static string $mode;
+        public static int $port = 0;
         public static function record(string $method, string $url, string $body, array $headers): array {
             $path = parse_url($url, PHP_URL_PATH);
             $query = parse_url($url, PHP_URL_QUERY) ?: '';
@@ -34,6 +35,18 @@ namespace {
                 if (str_starts_with(strtolower((string)$header), 'authorization: ')) {
                     $auth = trim(substr($header, 15));
                 }
+            }
+            if (self::$port) {
+                $http = [
+                    'method'=>$method, 'timeout'=>3, 'follow_location'=>0,
+                    'header'=>"Content-Type: application/x-www-form-urlencoded\r\n".
+                        ($auth === '' ? '' : "Authorization: $auth\r\n"),
+                ];
+                if ($method === 'POST') $http['content']=$body;
+                $target='http://127.0.0.1:'.self::$port.$path.($query === '' ? '' : '?'.$query);
+                $response=file_get_contents($target,false,stream_context_create(['http'=>$http]));
+                if ($response===false) throw new RuntimeException('fixture request failed');
+                return json_decode($response,true,512,JSON_THROW_ON_ERROR);
             }
             self::$calls[self::$mode][] = [
                 'method'=>$method, 'path'=>$path, 'query'=>$query,
@@ -149,6 +162,9 @@ namespace App\Models {
 }
 namespace App\Services\Upstream\Drivers\HostingPanelApi {
     final class HostingPanelApiTransport {
+        public function requestText(...$args): string {
+            return json_encode($this->request(...$args), JSON_THROW_ON_ERROR);
+        }
         public function requestWithMeta(...$args) {
             return ['response'=>$this->request(...$args),'http_code'=>200,'headers'=>[],'content_type'=>'application/json'];
         }
@@ -166,7 +182,12 @@ namespace {
     use TuraIDC\Plugins\Servers\MofangCloud\Lib as Cloud;
     use TuraIDC\Plugins\Servers\ZjmfFinance\Lib as Finance;
     use App\Services\Upstream\Drivers\HostingPanelApi\HostingPanelApiTransport;
-    if ($argc!==2 || !is_dir($argv[1].'/backend/plugins/servers')) {
+    if ($argc===4 && $argv[2]==='--local-358') {
+        $port=filter_var($argv[3], FILTER_VALIDATE_INT);
+        if (!$port || $port<1 || $port>65535) throw new RuntimeException('invalid local port');
+        Trace::$port=$port;
+    }
+    if (($argc!==2 && !Trace::$port) || !is_dir($argv[1].'/backend/plugins/servers')) {
         throw new RuntimeException('usage: php capture.php <trusted TuraIDC checkout>');
     }
     $root = $argv[1].'/backend/plugins/servers/';
@@ -177,6 +198,42 @@ namespace {
         }
     });
     $password='Test+/&~汉字';
+    if (Trace::$port) {
+        require_once $argv[1].'/backend/app/Constants/BillingCycle.php';
+        $supplier=new App\Models\Supplier();
+        $driver=new HostingPanelApiTransport();
+        $auth=new Finance\ZjmfAuthManager($driver);
+        $transport=new Finance\ZjmfFinanceTransport($driver,$auth);
+        $jwt=$auth->loginResponse($supplier)['jwt'];
+        $order=new App\Models\Order(new App\Models\Product(),['os'=>14,'hostname'=>'fixture','password'=>$password]);
+        $purchase=new Finance\ZjmfProvisionService($transport,new App\Services\Integrations\Plugins\PluginBindingResolver());
+        $out=$purchase->provisionOrder($order,$supplier);
+        $id=$out['upstream_host_id'];
+        $ops=new Finance\ZjmfConsoleService($transport);
+        $inspect=static function () use ($ops,$supplier,$id,$jwt) {
+            $host=$ops->getHostDetail($supplier,$id,$jwt)['data']['host'];
+            $power=$ops->getModuleStatus($supplier,$id,'host',$jwt)['data']['status'];
+            return [(int)$host['nextduedate'],$power];
+        };
+        [$before,$initial]=$inspect();
+        $ops->powerAction($supplier,$id,'off',$jwt);
+        [, $stopped]=$inspect();
+        $ops->powerAction($supplier,$id,'on',$jwt);
+        $ops->powerAction($supplier,$id,'reboot',$jwt);
+        $ops->resetPassword($supplier,$id,$password,$jwt);
+        $ops->reinstall($supplier,$id,'14',$jwt);
+        $link=$ops->getVncUrl($supplier,$id,$jwt)['data']['url'];
+        [, $running]=$inspect();
+        $renew=(new Finance\ZjmfRenewService($transport))->renewServiceInvoice($supplier,$id,'monthly');
+        [$after]=$inspect();
+        $cancel=(new Finance\ZjmfNetworkService($transport,$ops))->terminateHost($supplier,$id,'test',$jwt);
+        echo json_encode([
+            'id'=>$id,'invoice'=>$out['upstream_invoice_id'],'initial'=>$initial,'stopped'=>$stopped,
+            'running'=>$running,'link'=>$link,'before'=>$before,'after'=>$after,
+            'paid'=>$renew['payment_completed'],'check'=>$renew['fund_status'],'cancel'=>$cancel['status'],
+        ],JSON_THROW_ON_ERROR);
+        exit;
+    }
     foreach ([Cloud\CloudApiMode::Dcims,Cloud\CloudApiMode::Legacy] as $mode) {
         Trace::$mode=$mode->value;
         $creds=new Cloud\CloudCredentials(1,'https://example.invalid','agent','sample+&~',$mode);
