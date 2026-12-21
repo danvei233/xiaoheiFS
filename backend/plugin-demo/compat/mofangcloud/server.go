@@ -231,8 +231,12 @@ func (s *Server) apply(r *http.Request, d data) data {
 	case "PUT /out_bandwidth":
 		h.Out = n("out_bw")
 	case "PUT /bw":
-		h.In = n("in_bw")
-		h.Out = n("out_bw")
+		if _, ok := d["in_bw"]; ok {
+			h.In = n("in_bw")
+		}
+		if _, ok := d["out_bw"]; ok {
+			h.Out = n("out_bw")
+		}
 	case "PUT ":
 		if n("cpu") > 0 {
 			h.CPU = n("cpu")

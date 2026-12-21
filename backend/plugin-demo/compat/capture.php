@@ -268,6 +268,11 @@ namespace {
         $ops->hostDetail(42);
         $ops->hostStatus(42);
         $ops->changeConfig(42,['in_bw'=>20,'out_bw'=>20]);
+        if ($cloud && $mode===Cloud\CloudApiMode::Legacy) {
+            $ops->hostDetail(42);
+            $ops->hostStatus(42);
+            $ops->changeConfig(42,['cpu'=>3,'memory'=>4096]);
+        }
         $ops->terminate(42);
         try {
             $ops->power('off',99);

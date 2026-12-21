@@ -18,7 +18,7 @@ go run ./plugin-demo/compat/cmd/mofangcloud -mode legacy -port 18089
 go test -count=1 -v ./plugin-demo/pluginv1/automation_mofang_cloud -run '^TestCloudSimulator$' -args -tura-cloud=/absolute/path/to/TuraIDC
 ```
 
-PHP 实际调用两个 CloudOperations 和对应客户端，用测试替身替换 Laravel 传输、缓存和时钟。PHP 和 Go 各自使用全新的模拟服务。逐项比较方法、路径、查询参数、请求体和最终状态。服务校验认证，记录对比数据前抹去密码。另有静态 trace.json 覆盖特殊字符、字段类型和签名。DCIMS 有 17 次参考请求，Legacy 有 18 次，Go 各多查两次镜像，分别在开通、重装之前。两组都涵盖开通、电源、密码、重装、VNC、暂停与解除、详情、带宽、销毁和业务拒绝。独立负例验证停用镜像不提交、双向带宽不一致、第二步失败不报成功。插件进程测试另经 gRPC 验证加前缀的目录 ID 和真实主机 ID 分离。
+PHP 实际调用两个 CloudOperations 和对应客户端，用测试替身替换 Laravel 传输、缓存和时钟。PHP 和 Go 各自使用全新的模拟服务。逐项比较方法、路径、查询参数、请求体和最终状态。服务校验认证，记录对比数据前抹去密码。另有静态 trace.json 覆盖特殊字符、字段类型和签名。DCIMS 有 17 次参考请求，Legacy 有 22 次（原始回放 18 次，另加仅改 CPU 和内存的 4 次读取及写入），Go 各多查两次镜像，分别在开通、重装之前。两组都涵盖开通、电源、密码、重装、VNC、暂停与解除、详情、带宽、销毁和业务拒绝。独立负例验证停用镜像不提交、双向带宽不一致、第二步失败不报成功。插件进程测试另经 gRPC 验证加前缀的目录 ID 和真实主机 ID 分离。
 
 ## 核对范围
 
@@ -28,7 +28,7 @@ PHP 实际调用两个 CloudOperations 和对应客户端，用测试替身替�
 | --- | --- | --- |
 | 资源选择 | area、client、os，CPU 核数，内存从 GB 换成 MB，系统盘按 GB | server_group_id、mirror_os_id，先分配再重装，未按套餐下发 CPU、内存、磁盘 |
 | 网络 | in_bw、out_bw、ip_num、port、可选 ip_group | in_bw、out_bw、ip 数组，重装时传 remote_port |
-| 改配 | CPU、内存、双向带宽 | 双向带宽。无单独 CPU、内存改配 |
+| 改配 | CPU、内存、双向带宽。单改 CPU 和内存仍需向主机及 /bw 两个端点发送同一份参数 | 双向带宽。无单独 CPU、内存改配 |
 | 面板 | VNC 链接 | VNC 链接 |
 | 费用 | 无零售报价，本地定价 | 无零售报价，本地定价 |
 

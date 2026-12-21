@@ -510,11 +510,11 @@ func (s *server) ElasticUpdate(ctx context.Context, r *p.ElasticUpdateRequest) (
 		if e != nil {
 			return nil, e
 		}
-		if bw {
-			_, e = c.host(ctx, "PUT", r.InstanceId, "/bw", d)
-			if e != nil {
-				return nil, fmt.Errorf("主机属性已修改，带宽结果未知: %w", e)
-			}
+		// The legacy controller requires the same payload at both endpoints,
+		// even if only CPU and memory changed.
+		_, e = c.host(ctx, "PUT", r.InstanceId, "/bw", d)
+		if e != nil {
+			return nil, fmt.Errorf("主机属性已修改，第二步改配结果未知: %w", e)
 		}
 	}
 	return success(e)

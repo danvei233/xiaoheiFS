@@ -17,7 +17,7 @@ import (
 func TestTuraCloudRequests(t *testing.T) {
 	for _, mode := range []string{"dcims", "legacy"} {
 		t.Run(mode, func(t *testing.T) {
-			exerciseCloud(t, mode, compat.Replay(t, mode, signature))
+			exerciseCloud(t, mode, compat.Replay(t, mode, signature), false)
 		})
 	}
 }
@@ -30,10 +30,16 @@ func TestCloudSimulator(t *testing.T) {
 			sim := mofangcloud.New(mode)
 			h := httptest.NewServer(sim)
 			defer h.Close()
-			exerciseCloud(t, mode, h.URL)
+			exerciseCloud(t, mode, h.URL, true)
 			got, requests := sim.Snapshot()
 			if got.Created != 1 || got.Installs != 2 || got.Resets != 1 || got.Suspended || got.Power != "on" || got.In != 20 || got.Out != 20 || got.Terminated != 1 {
 				t.Fatalf("state %+v", got)
+			}
+			if mode == "legacy" && (got.CPU != 3 || got.Memory != 4096) {
+				t.Fatal("CPU-only or RAM change lost", got)
+			}
+			if len(requests) != len(cleanInventory(requests))+2 {
+				t.Fatal("expected two availability checks")
 			}
 			if *turaCloud == "" {
 				return
@@ -51,13 +57,7 @@ func TestCloudSimulator(t *testing.T) {
 				t.Fatalf("Go %+v vs reference %+v", got, expected)
 			}
 			// The plugin revalidates availability before each destructive operation.
-			clean := []string{}
-			for _, v := range requests {
-				if len(clean) > 0 && (strings.HasPrefix(v, "GET /api/v1/mirror_os/enable?") || strings.HasPrefix(v, "GET /v1/image?")) && slices.Contains(clean, v) {
-					continue
-				}
-				clean = append(clean, v)
-			}
+			clean := cleanInventory(requests)
 			if !slices.Equal(calls, clean) {
 				for i, c := range calls {
 					if i >= len(clean) || clean[i] != c {
@@ -71,7 +71,7 @@ func TestCloudSimulator(t *testing.T) {
 	}
 }
 
-func exerciseCloud(t *testing.T, mode, url string) {
+func exerciseCloud(t *testing.T, mode, url string, extended bool) {
 	t.Helper()
 	ctx := t.Context()
 	s := &server{}
@@ -112,6 +112,10 @@ func exerciseCloud(t *testing.T, mode, url string) {
 	check(s.Unlock(ctx, &p.UnlockRequest{InstanceId: 42}))
 	bw := int32(20)
 	check(s.ElasticUpdate(ctx, &p.ElasticUpdateRequest{InstanceId: 42, BandwidthMbps: &bw}))
+	if extended && mode == "legacy" {
+		cpu, ram := int32(3), int32(4)
+		check(s.ElasticUpdate(ctx, &p.ElasticUpdateRequest{InstanceId: 42, Cpu: &cpu, MemoryGb: &ram}))
+	}
 	check(s.Destroy(ctx, &p.DestroyRequest{InstanceId: 42}))
 	if _, err := s.Shutdown(ctx, &p.ShutdownRequest{InstanceId: 99}); err == nil {
 		t.Error("accepted a rejected operation")
@@ -139,4 +143,15 @@ func TestUnavailableImageNeverSubmitted(t *testing.T) {
 			}
 		}
 	}
+}
+
+func cleanInventory(requests []string) []string {
+	clean := []string{}
+	for _, v := range requests {
+		if len(clean) > 0 && (strings.HasPrefix(v, "GET /api/v1/mirror_os/enable?") || strings.HasPrefix(v, "GET /v1/image?")) && slices.Contains(clean, v) {
+			continue
+		}
+		clean = append(clean, v)
+	}
+	return clean
 }
