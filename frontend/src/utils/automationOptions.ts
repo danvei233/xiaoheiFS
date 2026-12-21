@@ -66,3 +66,11 @@ export function confirmationPending(properties: Config, model: Config): boolean 
     return typeof expected !== "string" || !expected || model[key] !== expected;
   });
 }
+
+// A saved PID restricts the catalog API itself. Keep a numeric field in that
+// case, so operators can switch PID without publishing the whole catalog.
+export function productSelectorOptions(plugin: string, savedPID: unknown, options: Array<{value: any; label: string}>) {
+  if (plugin !== "mofang_openapi") return options;
+  if (Number(savedPID) > 0 || options.length === 0) return [];
+  return [{ value: 0, label: "0 - 全部可见商品" }, ...options.filter(p => Number(p.value) > 0)];
+}

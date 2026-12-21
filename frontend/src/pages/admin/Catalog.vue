@@ -286,7 +286,7 @@
       </t-tab-panel>
     </t-tabs>
 
-    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || !!automationConfigError, loading: goodsTypeSaving }" @confirm="submitGoodsType">
+    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || financeConfigUnavailable, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="goodsTypeForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="goodsTypeForm.code" /></t-form-item>
@@ -571,7 +571,7 @@
 </template>
 
 <script setup lang="ts">
-import { clearConfirmations, confirmationPending, connectorDefaults, needsCatalogOptions, parseConfigTemplates } from "@/utils/automationOptions";
+import { clearConfirmations, confirmationPending, connectorDefaults, needsCatalogOptions, parseConfigTemplates, productSelectorOptions } from "@/utils/automationOptions";
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
@@ -739,6 +739,7 @@ const cycleOpen = ref(false);
 const goodsTypeOpen = ref(false);
 const goodsTypeSaving = ref(false);
 const pendingConfirmation = computed(() => confirmationPending(automationConfigSchema.value?.properties, automationConfigModel.value));
+const financeConfigUnavailable = computed(() => goodsTypeForm.automation_plugin_id === "mofang_openapi" && !!automationConfigError.value);
 const financeRefundLocked = computed(() => goodsTypeForm.automation_plugin_id === "mofang_openapi" &&
   (automationConfigModel.value.force_enable_refund !== true || pendingConfirmation.value));
 const automationLoading = ref(false);
@@ -1307,7 +1308,8 @@ const loadAutomationConfigTemplate = async () => {
             const id = toOptionValue(it?.id);
             if (id === "" || id === null || id === undefined) return null;
             const lineID = toOptionValue(it?.line_id);
-            const linePrefix = lineID !== "" && lineID !== null && lineID !== undefined ? `Line ${lineID} / ` : "";
+            const linePrefix = pluginIDNorm === "mofang_openapi" ? "PID " :
+              lineID !== "" && lineID !== null && lineID !== undefined ? `Line ${lineID} / ` : "";
             return { value: id, label: `${linePrefix}${id} - ${String(it?.name || "").trim() || "Product"}` };
           })
           .filter(Boolean) as Array<{ value: any; label: string }>;
@@ -1333,7 +1335,7 @@ const loadAutomationConfigTemplate = async () => {
         if (!isXiaoheiProxy) applyEnumOptions(schemaObj, uiObj, "goods_type_id", productTypeOptions);
         applyEnumOptions(schemaObj, uiObj, "upstream_goods_type_id", productTypeOptions);
         applyEnumOptions(schemaObj, uiObj, "package_id", packageOptions);
-        applyEnumOptions(schemaObj, uiObj, "product_id", productOptions);
+        applyEnumOptions(schemaObj, uiObj, "product_id", productSelectorOptions(pluginIDNorm, cfgObj.product_id, productOptions));
         applyEnumOptions(schemaObj, uiObj, "billing_cycle", billingCycleOptions);
         applyEnumOptions(schemaObj, uiObj, "cancel_type", cancelTypeOptions);
       } catch {
@@ -1398,7 +1400,7 @@ const openGoodsType = async (record?: any) => {
 };
 
 const submitGoodsType = async () => {
-  if (goodsTypeSaving.value || automationConfigLoading.value || pendingConfirmation.value || automationConfigError.value) return;
+  if (goodsTypeSaving.value || automationConfigLoading.value || pendingConfirmation.value || financeConfigUnavailable.value) return;
   let draft: Record<string, any>;
   try {
     draft = parseConfigTemplates(automationConfigSchema.value?.properties || {}, automationConfigModel.value);

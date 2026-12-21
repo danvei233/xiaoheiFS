@@ -69,3 +69,14 @@ test("finance refunds require a fresh exact statement, other plugins keep their 
   assert.equal(confirmationPending(fields,clearConfirmations(fields,model)),true);
   assert.equal(confirmationPending(properties("lightboat"),{force_enable_refund:true}),false);
 });
+
+import { productSelectorOptions } from "../src/utils/automationOptions.ts";
+test("ZJMF lets operators select the full catalog or replace a filtered PID", () => {
+  const products = [{ value: 35, label: "35 - Ubuntu" }];
+  const options = productSelectorOptions("mofang_openapi", 0, products);
+  assert.deepEqual(options.map(p => p.value), [0, 35]);
+  // A filtered upstream result cannot tell us which other PIDs are valid.
+  assert.deepEqual(productSelectorOptions("mofang_openapi", 35, products), []);
+  assert.deepEqual(productSelectorOptions("mofang_openapi", 0, []), []);
+  assert.deepEqual(productSelectorOptions("other", 35, products), products);
+});
