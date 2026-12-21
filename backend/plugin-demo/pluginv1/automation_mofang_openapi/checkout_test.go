@@ -82,12 +82,12 @@ func TestRestrictedPurchase(t *testing.T) {
 						http.Error(w, "timeout", 504)
 						return
 					}
-					fmt.Fprint(w, `{"status":200,"data":{"invoiceid":77}}`)
+					fmt.Fprint(w, `{"status":200,"data":{"invoiceid":1843210}}`)
 				case "/get_invoices_detail":
-					if r.URL.Query().Get("id") != "77" {
+					if r.URL.Query().Get("id") != "1843210" {
 						t.Error("wrong invoice")
 					}
-					amount, id := "58.00", 77
+					amount, id := "58.00", 1843210
 					if variant == "invoice over" {
 						amount = "58.01"
 					}
@@ -97,7 +97,7 @@ func TestRestrictedPurchase(t *testing.T) {
 					fmt.Fprintf(w, `{"status":200,"data":{"detail":{"id":%d,"status":"Unpaid","subtotal":%q,"total":%q},"currency":{"id":1,"code":"CNY"},"invoice_items":[{"type":"host","rel_id":99}]}}`, id, amount, amount)
 				case "/apply_credit":
 					credits++
-					if r.PostFormValue("invoiceid") != "77" || r.PostFormValue("enough") != "1" || r.PostFormValue("use_credit") != "1" {
+					if r.PostFormValue("invoiceid") != "1843210" || r.PostFormValue("enough") != "1" || r.PostFormValue("use_credit") != "1" {
 						t.Error("wrong balance payment")
 					}
 					if variant == "credit unknown" {
