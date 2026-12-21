@@ -1,0 +1,1 @@
+import{_ as d,o,c as t,a2 as a}from"./chunks/framework.B3vUafBc.js";const u=JSON.parse('{"title":"业务接口与联调","description":"","frontmatter":{},"headers":[],"relativePath":"dev/rpc.md","filePath":"dev/rpc.md"}'),c={name:"dev/rpc.md"};function i(n,e,s,r,l,p){return o(),t("div",null,[...e[0]||(e[0]=[a("",19)])])}const k=d(c,[["render",i]]);export{u as __pageData,k as default};
