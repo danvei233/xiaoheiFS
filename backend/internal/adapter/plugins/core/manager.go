@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -55,6 +56,36 @@ const (
 
 func isAutomationCategory(category string) bool {
 	return strings.EqualFold(strings.TrimSpace(category), automationCategory)
+}
+
+// Bundled upstream connectors use their own credential forms. Keep the
+// original built-in schema for Lightboat and other existing integrations.
+func upstreamConnector(category, id string) bool {
+	return isAutomationCategory(category) && (id == "xiaohei_proxy" || id == "mofang_openapi" || id == "mofang_cloud")
+}
+
+func restrictFinanceResize(manifest *Manifest, configJSON string) {
+	cap := manifest.Capabilities.Automation
+	if cap == nil {
+		return
+	}
+	var cfg struct {
+		Mode    string         `json:"api_mode"`
+		Options map[string]any `json:"configoption_template"`
+	}
+	if json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Mode == "zjmf" {
+		for _, v := range cfg.Options {
+			switch v {
+			case "{{cpu}}", "{{memory_gb}}", "{{disk_gb}}", "{{bandwidth}}":
+				return
+			}
+		}
+	}
+	cap.Features = slices.DeleteFunc(cap.Features, func(f string) bool { return f == "resize" })
+	if cap.NotSupportedReason == nil {
+		cap.NotSupportedReason = map[string]string{}
+	}
+	cap.NotSupportedReason["resize"] = "需要启用魔方财务 zjmf 模式并配置可调资源模板"
 }
 
 func (m *Manager) PluginDir(category, pluginID string) string {
@@ -165,6 +196,10 @@ func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 		if err != nil {
 			continue
 		}
+		if inst.Category == automationCategory && inst.PluginID == "mofang_openapi" {
+			cfg, _ := m.decryptConfig(inst.ConfigCipher)
+			restrictFinanceResize(&manifest, cfg)
+		}
 		entry, _ := ResolveEntry(dir, manifest)
 		var lastHealthAt *time.Time
 		healthStatus := ""
@@ -267,6 +302,25 @@ func (m *Manager) GetConfigSchema(ctx context.Context, category, pluginID string
 }
 
 func (m *Manager) GetConfigSchemaInstance(ctx context.Context, category, pluginID, _ string) (jsonSchema, uiSchema string, err error) {
+	if upstreamConnector(category, pluginID) {
+		dir := filepath.Join(m.PluginDir(automationCategory, pluginID), "schemas")
+		read := func(name string) (string, error) {
+			b, e := os.ReadFile(filepath.Join(dir, name+".json"))
+			if e != nil {
+				return "", e
+			}
+			if !json.Valid(b) {
+				return "", fmt.Errorf("invalid %s for %s", name, pluginID)
+			}
+			return string(b), nil
+		}
+		schema, e := read("config.schema")
+		if e != nil {
+			return "", "", e
+		}
+		ui, e := read("config.ui")
+		return schema, ui, e
+	}
 	if isAutomationCategory(category) {
 		return automationConfigJSONSchema, automationConfigUISchema, nil
 	}
@@ -289,24 +343,17 @@ func (m *Manager) GetConfig(ctx context.Context, category, pluginID string) (str
 }
 
 func (m *Manager) redactSecretFields(ctx context.Context, category, pluginID string, configJSON string) (string, error) {
-	if isAutomationCategory(category) {
+	if isAutomationCategory(category) && !upstreamConnector(category, pluginID) {
 		return configJSON, nil
 	}
-	client, core, _, err := m.dialCore(ctx, category, pluginID)
+	schema, _, err := m.GetConfigSchema(ctx, category, pluginID)
 	if err != nil {
 		return "", err
 	}
-	defer client.Kill()
-
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	schema, err := core.GetConfigSchema(cctx, &pluginv1.Empty{})
-	if err != nil {
-		return "", err
-	}
-
 	var schemaObj any
-	_ = json.Unmarshal([]byte(schema.GetJsonSchema()), &schemaObj)
+	if err = json.Unmarshal([]byte(schema), &schemaObj); err != nil {
+		return "", err
+	}
 	secretPaths := collectSecretPaths(schemaObj, nil)
 	if len(secretPaths) == 0 {
 		return configJSON, nil
@@ -418,7 +465,7 @@ func (m *Manager) UpdateConfigInstance(ctx context.Context, category, pluginID, 
 	}
 
 	merged := configJSON
-	if !isAutomationCategory(category) {
+	if !isAutomationCategory(category) || upstreamConnector(category, pluginID) {
 		oldCfg, err := m.decryptConfig(inst.ConfigCipher)
 		if err != nil {
 			if isPluginCipherAuthFailed(err) {
@@ -599,21 +646,14 @@ func (m *Manager) DeletePluginFiles(ctx context.Context, category, pluginID stri
 }
 
 func (m *Manager) mergeSecretFields(ctx context.Context, category, pluginID string, oldConfigJSON string, newConfigJSON string) (string, error) {
-	client, core, _, err := m.dialCore(ctx, category, pluginID)
+	schema, _, err := m.GetConfigSchema(ctx, category, pluginID)
 	if err != nil {
 		return "", err
 	}
-	defer client.Kill()
-
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	schema, err := core.GetConfigSchema(cctx, &pluginv1.Empty{})
-	if err != nil {
-		return "", err
-	}
-
 	var schemaObj any
-	_ = json.Unmarshal([]byte(schema.GetJsonSchema()), &schemaObj)
+	if err = json.Unmarshal([]byte(schema), &schemaObj); err != nil {
+		return "", err
+	}
 	secretPaths := collectSecretPaths(schemaObj, nil)
 	if len(secretPaths) == 0 {
 		return newConfigJSON, nil
@@ -628,6 +668,14 @@ func (m *Manager) mergeSecretFields(ctx context.Context, category, pluginID stri
 		return "", fmt.Errorf("invalid config json")
 	}
 
+	// A blank password only means "unchanged" for the same upstream.
+	if upstreamConnector(category, pluginID) {
+		oldURL, _ := getPath(oldObj, []string{"base_url"})
+		newURL, _ := getPath(newObj, []string{"base_url"})
+		if fmt.Sprint(oldURL) != fmt.Sprint(newURL) {
+			return newConfigJSON, nil
+		}
+	}
 	for _, path := range secretPaths {
 		ov, okO := getPath(oldObj, path)
 		nv, okN := getPath(newObj, path)

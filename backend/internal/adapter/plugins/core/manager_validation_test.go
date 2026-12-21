@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"xiaoheiplay/internal/domain"
@@ -205,5 +206,37 @@ func TestValidatePluginConfigJSONStrict(t *testing.T) {
 		if !tc.wantErr && err != nil {
 			t.Fatalf("%s: unexpected error: %v", tc.name, err)
 		}
+	}
+}
+
+func TestUpstreamConfigSchemaAndSecrets(t *testing.T) {
+	key := base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	cipher, err := cryptox.NewAESGCM(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, field := range map[string]string{"mofang_cloud": "secret", "mofang_openapi": "api_password", "xiaohei_proxy": "open_key"} {
+		t.Run(id, func(t *testing.T) {
+			m := NewManager("../../../../plugins", nil, cipher, nil)
+			ctx := context.Background()
+			schema, _, e := m.GetConfigSchemaInstance(ctx, "automation", id, "default")
+			if e != nil || !strings.Contains(schema, field) {
+				t.Fatal("missing schema field", field, e)
+			}
+			old := `{"base_url":"https://example.test","` + field + `":"sensitive"}`
+			safe, e := m.redactSecretFields(ctx, "automation", id, old)
+			if e != nil || strings.Contains(safe, "sensitive") {
+				t.Fatal("credential was not redacted", e)
+			}
+			merged, e := m.mergeSecretFields(ctx, "automation", id, old, safe)
+			if e != nil || !strings.Contains(merged, "sensitive") {
+				t.Fatal("credential lost", e)
+			}
+			moved := strings.ReplaceAll(safe, "example.test", "other.test")
+			merged, e = m.mergeSecretFields(ctx, "automation", id, old, moved)
+			if e == nil && strings.Contains(merged, "sensitive") {
+				t.Fatal("credential reused at changed endpoint")
+			}
+		})
 	}
 }
