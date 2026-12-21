@@ -175,6 +175,7 @@ docker compose -f docker/docker-compose/docker-compose.mysql.yaml logs -f xiaohe
 - 独立管理端说明：`adminweb/README.md`
 - 探针部署：`docs/probe-deploy.md`
 - App 部署：`docs/app-deploy.md`
+- [魔方财务代理指南 · 多级商品、参数、余额支付、面板与退款风险](backend/plugins/automation/mofang_openapi/README.md)
 - 自动化插件开发：`docs/automation-plugin-development.md`
 
 ## 已知限制
