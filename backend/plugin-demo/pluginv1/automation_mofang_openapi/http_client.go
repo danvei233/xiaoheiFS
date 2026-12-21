@@ -460,12 +460,11 @@ func (c *Client) UnlockHost(ctx context.Context, hostID int64) error {
 	return errNotSupported
 }
 
+// DeleteHost submits a cancellation request. In zjmf mode even Immediate
+// requires a later status check via the receipt returned by Destroy.
 func (c *Client) DeleteHost(ctx context.Context, hostID int64) error {
 	if c.finance {
 		_, err := c.financeCall(ctx, "/host/cancel", fields{"type": c.cancelType, "id": hostID, "reason": c.cancelReason})
-		if err == nil && c.cancelType != "Immediate" {
-			return fmt.Errorf("取消申请已提交，销毁结果未知")
-		}
 		return err
 	}
 
@@ -628,15 +627,7 @@ func (c *Client) DeleteFirewallRule(ctx context.Context, hostID int64, ruleID in
 
 func (c *Client) listHosts(ctx context.Context, query map[string]string) ([]map[string]any, error) {
 	if c.finance {
-		r, e := c.financeCall(ctx, "/host/list", fields{"page": 1, "limit": 200, "show_type": "list", "orderby": "id", "sort": "DESC", "keywords": query["keywords"]})
-		if e != nil {
-			return nil, e
-		}
-		var hosts []fields
-		for _, raw := range toSlice(first(payload(r), "host", "list", "hosts")) {
-			hosts = append(hosts, toMap(raw))
-		}
-		return hosts, nil
+		return c.financeHosts(ctx, query["keywords"])
 	}
 
 	var env responseEnvelope

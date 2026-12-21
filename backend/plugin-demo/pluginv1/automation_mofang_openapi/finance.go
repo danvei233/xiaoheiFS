@@ -601,20 +601,99 @@ func (c *Client) financeResize(ctx context.Context, req shared.AutomationElastic
 
 // An upstream may issue the service ID after balance payment.
 // Poll by invoice only. Never replay checkout or bind by list position.
+// 3.5.8 uses search/type, while other compatible sites use keywords/show_type.
+// Its max_page may vary with the current page. Verify sum and distinct IDs
+// across the complete snapshot before accepting a unique invoice match.
+func (c *Client) financeHosts(ctx context.Context, search string) ([]fields, error) {
+	const limit = 200
+	total := -1
+	seen := make(map[int64]bool)
+	var hosts []fields
+	for page := 1; page <= 100; page++ {
+		r, err := c.financeCall(ctx, "/host/list", fields{
+			"page": page, "limit": limit, "orderby": "id", "sort": "desc",
+			"type": "list", "search": search, "show_type": "list", "keywords": search,
+		})
+		if err != nil {
+			return nil, err
+		}
+		d := payload(r)
+		if d["page"] != nil && toString(d["page"]) != strconv.Itoa(page) {
+			return nil, fmt.Errorf("上游主机列表页码不一致")
+		}
+		if count := first(d, "sum", "total"); count != nil {
+			n, err := strconv.Atoi(toString(count))
+			if err != nil || n < 0 || total >= 0 && total != n {
+				return nil, fmt.Errorf("上游主机总数异常或发生变化，请重新查询")
+			}
+			total = n
+		}
+		rows, ok := first(d, "list", "host", "hosts").([]any)
+		if !ok {
+			return nil, fmt.Errorf("上游主机列表格式异常")
+		}
+		for _, raw := range rows {
+			h := toMap(raw)
+			id, err := strconv.ParseInt(toString(first(h, "id", "hostid")), 10, 64)
+			if err != nil || id <= 0 || seen[id] {
+				return nil, fmt.Errorf("上游主机编号无效或分页重复")
+			}
+			seen[id] = true
+			hosts = append(hosts, h)
+		}
+		if total >= 0 {
+			if len(hosts) == total {
+				return hosts, nil
+			}
+			if len(hosts) > total || len(rows) == 0 {
+				return nil, fmt.Errorf("上游主机列表与总数不一致")
+			}
+		} else {
+			size := int(toInt64(d["limit"]))
+			if size <= 0 {
+				size = limit
+			}
+			if len(rows) < size {
+				return hosts, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("上游主机列表超过分页上限，未确认匹配结果")
+}
+
 func (a *automationServer) QueryTask(ctx context.Context, r *pluginv1.QueryTaskRequest) (*pluginv1.OperationResult, error) {
 	if r.TaskId == "" {
-		return nil, status.Error(codes.Unimplemented, "no invoice to query")
+		return nil, status.Error(codes.Unimplemented, "no task to query")
 	}
-	var invoice int64
-	if _, e := fmt.Sscanf(r.TaskId, "zjmf-invoice:%d", &invoice); e != nil || invoice <= 0 || r.TaskId != fmt.Sprintf("zjmf-invoice:%d", invoice) {
-		return nil, fmt.Errorf("invalid invoice reference")
+	kind, raw, _ := strings.Cut(r.TaskId, ":")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 || raw != strconv.FormatInt(id, 10) || (kind != "zjmf-invoice" && kind != "zjmf-cancel") {
+		return nil, fmt.Errorf("invalid finance task reference")
 	}
 	c, e := a.core.newClient()
 	if e != nil {
 		return nil, e
 	}
 	if !c.finance {
-		return nil, fmt.Errorf("invoice lookup requires zjmf mode")
+		return nil, fmt.Errorf("task lookup requires zjmf mode")
+	}
+	if kind == "zjmf-cancel" {
+		if r.InstanceId != id {
+			return nil, fmt.Errorf("取消任务与主机编号不一致")
+		}
+		h, err := c.hostHeader(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		result := &pluginv1.OperationResult{Ok: true, TaskId: r.TaskId, TaskStatus: "pending", Action: "delete", HostId: id}
+		// A cancellation record, missing host, or invoice status is not proof
+		// of deletion. Only the matching subscription can confirm termination.
+		switch strings.ToLower(toString(h["domainstatus"])) {
+		case "deleted", "terminated":
+			result.TaskStatus = "succeeded"
+			result.Deleted = true
+		}
+		return result, nil
 	}
 	hosts, e := c.listHosts(ctx, nil)
 	if e != nil {
@@ -622,7 +701,7 @@ func (a *automationServer) QueryTask(ctx context.Context, r *pluginv1.QueryTaskR
 	}
 	result := &pluginv1.OperationResult{Ok: true, TaskId: r.TaskId, TaskStatus: "pending", Action: "create_host"}
 	for _, h := range hosts {
-		if toInt64(first(h, "invoice_id", "invoiceid")) != invoice {
+		if toString(first(h, "invoice_id", "invoiceid")) != raw {
 			continue
 		}
 		id := toInt64(first(h, "id", "hostid"))

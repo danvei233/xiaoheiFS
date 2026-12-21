@@ -621,9 +621,19 @@ func (a *automationServer) Destroy(ctx context.Context, req *pluginv1.DestroyReq
 	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
-	err = c.DeleteHost(ctx, req.GetInstanceId())
+	id := req.GetInstanceId()
+	if id <= 0 {
+		return nil, fmt.Errorf("无效主机编号")
+	}
+	err = c.DeleteHost(ctx, id)
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
+	}
+	if c.finance {
+		return &pluginv1.OperationResult{
+			Ok: true, HostId: id, Action: "delete",
+			TaskId: fmt.Sprintf("zjmf-cancel:%d", id), TaskStatus: "pending",
+		}, nil
 	}
 	return &pluginv1.OperationResult{Ok: true}, nil
 }
