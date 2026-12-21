@@ -1,6 +1,6 @@
 <?php
 // Run with PHP 8.2+ and a trusted, pinned TuraIDC checkout. Default capture
-// stays in memory. The optional 358 comparison only uses a loopback simulator.
+// stays in memory. Each optional comparison only uses a loopback simulator.
 declare(strict_types=1);
 
 namespace {
@@ -42,7 +42,15 @@ namespace {
                     'header'=>"Content-Type: application/x-www-form-urlencoded\r\n".
                         ($auth === '' ? '' : "Authorization: $auth\r\n"),
                 ];
-                if ($method === 'POST') $http['content']=$body;
+                if (!empty(self::$mode) && in_array(self::$mode,['dcims','legacy'],true)) {
+                    $http['header']='Content-Type: '.($json?'application/json':'application/x-www-form-urlencoded')."\r\n";
+                    foreach ($headers as $key=>$value) {
+                        if ($key==='access-token' || str_starts_with($key,'Dcims-X-')) {
+                            $http['header'].="$key: $value\r\n";
+                        }
+                    }
+                }
+                if ($method !== 'GET') $http['content']=$body;
                 $target='http://127.0.0.1:'.self::$port.$path.($query === '' ? '' : '?'.$query);
                 $response=file_get_contents($target,false,stream_context_create(['http'=>$http]));
                 if ($response===false) throw new RuntimeException('fixture request failed');
@@ -182,7 +190,8 @@ namespace {
     use TuraIDC\Plugins\Servers\MofangCloud\Lib as Cloud;
     use TuraIDC\Plugins\Servers\ZjmfFinance\Lib as Finance;
     use App\Services\Upstream\Drivers\HostingPanelApi\HostingPanelApiTransport;
-    if ($argc===4 && $argv[2]==='--local-358') {
+    $cloud=$argc===5 && $argv[2]==='--local-cloud' && in_array($argv[4],['dcims','legacy'],true);
+    if ($cloud || ($argc===4 && $argv[2]==='--local-358')) {
         $port=filter_var($argv[3], FILTER_VALIDATE_INT);
         if (!$port || $port<1 || $port>65535) throw new RuntimeException('invalid local port');
         Trace::$port=$port;
@@ -198,7 +207,7 @@ namespace {
         }
     });
     $password='Test+/&~汉字';
-    if (Trace::$port) {
+    if (Trace::$port && !$cloud) {
         require_once $argv[1].'/backend/app/Constants/BillingCycle.php';
         $supplier=new App\Models\Supplier();
         $driver=new HostingPanelApiTransport();
@@ -235,6 +244,7 @@ namespace {
         exit;
     }
     foreach ([Cloud\CloudApiMode::Dcims,Cloud\CloudApiMode::Legacy] as $mode) {
+        if ($cloud && $mode->value!==$argv[4]) continue;
         Trace::$mode=$mode->value;
         $creds=new Cloud\CloudCredentials(1,'https://example.invalid','agent','sample+&~',$mode);
         $ops=$mode===Cloud\CloudApiMode::Dcims
@@ -266,6 +276,7 @@ namespace {
             // An explicit business rejection must not result in a retry.
         }
     }
+    if ($cloud) exit;
     Trace::$mode='zjmf';
     $driver = new HostingPanelApiTransport();
     $auth = new Finance\ZjmfAuthManager($driver);

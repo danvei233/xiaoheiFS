@@ -36,6 +36,26 @@ func Replay(t *testing.T, mode string, sign Sign) string {
 		t.Fatal(err)
 	}
 	calls := groups[mode]
+	// Two extra inventory reads protect create and reinstall against stale IDs.
+	// Keep the original PHP trace unchanged and check those reads byte-for-byte.
+	if mode == "dcims" || mode == "legacy" {
+		var expanded []request
+		var inventory request
+		for _, call := range calls {
+			switch call.Path {
+			case "/api/v1/mirror_os/enable", "/v1/image":
+				inventory = call
+			case "/api/v1/server/auto_assign", "/v1/clouds", "/v1/clouds/42/reinstall":
+				expanded = append(expanded, inventory)
+			case "/api/v1/server/42/reinstall":
+				if len(expanded) > 0 && expanded[len(expanded)-1].Path != "/api/v1/server/auto_assign" {
+					expanded = append(expanded, inventory)
+				}
+			}
+			expanded = append(expanded, call)
+		}
+		calls = expanded
+	}
 	if len(calls) == 0 {
 		t.Fatal("missing reference cases", mode)
 	}

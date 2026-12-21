@@ -180,7 +180,7 @@ func (c *client) images(ctx context.Context) (*p.ListImagesResponse, error) {
 			if c.cfg.Mode == "legacy" && number(row, "status") != 1 && row["status"] != true {
 				return
 			}
-			id, name := number(row, "id", "os_id", "mirror_os_id"), field(row, "name", "os_name")
+			id, name := number(row, "id", "mirror_os_id", "os_id"), field(row, "name", "os_name")
 			if id <= 0 || name == "" || seen[id] {
 				return
 			}
@@ -208,6 +208,28 @@ func (s *server) ListImages(ctx context.Context, r *p.ListImagesRequest) (*p.Lis
 	}
 	return c.images(ctx)
 }
+
+// A catalog snapshot may be stale by checkout or rebuild time. Never
+// substitute a different image by name when a specific ID was supplied.
+func (c *client) resolveImage(ctx context.Context, id int64, name string) (int64, error) {
+	list, err := c.images(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var found int64
+	for _, img := range list.Items {
+		if id == img.Id || id == 0 && strings.EqualFold(strings.TrimSpace(name), img.Name) {
+			if found != 0 {
+				return 0, fmt.Errorf("同名镜像不唯一，请选择编号")
+			}
+			found = img.Id
+		}
+	}
+	if found == 0 {
+		return 0, fmt.Errorf("镜像未启用或不可用，请重新同步镜像")
+	}
+	return found, nil
+}
 func (c *client) reinstall(ctx context.Context, id, image int64, password string) error {
 	if image <= 0 {
 		return fmt.Errorf("镜像编号不能为空")
@@ -231,23 +253,9 @@ func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest)
 	if r.LineId <= 0 || r.Password == "" || cfg.Mode == "dcims" && cfg.Group != r.LineId {
 		return nil, fmt.Errorf("开通线路或密码无效")
 	}
-	image := r.ImageId
-	if image <= 0 {
-		list, err := c.images(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, img := range list.Items {
-			if strings.EqualFold(img.Name, r.Os) {
-				if image != 0 {
-					return nil, fmt.Errorf("同名镜像不唯一")
-				}
-				image = img.Id
-			}
-		}
-		if image <= 0 {
-			return nil, fmt.Errorf("找不到所选镜像")
-		}
+	image, err := c.resolveImage(ctx, r.ImageId, r.Os)
+	if err != nil {
+		return nil, err
 	}
 	path := "/clouds"
 	d := object{"client": cfg.ClientID, "hostname": r.Name, "rootpass": r.Password, "os": image, "area": r.LineId, "cpu": r.Cpu, "memory": int64(r.MemoryGb) * 1024, "system_disk_size": r.DiskGb, "in_bw": r.BandwidthMbps, "out_bw": r.BandwidthMbps, "ip_num": cfg.IPCount, "port": cfg.Port}
@@ -288,6 +296,11 @@ func (s *server) GetInstance(ctx context.Context, r *p.GetInstanceRequest) (*p.G
 	if e != nil {
 		return nil, e
 	}
+	return c.instance(ctx, r, nil)
+}
+
+// Use one immutable client for both reads and writes, even during a config reload.
+func (c *client) instance(ctx context.Context, r *p.GetInstanceRequest, inbound *int32) (*p.GetInstanceResponse, error) {
 	h, e := c.host(ctx, "GET", r.InstanceId, "", nil)
 	if e != nil {
 		return nil, e
@@ -296,6 +309,9 @@ func (s *server) GetInstance(ctx context.Context, r *p.GetInstanceRequest) (*p.G
 		return nil, fmt.Errorf("主机编号不匹配")
 	}
 	info := &p.AutomationInstance{Id: r.InstanceId, Name: field(h, "hostname", "wltag", "server_name", "name"), RemoteIp: field(h, "primary_ip", "mainip", "zhuip", "main_ip", "dedicatedip"), OsPassword: field(h, "rootpassword", "os_password", "password"), Cpu: int32(number(h, "cpu", "cpu_cores", "cores")), MemoryGb: int32(number(h, "memory", "memory_mb", "mem", "ram") / 1024), DiskGb: int32(number(h, "system_disk_size", "disk_gb")), BandwidthMbps: int32(number(h, "out_bw", "bandwidth"))}
+	if inbound != nil && field(h, "in_bw") != "" {
+		*inbound = int32(number(h, "in_bw"))
+	}
 	if info.MemoryGb == 0 {
 		for _, k := range []string{"memory", "mem", "ram"} {
 			if mem, ok := h[k].(object); ok {
@@ -398,6 +414,9 @@ func (s *server) Rebuild(ctx context.Context, r *p.RebuildRequest) (*p.Operation
 	if e != nil {
 		return nil, e
 	}
+	if _, e := c.resolveImage(ctx, r.ImageId, ""); e != nil {
+		return nil, e
+	}
 	return success(c.reinstall(ctx, r.InstanceId, r.ImageId, r.Password))
 }
 func (s *server) ResetPassword(ctx context.Context, r *p.ResetPasswordRequest) (*p.OperationResult, error) {
@@ -426,7 +445,7 @@ func (s *server) GetVNCURL(ctx context.Context, r *p.GetVNCURLRequest) (*p.GetVN
 	}
 	link := field(m, "vnc_link_url", "vnc_url_https", "vnc_url_http", "url", "link", "vnc_url")
 	u, err := url.Parse(link)
-	if err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
 		return nil, fmt.Errorf("主控未返回有效 VNC 链接")
 	}
 	return &p.GetVNCURLResponse{Url: link}, nil
@@ -447,7 +466,8 @@ func (s *server) ElasticUpdate(ctx context.Context, r *p.ElasticUpdateRequest) (
 	if e != nil {
 		return nil, e
 	}
-	current, e := s.GetInstance(ctx, &p.GetInstanceRequest{InstanceId: r.InstanceId})
+	inbound := int32(-1)
+	current, e := c.instance(ctx, &p.GetInstanceRequest{InstanceId: r.InstanceId}, &inbound)
 	if e != nil {
 		return nil, e
 	}
@@ -462,7 +482,7 @@ func (s *server) ElasticUpdate(ctx context.Context, r *p.ElasticUpdateRequest) (
 	if r.MemoryGb != nil && r.GetMemoryGb() != v.MemoryGb {
 		d["memory"] = int64(r.GetMemoryGb()) * 1024
 	}
-	bw := r.BandwidthMbps != nil && r.GetBandwidthMbps() != v.BandwidthMbps
+	bw := r.BandwidthMbps != nil && (r.GetBandwidthMbps() != v.BandwidthMbps || inbound >= 0 && inbound != r.GetBandwidthMbps())
 	if c.cfg.Mode == "dcims" {
 		if len(d) != 0 {
 			return nil, fmt.Errorf("DCIMS 只支持调整带宽")

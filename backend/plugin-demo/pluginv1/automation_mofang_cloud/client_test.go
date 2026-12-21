@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	p "xiaoheiplay/plugin/v1"
 )
@@ -79,6 +80,8 @@ func TestLegacy(t *testing.T) {
 			t.Error("access token")
 		}
 		switch r.URL.Path {
+		case "/v1/image":
+			fmt.Fprint(w, `{"data":[{"id":44,"name":"Debian","status":1}]}`)
 		case "/v1/clouds":
 			if r.FormValue("memory") != "2048" || r.FormValue("os") != "44" || r.FormValue("client") != "31" {
 				t.Error("form")
@@ -111,5 +114,44 @@ func TestDCIMSSignature(t *testing.T) {
 	signed := signature([]byte(`{"id":"100"}`), "abc&~", "0001020304050607", "1762000000")
 	if signed != "3449c43e910b1fdbb4be24d6c8c6ea9680ef12327245e09f146e3f63c9f2ccb0" {
 		t.Fatal("unexpected DCIMS signature")
+	}
+}
+
+func TestResizeBothDirectionsAndPartialFailure(t *testing.T) {
+	for _, mode := range []string{"dcims", "legacy"} {
+		t.Run(mode, func(t *testing.T) {
+			calls := []string{}
+			var mu sync.Mutex
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+				switch {
+				case r.URL.Path == "/v1/login":
+					fmt.Fprint(w, `{"token":"fixture"}`)
+				case r.Method == "GET":
+					fmt.Fprint(w, `{"status":200,"data":{"power_status":"on","id":42,"in_bw":5,"out_bw":20,"memory":2048,"cpu":2}}`)
+				case r.Method == "PUT":
+					calls = append(calls, r.URL.Path)
+					if len(calls) == 1 {
+						fmt.Fprint(w, `{"status":200}`)
+						return
+					}
+					w.WriteHeader(http.StatusGatewayTimeout)
+				default:
+					t.Error("unexpected operation")
+				}
+			}))
+			defer srv.Close()
+			s := &server{}
+			ctx := t.Context()
+			s.Init(ctx, &p.InitRequest{ConfigJson: fmt.Sprintf(`{"base_url":%q,"api_mode":%q,"account":"agent","secret":"fixture","server_group_id":8,"client_id":31}`, srv.URL, mode)})
+			bw := int32(20)
+			_, err := s.ElasticUpdate(ctx, &p.ElasticUpdateRequest{InstanceId: 42, BandwidthMbps: &bw})
+			mu.Lock()
+			defer mu.Unlock()
+			if err == nil || !strings.Contains(err.Error(), "结果未知") || len(calls) != 2 {
+				t.Fatal(calls, err)
+			}
+		})
 	}
 }

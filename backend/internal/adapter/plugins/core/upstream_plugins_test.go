@@ -17,6 +17,7 @@ import (
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/cryptox"
 
+	"xiaoheiplay/plugin-demo/compat/mofangcloud"
 	"xiaoheiplay/plugin-demo/compat/zjmf358"
 	p "xiaoheiplay/plugin/v1"
 )
@@ -159,6 +160,43 @@ func TestUpstreamPluginProcesses(t *testing.T) {
 				if e != nil || len(imgs.Items) != 1 || imgs.Items[0].Id != space+20 {
 					t.Fatal(imgs, e)
 				}
+				for _, mode := range []string{"dcims", "legacy"} {
+					sim := mofangcloud.New(mode)
+					fixture := httptest.NewServer(sim)
+					defer fixture.Close()
+					cfg := fmt.Sprintf(`{"base_url":%q,"api_mode":%q,"account":"agent","secret":%q,"server_group_id":8,"client_id":31,"catalog_namespace":1}`, fixture.URL, mode, mofangcloud.Secret)
+					if err := mgr.UpdateConfigInstance(ctx, "automation", tt.id, "fixture", cfg); err != nil {
+						t.Fatal(err)
+					}
+					api := proc.automation
+					create := &p.CreateInstanceRequest{LineId: space + 8, ImageId: space + 14, Password: "fixture", Name: "fixture", Cpu: 2, MemoryGb: 2, DiskGb: 40, BandwidthMbps: 10}
+					result, err := api.CreateInstance(ctx, create)
+					if err != nil || result.GetInstanceId() != 42 {
+						t.Fatal(result, err)
+					}
+					if _, err = api.Shutdown(ctx, &p.ShutdownRequest{InstanceId: 42}); err != nil {
+						t.Fatal(err)
+					}
+					info, err := api.GetInstance(ctx, &p.GetInstanceRequest{InstanceId: 42})
+					if err != nil || info.GetInstance().GetState() != 3 || info.GetInstance().GetRemoteIp() != "192.0.2.42" {
+						t.Fatal(info, err)
+					}
+					if _, err = api.Start(ctx, &p.StartRequest{InstanceId: 42}); err != nil {
+						t.Fatal(err)
+					}
+					link, err := api.GetVNCURL(ctx, &p.GetVNCURLRequest{InstanceId: 42})
+					if err != nil || link.GetUrl() != mofangcloud.Link {
+						t.Fatal(link, err)
+					}
+					if _, err = api.Destroy(ctx, &p.DestroyRequest{InstanceId: 42}); err != nil {
+						t.Fatal(err)
+					}
+					status, _ := sim.Snapshot()
+					if status.Terminated != 1 || status.Power != "on" || status.Created != 1 {
+						t.Fatal(status)
+					}
+				}
+
 			}
 		})
 	}
