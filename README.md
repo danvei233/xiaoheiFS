@@ -5,7 +5,11 @@
 ![status](https://img.shields.io/badge/status-alpha-orange)
 ![go](https://img.shields.io/badge/go-1.25.0-00ADD8?logo=go)
 ![vue](https://img.shields.io/badge/vue-3.x-42b883?logo=vue.js)
-![license](https://img.shields.io/badge/license-GPL--3.0-blue)
+[![GPL-3.0NA-1.3](https://img.shields.io/badge/license-GPL--3.0NA--1.3-blue)](./LICENSE)
+
+**许可说明**　本项目对有权授权的内容采用 [GPL-3.0NA-1.3](./LICENSE)（`LicenseRef-GPL-3.0NA-1.3`）。这是自定义的源码可用许可证，限制使用 Anthropic / Claude 系统访问或处理受许可内容。此前已授予的许可继续有效，第三方内容遵循各自的许可。
+
+许可模板来自 Qxw 的 [all_license_na](https://github.com/48ytw4q7zg-sudo/all_license_na/blob/30790bd005e3cbc41d9ebf7f11a23c4282fc4d16/GPL-3.0na.md)，其附加条款源自 [MITNC-1.0](https://github.com/the-shop/mitnc)（© 2026 The Shop）。
 
 ## 为什么是 xiaoheiFS
 
