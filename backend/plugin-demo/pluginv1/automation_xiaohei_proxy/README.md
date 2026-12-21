@@ -1,47 +1,23 @@
-# automation_xiaohei_proxy
+# 小黑财务对接小黑财务（xiaohei_proxy）
 
-Xiaohei-to-Xiaohei proxy automation plugin.
-
-## Config
+建议上下游同时升级。上游创建专用普通用户，在用户控制台的 API 密钥管理中创建 AKID 与 Key。上游钱包须有足够余额。下游启用插件，在售卖目录编辑商品类型并绑定该实例。
 
 ```json
 {
   "base_url": "https://upstream.example.com",
-  "open_akid": "uak_xxx",
-  "open_key": "<key returned when creating user api key>",
-  "admin_api_key": "<optional but recommended>",
-  "price_rate": 1.0,
-  "goods_type_id": 0,
+  "open_akid": "<AKID>",
+  "open_key": "<Key>",
+  "goods_type_id": 1,
+  "catalog_namespace": 3,
+  "price_rate": 1,
   "timeout_sec": 12,
   "retry": 1,
   "dry_run": false
 }
 ```
 
-## Upstream requirements
-
-- `open_akid/open_key` must belong to a user with enough wallet balance for instant orders.
-- `open_secret` is still accepted as a legacy alias of `open_key`.
-- `admin_api_key` should have permissions for:
-  - catalog read (`regions/plan-groups/packages/system-images`)
-  - optional admin VPS actions (`lock/unlock/delete`)
-
-## API mapping
-
-- Catalog sync:
-  - `GET /admin/api/v1/regions`
-  - `GET /admin/api/v1/plan-groups`
-  - `GET /admin/api/v1/packages`
-  - `GET /admin/api/v1/system-images`
-- Lifecycle / orders (signed open API):
-  - `POST /api/v1/open/orders/instant/create`
-  - `POST /api/v1/open/orders/instant/renew`
-  - `POST /api/v1/open/orders/instant/resize`
-  - `GET/POST /api/v1/open/vps/*`
-
-## Notes
-
-- Stock sync uses `capacity_remaining` from upstream package list.
-- `price_rate` applies an upstream price multiplier when returning package prices.
-- `goods_type_id` is required and limits catalog sync/order selection to the specified upstream goods type.
-- If upstream plugin does not expose inventory, stock may remain `-1` (unlimited semantic).
+- `goods_type_id` 填上游商品类型 ID。每个上游使用独立的目录编号空间，已同步的旧目录保留 0。请求上游时插件会还原真实线路和镜像编号。主机 ID 使用上游财务实例 ID。
+- `open_secret` 兼容旧配置。签名使用请求方法、路径、查询参数、时间、随机值和请求体。请确保两台主机时间同步。
+- 新版目录、镜像和订单详情走用户签名接口。只有锁定、解锁、删除和旧版目录回退使用可选的 `admin_api_key`，请限制其权限。执行管理员动作前会校验用户归属和商品类型。
+- 先按合并模式同步，核对套餐编号、价格比例、库存、镜像和周期。已选择的商品、镜像和计费周期会传给上游。开通请求使用幂等键，未立即分配的实例通过订单项跟踪。没有唯一匹配时保持待核对。
+- 支持电源操作、系统重装、密码重置、续费、套餐范围内的附加资源升降配、监控、VNC、面板、端口、防火墙、快照及备份，实际可用性取决于上游对应产品权限。无自助退款。调试模式会模拟写入结果，只用于隔离测试。

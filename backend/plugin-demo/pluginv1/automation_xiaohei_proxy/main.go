@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
-	"xiaoheiplay/pkg/pluginsdk"
+	"xiaoheiplay/plugin-demo/upstream"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -29,6 +30,7 @@ type config struct {
 type coreServer struct {
 	pluginv1.UnimplementedCoreServiceServer
 
+	mu        sync.RWMutex
 	cfg       config
 	instance  string
 	updatedAt time.Time
@@ -38,8 +40,8 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	_ = ctx
 	return &pluginv1.Manifest{
 		PluginId:    "xiaohei_proxy",
-		Name:        "Xiaohei Proxy Automation",
-		Version:     "0.1.0",
+		Name:        "小黑财务 · 上游代理",
+		Version:     "0.2.0",
 		Description: "Proxy another xiaohei finance node through user open API and admin API.",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{
@@ -59,14 +61,15 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
 	_ = ctx
 	return &pluginv1.ConfigSchema{
 		JsonSchema: `{
-  "title": "Xiaohei Proxy Automation",
+  "title": "小黑财务 · 上游代理",
   "type": "object",
   "properties": {
+    "catalog_namespace":{"type":"integer","title":"目录编号空间","description":"不同上游使用不同编号。0 保留历史 ID，同步后请勿变更。","minimum":0,"maximum":9999,"default":0},
     "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://upstream.example.com" },
     "open_akid": { "type": "string", "title": "Open AKID", "description": "AKID from upstream user console -> API key management" },
     "open_key": { "type": "string", "title": "Open Key", "format": "password", "description": "Key returned when creating upstream user API key (preferred)" },
     "open_secret": { "type": "string", "title": "Open Secret (Deprecated)", "format": "password", "description": "legacy alias of open_key" },
-    "admin_api_key": { "type": "string", "title": "Admin API Key", "format": "password", "description": "for catalog sync and admin lifecycle actions" },
+    "admin_api_key": { "type": "string", "title": "Admin API Key", "format": "password", "description": "可选，仅用于锁定、解锁、删除和旧版目录兼容" },
     "price_rate": { "type": "number", "title": "Price Rate", "default": 1.0, "minimum": 0.1, "maximum": 10.0 },
     "goods_type_id": { "type": "integer", "title": "Upstream Goods Type ID", "description": "Must be upstream goods_type_id, not local ID", "default": 0, "minimum": 0 },
     "timeout_sec": { "type": "integer", "title": "Timeout (sec)", "default": 12, "minimum": 1, "maximum": 60 },
@@ -112,6 +115,8 @@ func (s *coreServer) ValidateConfig(ctx context.Context, req *pluginv1.ValidateC
 }
 
 func (s *coreServer) Init(ctx context.Context, req *pluginv1.InitRequest) (*pluginv1.InitResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if strings.TrimSpace(req.GetConfigJson()) != "" {
 		var cfg config
 		if err := json.Unmarshal([]byte(req.GetConfigJson()), &cfg); err != nil {
@@ -125,6 +130,8 @@ func (s *coreServer) Init(ctx context.Context, req *pluginv1.InitRequest) (*plug
 }
 
 func (s *coreServer) ReloadConfig(ctx context.Context, req *pluginv1.ReloadConfigRequest) (*pluginv1.ReloadConfigResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	_ = ctx
 	var cfg config
 	if err := json.Unmarshal([]byte(req.GetConfigJson()), &cfg); err != nil {
@@ -136,6 +143,8 @@ func (s *coreServer) ReloadConfig(ctx context.Context, req *pluginv1.ReloadConfi
 }
 
 func (s *coreServer) Health(ctx context.Context, req *pluginv1.HealthCheckRequest) (*pluginv1.HealthCheckResponse, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	_ = ctx
 	msg := "ok"
 	if req.GetInstanceId() == "" || s.instance == "" {
@@ -149,7 +158,9 @@ func (s *coreServer) Health(ctx context.Context, req *pluginv1.HealthCheckReques
 }
 
 func (s *coreServer) newClient() (*Client, error) {
+	s.mu.RLock()
 	cfg := s.cfg
+	s.mu.RUnlock()
 	openKey := strings.TrimSpace(cfg.OpenKey)
 	if openKey == "" {
 		openKey = strings.TrimSpace(cfg.OpenSecret)
@@ -158,7 +169,9 @@ func (s *coreServer) newClient() (*Client, error) {
 		return nil, fmt.Errorf("missing config")
 	}
 	timeout := time.Duration(cfg.TimeoutSec) * time.Second
-	return NewClient(cfg.BaseURL, cfg.OpenAKID, openKey, cfg.AdminAPIKey, cfg.PriceRate, cfg.GoodsTypeID, timeout), nil
+	c := NewClient(cfg.BaseURL, cfg.OpenAKID, openKey, cfg.AdminAPIKey, cfg.PriceRate, cfg.GoodsTypeID, timeout)
+	c.dryRun = cfg.DryRun
+	return c, nil
 }
 
 func (s *coreServer) newClientWithTrace() (*Client, *HTTPLogEntry, error) {
@@ -174,11 +187,14 @@ func (s *coreServer) newClientWithTrace() (*Client, *HTTPLogEntry, error) {
 }
 
 func (s *coreServer) retry(fn func() error) error {
-	if s.cfg.Retry < 0 {
+	s.mu.RLock()
+	retry := s.cfg.Retry
+	s.mu.RUnlock()
+	if retry < 0 {
 		return fn()
 	}
 	var err error
-	for i := 0; i <= s.cfg.Retry; i++ {
+	for i := 0; i <= retry; i++ {
 		err = fn()
 		if err == nil {
 			return nil
@@ -187,46 +203,9 @@ func (s *coreServer) retry(fn func() error) error {
 	return err
 }
 
-func wrapHTTPTraceErr(err error, last *HTTPLogEntry) error {
-	if err == nil {
-		return nil
-	}
-	if last == nil || strings.TrimSpace(last.Action) == "" {
-		return err
-	}
-	trace := map[string]any{
-		"action":   last.Action,
-		"request":  last.Request,
-		"response": last.Response,
-		"success":  last.Success,
-		"message":  last.Message,
-	}
-	msg := extractTraceMessage(trace)
-	if strings.TrimSpace(msg) == "" {
-		msg = err.Error()
-	}
-	raw, marshalErr := json.Marshal(trace)
-	if marshalErr != nil {
-		return fmt.Errorf("%s", msg)
-	}
-	return fmt.Errorf("%s | http_trace=%s", msg, string(raw))
-}
-
-func extractTraceMessage(trace map[string]any) string {
-	if trace == nil {
-		return ""
-	}
-	if resp, ok := trace["response"].(map[string]any); ok {
-		if bodyJSON, ok := resp["body_json"].(map[string]any); ok {
-			if msg, ok := bodyJSON["msg"].(string); ok && strings.TrimSpace(msg) != "" {
-				return msg
-			}
-		}
-	}
-	if msg, ok := trace["message"].(string); ok {
-		return strings.TrimSpace(msg)
-	}
-	return ""
+func wrapHTTPTraceErr(err error, _ *HTTPLogEntry) error {
+	// Never embed upstream response bodies, keys or session headers in RPC errors.
+	return err
 }
 
 type automationServer struct {
@@ -336,7 +315,7 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.CreateInstanceResponse{InstanceId: time.Now().Unix()}, nil
 	}
 	expire := time.Now().AddDate(0, 1, 0)
@@ -344,7 +323,7 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 		expire = time.Unix(req.GetExpireAtUnix(), 0)
 	}
 	r := appshared.AutomationCreateHostRequest{
-		LineID:     req.GetLineId(),
+		LineID: req.GetLineId(), PackageID: req.GetPackageId(), ImageID: req.GetImageId(),
 		OS:         req.GetOs(),
 		CPU:        int(req.GetCpu()),
 		MemoryGB:   int(req.GetMemoryGb()),
@@ -359,6 +338,9 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 	res, err := c.CreateHost(ctx, r)
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
+	}
+	if c.taskID != "" {
+		return &pluginv1.CreateInstanceResponse{InstanceId: res.HostID, TaskId: c.taskID, TaskStatus: "pending"}, nil
 	}
 	return &pluginv1.CreateInstanceResponse{InstanceId: res.HostID}, nil
 }
@@ -425,7 +407,7 @@ func (a *automationServer) Start(ctx context.Context, req *pluginv1.StartRequest
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.StartHost(ctx, req.GetInstanceId())
@@ -440,7 +422,7 @@ func (a *automationServer) Shutdown(ctx context.Context, req *pluginv1.ShutdownR
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.ShutdownHost(ctx, req.GetInstanceId())
@@ -455,7 +437,7 @@ func (a *automationServer) Reboot(ctx context.Context, req *pluginv1.RebootReque
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.RebootHost(ctx, req.GetInstanceId())
@@ -470,7 +452,7 @@ func (a *automationServer) Rebuild(ctx context.Context, req *pluginv1.RebuildReq
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.ResetOS(ctx, req.GetInstanceId(), req.GetImageId(), req.GetPassword())
@@ -485,7 +467,7 @@ func (a *automationServer) ResetPassword(ctx context.Context, req *pluginv1.Rese
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.ResetOSPassword(ctx, req.GetInstanceId(), req.GetPassword())
@@ -500,7 +482,7 @@ func (a *automationServer) ElasticUpdate(ctx context.Context, req *pluginv1.Elas
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	r := appshared.AutomationElasticUpdateRequest{HostID: req.GetInstanceId()}
@@ -536,7 +518,7 @@ func (a *automationServer) Lock(ctx context.Context, req *pluginv1.LockRequest) 
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.LockHost(ctx, req.GetInstanceId())
@@ -551,7 +533,7 @@ func (a *automationServer) Unlock(ctx context.Context, req *pluginv1.UnlockReque
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.UnlockHost(ctx, req.GetInstanceId())
@@ -566,7 +548,7 @@ func (a *automationServer) Renew(ctx context.Context, req *pluginv1.RenewRequest
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	next := time.Unix(req.GetNextDueAtUnix(), 0)
@@ -582,7 +564,7 @@ func (a *automationServer) Destroy(ctx context.Context, req *pluginv1.DestroyReq
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteHost(ctx, req.GetInstanceId())
@@ -688,7 +670,7 @@ func (a *automationServer) AddPortMapping(ctx context.Context, req *pluginv1.Add
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.AddPortMapping(ctx, appshared.AutomationPortMappingCreate{
@@ -708,7 +690,7 @@ func (a *automationServer) DeletePortMapping(ctx context.Context, req *pluginv1.
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeletePortMapping(ctx, req.GetInstanceId(), req.GetMappingId())
@@ -766,7 +748,7 @@ func (a *automationServer) CreateBackup(ctx context.Context, req *pluginv1.Creat
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.CreateBackup(ctx, req.GetInstanceId())
@@ -781,7 +763,7 @@ func (a *automationServer) DeleteBackup(ctx context.Context, req *pluginv1.Delet
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteBackup(ctx, req.GetInstanceId(), req.GetBackupId())
@@ -796,7 +778,7 @@ func (a *automationServer) RestoreBackup(ctx context.Context, req *pluginv1.Rest
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.RestoreBackup(ctx, req.GetInstanceId(), req.GetBackupId())
@@ -837,7 +819,7 @@ func (a *automationServer) CreateSnapshot(ctx context.Context, req *pluginv1.Cre
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.CreateSnapshot(ctx, req.GetInstanceId())
@@ -852,7 +834,7 @@ func (a *automationServer) DeleteSnapshot(ctx context.Context, req *pluginv1.Del
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteSnapshot(ctx, req.GetInstanceId(), req.GetSnapshotId())
@@ -867,7 +849,7 @@ func (a *automationServer) RestoreSnapshot(ctx context.Context, req *pluginv1.Re
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.RestoreSnapshot(ctx, req.GetInstanceId(), req.GetSnapshotId())
@@ -911,7 +893,7 @@ func (a *automationServer) AddFirewallRule(ctx context.Context, req *pluginv1.Ad
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.AddFirewallRule(ctx, appshared.AutomationFirewallRuleCreate{
@@ -934,7 +916,7 @@ func (a *automationServer) DeleteFirewallRule(ctx context.Context, req *pluginv1
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteFirewallRule(ctx, req.GetInstanceId(), req.GetRuleId())
@@ -998,8 +980,5 @@ func toTimeUnix(v1 any, v2 any) int64 {
 func main() {
 	core := &coreServer{}
 	auto := &automationServer{core: core}
-	pluginsdk.Serve(map[string]pluginsdk.Plugin{
-		pluginsdk.PluginKeyCore:       &pluginsdk.CoreGRPCPlugin{Impl: core},
-		pluginsdk.PluginKeyAutomation: &pluginsdk.AutomationGRPCPlugin{Impl: auto},
-	})
+	upstream.Serve(core, auto)
 }

@@ -1,13 +1,14 @@
 {
   "plugin_id": "xiaohei_proxy",
-  "name": "Xiaohei Proxy Automation",
-  "version": "0.1.0",
-  "description": "Built-in proxy automation plugin for another Xiaohei node via open API + admin API.",
+  "name": "小黑财务 · 上游代理",
+  "version": "0.2.0",
+  "description": "通过小黑财务用户签名接口同步目录、下单并按订单项跟踪开通",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
     "linux_amd64": "bin/linux_amd64/plugin",
     "darwin_amd64": "bin/darwin_amd64/plugin",
-    "darwin_arm64": "bin/darwin_arm64/plugin"
+    "darwin_arm64": "bin/darwin_arm64/plugin",
+    "freebsd_amd64": "bin/freebsd_amd64/plugin"
   },
   "capabilities": {
     "automation": {
