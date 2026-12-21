@@ -33,10 +33,12 @@
         </template>
       </RecordTable>
     </t-card>
+    <PaymentExceptions />
   </div>
 </template>
 
 <script setup lang="ts">
+import PaymentExceptions from "./PaymentExceptions.vue";
 import { ref, onMounted } from "vue";
 import { message } from "@/ui/feedback";
 import {

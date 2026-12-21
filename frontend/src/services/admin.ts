@@ -27,6 +27,7 @@ import type {
   PermissionItem,
   PermissionGroup,
   PaymentProvider,
+  PaymentException,
   RealNameConfig,
   RealNameProvider,
   RealNameRecordListResponse,
@@ -224,6 +225,13 @@ export const updateApiKeyStatus = (id: number | string, payload: Record<string, 
 
 export const listSettings = () => http.get<ApiList<SettingItem>>("/admin/api/v1/settings");
 export const updateSetting = (payload: Record<string, unknown>) => http.patch("/admin/api/v1/settings", payload);
+
+/** List disputed provider receipts separately from order and wallet refunds. */
+export const listPaymentExceptions = (params: { limit: number; offset: number }) =>
+  http.get<ApiList<PaymentException>>("/admin/api/v1/payments/exceptions", { params });
+/** Request one manually confirmed refund of an exceptional payment. */
+export const refundPaymentException = (id: number, confirm_trade_no: string) =>
+  http.post(`/admin/api/v1/payments/exceptions/${id}/refund`, { confirm_trade_no });
 
 export const listAdminPaymentProviders = (params?: { include_disabled?: boolean; include_legacy?: boolean; scene?: "order" | "wallet" }) =>
   http.get<ApiList<PaymentProvider>>("/admin/api/v1/payments/providers", { params });

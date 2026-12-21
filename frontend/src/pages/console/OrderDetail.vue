@@ -236,7 +236,7 @@
       </t-form>
     </t-dialog>
 
-    <ProviderPayment ref="providerPayment" />
+    <ProviderPayment ref="providerPayment" @settled="store.fetchOrderDetail(id)" />
   </div>
 </template>
 
@@ -526,6 +526,7 @@ const showPaymentModal = () => {
 const closePaymentModal = () => {
   paymentModalVisible.value = false;
   paymentHint.value = "";
+  if ("openid" in formModel) formModel.openid = "";
 };
 
 const normalizeSchemaFields = (schemaJson) => {
@@ -662,19 +663,14 @@ const submitPayment = async () => {
       await store.fetchOrderDetail(id);
       return;
     }
-    // Extract only schema fields for extra
-    const schemaFieldKeys = schemaFields.value.map(f => f.key);
-    /** @type {Object} */
-    const extra = {};
-    schemaFieldKeys.forEach(key => {
-      if (formModel[key] !== undefined) {
-        extra[key] = String(formModel[key]);
+    const payload = { method: formModel.method, extra: {} };
+    if (schemaFields.value.some(field => field.key === "openid")) {
+      payload.extra.openid = String(formModel.openid || "").trim();
+      if (!payload.extra.openid) {
+        message.warning("请输入微信 OpenID");
+        return;
       }
-    });
-    const payload = {
-      method: formModel.method,
-      extra
-    };
+    }
     const res = await createOrderPayment(id, payload);
     const result = res.data || {};
     if (result.extra?.instructions) {
@@ -682,12 +678,6 @@ const submitPayment = async () => {
     }
 
     if (disposed) return;
-    const opened = await providerPayment.value.open(result);
-    if (opened === null) return;
-    if (opened) {
-      closePaymentModal();
-      return;
-    }
     if (result.paid) {
       if (formModel.method === "balance" && result.balance != null) {
         selectedProvider.value.balance = result.balance;
@@ -702,7 +692,11 @@ const submitPayment = async () => {
       message.info("该方式需要人工处理，请按提示完成支付");
       return;
     }
-    message.success("支付请求已提交");
+    providerPayment.value.open({
+      scene: "order", id, number: order.value.order_no || "#" + id,
+      amount: order.value.total_amount, label: selectedProvider.value?.name || payload.method,
+      renew: async () => (await createOrderPayment(id, payload)).data
+    }, result);
     closePaymentModal();
   } catch (e) {
     message.error(e.response?.data?.error || "发起支付失败");

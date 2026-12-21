@@ -143,8 +143,13 @@
             v-model="recharge.method"
             placeholder="请选择支付方式"
             style="width: 100%"
+            :disabled="rechargeLoading"
             :options="rechargeMethodOptions"
           />
+        </t-form-item>
+        <t-form-item v-if="needsOpenId(recharge.method)" name="openid" label="微信 OpenID"
+          :rules="[{ required: true, message: '请输入微信 OpenID' }]">
+          <t-input v-model="recharge.openid" :maxlength="128" placeholder="输入该公众号下的微信 OpenID" />
         </t-form-item>
         <t-form-item label="充值金额" name="amount" :rules="[{ required: true, message: '请输入充值金额' }]">
           <t-input-number
@@ -168,6 +173,10 @@
           />
         </t-form-item>
       </t-form>
+    </t-dialog>
+    <t-dialog :visible="!!resumeOrder" header="继续微信支付" confirm-btn="继续支付" :width="400"
+      :confirm-loading="!!payingId" @close="resetResume" @confirm="continuePay(resumeOrder, resumeOpenId)">
+      <t-input v-model="resumeOpenId" :maxlength="128" placeholder="输入该公众号下的微信 OpenID" />
     </t-dialog>
     <!-- Withdraw Modal -->
     <t-dialog
@@ -212,7 +221,7 @@
         </t-form-item>
       </t-form>
     </t-dialog>
-    <ProviderPayment ref="providerPayment" />
+    <ProviderPayment ref="providerPayment" @settled="fetchAll" />
   </div>
 </template>
 
@@ -263,7 +272,10 @@ const withdrawModalVisible = ref(false);
 const rechargeFormRef = ref();
 const withdrawFormRef = ref();
 const rechargeMethods = ref([]);
-const recharge = reactive({ method: "approval", amount: 100, note: "" });
+const recharge = reactive({ method: "approval", amount: 100, note: "", openid: "" });
+const resumeOrder = ref(null);
+const resumeOpenId = ref("");
+const needsOpenId = method => /(^|\.)wechat_jsapi$/.test(method);
 const withdraw = reactive({ amount: null, note: "" });
 const rechargeMethodOptions = computed(() => rechargeMethods.value.map(item => ({
   label: item.name || item.key,
@@ -309,12 +321,38 @@ function canPay(record) {
 }
 const canCancel = x => x.status === "pending_review" && ["recharge", "refund"].includes(x.type);
 
-async function continuePay(record) {
-  if (payingId.value || !canPay(record)) return;
+function openWalletPayment(record, method, extra, payment) {
+  if (!record?.id || !payment) {
+    message.warning("未获取到支付信息，请从钱包订单继续支付");
+    return;
+  }
+  providerPayment.value?.open({
+    scene: "wallet", id: record.id, amount: record.amount,
+    number: "#" + record.id,
+    label: rechargeMethods.value.find(item => item.key === method)?.name || method,
+    renew: async () => (await payWalletOrder(record.id, { method, extra })).data.payment
+  }, payment);
+}
+
+function resetResume() {
+  resumeOrder.value = null;
+  resumeOpenId.value = "";
+}
+
+async function continuePay(record, openid) {
+  if (!record || payingId.value || !canPay(record)) return;
+  const method = record.meta.payment_method;
+  if (needsOpenId(method) && !openid?.trim()) {
+    if (resumeOrder.value) message.warning("请输入微信 OpenID");
+    resumeOrder.value = record;
+    return;
+  }
+  const extra = needsOpenId(method) ? { openid: openid.trim() } : {};
   payingId.value = record.id;
   try {
-    const res = await payWalletOrder(record.id, { method: record.meta.payment_method });
-    if (!(await providerPayment.value.open(res.data?.payment))) message.warning("未获取到可用的支付链接");
+    const res = await payWalletOrder(record.id, { method, extra });
+    resetResume();
+    openWalletPayment(record, method, extra, res.data?.payment);
   } catch (error) {
     message.error(error.response?.data?.error || "拉起支付失败");
   } finally {
@@ -414,6 +452,7 @@ function openRechargeModal() {
 }
 
 function resetRechargeForm() {
+  recharge.openid = "";
   rechargeFormRef.value?.clearValidate();
 }
 
@@ -454,15 +493,30 @@ async function submitRecharge() {
   }
   rechargeLoading.value = true;
   try {
-    const res = await createWalletRecharge({ ...recharge, meta: {} });
-    message.success("充值订单已创建");
+    const { method, amount, note, openid } = recharge;
+    const extra = needsOpenId(method) ? { openid: openid.trim() } : {};
+    if (needsOpenId(method) && !extra.openid) {
+      message.warning("请输入微信 OpenID");
+      return;
+    }
+    const res = await createWalletRecharge({ method, amount, note, meta: {}, extra });
+    if (method === "approval") message.success("充值订单已创建");
     rechargeModalVisible.value = false;
     Object.assign(recharge, { method: "approval", amount: 100, note: "" });
     resetRechargeForm();
     showRequests();
-    if (res.data?.payment) await providerPayment.value?.open(res.data.payment);
+    if (method !== "approval") openWalletPayment(res.data?.order, method, extra, res.data?.payment);
   } catch (error) {
-    message.error(error.response?.data?.error || "充值失败");
+    // The recharge can already exist when the provider fails to return a checkout.
+    const created = error.response?.data?.order;
+    if (created?.id) {
+      rechargeModalVisible.value = false;
+      resetRechargeForm();
+      showRequests();
+      message.warning(`充值单 #${created.id} 已创建，请在钱包订单中核对状态，勿重复充值。`);
+    } else {
+      message.error(error.response?.data?.error || "充值失败");
+    }
   } finally {
     rechargeLoading.value = false;
   }
