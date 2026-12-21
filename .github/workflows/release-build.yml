@@ -76,6 +76,7 @@ jobs:
             "kyc/mangzhu_realname",
             "automation/lightboat",
             "automation/xiaohei_proxy",
+            "automation/mofang_cloud",
             "automation/mofang_openapi"
           )
           
@@ -85,6 +86,12 @@ jobs:
           
           foreach ($id in $pluginList) {
             $pkg = "./plugin-demo/pluginv1/$($id -replace '/', '_')"
+            switch ($id) {
+              'sms/alisms' { $pkg = "./plugin-demo/pluginv1/sms_alisms_mock" }
+              'sms/tencent_sms' { $pkg = "./plugin-demo/pluginv1/sms_tencent_mock" }
+              'kyc/aliyun_kyc' { $pkg = "./plugin-demo/pluginv1/kyc_aliyun_mock" }
+              'kyc/tencent_kyc' { $pkg = "./plugin-demo/pluginv1/kyc_tencent_mock" }
+            }
             $outDir = Join-Path "plugins/$id" "bin/windows_amd64"
             New-Item -ItemType Directory -Force $outDir | Out-Null
             $outFile = Join-Path $outDir "plugin.exe"
@@ -171,7 +178,7 @@ jobs:
           cd backend
           
           go env -w CGO_ENABLED=0
-          go env -w GOOS=linu
+          go env -w GOOS=linux
           go env -w GOARCH=amd64
           
           PLUGIN_LIST=(
@@ -186,11 +193,18 @@ jobs:
             "kyc/mangzhu_realname"
             "automation/lightboat"
             "automation/xiaohei_proxy"
+            "automation/mofang_cloud"
             "automation/mofang_openapi"
           )
           
           for id in "${PLUGIN_LIST[@]}"; do
             pkg="./plugin-demo/pluginv1/${id//\//_}"
+            case "$id" in
+              sms/alisms) pkg="./plugin-demo/pluginv1/sms_alisms_mock" ;;
+              sms/tencent_sms) pkg="./plugin-demo/pluginv1/sms_tencent_mock" ;;
+              kyc/aliyun_kyc) pkg="./plugin-demo/pluginv1/kyc_aliyun_mock" ;;
+              kyc/tencent_kyc) pkg="./plugin-demo/pluginv1/kyc_tencent_mock" ;;
+            esac
             out_dir="plugins/$id/bin/linux_amd64"
             mkdir -p "$out_dir"
             echo "  Building $id..."
@@ -293,11 +307,18 @@ jobs:
             "kyc/mangzhu_realname"
             "automation/lightboat"
             "automation/xiaohei_proxy"
+            "automation/mofang_cloud"
             "automation/mofang_openapi"
           )
           
           for id in "${PLUGIN_LIST[@]}"; do
             pkg="./plugin-demo/pluginv1/${id//\//_}"
+            case "$id" in
+              sms/alisms) pkg="./plugin-demo/pluginv1/sms_alisms_mock" ;;
+              sms/tencent_sms) pkg="./plugin-demo/pluginv1/sms_tencent_mock" ;;
+              kyc/aliyun_kyc) pkg="./plugin-demo/pluginv1/kyc_aliyun_mock" ;;
+              kyc/tencent_kyc) pkg="./plugin-demo/pluginv1/kyc_tencent_mock" ;;
+            esac
             out_dir="plugins/$id/bin/freebsd_amd64"
             mkdir -p "$out_dir"
             echo "  Building $id..."
