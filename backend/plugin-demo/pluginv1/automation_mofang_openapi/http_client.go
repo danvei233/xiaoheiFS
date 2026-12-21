@@ -12,11 +12,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
 )
+
+var errFinanceAuth = errors.New("魔方财务登录失败")
 
 var errNotSupported = errors.New("not supported by mofang openapi")
 
@@ -677,7 +680,14 @@ func (c *Client) ensureToken(ctx context.Context) (string, error) {
 		}
 		token := toString(r["jwt"])
 		if toInt64(r["status"]) != 200 || token == "" {
-			return "", fmt.Errorf("魔方财务登录失败 (status %d)，请核对 API 登录账号、密钥及来源白名单", toInt64(r["status"]))
+			code := toInt64(r["status"])
+			hint := "请核对 API 登录账号、密钥及来源白名单"
+			// The legacy length rule is not universal. Never reject a valid
+			// login locally, and never echo the account or response body.
+			if size := utf8.RuneCountInString(c.account); code == 400 && (size < 4 || size > 20) {
+				hint = fmt.Sprintf("登录账号为 %d 个字符，部分旧版仅接受 4–20 个字符的邮箱或手机号。%s", size, hint)
+			}
+			return "", fmt.Errorf("%w (status %d)，%s", errFinanceAuth, code, hint)
 		}
 		if c.expectedClientID > 0 {
 			if err := c.verifyAccount(ctx, token); err != nil {

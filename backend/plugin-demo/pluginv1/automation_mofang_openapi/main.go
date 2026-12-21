@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -267,8 +268,8 @@ func (s *coreServer) retry(fn func() error) error {
 	var err error
 	for i := 0; i <= retries; i++ {
 		err = fn()
-		if err == nil {
-			return nil
+		if err == nil || errors.Is(err, errFinanceAuth) {
+			return err
 		}
 	}
 	return err
