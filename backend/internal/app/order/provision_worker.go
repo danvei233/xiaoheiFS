@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"xiaoheiplay/internal/app/shared"
@@ -121,6 +122,12 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 	if job.HostID == 0 && result.HostID > 0 {
 		job.HostID = result.HostID
 	}
+	if job.HostID <= 0 && err == nil && state == "failed" && result.ID != "" {
+		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusFailed)
+		s.refreshOrderStatus(ctx, order.ID)
+		s.finishProvisionJob(ctx, job, "upstream order failed")
+		return
+	}
 	if job.HostID <= 0 {
 		s.retryProvisionJob(ctx, job, "awaiting host id")
 		return
@@ -133,7 +140,8 @@ func (s *OrderService) handleProvisionJob(ctx context.Context, job domain.Provis
 	if state != "failed" {
 		info, err = cli.GetHostInfo(jobCtx, job.HostID)
 	}
-	if err == nil && (info.HostID != 0 && info.HostID != job.HostID || job.RequestID != "" && state == "succeeded" && info.HostName != "" && info.HostName != job.HostName) {
+	proxyMatch := proxyHostConfirmed(receipt, result, job.HostID, info.HostID)
+	if err == nil && (info.HostID != 0 && info.HostID != job.HostID || !proxyMatch && job.RequestID != "" && state == "succeeded" && info.HostName != "" && info.HostName != job.HostName) {
 		s.retryProvisionJob(ctx, job, "host mismatch")
 		return
 	}
@@ -511,4 +519,14 @@ func isVPSReadyStatus(status domain.VPSStatus) bool {
 	default:
 		return false
 	}
+}
+
+// A reseller may assign its own hostname. Only accept that name when the
+// original order item or invoice, the task lookup and host details all agree.
+func proxyHostConfirmed(receipt, result shared.TaskReceipt, hostID, infoID int64) bool {
+	if hostID <= 0 || infoID != hostID || result.HostID != hostID || result.ID != receipt.ID || result.Status != "succeeded" {
+		return false
+	}
+	return strings.HasPrefix(receipt.Controller, "xiaohei_proxy/") && strings.HasPrefix(receipt.ID, "xh-create:") ||
+		strings.HasPrefix(receipt.Controller, "mofang_openapi/") && strings.HasPrefix(receipt.ID, "zjmf-invoice:")
 }
