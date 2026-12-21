@@ -123,6 +123,7 @@ message AutomationInstance {
   string vnc_password = 10;
   string os_password = 11;
   int64 expire_at_unix = 12;
+  bool upstream_panel_available = 13;
 }
 
 message ListAreasResponse { repeated AutomationArea items = 1; }
@@ -212,7 +213,7 @@ message UnlockRequest { int64 instance_id = 1; }
 message RenewRequest { int64 instance_id = 1; int64 next_due_at_unix = 2; }
 message DestroyRequest { int64 instance_id = 1; }
 
-message GetPanelURLRequest { string instance_name = 1; string panel_password = 2; }
+message GetPanelURLRequest { string instance_name = 1; string panel_password = 2; int64 instance_id = 3; }
 message GetPanelURLResponse { string url = 1; }
 
 message GetVNCURLRequest { int64 instance_id = 1; }

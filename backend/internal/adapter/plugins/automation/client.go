@@ -177,18 +177,19 @@ func (c *PluginInstanceClient) GetHostInfo(ctx context.Context, hostID int64) (a
 		expire = &t
 	}
 	return appshared.AutomationHostInfo{
-		HostID:        inst.GetId(),
-		HostName:      inst.GetName(),
-		State:         int(inst.GetState()),
-		CPU:           int(inst.GetCpu()),
-		MemoryGB:      int(inst.GetMemoryGb()),
-		DiskGB:        int(inst.GetDiskGb()),
-		Bandwidth:     int(inst.GetBandwidthMbps()),
-		PanelPassword: inst.GetPanelPassword(),
-		VNCPassword:   inst.GetVncPassword(),
-		OSPassword:    inst.GetOsPassword(),
-		RemoteIP:      inst.GetRemoteIp(),
-		ExpireAt:      expire,
+		HostID:                 inst.GetId(),
+		UpstreamPanelAvailable: inst.GetUpstreamPanelAvailable(),
+		HostName:               inst.GetName(),
+		State:                  int(inst.GetState()),
+		CPU:                    int(inst.GetCpu()),
+		MemoryGB:               int(inst.GetMemoryGb()),
+		DiskGB:                 int(inst.GetDiskGb()),
+		Bandwidth:              int(inst.GetBandwidthMbps()),
+		PanelPassword:          inst.GetPanelPassword(),
+		VNCPassword:            inst.GetVncPassword(),
+		OSPassword:             inst.GetOsPassword(),
+		RemoteIP:               inst.GetRemoteIp(),
+		ExpireAt:               expire,
 	}, nil
 }
 

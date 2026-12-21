@@ -43,7 +43,12 @@ func ApplyHostInfo(ctx context.Context, repo ports.VPSRepository, inst domain.VP
 				access[k] = v
 			}
 		}
-		if len(access) > 0 {
+		if h.UpstreamPanelAvailable {
+			access["upstream_panel_available"] = true
+		} else {
+			delete(access, "upstream_panel_available")
+		}
+		if len(access) > 0 || inst.AccessInfoJSON != "" {
 			inst.AccessInfoJSON = mustJSON(access)
 		}
 	}

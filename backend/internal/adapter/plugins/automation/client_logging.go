@@ -62,7 +62,20 @@ func (c *PluginInstanceClient) logRPC(ctx context.Context, action string, req an
 		"headers":     map[string]string{},
 		"duration_ms": duration.Milliseconds(),
 	}
-	if err != nil {
+	// Console links are bearer credentials, even when an upstream returns a
+	// malformed URL or includes a login ticket in its error trace.
+	if action == "automation.GetPanelURL" || action == "automation.GetVNCURL" {
+		if err != nil {
+			err = fmt.Errorf("console link request failed")
+			respPayload["status"] = 500
+			respPayload["body"] = err.Error()
+			respPayload["format"] = "text"
+		} else {
+			respPayload["body"] = map[string]any{"url": "***"}
+			respPayload["format"] = "json"
+			respPayload["body_json"] = respPayload["body"]
+		}
+	} else if err != nil {
 		respPayload["status"] = 500
 		respPayload["body"] = err.Error()
 		respPayload["format"] = "text"

@@ -230,18 +230,19 @@ type AutomationCreateHostResult struct {
 }
 
 type AutomationHostInfo struct {
-	HostID        int64
-	HostName      string
-	State         int
-	CPU           int
-	MemoryGB      int
-	DiskGB        int
-	Bandwidth     int
-	PanelPassword string
-	VNCPassword   string
-	OSPassword    string
-	RemoteIP      string
-	ExpireAt      *time.Time
+	UpstreamPanelAvailable bool
+	HostID                 int64
+	HostName               string
+	State                  int
+	CPU                    int
+	MemoryGB               int
+	DiskGB                 int
+	Bandwidth              int
+	PanelPassword          string
+	VNCPassword            string
+	OSPassword             string
+	RemoteIP               string
+	ExpireAt               *time.Time
 }
 
 type AutomationHostSimple struct {

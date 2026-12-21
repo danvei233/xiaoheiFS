@@ -193,6 +193,7 @@ func (c *Client) hostHeader(ctx context.Context, id int64) (fields, error) {
 		return nil, fmt.Errorf("主机编号不匹配")
 	}
 	dcimCloudDetail(h, payload(r))
+	h["upstream_panel_button"] = financePanelButton(payload(r), h)
 	return h, nil
 }
 

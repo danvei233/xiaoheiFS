@@ -22,7 +22,7 @@
         "resize"
       ],
       "not_supported_reasons": {
-        "panel_login": "仅提供 VNC 控制台，不提供独立实例面板",
+        "panel_login": "上游未声明可用的实例面板登录按钮",
         "backup": "mofang openapi has no unified backup interface",
         "snapshot": "mofang openapi has no unified snapshot interface",
         "firewall": "mofang openapi has no unified firewall interface",

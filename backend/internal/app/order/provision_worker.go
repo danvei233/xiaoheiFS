@@ -370,6 +370,9 @@ func mergeAccessInfo(existing string, info AutomationHostInfo) string {
 		"panel_password": panelPwd,
 		"vnc_password":   vncPwd,
 	}
+	if info.UpstreamPanelAvailable {
+		payload["upstream_panel_available"] = true
+	}
 	if osPwd != "" {
 		payload["os_password"] = osPwd
 	}

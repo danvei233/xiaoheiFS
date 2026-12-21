@@ -466,21 +466,22 @@ func (x *AutomationImage) GetType() string {
 }
 
 type AutomationInstance struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	State         int32                  `protobuf:"varint,3,opt,name=state,proto3" json:"state,omitempty"`
-	Cpu           int32                  `protobuf:"varint,4,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	MemoryGb      int32                  `protobuf:"varint,5,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
-	DiskGb        int32                  `protobuf:"varint,6,opt,name=disk_gb,json=diskGb,proto3" json:"disk_gb,omitempty"`
-	BandwidthMbps int32                  `protobuf:"varint,7,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3" json:"bandwidth_mbps,omitempty"`
-	RemoteIp      string                 `protobuf:"bytes,8,opt,name=remote_ip,json=remoteIp,proto3" json:"remote_ip,omitempty"`
-	PanelPassword string                 `protobuf:"bytes,9,opt,name=panel_password,json=panelPassword,proto3" json:"panel_password,omitempty"`
-	VncPassword   string                 `protobuf:"bytes,10,opt,name=vnc_password,json=vncPassword,proto3" json:"vnc_password,omitempty"`
-	OsPassword    string                 `protobuf:"bytes,11,opt,name=os_password,json=osPassword,proto3" json:"os_password,omitempty"`
-	ExpireAtUnix  int64                  `protobuf:"varint,12,opt,name=expire_at_unix,json=expireAtUnix,proto3" json:"expire_at_unix,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Id                     int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	State                  int32                  `protobuf:"varint,3,opt,name=state,proto3" json:"state,omitempty"`
+	Cpu                    int32                  `protobuf:"varint,4,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	MemoryGb               int32                  `protobuf:"varint,5,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
+	DiskGb                 int32                  `protobuf:"varint,6,opt,name=disk_gb,json=diskGb,proto3" json:"disk_gb,omitempty"`
+	BandwidthMbps          int32                  `protobuf:"varint,7,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3" json:"bandwidth_mbps,omitempty"`
+	RemoteIp               string                 `protobuf:"bytes,8,opt,name=remote_ip,json=remoteIp,proto3" json:"remote_ip,omitempty"`
+	PanelPassword          string                 `protobuf:"bytes,9,opt,name=panel_password,json=panelPassword,proto3" json:"panel_password,omitempty"`
+	VncPassword            string                 `protobuf:"bytes,10,opt,name=vnc_password,json=vncPassword,proto3" json:"vnc_password,omitempty"`
+	OsPassword             string                 `protobuf:"bytes,11,opt,name=os_password,json=osPassword,proto3" json:"os_password,omitempty"`
+	ExpireAtUnix           int64                  `protobuf:"varint,12,opt,name=expire_at_unix,json=expireAtUnix,proto3" json:"expire_at_unix,omitempty"`
+	UpstreamPanelAvailable bool                   `protobuf:"varint,13,opt,name=upstream_panel_available,json=upstreamPanelAvailable,proto3" json:"upstream_panel_available,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *AutomationInstance) Reset() {
@@ -595,6 +596,13 @@ func (x *AutomationInstance) GetExpireAtUnix() int64 {
 		return x.ExpireAtUnix
 	}
 	return 0
+}
+
+func (x *AutomationInstance) GetUpstreamPanelAvailable() bool {
+	if x != nil {
+		return x.UpstreamPanelAvailable
+	}
+	return false
 }
 
 type ListAreasResponse struct {
@@ -1973,6 +1981,7 @@ type GetPanelURLRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	InstanceName  string                 `protobuf:"bytes,1,opt,name=instance_name,json=instanceName,proto3" json:"instance_name,omitempty"`
 	PanelPassword string                 `protobuf:"bytes,2,opt,name=panel_password,json=panelPassword,proto3" json:"panel_password,omitempty"`
+	InstanceId    int64                  `protobuf:"varint,3,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2019,6 +2028,13 @@ func (x *GetPanelURLRequest) GetPanelPassword() string {
 		return x.PanelPassword
 	}
 	return ""
+}
+
+func (x *GetPanelURLRequest) GetInstanceId() int64 {
+	if x != nil {
+		return x.InstanceId
+	}
+	return 0
 }
 
 type GetPanelURLResponse struct {
@@ -3654,7 +3670,7 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x0fAutomationImage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x03 \x01(\tR\x04type\"\xeb\x02\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"\xa5\x03\n" +
 	"\x12AutomationInstance\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3669,7 +3685,8 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	" \x01(\tR\vvncPassword\x12\x1f\n" +
 	"\vos_password\x18\v \x01(\tR\n" +
 	"osPassword\x12$\n" +
-	"\x0eexpire_at_unix\x18\f \x01(\x03R\fexpireAtUnix\"D\n" +
+	"\x0eexpire_at_unix\x18\f \x01(\x03R\fexpireAtUnix\x128\n" +
+	"\x18upstream_panel_available\x18\r \x01(\bR\x16upstreamPanelAvailable\"D\n" +
 	"\x11ListAreasResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.plugin.v1.AutomationAreaR\x05items\"D\n" +
 	"\x11ListLinesResponse\x12/\n" +
@@ -3777,10 +3794,12 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x10next_due_at_unix\x18\x02 \x01(\x03R\rnextDueAtUnix\"1\n" +
 	"\x0eDestroyRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
-	"instanceId\"`\n" +
+	"instanceId\"\x81\x01\n" +
 	"\x12GetPanelURLRequest\x12#\n" +
 	"\rinstance_name\x18\x01 \x01(\tR\finstanceName\x12%\n" +
-	"\x0epanel_password\x18\x02 \x01(\tR\rpanelPassword\"'\n" +
+	"\x0epanel_password\x18\x02 \x01(\tR\rpanelPassword\x12\x1f\n" +
+	"\vinstance_id\x18\x03 \x01(\x03R\n" +
+	"instanceId\"'\n" +
 	"\x13GetPanelURLResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\"3\n" +
 	"\x10GetVNCURLRequest\x12\x1f\n" +

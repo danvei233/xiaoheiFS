@@ -479,27 +479,6 @@ func (c *Client) DeleteHost(ctx context.Context, hostID int64) error {
 	return err
 }
 
-func (c *Client) GetPanelURL(ctx context.Context, hostName string, panelPassword string) (string, error) {
-	_ = panelPassword
-	hosts, err := c.ListHostSimple(ctx, hostName)
-	if err != nil {
-		return "", err
-	}
-	var match int64
-	for _, h := range hosts {
-		if strings.EqualFold(strings.TrimSpace(h.HostName), strings.TrimSpace(hostName)) {
-			if match != 0 {
-				return "", fmt.Errorf("同名主机不唯一")
-			}
-			match = h.ID
-		}
-	}
-	if match > 0 {
-		return c.GetVNCURL(ctx, match)
-	}
-	return "", fmt.Errorf("host not found by name")
-}
-
 func (c *Client) GetVNCURL(ctx context.Context, hostID int64) (string, error) {
 	if c.finance {
 		r, err := c.moduleAction(ctx, hostID, "vnc", nil)

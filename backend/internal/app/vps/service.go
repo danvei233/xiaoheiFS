@@ -125,6 +125,16 @@ func (s *Service) GetPanelURL(ctx context.Context, inst domain.VPSInstance) (str
 	if err != nil {
 		return "", err
 	}
+	// ZJMF buttons are host-bound. Do not cache a one-time link or search by name.
+	if strings.HasPrefix(appshared.Controller(cli), "mofang_openapi/") {
+		panel, ok := cli.(interface {
+			GetBoundPanelURL(context.Context, int64) (string, error)
+		})
+		if !ok {
+			return "", appshared.ErrNotSupported
+		}
+		return panel.GetBoundPanelURL(ctx, hostID)
+	}
 	info, err := cli.GetHostInfo(ctx, hostID)
 	if err != nil {
 		return "", err

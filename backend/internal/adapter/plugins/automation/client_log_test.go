@@ -205,3 +205,17 @@ func TestPluginInstanceClient_LogRPC_PreservesHTTPTraceAndGRPCMeta(t *testing.T)
 		t.Fatalf("http trace headers should be preserved: %#v", headers)
 	}
 }
+
+func TestConsoleLinksNeverPersistInAutomationLogs(t *testing.T) {
+	logs := &captureAutomationLogs{}
+	settings := &fakeSettings{values: map[string]string{"debug_enabled": "true"}}
+	client := NewPluginInstanceClient(nil, "mofang_openapi", "demo", settings, logs)
+	for _, action := range []string{"automation.GetPanelURL", "automation.GetVNCURL"} {
+		for _, err := range []error{nil, fmt.Errorf("invalid panel URL: https://panel.example.test/session-ticket")} {
+			client.logRPC(t.Context(), action, map[string]any{"instance_id": 1}, map[string]any{"url": "https://panel.example.test/session-ticket"}, time.Second, err)
+			if logs.last == nil || strings.Contains(logs.last.ResponseJSON+logs.last.RequestJSON+logs.last.Message, "session-ticket") {
+				t.Fatalf("%s leaked login link", action)
+			}
+		}
+	}
+}

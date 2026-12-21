@@ -129,7 +129,15 @@ func (c *PluginInstanceClient) ResetOSPassword(ctx context.Context, hostID int64
 }
 
 func (c *PluginInstanceClient) GetPanelURL(ctx context.Context, hostName string, panelPassword string) (string, error) {
-	pb := &pluginv1.GetPanelURLRequest{InstanceName: hostName, PanelPassword: panelPassword}
+	return c.getPanelURL(ctx, &pluginv1.GetPanelURLRequest{InstanceName: hostName, PanelPassword: panelPassword})
+}
+
+// GetBoundPanelURL requests a one-time client link by the financial host ID.
+func (c *PluginInstanceClient) GetBoundPanelURL(ctx context.Context, id int64) (string, error) {
+	return c.getPanelURL(ctx, &pluginv1.GetPanelURLRequest{InstanceId: id})
+}
+
+func (c *PluginInstanceClient) getPanelURL(ctx context.Context, pb *pluginv1.GetPanelURLRequest) (string, error) {
 	respAny, err := c.call(ctx, "automation.GetPanelURL", pb, func(cctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.GetPanelURL(cctx, pb)
 	})

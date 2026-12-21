@@ -2,6 +2,7 @@ package vps_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -177,3 +178,49 @@ func createVPSInstance(t *testing.T, repo *repo.GormRepo, userID int64, automati
 }
 
 func ptrTime(v time.Time) *time.Time { return &v }
+
+type financePanelClient struct {
+	*testutil.FakeAutomationClient
+	requested int64
+}
+
+func (*financePanelClient) ControllerID() string { return "mofang_openapi/test" }
+func (*financePanelClient) LookupTask(context.Context, int64, string, string) (appshared.TaskReceipt, error) {
+	panic("unexpected task")
+}
+func (f *financePanelClient) GetBoundPanelURL(_ context.Context, id int64) (string, error) {
+	f.requested = id
+	return "https://panel.example.test/once", nil
+}
+
+func TestBoundPanelOnlyFollowsFreshHostCapability(t *testing.T) {
+	_, repo := testutil.NewTestDB(t, false)
+	ctx := t.Context()
+	user := testutil.CreateUser(t, repo, "panel", "panel@example.test", "pass")
+	inst := createVPSInstance(t, repo, user.ID, "801")
+	fake := &financePanelClient{FakeAutomationClient: &testutil.FakeAutomationClient{}}
+	svc := appvps.NewService(repo, &testutil.FakeAutomationResolver{Client: fake}, repo)
+	for _, enabled := range []bool{true, false} {
+		h := appshared.AutomationHostInfo{HostID: 801, State: 2, UpstreamPanelAvailable: enabled}
+		if err := appvps.ApplyHostInfo(ctx, repo, inst, h); err != nil {
+			t.Fatal(err)
+		}
+		if enabled {
+			link, err := svc.GetPanelURL(ctx, inst)
+			if err != nil || fake.requested != 801 || link != "https://panel.example.test/once" {
+				t.Fatal("wrong panel binding", err)
+			}
+		}
+		var err error
+		inst, err = repo.GetInstance(ctx, inst.ID)
+		if err != nil || inst.PanelURLCache != "" {
+			t.Fatal("panel URL persisted", err)
+		}
+		var info struct {
+			Panel bool `json:"upstream_panel_available"`
+		}
+		if err = json.Unmarshal([]byte(inst.AccessInfoJSON), &info); err != nil || info.Panel != enabled {
+			t.Fatal("stale panel capability", err)
+		}
+	}
+}
