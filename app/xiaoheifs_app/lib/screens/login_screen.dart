@@ -27,6 +27,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordFormKey = GlobalKey<FormState>();
 
   final _apiUrlController = TextEditingController(text: 'https://api.example.com');
+  final _adminPathController = TextEditingController(text: 'admin');
   final _apiKeyController = TextEditingController();
   final _usernameController = TextEditingController(text: 'Admin');
 
@@ -52,6 +53,7 @@ class _LoginScreenState extends State<LoginScreen>
   void dispose() {
     _apiUrlController.dispose();
     _apiKeyController.dispose();
+    _adminPathController.dispose();
     _usernameController.dispose();
     _loginUserController.dispose();
     _loginPasswordController.dispose();
@@ -62,6 +64,9 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _loadLastSession() async {
     final session = await _storage.loadSession();
     final savedApiUrl = await _storage.loadApiUrl();
+    final adminPath = await _storage.loadAdminPath();
+    if (!mounted) return;
+    _adminPathController.text = adminPath;
     if (savedApiUrl != null && savedApiUrl.isNotEmpty) {
       _apiUrlController.text = savedApiUrl;
     }
@@ -190,6 +195,7 @@ class _LoginScreenState extends State<LoginScreen>
     try {
       final auth = AdminAuthService();
       final login = await auth.login(
+        adminPath: _adminPathController.text.trim(),
         apiUrl: apiUrl,
         username: _loginUserController.text.trim(),
         password: _loginPasswordController.text.trim(),
@@ -264,17 +270,24 @@ class _LoginScreenState extends State<LoginScreen>
 
   Future<void> _openApiUrlSettings() async {
     final ctl = TextEditingController(text: _apiUrlController.text.trim());
+    var path = _adminPathController.text;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('API 地址设置'),
-        content: TextField(
-          controller: ctl,
-          decoration: const InputDecoration(
-            labelText: 'API 地址',
-            hintText: 'https://api.example.com',
-          ),
-        ),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: ctl, decoration: const InputDecoration(
+              labelText: 'API 地址', hintText: 'https://api.example.com',
+            )),
+            TextFormField(
+              initialValue: path,
+              onChanged: (value) => path = value,
+              decoration: const InputDecoration(labelText: '管理路径', hintText: 'admin'),
+            ),
+          ],
+        )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('保存')),
@@ -289,6 +302,9 @@ class _LoginScreenState extends State<LoginScreen>
       return;
     }
     setState(() => _apiUrlController.text = url);
+    path = path.trim().replaceAll(RegExp(r'^/+|/+$'), '');
+    _adminPathController.text = path.isEmpty ? 'admin' : path;
+    await _storage.saveAdminPath(_adminPathController.text);
     await _storage.saveApiUrl(url);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('API 地址已保存')));

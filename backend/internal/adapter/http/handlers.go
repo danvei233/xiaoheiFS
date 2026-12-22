@@ -5,6 +5,7 @@ import (
 	"time"
 	appadmin "xiaoheiplay/internal/app/admin"
 	appadminvps "xiaoheiplay/internal/app/adminvps"
+	appauth "xiaoheiplay/internal/app/auth"
 	appcart "xiaoheiplay/internal/app/cart"
 	appcatalog "xiaoheiplay/internal/app/catalog"
 	appcms "xiaoheiplay/internal/app/cms"
@@ -99,7 +100,8 @@ type HandlerDeps struct {
 }
 
 type Handler struct {
- installed func()
+	approvals         appauth.AdminApprovals
+	installed         func()
 	authSvc           AuthService
 	catalogSvc        *appcatalog.Service
 	goodsTypes        *appgoodstype.Service

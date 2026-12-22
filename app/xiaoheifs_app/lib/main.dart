@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -24,7 +22,6 @@ Future<void> main() async {
       ),
     );
   }
-  // Firebase disabled for open-source build.
   final appState = AppState();
   await appState.load();
   runApp(MyApp(appState: appState));

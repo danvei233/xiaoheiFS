@@ -9,6 +9,13 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 	{
 		admin.POST("/auth/login", handler.AdminLogin)
 		admin.POST("/auth/refresh", handler.AdminRefresh)
+		approval := admin.Group("/auth/approval", func(c *gin.Context) { c.Header("Cache-Control", "no-store") })
+		approval.POST("/qr", handler.AdminQRLogin)
+		approval.POST("/request", handler.AdminApprovalRequest)
+		approval.POST("/result", handler.AdminApprovalResult)
+		approval.POST("/pending", handler.AdminPendingApproval)
+		approval.POST("/scan", handler.AdminApprovalScan)
+		approval.POST("/decision", handler.AdminApprovalDecision)
 		admin.POST("/auth/2fa/setup", handler.Admin2FASetup)
 		admin.POST("/auth/2fa/confirm", handler.Admin2FAConfirm)
 		admin.POST("/auth/2fa/unlock", handler.Admin2FAUnlock)

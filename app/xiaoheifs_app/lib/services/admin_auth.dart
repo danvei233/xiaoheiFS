@@ -8,6 +8,7 @@ class AdminAuthService {
   Future<AdminLoginResult> login({
     required String apiUrl,
     required String username,
+    String adminPath = 'admin',
     required String password,
   }) async {
     final base = _normalizeBase(apiUrl);
@@ -18,7 +19,12 @@ class AdminAuthService {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
-      body: jsonEncode({'username': username, 'password': password}),
+      body: jsonEncode({
+        'username': username,
+        'password': password,
+        'admin_path': adminPath,
+        'client': 'admin_app',
+      }),
     );
     return _decodeLogin(resp, '登录返回异常');
   }

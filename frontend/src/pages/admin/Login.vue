@@ -1,5 +1,6 @@
 <template>
   <AccessLayout title="管理员登录" admin description="请使用管理员账号登录">
+    <AdminAppApproval :credentials="form" :disabled="admin.loading" @approved="enterAdmin">
     <t-form
       reset-type="initial"
       :data="form"
@@ -35,11 +36,13 @@
       </div>
       <TButton theme="primary" type="submit" block :loading="admin.loading">登录</TButton>
     </t-form>
+    </AdminAppApproval>
   </AccessLayout>
 </template>
 
 <script setup>
 import { LockOnIcon, UserIcon } from "tdesign-icons-vue-next";
+import AdminAppApproval from "@/components/AdminAppApproval.vue";
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
 import { reactive } from "vue";
@@ -63,6 +66,17 @@ const getCurrentAdminPath = () => {
   return pathSegments[0] || "admin";
 };
 
+const enterAdmin = async () => {
+  const adminPath = getCurrentAdminPath();
+    // 使用当前的管理端路径构建跳转URL
+    const target = String(route.query.redirect || "");
+    const root = "/" + adminPath + "/";
+    const redirectPath = target.startsWith(root) && !target.includes("\\") ? target : root + "console";
+
+    // 保留登录返回的双重验证状态。
+    await router.replace(redirectPath);
+};
+
 const onSubmit = async () => {
   try {
     // 获取当前管理端路径并传递给登录接口
@@ -76,13 +90,7 @@ const onSubmit = async () => {
       return;
     }
 
-    // 使用当前的管理端路径构建跳转URL
-    const target = String(route.query.redirect || "");
-    const root = "/" + adminPath + "/";
-    const redirectPath = target.startsWith(root) && !target.includes("\\") ? target : root + "console";
-
-    // 保留登录返回的双重验证状态。
-    await router.replace(redirectPath);
+    await enterAdmin();
   } catch (error) {
     const errorMsg = error?.response?.data?.error || error?.response?.data?.message || error?.message;
 

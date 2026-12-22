@@ -11,6 +11,7 @@ import '../app_state.dart';
 import '../services/api_client.dart';
 import '../services/avatar.dart';
 import 'users_screen.dart';
+import 'login_approvals.dart';
 import 'wallet_orders_screen.dart';
 import 'tickets_screen.dart';
 import 'audit_logs_screen.dart';
@@ -537,6 +538,18 @@ class _HeaderSliverState extends State<_HeaderSliver> {
                     children: [
                       Row(
                         children: [
+                          TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            onPressed: () => const ApprovalAction(scan: true).dispatch(context),
+                            icon: const Icon(Icons.qr_code_scanner),
+                            label: const Text('扫一扫'),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            onPressed: () => const ApprovalAction(scan: false).dispatch(context),
+                            icon: const Icon(Icons.phonelink_lock),
+                            label: const Text('登录请求'),
+                          ),
                           const Spacer(),
                           FutureBuilder<Map<String, dynamic>>(
                             future: _future,

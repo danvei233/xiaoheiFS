@@ -130,6 +130,13 @@ class AppStorage {
     } catch (_) {}
   }
 
+  Future<String> loadAdminPath() async =>
+      (await SharedPreferences.getInstance()).getString('admin_path') ?? 'admin';
+
+  Future<void> saveAdminPath(String path) async {
+    await (await SharedPreferences.getInstance()).setString('admin_path', path);
+  }
+
   Future<String?> loadApiUrl() async {
     try {
       final prefs = await SharedPreferences.getInstance();

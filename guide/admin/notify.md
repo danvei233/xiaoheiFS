@@ -30,6 +30,8 @@
 
 ## 管理员 App 推送
 
+官方管理端 App 打开后会直接向本站获取[待确认的登录请求](./site#在管理员-app-里确认网页登录)。无需开启 FCM 或授予通知权限。以下配置仅适用于另外集成了 FCM 的客户端。
+
 在「通知与集成 → FCM 推送」启用推送。优先使用 HTTP v1，填写同一 Firebase 项目的 Project ID 与 Service Account JSON。旧方案字段为 Server Key。保存后让管理员设备登录并允许通知，确认设备已向 `/admin/api/v1/push-tokens` 注册令牌。
 
 ![FCM 项目、服务账号和推送开关](/images/admin-fcm.webp)

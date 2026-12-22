@@ -51,10 +51,17 @@ class ApiClient {
 
   Future<Map<String, dynamic>> postJson(
     String path, {
+    http.Client? transport,
     Object? body,
     Map<String, String>? query,
   }) async {
-    return _request('POST', path, body: body, query: query);
+    return _request(
+      'POST',
+      path,
+      body: body,
+      query: query,
+      transport: transport,
+    );
   }
 
   Future<Map<String, dynamic>> patchJson(
@@ -84,18 +91,19 @@ class ApiClient {
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
+    http.Client? transport,
     Object? body,
     Map<String, String>? query,
   }) async {
     final uri = _buildUri(path, query);
     final payload = body == null ? null : jsonEncode(body);
-    http.Response resp = await _send(method, uri, payload);
+    http.Response resp = await _send(method, uri, payload, transport);
     if (resp.statusCode == 401 && refreshAuth != null && apiKey == null) {
       final tokens = await refreshAuth!.call();
       if (tokens != null) {
         token = tokens.accessToken;
         onTokens?.call(tokens);
-        resp = await _send(method, uri, payload);
+        resp = await _send(method, uri, payload, transport);
       }
     }
     return _decode(resp);
@@ -105,10 +113,14 @@ class ApiClient {
     String method,
     Uri uri,
     String? payload,
+    http.Client? transport,
   ) {
     final headers = _headers();
     switch (method) {
       case 'POST':
+        if (transport != null) {
+          return transport.post(uri, headers: headers, body: payload);
+        }
         return http.post(uri, headers: headers, body: payload);
       case 'PATCH':
         return http.patch(uri, headers: headers, body: payload);

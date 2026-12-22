@@ -64,6 +64,7 @@ http.interceptors.response.use(
     if (status === 400 && /^\/admin\/api\/v1\/goods-types\/\d+\/automation-options$/.test(url)) {
       return Promise.reject(error);
     }
+    if (url.startsWith("/admin/api/v1/auth/approval/")) return Promise.reject(error);
     // The cashier reports polling failures inline and cancels queries on close.
     if (status !== 401 && /^\/api\/v1\/payments\/(order|wallet)\/\d+\/status$/.test(url)) return Promise.reject(error);
     // Polling failures are shown on demand next to the monitoring title.

@@ -863,14 +863,15 @@ func (h *Handler) signAuthToken(userID int64, role string, ttl time.Duration, to
 	return token.SignedString(h.jwtSecret)
 }
 
-func (h *Handler) signAuthTokenWithMFA(userID int64, role string, ttl time.Duration, tokenType string, mfa int) (string, error) {
+func (h *Handler) signAuthTokenWithMFA(userID int64, role string, ttl time.Duration, tokenType string, mfa int, adminApp string) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"user_id": userID,
-		"role":    role,
-		"type":    tokenType,
-		"mfa":     mfa,
-		"iat":     float64(time.Now().UnixNano()) / 1e9,
-		"exp":     time.Now().Add(ttl).Unix(),
+		"user_id":   userID,
+		"role":      role,
+		"type":      tokenType,
+		"mfa":       mfa,
+		"admin_app": adminApp,
+		"iat":       float64(time.Now().UnixNano()) / 1e9,
+		"exp":       time.Now().Add(ttl).Unix(),
 	})
 	return token.SignedString(h.jwtSecret)
 }

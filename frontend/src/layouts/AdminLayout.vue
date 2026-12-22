@@ -1,4 +1,5 @@
 <script setup>
+import AdminAppApproval from '@/components/AdminAppApproval.vue';
 import AccountAvatar from '@/components/AccountAvatar.vue';
 import ConsoleLayout from '@/components/ConsoleLayout.vue';
 import {
@@ -700,7 +701,7 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
         <div class="mfa-modal-title">{{ mfaTitle }}</div>
         <div class="mfa-modal-subtitle">
           {{
-            admin.mfaBindRequired ? '首次使用需完成绑定后继续管理操作' : '输入动态验证码以恢复后台敏感操作权限'
+            admin.mfaBindRequired ? '首次使用需完成绑定后继续管理操作' : '可使用动态验证码或管理员 App 验证'
           }}
         </div>
       </div>
@@ -711,7 +712,13 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
       title="需要绑定 2FA 才能继续使用后台功能"
       class="mfa-alert"
     />
-    <NoticeBox v-else theme="info" title="请输入 2FA 验证码以解锁后台操作" class="mfa-alert" />
+    <component
+      :is="admin.mfaBindRequired ? 'div' : AdminAppApproval"
+      v-if="mfaModalOpen"
+      unlock
+      :disabled="mfaLoading.confirm"
+      @approved="resetMfaForm(); loadProfile()"
+    >
     <t-form :data="mfaForm" reset-type="initial" label-align="top" class="mfa-form">
       <t-form-item name="password" v-if="admin.mfaBindRequired" label="登录密码">
         <t-input type="password" v-model="mfaForm.password" placeholder="用于生成绑定信息" class="mfa-input" />
@@ -759,6 +766,7 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
         {{ admin.mfaBindRequired ? '完成绑定并解锁' : '解锁' }}
       </t-button>
     </t-form>
+    </component>
   </t-dialog>
 </template>
 <style scoped>

@@ -159,6 +159,8 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 		Username  string `json:"username"`
 		Password  string `json:"password"`
 		AdminPath string `json:"admin_path"`
+		Client    string `json:"client" validate:"omitempty,oneof=admin_app web"`
+		Approval  bool   `json:"app_approval"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
@@ -211,6 +213,10 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 		return
 	}
 	adminLoginGuard.Reset(accountKey)
+	if payload.Approval {
+		h.startApproval(c, "push", configuredPath, user)
+		return
+	}
 	settings := h.loadAuthSettings(c)
 	totpEnabled := user.TOTPEnabled
 	mfaBindRequired := false
@@ -225,12 +231,16 @@ func (h *Handler) AdminLogin(c *gin.Context) {
 	} else {
 		mfaUnlocked = true
 	}
-	accessToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), 24*time.Hour, "access", 0)
+	binding := ""
+	if payload.Client == "admin_app" {
+		binding = h.appBinding(user, false)
+	}
+	accessToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), 24*time.Hour, "access", 0, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), refreshTokenTTL(c), "refresh", 0)
+	refreshToken, err := h.signAuthTokenWithMFA(user.ID, string(user.Role), refreshTokenTTL(c), "refresh", 0, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -285,12 +295,13 @@ func (h *Handler) AdminRefresh(c *gin.Context) {
 			return
 		}
 	}
-	accessToken, err := h.signAuthTokenWithMFA(userID, role, 24*time.Hour, "access", mfa)
+	binding, _ := claims["admin_app"].(string)
+	accessToken, err := h.signAuthTokenWithMFA(userID, role, 24*time.Hour, "access", mfa, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	newRefreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", mfa)
+	newRefreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", mfa, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
@@ -360,12 +371,16 @@ func (h *Handler) Admin2FAUnlock(c *gin.Context) {
 		return
 	}
 	admin2FAFailureGuard.Reset(accountKey)
-	accessToken, err := h.signAuthTokenWithMFA(userID, role, 24*time.Hour, "access", 1)
+	binding := ""
+	if claims["admin_app"] == h.appBinding(user, false) || claims["admin_app"] == h.appBinding(user, true) {
+		binding = h.appBinding(user, true)
+	}
+	accessToken, err := h.signAuthTokenWithMFA(userID, role, 24*time.Hour, "access", 1, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return
 	}
-	refreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", 1)
+	refreshToken, err := h.signAuthTokenWithMFA(userID, role, refreshTokenTTL(c), "refresh", 1, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})
 		return

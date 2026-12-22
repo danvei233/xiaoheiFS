@@ -1,0 +1,191 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"fmt"
+	"math/big"
+	"sync"
+	"time"
+
+	"github.com/rs/zerolog/log"
+	"xiaoheiplay/internal/domain"
+)
+
+// AdminApprovals holds two-minute, single-use challenges for this server.
+// A restart invalidates pending requests. Only the initiating browser gets
+// the redemption secret. Neither scanning nor delivery grants a session.
+type AdminApprovals struct {
+	mu       sync.Mutex
+	items    map[string]*challenge
+	cooldown map[int64]time.Time
+	changed  chan struct{}
+}
+type Approval struct {
+	ID        string `json:"id"`
+	Number    string `json:"number"`
+	Method    string `json:"method"`
+	IP        string `json:"ip"`
+	Browser   string `json:"browser"`
+	ExpiresAt int64  `json:"expires_at"`
+}
+type challenge struct {
+	Approval
+	target       int64
+	path, state  string
+	stamp, proof [32]byte
+	mfa          bool
+}
+type BrowserChallenge struct {
+	Approval
+	PollToken string `json:"poll_token"`
+}
+
+func adminStamp(u domain.User) [32]byte {
+	return sha256.Sum256([]byte(u.PasswordHash + "\x00" + u.TOTPSecretEnc))
+}
+
+func (a *AdminApprovals) Start(now time.Time, method, path, ip, browser string, u domain.User) (BrowserChallenge, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.items == nil {
+		a.items = make(map[string]*challenge)
+		a.cooldown = make(map[int64]time.Time)
+	}
+	for id, until := range a.cooldown {
+		if !until.After(now) {
+			delete(a.cooldown, id)
+		}
+	}
+	count := 0
+	for id, x := range a.items {
+		if x.ExpiresAt <= now.Unix() {
+			delete(a.items, id)
+			continue
+		}
+		if x.IP == ip {
+			count++
+		}
+	}
+	if len(a.items) >= 2048 || count >= 24 || method == "push" && a.cooldown[u.ID].After(now) {
+		return BrowserChallenge{}, domain.ErrTooManyAttempts
+	}
+	if method == "push" {
+		if u.ID <= 0 {
+			return BrowserChallenge{}, domain.ErrForbidden
+		}
+		a.cooldown[u.ID] = now.Add(30 * time.Second)
+		for _, x := range a.items {
+			if x.target == u.ID && x.Method == "push" && x.state == "pending" {
+				x.state = "cancelled"
+			}
+		}
+	}
+	var buf [48]byte
+	rand.Read(buf[:])
+	number, err := rand.Int(rand.Reader, big.NewInt(10000))
+	if err != nil {
+		return BrowserChallenge{}, fmt.Errorf("approval number: %w", err)
+	}
+	info := Approval{ID: hex.EncodeToString(buf[:16]), Number: fmt.Sprintf("%04d", number), Method: method, IP: ip, Browser: browser, ExpiresAt: now.Unix() + 120}
+	token := hex.EncodeToString(buf[16:])
+	a.items[info.ID] = &challenge{Approval: info, target: u.ID, stamp: adminStamp(u), proof: sha256.Sum256([]byte(token)), path: path, state: "pending"}
+	if method == "push" && a.changed != nil {
+		close(a.changed)
+		a.changed = nil
+	}
+	return BrowserChallenge{info, token}, nil
+}
+
+// Pending immediately returns an existing request, or waits while the app is foregrounded.
+// Recheck ownership after every wakeup, including when another administrator logs in.
+func (a *AdminApprovals) Pending(ctx context.Context, u domain.User, wait bool) Approval {
+	for {
+		a.mu.Lock()
+		for _, x := range a.items {
+			if x.Method == "push" && x.target == u.ID && x.state == "pending" && x.ExpiresAt > time.Now().Unix() && x.stamp == adminStamp(u) {
+				info := x.Approval
+				a.mu.Unlock()
+				return info
+			}
+		}
+		if a.changed == nil {
+			a.changed = make(chan struct{})
+		}
+		wake := a.changed
+		a.mu.Unlock()
+		if !wait {
+			return Approval{}
+		}
+		select {
+		case <-ctx.Done():
+			return Approval{}
+		case <-wake:
+		}
+	}
+}
+
+// Scan binds an anonymous QR to the first authenticated administrator.
+func (a *AdminApprovals) Scan(now time.Time, id string, u domain.User) (Approval, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	x := a.items[id]
+	if x == nil || x.Method != "qr" || x.state != "pending" || x.ExpiresAt <= now.Unix() || u.ID <= 0 || x.target != 0 && (x.target != u.ID || x.stamp != adminStamp(u)) {
+		return Approval{}, domain.ErrForbidden
+	}
+	x.target = u.ID
+	x.stamp = adminStamp(u)
+	x.state = "scanned"
+	return x.Approval, nil
+}
+
+func (a *AdminApprovals) Decide(now time.Time, id string, u domain.User, approve, mfa bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	x := a.items[id]
+	if x == nil || x.ExpiresAt <= now.Unix() || x.target != u.ID || u.ID <= 0 || x.stamp != adminStamp(u) || !(x.state == "scanned" || x.Method == "push" && x.state == "pending") {
+		return domain.ErrForbidden
+	}
+	x.state = "denied"
+	if approve {
+		x.state = "approved"
+		x.mfa = mfa
+	}
+	log.Info().Int64("admin_id", u.ID).Str("method", x.Method).Str("decision", x.state).Msg("admin app login decision")
+	return nil
+}
+
+type ApprovalResult struct {
+	Status  string
+	AdminID int64
+	Path    string
+	MFA     bool
+	stamp   [32]byte
+}
+
+func (r ApprovalResult) ValidFor(u domain.User) bool {
+	return r.Status == "approved" && r.AdminID == u.ID && u.Role == domain.UserRoleAdmin && u.Status == domain.UserStatusActive && adminStamp(u) == r.stamp
+}
+
+// Result atomically consumes terminal states, including denial and cancellation.
+func (a *AdminApprovals) Result(now time.Time, id, secret string, cancel bool) (ApprovalResult, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	x := a.items[id]
+	proof := sha256.Sum256([]byte(secret))
+	if x == nil || subtle.ConstantTimeCompare(x.proof[:], proof[:]) != 1 {
+		return ApprovalResult{}, domain.ErrForbidden
+	}
+	if x.ExpiresAt <= now.Unix() {
+		x.state = "expired"
+	} else if cancel {
+		x.state = "cancelled"
+	}
+	if x.state != "pending" && x.state != "scanned" {
+		delete(a.items, id)
+	}
+	return ApprovalResult{x.state, x.target, x.path, x.mfa, x.stamp}, nil
+}

@@ -19,6 +19,8 @@
 
 两端都填能从手机访问的服务地址，例如 `https://cloud.example.com`。不要附加 `/console`、后台登录路径或 `/api/v1`。手机上的 `127.0.0.1` 指向手机本身。连接失败时先用手机浏览器打开站点的 `/api/v1/install/status` 检查证书、DNS 和网络。
 
+管理员可以用 App [扫码登录或确认网页登录](../admin/site#在管理员-app-里确认网页登录)。管理路径单独填写。只有打开 App 才会接收待确认的请求，离开 App 后不会弹出系统通知。
+
 ## 自行打包 Android
 
 准备 Flutter SDK、JDK 17 和 Android SDK。运行 `flutter doctor -v` 检查环境。以下以用户端为例，管理员端将目录换为 `app/xiaoheifs_app`。
@@ -29,4 +31,4 @@ flutter pub get
 flutter build apk --release
 ```
 
-安装包通常位于 `build/app/outputs/flutter-apk/app-release.apk`。发布前核对应用签名、API 地址和更新源，禁止把管理员密钥打入安装包。需要管理员推送时，另外配置 [FCM](../admin/notify)。
+安装包通常位于 `build/app/outputs/flutter-apk/app-release.apk`。发布前核对应用签名、API 地址和更新源，禁止把管理员密钥打入安装包。

@@ -24,7 +24,6 @@ class AppState extends ChangeNotifier {
       token: s.token,
       apiKey: s.apiKey,
       refreshAuth: s.authType == 'password' ? _refreshTokens : null,
-      onTokens: _applyTokens,
     );
   }
 
@@ -111,6 +110,7 @@ class AppState extends ChangeNotifier {
         apiUrl: s.apiUrl,
         refreshToken: s.refreshToken!,
       );
+      if (_session != s) return null;
       _applyTokens(tokens);
       return tokens;
     } catch (_) {
