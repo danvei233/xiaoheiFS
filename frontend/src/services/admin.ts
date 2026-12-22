@@ -488,8 +488,13 @@ export const createGoodsType = (payload: Record<string, unknown>) => http.post<G
 export const updateGoodsType = (id: number | string, payload: Record<string, unknown>) =>
   http.put(`/admin/api/v1/goods-types/${id}`, payload);
 export const deleteGoodsType = (id: number | string) => http.delete(`/admin/api/v1/goods-types/${id}`);
-export const syncGoodsTypeAutomation = (id: number | string, mode?: string) =>
-  http.post(`/admin/api/v1/goods-types/${id}/sync-automation`, null, { params: { mode: mode || "merge" } });
+export type CatalogScope = "regions" | "lines" | "products" | "images";
+export const syncGoodsTypeAutomation = (id: number | string, scopes: CatalogScope[]) => {
+  if (!scopes.length) throw new Error("请至少选择一项同步内容");
+  const params = new URLSearchParams({ mode: "merge" });
+  scopes.forEach((scope) => params.append("scope", scope));
+  return http.post(`/admin/api/v1/goods-types/${id}/sync-automation`, null, { params });
+};
 export const getGoodsTypeAutomationOptions = (id: number | string) =>
   http.get<{
     line_items?: Array<{ id?: number; name?: string; area_id?: number; state?: number }>;

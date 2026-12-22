@@ -13,7 +13,7 @@
             style="width: 260px"
             clearable
           />
-          <t-button theme="default" variant="outline" :disabled="!goodsTypeId" @click="syncCurrentGoodsType">同步当前类型（merge）</t-button>
+          <t-button theme="default" variant="outline" :disabled="!goodsTypeId" @click="openSync(goodsTypeId)">同步当前类型</t-button>
         </t-space>
       </div>
     </div>
@@ -41,7 +41,7 @@
                     @click="openGoodsTypeManage(record)"
                   >管理</t-button>
                   <t-button theme="default" variant="outline" size="small" @click="openGoodsType(record)">编辑</t-button>
-                  <t-button theme="default" variant="outline" size="small" @click="syncGoodsType(record)">同步</t-button>
+                  <t-button theme="default" variant="outline" size="small" @click="openSync(record.id)">同步</t-button>
                   <t-button theme="danger" variant="outline" size="small"  @click="removeGoodsType(record)">删除</t-button>
                 </t-space>
               </template>
@@ -285,6 +285,27 @@
         </t-card>
       </t-tab-panel>
     </t-tabs>
+
+    <t-dialog
+      v-model:visible="syncOpen"
+      :header="`同步售卖目录 · ${syncTarget?.name || ''}`"
+      width="min(480px, 94vw)"
+      :close-on-overlay-click="false"
+      :close-on-esc-keydown="!syncBusy"
+      :close-btn="!syncBusy"
+      :cancel-btn="{ disabled: syncBusy }"
+      :confirm-btn="{ content: '开始同步', disabled: !syncScopes.length || syncBusy, loading: syncBusy }"
+      @confirm="submitSync"
+    >
+      <t-checkbox-group v-model="syncScopes" class="catalog-scopes" :disabled="syncBusy">
+        <t-checkbox v-for="item in scopeOptions" :key="item.value" :value="item.value">
+          {{ item.label }}
+          <span class="scope-note">{{ item.note }}</span>
+        </t-checkbox>
+      </t-checkbox-group>
+      <t-alert v-if="syncScopes.includes('products')" theme="info" message="仅新增正价套餐。零价和无有效报价的商品会跳过，已有套餐的配置和售价保持不变。" />
+      <t-alert v-if="!syncScopes.includes('lines') && (syncScopes.includes('images') || syncScopes.includes('products'))" theme="info" message="仅处理已关联的线路。要导入新线路，请同时选择地区和线路。" />
+    </t-dialog>
 
     <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || financeConfigUnavailable, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
@@ -605,6 +626,7 @@ import {
   deleteBillingCycle,
   bulkDeleteBillingCycles,
   listGoodsTypes,
+  type CatalogScope,
   syncGoodsTypeAutomation,
   setRegionActive,
   getGoodsTypeAutomationOptions,
@@ -1126,6 +1148,12 @@ const load = async () => {
     visible: row.visible ?? row.Visible,
     capacity_remaining: row.capacity_remaining ?? row.CapacityRemaining
   }));
+  const lineCounts = new Map<number, number>();
+  for (const line of lines.value) {
+    const regionId = Number(line.region_id);
+    lineCounts.set(regionId, (lineCounts.get(regionId) || 0) + 1);
+  }
+  regions.value = regions.value.map((row) => ({ ...row, line_count: lineCounts.get(Number(row.id)) || 0 }));
   packages.value = (packageRes.data?.items || []).map((row) => ({
     id: row.id ?? row.ID,
     name: row.name ?? row.Name,
@@ -1362,11 +1390,41 @@ const loadAutomationConfigTemplate = async () => {
   }
 };
 
-const syncCurrentGoodsType = async () => {
-  if (!goodsTypeId.value) return;
-  await syncGoodsTypeAutomation(goodsTypeId.value, "merge");
-  message.success("OK");
-  await load();
+const syncOpen = ref(false);
+const syncBusy = ref(false);
+const syncTarget = ref<{ id: number; name: string }>();
+const syncScopes = ref<CatalogScope[]>([]);
+const scopeOptions = [
+  { value: "regions", label: "地区", note: "补充新地区，保留已有名称" },
+  { value: "lines", label: "线路", note: "只新增线路，保留已有地区归属和附加项" },
+  { value: "products", label: "套餐", note: "导入新套餐，使用上游报价作为初始月费" },
+  { value: "images", label: "系统镜像", note: "更新镜像信息和线路可选的镜像列表" }
+] as const;
+
+const openSync = (id: number) => {
+  const target = goodsTypes.value.find((item) => Number(item.id) === Number(id));
+  if (!target || syncBusy.value) return;
+  syncTarget.value = target;
+  syncScopes.value = ["regions", "lines", "images"];
+  syncOpen.value = true;
+};
+
+const submitSync = async () => {
+  if (!syncTarget.value || syncBusy.value || !syncScopes.value.length) return;
+  syncBusy.value = true;
+  try {
+    const { data } = await syncGoodsTypeAutomation(syncTarget.value.id, syncScopes.value);
+    const detail = scopeOptions.filter((item) => syncScopes.value.includes(item.value))
+      .map((item) => item.label + "新增 " + data[item.value]);
+    if (data.kept_products) detail.push("保留已有套餐 " + data.kept_products);
+    if (data.skipped_price) detail.push("跳过零价或无报价套餐 " + data.skipped_price);
+    if (data.skipped_lines) detail.push("跳过未关联线路 " + data.skipped_lines);
+    syncOpen.value = false;
+    message.success("同步完成，" + detail.join("，"), 6000);
+    await load();
+  } finally {
+    syncBusy.value = false;
+  }
 };
 
 const openGoodsType = async (record?: any) => {
@@ -1459,12 +1517,6 @@ const removeGoodsType = (record: any) => {
       await loadGoodsTypeList();
     }
   });
-};
-
-const syncGoodsType = async (record: any) => {
-  await syncGoodsTypeAutomation(record.id, "merge");
-  message.success("OK");
-  await load();
 };
 
 const isOpenIDCPlugin = (record: any): boolean => !!record?.plugin_base_url;
@@ -2149,3 +2201,22 @@ onMounted(async () => {
   await load();
 });
 </script>
+
+<style scoped>
+.catalog-scopes {
+  display: grid;
+  gap: 18px;
+  margin: 4px 0 18px;
+}
+.catalog-scopes :deep(.t-checkbox) {
+  margin: 0;
+  align-items: flex-start;
+  white-space: normal;
+}
+.scope-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--td-text-color-secondary);
+  font-size: 13px;
+}
+</style>

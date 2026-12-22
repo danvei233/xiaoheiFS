@@ -172,3 +172,33 @@ func TestHandlers_AdminSystemImageSync_PlanGroupWithoutLineID(t *testing.T) {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
 }
+
+func TestAdminCatalogSyncScopes(t *testing.T) {
+	env := testutilhttp.NewTestEnv(t, false)
+	admin := testutil.CreateAdmin(t, env.Repo, "scopeadmin", "scopeadmin@example.com", "pass", ensureAdminGroup(t, env))
+	token := testutil.IssueJWT(t, env.JWTSecret, admin.ID, "admin", time.Hour)
+	types, err := env.Repo.ListGoodsTypes(t.Context())
+	if err != nil || len(types) == 0 {
+		t.Fatal(err)
+	}
+	path := "/admin/api/v1/goods-types/" + testutil.Itoa(types[0].ID) + "/sync-automation?mode=merge"
+	for _, q := range []string{"&scope=", "&scope=images&scope=typo"} {
+		r := testutil.DoJSON(t, env.Router, http.MethodPost, path+q, nil, token)
+		if r.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d %s", q, r.Code, r.Body.String())
+		}
+	}
+	r := testutil.DoJSON(t, env.Router, http.MethodPost, path+"&scope=regions&scope=lines", nil, token)
+	if r.Code != http.StatusOK {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	logs, n, err := env.Repo.ListSyncLogs(t.Context(), "", 20, 0)
+	if err != nil || n != 2 {
+		t.Fatal(n, err, logs)
+	}
+	for _, log := range logs {
+		if log.Target != "line" && log.Target != "area" {
+			t.Fatal(log)
+		}
+	}
+}

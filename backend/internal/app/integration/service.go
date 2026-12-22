@@ -20,7 +20,6 @@ type SyncCatalogRepository interface {
 	UpdateSyncedPackage(context.Context, domain.Package, domain.Package) (bool, error)
 }
 type Service struct {
-	settings   appports.SettingsRepository
 	catalog    SyncCatalogRepository
 	images     appports.SystemImageRepository
 	goodsTypes appports.GoodsTypeRepository
@@ -29,16 +28,22 @@ type Service struct {
 }
 
 type SyncResult struct {
-	Lines    int `json:"lines"`
-	Products int `json:"products"`
-	Images   int `json:"images"`
+	Regions      int `json:"regions"`
+	SkippedPrice int `json:"skipped_price"`
+	KeptProducts int `json:"kept_products"`
+	SkippedLines int `json:"skipped_lines"`
+	Lines        int `json:"lines"`
+	Products     int `json:"products"`
+	Images       int `json:"images"`
 }
 
-func NewService(settings appports.SettingsRepository, catalog SyncCatalogRepository, images appports.SystemImageRepository, goodsTypes appports.GoodsTypeRepository, automation appports.AutomationClientResolver, logs appports.IntegrationLogRepository) *Service {
-	return &Service{settings: settings, catalog: catalog, images: images, goodsTypes: goodsTypes, automation: automation, logs: logs}
+// NewService keeps the legacy settings argument for existing callers.
+// Manual imports never consult the old global price override.
+func NewService(_ appports.SettingsRepository, catalog SyncCatalogRepository, images appports.SystemImageRepository, goodsTypes appports.GoodsTypeRepository, automation appports.AutomationClientResolver, logs appports.IntegrationLogRepository) *Service {
+	return &Service{catalog: catalog, images: images, goodsTypes: goodsTypes, automation: automation, logs: logs}
 }
 
-func (s *Service) SyncAutomation(ctx context.Context, mode string) (SyncResult, error) {
+func (s *Service) SyncAutomation(ctx context.Context, mode string, scopes ...string) (SyncResult, error) {
 	if s.goodsTypes == nil {
 		return SyncResult{}, appshared.ErrInvalidInput
 	}
@@ -52,7 +57,7 @@ func (s *Service) SyncAutomation(ctx context.Context, mode string) (SyncResult, 
 			def = it
 		}
 	}
-	return s.SyncAutomationForGoodsType(ctx, def.ID, mode)
+	return s.SyncAutomationForGoodsType(ctx, def.ID, mode, scopes...)
 }
 
 // SyncLineImages updates only the image catalog for configured lines.
@@ -141,8 +146,24 @@ func (s *Service) SyncAutomationImagesForLine(ctx context.Context, lineID int64,
 	return count, nil
 }
 
-func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID int64, mode string) (SyncResult, error) {
+func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID int64, mode string, scopes ...string) (SyncResult, error) {
 	if s.automation == nil || s.catalog == nil || goodsTypeID <= 0 {
+		return SyncResult{}, appshared.ErrInvalidInput
+	}
+	// Older callers omit scope. They still get the complete, additive import.
+	if scopes == nil {
+		scopes = []string{"regions", "lines", "products", "images"}
+	}
+	selected := make(map[string]bool)
+	for _, k := range scopes {
+		switch k {
+		case "regions", "lines", "products", "images":
+			selected[k] = true
+		default:
+			return SyncResult{}, appshared.ErrInvalidInput
+		}
+	}
+	if len(selected) == 0 || selected["images"] && s.images == nil {
 		return SyncResult{}, appshared.ErrInvalidInput
 	}
 	cli, err := s.automation.ClientForGoodsType(ctx, goodsTypeID)
@@ -157,288 +178,223 @@ func (s *Service) SyncAutomationForGoodsType(ctx context.Context, goodsTypeID in
 		s.appendSyncLog(ctx, "line", mode, "failed", err.Error())
 		return SyncResult{}, err
 	}
-	areas, err := cli.ListAreas(ctx)
-	if err != nil {
-		// Some upstream implementations do not provide a standalone area endpoint.
-		// Continue sync by deriving minimal area identities from lines.
-		s.appendSyncLog(ctx, "area", mode, "warn", "area endpoint unavailable; fallback to line-derived areas: "+err.Error())
-		areas = []AutomationArea{}
-	}
-
-	allRegions, err := s.catalog.ListRegions(ctx)
+	plans, err := s.catalog.ListPlanGroups(ctx)
 	if err != nil {
 		return SyncResult{}, err
-	}
-	allPlanGroups, err := s.catalog.ListPlanGroups(ctx)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	allPackages, err := s.catalog.ListPackages(ctx)
-	if err != nil {
-		return SyncResult{}, err
-	}
-	knownImages, err := s.images.ListAllSystemImages(ctx)
-	if err != nil {
-		return SyncResult{}, err
-	}
-
-	regionByCode := map[string]domain.Region{}
-	regionByName := map[string]domain.Region{}
-	for _, r := range allRegions {
-		if r.GoodsTypeID != goodsTypeID {
-			continue
-		}
-		regionByCode[r.Code] = r
-		if r.Name != "" {
-			regionByName[r.Name] = r
-		}
 	}
 	planByLine := map[int64]domain.PlanGroup{}
-	for _, p := range allPlanGroups {
-		if p.GoodsTypeID != goodsTypeID {
-			continue
-		}
-		if p.LineID > 0 {
+	for _, p := range plans {
+		if p.GoodsTypeID == goodsTypeID && p.LineID > 0 {
 			planByLine[p.LineID] = p
 		}
 	}
-	packageByIntegrationID := map[string]domain.Package{}
-	// Unbound legacy rows with a matching product ID can be adopted.
-	// Display names are not identifiers, even within a single plan.
-	unboundByProduct := map[string]domain.Package{}
-	for _, pkg := range allPackages {
+	var result SyncResult
+	if selected["regions"] || selected["lines"] {
+		if err := s.importLines(ctx, cli, goodsTypeID, mode, lines, planByLine, selected["regions"], selected["lines"], &result); err != nil {
+			return result, err
+		}
+	}
+	if selected["lines"] || selected["products"] || selected["images"] {
+		bound := make([]appshared.AutomationLine, 0, len(lines))
+		for _, line := range lines {
+			if planByLine[line.ID].ID > 0 {
+				bound = append(bound, line)
+			} else {
+				result.SkippedLines++
+			}
+		}
+		lines = bound
+	}
+	if selected["products"] {
+		if err := s.importProducts(ctx, cli, goodsTypeID, mode, lines, planByLine, &result); err != nil {
+			return result, err
+		}
+		s.appendSyncLog(ctx, "product", mode, "ok", fmt.Sprintf("goods_type_id=%d products=%d kept=%d skipped_price=%d", goodsTypeID, result.Products, result.KeptProducts, result.SkippedPrice))
+	}
+	if selected["images"] {
+		known, err := s.images.ListAllSystemImages(ctx)
+		if err != nil {
+			return result, err
+		}
+		byID := map[int64]domain.SystemImage{}
+		for _, img := range known {
+			if img.ImageID > 0 {
+				byID[img.ImageID] = img
+			}
+		}
+		for _, line := range lines {
+			_, created, err := s.syncLineImages(ctx, cli, line.ID, mode, byID)
+			if err != nil {
+				s.appendSyncLog(ctx, "mirror_image", mode, "failed", err.Error())
+				return result, err
+			}
+			result.Images += created
+		}
+		s.appendSyncLog(ctx, "mirror_image", mode, "ok", fmt.Sprintf("goods_type_id=%d images=%d", goodsTypeID, result.Images))
+	}
+	return result, nil
+}
+
+func (s *Service) importLines(ctx context.Context, cli AutomationClient, goodsTypeID int64, mode string, lines []appshared.AutomationLine, plans map[int64]domain.PlanGroup, regions, addLines bool, result *SyncResult) error {
+	current, err := s.catalog.ListRegions(ctx)
+	if err != nil {
+		return err
+	}
+	byCode := map[string]int64{}
+	byName := map[string]int64{}
+	for _, r := range current {
+		if r.GoodsTypeID != goodsTypeID {
+			continue
+		}
+		byCode[r.Code] = r.ID
+		if !strings.HasPrefix(r.Code, "area-") && r.Name != "" {
+			byName[r.Name] = r.ID
+		}
+	}
+	// A controller migration can renumber areas. Existing line bindings are
+	// authoritative. Never move an existing line or infer an ambiguous region.
+	mapped := map[int64]int64{}
+	for _, line := range lines {
+		if id := plans[line.ID].RegionID; id > 0 && line.AreaID > 0 {
+			if prev, ok := mapped[line.AreaID]; ok && prev != id {
+				mapped[line.AreaID] = 0
+			} else {
+				mapped[line.AreaID] = id
+			}
+		}
+	}
+	areas := map[int64]AutomationArea{}
+	if regions {
+		items, e := cli.ListAreas(ctx)
+		if e != nil {
+			s.appendSyncLog(ctx, "area", mode, "warn", "area endpoint unavailable; using line IDs")
+		}
+		for _, a := range items {
+			areas[a.ID] = a
+		}
+	}
+	for _, line := range lines {
+		if plans[line.ID].ID > 0 || line.ID <= 0 {
+			continue
+		}
+		code := fmt.Sprintf("area-%d", line.AreaID)
+		id, known := mapped[line.AreaID]
+		if !known {
+			id = byCode[code]
+			area, found := areas[line.AreaID]
+			if !found {
+				area.State = line.State
+			}
+			name := strings.TrimSpace(area.Name)
+			if name == "" || name == fmt.Sprintf("Area %d", line.AreaID) {
+				name = fmt.Sprintf("地区 %d", line.AreaID)
+			}
+			if id == 0 {
+				id = byName[name]
+			}
+			if id == 0 && regions {
+				r := domain.Region{GoodsTypeID: goodsTypeID, Code: code, Name: name, Active: area.State == 1}
+				if err := s.catalog.CreateRegion(ctx, &r); err != nil {
+					return err
+				}
+				id = r.ID
+				byCode[code] = id
+				result.Regions++
+			}
+		}
+		if !addLines || id <= 0 {
+			continue
+		}
+		pg := domain.PlanGroup{GoodsTypeID: goodsTypeID, RegionID: id, Name: line.Name, LineID: line.ID, Active: line.State == 1, Visible: true, CapacityRemaining: -1}
+		if err := s.catalog.CreatePlanGroup(ctx, &pg); err != nil {
+			return err
+		}
+		plans[line.ID] = pg
+		result.Lines++
+	}
+	if regions {
+		s.appendSyncLog(ctx, "area", mode, "ok", fmt.Sprintf("goods_type_id=%d areas=%d", goodsTypeID, result.Regions))
+	}
+	if addLines {
+		s.appendSyncLog(ctx, "line", mode, "ok", fmt.Sprintf("goods_type_id=%d lines=%d", goodsTypeID, result.Lines))
+	}
+	return nil
+}
+
+func (s *Service) importProducts(ctx context.Context, cli AutomationClient, goodsTypeID int64, mode string, lines []appshared.AutomationLine, plans map[int64]domain.PlanGroup, result *SyncResult) error {
+	packages, err := s.catalog.ListPackages(ctx)
+	if err != nil {
+		return err
+	}
+	type key struct{ plan, product int64 }
+	existing := map[key]bool{}
+	for _, pkg := range packages {
 		if pkg.GoodsTypeID != goodsTypeID {
 			continue
 		}
-		if pkg.PlanGroupID <= 0 {
-			continue
+		id := pkg.IntegrationPackageID
+		if id <= 0 {
+			id = pkg.ProductID
 		}
-		if pkg.IntegrationPackageID > 0 {
-			packageByIntegrationID[fmt.Sprintf("%d:%d", pkg.PlanGroupID, pkg.IntegrationPackageID)] = pkg
-		}
-		if pkg.IntegrationPackageID <= 0 && pkg.ProductID > 0 {
-			unboundByProduct[fmt.Sprintf("%d:%d", pkg.PlanGroupID, pkg.ProductID)] = pkg
-		}
+		existing[key{pkg.PlanGroupID, id}] = true
 	}
-	imageByID := map[int64]domain.SystemImage{}
-	for _, img := range knownImages {
-		if img.ImageID > 0 {
-			imageByID[img.ImageID] = img
-		}
-	}
-
-	var defaultRegionID int64
-	for _, r := range allRegions {
-		if r.GoodsTypeID == goodsTypeID {
-			defaultRegionID = r.ID
-			break
-		}
-	}
-
-	areaNameByID := map[int64]AutomationArea{}
-	for _, area := range areas {
-		areaNameByID[area.ID] = area
-	}
-
-	createdLines := 0
-	for _, line := range lines {
-		code := fmt.Sprintf("area-%d", line.AreaID)
-		area := areaNameByID[line.AreaID]
-		areaName := strings.TrimSpace(area.Name)
-		if areaName == "" {
-			areaName = fmt.Sprintf("Area %d", line.AreaID)
-		}
-		region, ok := regionByCode[code]
-		if !ok {
-			if existing, ok := regionByName[areaName]; ok && !strings.HasPrefix(existing.Code, "area-") {
-				existing.GoodsTypeID = goodsTypeID
-				existing.Code = code
-				existing.Name = areaName
-				if mode == "override" {
-					existing.Active = area.State == 1
-				}
-				if err := s.catalog.UpdateRegion(ctx, existing); err != nil {
-					return SyncResult{}, err
-				}
-				region = existing
-			} else {
-				region = domain.Region{GoodsTypeID: goodsTypeID, Code: code, Name: areaName, Active: area.State == 1}
-				if err := s.catalog.CreateRegion(ctx, &region); err != nil {
-					return SyncResult{}, err
-				}
-			}
-			regionByCode[code] = region
-			if region.Name != "" {
-				regionByName[region.Name] = region
-			}
-		} else if mode == "override" {
-			region.GoodsTypeID = goodsTypeID
-			region.Name = areaName
-			region.Active = area.State == 1
-			if err := s.catalog.UpdateRegion(ctx, region); err != nil {
-				return SyncResult{}, err
-			}
-			regionByCode[code] = region
-			if region.Name != "" {
-				regionByName[region.Name] = region
-			}
-		}
-		if defaultRegionID == 0 && region.ID > 0 {
-			defaultRegionID = region.ID
-		}
-		if existing, ok := planByLine[line.ID]; ok {
-			existing.GoodsTypeID = goodsTypeID
-			existing.Name = line.Name
-			existing.RegionID = region.ID
-			if mode == "override" {
-				existing.Active = line.State == 1
-			}
-			if err := s.catalog.UpdatePlanGroup(ctx, existing); err != nil {
-				return SyncResult{}, err
-			}
-		} else {
-			pg := domain.PlanGroup{
-				GoodsTypeID:       goodsTypeID,
-				RegionID:          region.ID,
-				Name:              line.Name,
-				LineID:            line.ID,
-				UnitCore:          0,
-				UnitMem:           0,
-				UnitDisk:          0,
-				UnitBW:            0,
-				Active:            line.State == 1,
-				Visible:           true,
-				CapacityRemaining: -1,
-				SortOrder:         0,
-			}
-			if err := s.catalog.CreatePlanGroup(ctx, &pg); err != nil {
-				return SyncResult{}, err
-			}
-			planByLine[line.ID] = pg
-			createdLines++
-		}
-	}
-
-	if defaultRegionID == 0 {
-		region := domain.Region{GoodsTypeID: goodsTypeID, Code: "default", Name: "Default", Active: true}
-		if err := s.catalog.CreateRegion(ctx, &region); err != nil {
-			return SyncResult{}, err
-		}
-		defaultRegionID = region.ID
-	}
-
-	pricePolicy := s.getPricePolicy(ctx)
-	// Some finance catalogs expose only prices and option IDs. Missing
-	// resource fields are not zero-resource offers and must not erase local data.
 	finance := false
 	if s.goodsTypes != nil {
 		gt, e := s.goodsTypes.GetGoodsType(ctx, goodsTypeID)
 		if e != nil {
-			return SyncResult{}, e
+			return e
 		}
 		finance = gt.AutomationPluginID == "mofang_openapi"
 	}
-	createdProducts := 0
 	for _, line := range lines {
-		plan, ok := planByLine[line.ID]
-		if !ok || plan.ID == 0 {
-			continue
-		}
+		plan := plans[line.ID]
 		products, err := cli.ListProducts(ctx, line.ID)
 		if err != nil {
 			s.appendSyncLog(ctx, "product", mode, "failed", err.Error())
-			return SyncResult{}, err
+			return err
 		}
 		for _, product := range products {
+			if product.Price <= 0 {
+				result.SkippedPrice++
+				continue
+			}
+			k := key{plan.ID, product.ID}
+			if existing[k] {
+				result.KeptProducts++
+				continue
+			}
 			incomplete := finance && (product.CPU <= 0 || product.MemoryGB <= 0 || product.DiskGB <= 0 || product.Bandwidth <= 0)
-			integrationKey := fmt.Sprintf("%d:%d", plan.ID, product.ID)
-			existing, ok := packageByIntegrationID[integrationKey]
-			if !ok {
-				existing, ok = unboundByProduct[integrationKey]
+			portNum := 30
+			if product.PortNum > 0 {
+				portNum = product.PortNum
 			}
-			if ok {
-				before := existing
-				existing.GoodsTypeID = goodsTypeID
-				existing.IntegrationPackageID = product.ID
-				if existing.ProductID <= 0 {
-					existing.ProductID = product.ID
-				}
-				existing.Name = product.Name
-				if !finance || product.CPU > 0 {
-					existing.Cores = product.CPU
-				}
-				if !finance || product.MemoryGB > 0 {
-					existing.MemoryGB = product.MemoryGB
-				}
-				if !finance || product.DiskGB > 0 {
-					existing.DiskGB = product.DiskGB
-				}
-				if !finance || product.Bandwidth > 0 {
-					existing.BandwidthMB = product.Bandwidth
-				}
-				existing.Monthly = syncedPrice(existing, product.Price, pricePolicy)
-				if product.PortNum > 0 {
-					existing.PortNum = product.PortNum
-				}
-				if product.CapacityRemaining >= -1 {
-					existing.CapacityRemaining = product.CapacityRemaining
-				}
-				if mode == "override" && !incomplete {
-					existing.Active = true
-				}
-				if _, err := s.catalog.UpdateSyncedPackage(ctx, before, existing); err != nil {
-					return SyncResult{}, err
-				}
-				packageByIntegrationID[integrationKey] = existing
-			} else {
-				portNum := 30
-				if product.PortNum > 0 {
-					portNum = product.PortNum
-				}
-				pkg := domain.Package{
-					GoodsTypeID:          goodsTypeID,
-					PlanGroupID:          plan.ID,
-					ProductID:            product.ID,
-					IntegrationPackageID: product.ID,
-					Name:                 product.Name,
-					Cores:                product.CPU,
-					MemoryGB:             product.MemoryGB,
-					DiskGB:               product.DiskGB,
-					BandwidthMB:          product.Bandwidth,
-					CPUModel:             "",
-					Monthly:              product.Price,
-					PortNum:              portNum,
-					SortOrder:            0,
-					Active:               true,
-					Visible:              true,
-					CapacityRemaining:    product.CapacityRemaining,
-				}
-				pkg.Active, pkg.Visible = !incomplete, !incomplete
-				if err := s.catalog.CreatePackage(ctx, &pkg); err != nil {
-					return SyncResult{}, err
-				}
-				packageByIntegrationID[integrationKey] = pkg
-				createdProducts++
+			pkg := domain.Package{
+				GoodsTypeID:          goodsTypeID,
+				PlanGroupID:          plan.ID,
+				ProductID:            product.ID,
+				IntegrationPackageID: product.ID,
+				Name:                 product.Name,
+				Cores:                product.CPU,
+				MemoryGB:             product.MemoryGB,
+				DiskGB:               product.DiskGB,
+				BandwidthMB:          product.Bandwidth,
+				CPUModel:             "",
+				Monthly:              product.Price,
+				PortNum:              portNum,
+				SortOrder:            0,
+				Active:               !incomplete,
+				Visible:              !incomplete,
+				CapacityRemaining:    product.CapacityRemaining,
 			}
+			if err := s.catalog.CreatePackage(ctx, &pkg); err != nil {
+				return err
+			}
+
+			existing[k] = true
+			result.Products++
 		}
 	}
-
-	createdImages := 0
-	for _, line := range lines {
-		_, created, err := s.syncLineImages(ctx, cli, line.ID, mode, imageByID)
-		if err != nil {
-			s.appendSyncLog(ctx, "mirror_image", mode, "failed", err.Error())
-			return SyncResult{}, err
-		}
-		createdImages += created
-	}
-
-	s.appendSyncLog(ctx, "area", mode, "ok", fmt.Sprintf("goods_type_id=%d areas=%d", goodsTypeID, len(areas)))
-	s.appendSyncLog(ctx, "line", mode, "ok", fmt.Sprintf("goods_type_id=%d lines=%d", goodsTypeID, len(lines)))
-	s.appendSyncLog(ctx, "product", mode, "ok", fmt.Sprintf("goods_type_id=%d products=%d", goodsTypeID, createdProducts))
-	s.appendSyncLog(ctx, "mirror_image", mode, "ok", fmt.Sprintf("goods_type_id=%d images=%d", goodsTypeID, createdImages))
-
-	return SyncResult{Lines: createdLines, Products: createdProducts, Images: createdImages}, nil
+	return nil
 }
 
 func (s *Service) SyncAutomationInventoryForGoodsType(ctx context.Context, goodsTypeID int64) (int, error) {
@@ -522,7 +478,7 @@ func (s *Service) SyncAutomationInventoryForGoodsType(ctx context.Context, goods
 				next.CapacityRemaining = product.CapacityRemaining
 			}
 			// Scheduled jobs only reprice explicit opt-ins.
-			next.Monthly = syncedPrice(pkg, product.Price, "none")
+			next.Monthly = syncedPrice(pkg, product.Price)
 			if next == pkg {
 				continue
 			}
@@ -545,26 +501,9 @@ func (s *Service) SyncAutomationInventoryForGoodsType(ctx context.Context, goods
 	return updated, nil
 }
 
-func (s *Service) getPricePolicy(ctx context.Context) string {
-	if s.settings == nil {
-		return "none"
-	}
-	item, err := s.settings.GetSetting(ctx, "integration_price_policy")
-	if err != nil {
-		return "none"
-	}
-	raw := strings.ToLower(strings.TrimSpace(item.ValueJSON))
-	switch raw {
-	case "overwrite_if_local_below_upstream":
-		return raw
-	default:
-		return "none"
-	}
-}
-
 // Price and Monthly are integer cents. Zero can mean "quote unavailable"
 // for some controllers, so never erase an existing price with it.
-func syncedPrice(pkg domain.Package, quote int64, policy string) int64 {
+func syncedPrice(pkg domain.Package, quote int64) int64 {
 	if quote <= 0 {
 		return pkg.Monthly
 	}
@@ -577,10 +516,6 @@ func syncedPrice(pkg domain.Package, quote int64, policy string) int64 {
 		price := (quote*pct + 50) / 100
 		if price > 0 && (pkg.PriceSync == "follow" || price > pkg.Monthly) {
 			return price
-		}
-	case "", "inherit":
-		if policy == "overwrite_if_local_below_upstream" && quote > pkg.Monthly {
-			return quote
 		}
 	}
 	return pkg.Monthly

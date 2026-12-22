@@ -160,13 +160,14 @@ func (h *Handler) AdminGoodsTypeSyncAutomation(c *gin.Context) {
 		return
 	}
 	var query struct {
-		Mode string `form:"mode" binding:"omitempty,oneof=merge replace"`
+		Mode  string   `form:"mode" binding:"omitempty,oneof=merge replace"`
+		Scope []string `form:"scope" binding:"omitempty,min=1,max=4,dive,oneof=regions lines products images"`
 	}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 		return
 	}
-	result, err := h.integration.SyncAutomationForGoodsType(c, uri.ID, query.Mode)
+	result, err := h.integration.SyncAutomationForGoodsType(c, uri.ID, query.Mode, query.Scope...)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

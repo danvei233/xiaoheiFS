@@ -494,3 +494,84 @@ func (r selectiveProvider) ClientForGoodsType(ctx context.Context, id int64) (ap
 	}
 	return r.client, nil
 }
+
+func TestSelectiveCatalogSync(t *testing.T) {
+	ctx := t.Context()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "lightboat", Name: "轻舟", Active: true, AutomationPluginID: "lightboat"}
+	if err := repo.CreateGoodsType(ctx, &gt); err != nil {
+		t.Fatal(err)
+	}
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 1, Name: "山西", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 68, AreaID: 1, Name: "原线路", State: 1}},
+		products: map[int64][]appshared.AutomationProduct{68: {{ID: 1981, Name: "默认开通模板", Price: 0}, {ID: 2, Name: "本地套餐", CPU: 2, Price: 1234, CapacityRemaining: 10}}},
+		images:   map[int64][]appshared.AutomationImage{68: {{ImageID: 99, Name: "Debian"}}},
+	}
+	s := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	run := func(scope ...string) appintegration.SyncResult {
+		t.Helper()
+		r, e := s.SyncAutomationForGoodsType(ctx, gt.ID, "merge", scope...)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	if _, e := s.SyncAutomationForGoodsType(ctx, gt.ID, "merge", "invalid"); e == nil {
+		t.Fatal("invalid scope accepted")
+	}
+	if r := run("lines"); r.SkippedLines != 1 {
+		t.Fatal(r)
+	}
+	if r := run("regions"); r.Regions != 1 || r.Lines != 0 {
+		t.Fatal(r)
+	}
+	if r := run("lines"); r.Lines != 1 {
+		t.Fatal(r)
+	}
+	pkgs, _ := repo.ListPackages(ctx)
+	imgs, _ := repo.ListAllSystemImages(ctx)
+	if len(pkgs)+len(imgs) != 0 {
+		t.Fatal("unexpected side effects")
+	}
+	if r := run("images"); r.Images != 1 {
+		t.Fatal(r)
+	}
+	if r := run("products"); r.Products != 1 || r.SkippedPrice != 1 {
+		t.Fatal(r)
+	}
+	pkgs, _ = repo.ListPackages(ctx)
+	if len(pkgs) != 1 || pkgs[0].Name != "本地套餐" {
+		t.Fatal(pkgs)
+	}
+	before := pkgs[0]
+	auto.products[68][1].Price = 9900
+	auto.products[68][1].Name = "changed"
+	auto.products[68][1].CPU = 9
+	auto.products[68][1].CapacityRemaining = 1
+	auto.lines[0].AreaID = 986
+	auto.lines[0].Name = "new name"
+	auto.areas[0] = appshared.AutomationArea{ID: 986, Name: "Area 986", State: 1}
+	auto.lines = append(auto.lines, appshared.AutomationLine{ID: 395, AreaID: 986, Name: "新线路", State: 1})
+	s = appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	if r := run(); r.Products != 0 || r.KeptProducts != 1 || r.Lines != 1 {
+		t.Fatal(r)
+	}
+	regions, _ := repo.ListRegions(ctx)
+	plans, _ := repo.ListPlanGroups(ctx)
+	if len(regions) != 1 || regions[0].Name != "山西" || len(plans) != 2 {
+		t.Fatal(regions, plans)
+	}
+	for _, p := range plans {
+		if p.RegionID != regions[0].ID || p.LineID == 68 && p.Name != "原线路" {
+			t.Fatal(p)
+		}
+	}
+	pkgs, _ = repo.ListPackages(ctx)
+	if len(pkgs) != 1 || pkgs[0] != before {
+		t.Fatal("existing package overwritten", pkgs)
+	}
+	if r := run(); r.Regions+r.Lines+r.Products+r.Images != 0 {
+		t.Fatal(r)
+	}
+}

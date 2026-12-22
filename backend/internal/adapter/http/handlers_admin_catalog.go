@@ -954,7 +954,7 @@ func (h *Handler) AdminSystemImageSync(c *gin.Context) {
 		})
 		goodsTypeID = items[0].ID
 	}
-	result, err := h.integration.SyncAutomationForGoodsType(c, goodsTypeID, "merge")
+	result, err := h.integration.SyncAutomationForGoodsType(c, goodsTypeID, "merge", "images")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

@@ -139,8 +139,8 @@ type ReportService interface {
 }
 
 type IntegrationService interface {
-	SyncAutomation(ctx context.Context, mode string) (appintegration.SyncResult, error)
-	SyncAutomationForGoodsType(ctx context.Context, goodsTypeID int64, mode string) (appintegration.SyncResult, error)
+	SyncAutomation(ctx context.Context, mode string, scopes ...string) (appintegration.SyncResult, error)
+	SyncAutomationForGoodsType(ctx context.Context, goodsTypeID int64, mode string, scopes ...string) (appintegration.SyncResult, error)
 	SyncAutomationImagesForLine(ctx context.Context, lineID int64, mode string) (int, error)
 	ListSyncLogs(ctx context.Context, target string, limit, offset int) ([]domain.IntegrationSyncLog, int, error)
 }
