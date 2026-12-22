@@ -41,34 +41,94 @@ func (h *Handler) appBinding(user domain.User, unlocked bool) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// Only a password-authenticated administrator App session that has already
-// passed the current MFA policy may authorize a browser. API keys, browser
-// grants, and password-only pre-MFA sessions cannot approve themselves.
-func (h *Handler) approvalActor(c *gin.Context, app bool) (domain.User, bool, bool) {
+// Only called on a verified, pre-binding refresh JWT. Old access tokens did not
+// distinguish a browser from a phone. Never infer approval rights from an HTTP
+// header or a client-provided flag at refresh time.
+func legacyMobileApproval(claims map[string]any, u domain.User) bool {
+	if _, present := claims["admin_app"]; present {
+		return false
+	}
+	issued, ok := toFloat64Claim(claims["iat"])
+	exp, valid := parseMapInt64(claims["exp"])
+	if !ok || !valid || issued <= 0 || issued > float64(time.Now().Unix()+1) || exp-int64(issued) != 120*86400 ||
+		claims["type"] != "refresh" || claims["role"] != "admin" || claims["mfa"] != float64(1) ||
+		u.Status != domain.UserStatusActive || u.Role != domain.UserRoleAdmin || !u.TOTPEnabled || u.TOTPSecretEnc == "" || u.PasswordHash == "" ||
+		u.UpdatedAt.IsZero() || u.UpdatedAt.UnixMilli() >= int64(issued*1000) {
+		return false
+	}
+	return u.PasswordChangedAt == nil || u.PasswordChangedAt.UnixMilli() < int64(issued*1000)
+}
+
+type approvalSession struct {
+	user    domain.User
+	mfa     bool
+	expires int64
+}
+
+func (h *Handler) approvalSession(c *gin.Context, app bool) (approvalSession, int, string) {
 	raw, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !ok || h.authSvc == nil {
-		rejectApproval(c)
-		return domain.User{}, false, false
+		return approvalSession{}, 403, "admin_session_required"
 	}
 	claims, err := h.parseAccessToken(c.Request.Context(), raw)
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": domain.ErrInvalidToken.Error()})
-		return domain.User{}, false, false
+	exp, valid := parseMapInt64(claims["exp"])
+	if err != nil || !valid {
+		return approvalSession{}, 401, "invalid_token"
 	}
 	if claims["role"] != "admin" || claims["type"] != "access" {
-		rejectApproval(c)
-		return domain.User{}, false, false
+		return approvalSession{}, 403, "admin_session_required"
 	}
 	id, _ := parseMapInt64(claims["user_id"])
 	mfa, _ := parseMapInt64(claims["mfa"])
 	u, err := h.authSvc.GetUser(c, id)
-	if err != nil || u.Role != domain.UserRoleAdmin || u.Status != domain.UserStatusActive || id <= 0 ||
-		app && claims["admin_app"] != h.appBinding(u, mfa == 1) ||
-		app && h.approvalRequiresMFA(c) && (!u.TOTPEnabled || mfa != 1) {
-		rejectApproval(c)
-		return domain.User{}, false, false
+	if err != nil || u.Role != domain.UserRoleAdmin || u.Status != domain.UserStatusActive || id <= 0 {
+		return approvalSession{}, 403, "admin_session_required"
 	}
-	return u, mfa == 1, true
+	if app {
+		if _, marked := claims["admin_app"]; !marked {
+			return approvalSession{}, 401, "approval_refresh_required"
+		}
+		if claims["admin_app"] != h.appBinding(u, mfa == 1) {
+			return approvalSession{}, 403, "admin_app_login_required"
+		}
+		if h.approvalRequiresMFA(c) && (!u.TOTPEnabled || mfa != 1) {
+			return approvalSession{}, 403, "admin_app_mfa_required"
+		}
+	}
+	return approvalSession{u, mfa == 1, exp}, 0, ""
+}
+
+func approvalError(c *gin.Context, status int, code string) {
+	message := map[string]string{
+		"invalid_token":             "登录已过期，请刷新登录凭证",
+		"approval_refresh_required": "请先刷新管理员 App 的登录凭证",
+		"admin_session_required":    "需要有效的管理员登录凭证",
+		"admin_app_login_required":  "请在管理员 App 中用账号密码重新登录一次",
+		"admin_app_mfa_required":    "请先在管理员 App 完成二次验证",
+		"approval_inactive":         "登录请求已过期或取消，请在网页重新发起",
+		"approval_resolved":         "该请求已处理",
+		"approval_mismatch":         "请检查审批账号和请求是否匹配",
+	}
+	c.AbortWithStatusJSON(status, gin.H{"code": code, "error": message[code]})
+}
+
+func approvalChallengeError(c *gin.Context, err error) {
+	switch err {
+	case domain.ErrApprovalExpired:
+		approvalError(c, 403, "approval_inactive")
+	case domain.ErrApprovalResolved:
+		approvalError(c, 403, "approval_resolved")
+	default:
+		approvalError(c, 403, "approval_mismatch")
+	}
+}
+
+func (h *Handler) approvalActor(c *gin.Context, app bool) (domain.User, bool, bool) {
+	session, status, code := h.approvalSession(c, app)
+	if status != 0 {
+		approvalError(c, status, code)
+	}
+	return session.user, session.mfa, status == 0
 }
 
 func (h *Handler) startApproval(c *gin.Context, method, path string, user domain.User) {
@@ -162,7 +222,7 @@ func (h *Handler) AdminApprovalScan(c *gin.Context) {
 	}
 	info, err := h.approvals.Scan(time.Now(), in.ID, u)
 	if err != nil {
-		rejectApproval(c)
+		approvalChallengeError(c, err)
 		return
 	}
 	c.JSON(200, info)
@@ -182,7 +242,7 @@ func (h *Handler) AdminApprovalDecision(c *gin.Context) {
 		return
 	}
 	if err := h.approvals.Decide(time.Now(), in.ID, u, in.Decision == "approve", mfa); err != nil {
-		rejectApproval(c)
+		approvalChallengeError(c, err)
 		return
 	}
 	c.JSON(200, gin.H{"ok": true})

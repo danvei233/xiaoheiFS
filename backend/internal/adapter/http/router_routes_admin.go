@@ -14,6 +14,7 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 		approval.POST("/request", handler.AdminApprovalRequest)
 		approval.POST("/result", handler.AdminApprovalResult)
 		approval.POST("/pending", handler.AdminPendingApproval)
+		approval.GET("/ws", handler.AdminApprovalWS)
 		approval.POST("/scan", handler.AdminApprovalScan)
 		approval.POST("/decision", handler.AdminApprovalDecision)
 		admin.POST("/auth/2fa/setup", handler.Admin2FASetup)

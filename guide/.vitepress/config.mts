@@ -50,7 +50,8 @@ const sidebar = [
     items: [
       { text: '编写第一个插件', link: '/dev/plugin' },
       { text: '业务接口与联调', link: '/dev/rpc' },
-      { text: '开放 API 与鉴权', link: '/dev/api' }
+      { text: '开放 API 与鉴权', link: '/dev/api' },
+      { text: '管理员 App 登录确认', link: '/dev/admin-approval' }
     ]
   }
 ]

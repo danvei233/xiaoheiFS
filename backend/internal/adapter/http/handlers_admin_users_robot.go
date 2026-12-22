@@ -284,9 +284,10 @@ func (h *Handler) AdminRefresh(c *gin.Context) {
 	if v, ok := parseMapInt64(claims["mfa"]); ok && v > 0 {
 		mfa = 1
 	}
+	binding, _ := claims["admin_app"].(string)
 	if h.adminSvc != nil {
 		user, err := h.adminSvc.GetUser(c, userID)
-		if err != nil || user.Role != domain.UserRoleAdmin {
+		if err != nil || user.Role != domain.UserRoleAdmin || user.Status != domain.UserStatusActive {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": domain.ErrInvalidRefreshToken.Error()})
 			return
 		}
@@ -294,8 +295,10 @@ func (h *Handler) AdminRefresh(c *gin.Context) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": domain.ErrInvalidRefreshToken.Error()})
 			return
 		}
+		if legacyMobileApproval(claims, user) {
+			binding = h.appBinding(user, true)
+		}
 	}
-	binding, _ := claims["admin_app"].(string)
 	accessToken, err := h.signAuthTokenWithMFA(userID, role, 24*time.Hour, "access", mfa, binding)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrSignTokenFailed.Error()})

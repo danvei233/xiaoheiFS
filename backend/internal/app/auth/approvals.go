@@ -93,32 +93,40 @@ func (a *AdminApprovals) Start(now time.Time, method, path, ip, browser string, 
 	info := Approval{ID: hex.EncodeToString(buf[:16]), Number: fmt.Sprintf("%04d", number), Method: method, IP: ip, Browser: browser, ExpiresAt: now.Unix() + 120}
 	token := hex.EncodeToString(buf[16:])
 	a.items[info.ID] = &challenge{Approval: info, target: u.ID, stamp: adminStamp(u), proof: sha256.Sum256([]byte(token)), path: path, state: "pending"}
-	if method == "push" && a.changed != nil {
-		close(a.changed)
-		a.changed = nil
+	if method == "push" {
+		a.notifyLocked()
 	}
 	return BrowserChallenge{info, token}, nil
 }
 
-// Pending immediately returns an existing request, or waits while the app is foregrounded.
-// Recheck ownership after every wakeup, including when another administrator logs in.
+func (a *AdminApprovals) notifyLocked() {
+	if a.changed != nil {
+		close(a.changed)
+		a.changed = nil
+	}
+}
+
+// Watch takes the snapshot and subscribes under the same lock, so a request
+// cannot arrive in between. The signal carries no other account's data.
+func (a *AdminApprovals) Watch(u domain.User) (Approval, <-chan struct{}) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.changed == nil {
+		a.changed = make(chan struct{})
+	}
+	for _, x := range a.items {
+		if x.Method == "push" && x.target == u.ID && x.state == "pending" && x.ExpiresAt > time.Now().Unix() && x.stamp == adminStamp(u) {
+			return x.Approval, a.changed
+		}
+	}
+	return Approval{}, a.changed
+}
+
 func (a *AdminApprovals) Pending(ctx context.Context, u domain.User, wait bool) Approval {
 	for {
-		a.mu.Lock()
-		for _, x := range a.items {
-			if x.Method == "push" && x.target == u.ID && x.state == "pending" && x.ExpiresAt > time.Now().Unix() && x.stamp == adminStamp(u) {
-				info := x.Approval
-				a.mu.Unlock()
-				return info
-			}
-		}
-		if a.changed == nil {
-			a.changed = make(chan struct{})
-		}
-		wake := a.changed
-		a.mu.Unlock()
-		if !wait {
-			return Approval{}
+		info, wake := a.Watch(u)
+		if info.ID != "" || !wait {
+			return info
 		}
 		select {
 		case <-ctx.Done():
@@ -128,14 +136,31 @@ func (a *AdminApprovals) Pending(ctx context.Context, u domain.User, wait bool) 
 	}
 }
 
+func (x *challenge) check(now time.Time, u domain.User) error {
+	if x == nil || x.ExpiresAt <= now.Unix() || x.state == "cancelled" {
+		return domain.ErrApprovalExpired
+	}
+	if u.ID <= 0 || x.target != 0 && (x.target != u.ID || x.stamp != adminStamp(u)) {
+		return domain.ErrForbidden
+	}
+	if x.state != "pending" && x.state != "scanned" {
+		return domain.ErrApprovalResolved
+	}
+	return nil
+}
+
 // Scan binds an anonymous QR to the first authenticated administrator.
 func (a *AdminApprovals) Scan(now time.Time, id string, u domain.User) (Approval, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	x := a.items[id]
-	if x == nil || x.Method != "qr" || x.state != "pending" || x.ExpiresAt <= now.Unix() || u.ID <= 0 || x.target != 0 && (x.target != u.ID || x.stamp != adminStamp(u)) {
+	if err := x.check(now, u); err != nil {
+		return Approval{}, err
+	}
+	if x.Method != "qr" {
 		return Approval{}, domain.ErrForbidden
 	}
+	// The same administrator can recover the prompt if the scan response was lost.
 	x.target = u.ID
 	x.stamp = adminStamp(u)
 	x.state = "scanned"
@@ -146,8 +171,14 @@ func (a *AdminApprovals) Decide(now time.Time, id string, u domain.User, approve
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	x := a.items[id]
-	if x == nil || x.ExpiresAt <= now.Unix() || x.target != u.ID || u.ID <= 0 || x.stamp != adminStamp(u) || !(x.state == "scanned" || x.Method == "push" && x.state == "pending") {
+	if err := x.check(now, u); err != nil {
+		return err
+	}
+	if x.target != u.ID || !(x.state == "scanned" || x.Method == "push" && x.state == "pending") {
 		return domain.ErrForbidden
+	}
+	if x.Method == "push" {
+		a.notifyLocked()
 	}
 	x.state = "denied"
 	if approve {
@@ -186,6 +217,9 @@ func (a *AdminApprovals) Result(now time.Time, id, secret string, cancel bool) (
 	}
 	if x.state != "pending" && x.state != "scanned" {
 		delete(a.items, id)
+		if x.Method == "push" {
+			a.notifyLocked()
+		}
 	}
 	return ApprovalResult{x.state, x.target, x.path, x.mfa, x.stamp}, nil
 }
