@@ -54,3 +54,14 @@ func TestAreaNames(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenQZPrices(t *testing.T) {
+	for _, body := range []string{`{"code":1,"data":{"8":{"id":8,"price":"19.90"}}}`, `{"code":1,"data":[{"id":8,"price":19.90}]}`} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) }))
+		rows, err := NewClient(srv.URL, "k", time.Second).ListProducts(t.Context(), 1)
+		srv.Close()
+		if err != nil || len(rows) != 1 || rows[0].Price != 1990 {
+			t.Fatal(rows, err)
+		}
+	}
+}

@@ -116,14 +116,14 @@ type areaItem struct {
 	State  int    `json:"state"`
 }
 type productItem struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"product_name"`
-	CPU        int    `json:"host_cpu"`
-	MemoryGB   int    `json:"host_ram"`
-	DiskGB     int    `json:"host_data"`
-	Bandwidth  int    `json:"bandwidth"`
-	NatPortNum int    `json:"nat_port_num"`
-	Price      string `json:"price"`
+	ID         int64           `json:"id"`
+	Name       string          `json:"product_name"`
+	CPU        int             `json:"host_cpu"`
+	MemoryGB   int             `json:"host_ram"`
+	DiskGB     int             `json:"host_data"`
+	Bandwidth  int             `json:"bandwidth"`
+	NatPortNum int             `json:"nat_port_num"`
+	Price      json.RawMessage `json:"price"`
 }
 
 type monitorResp struct {
@@ -961,13 +961,25 @@ func (c *Client) ListProducts(ctx context.Context, lineID int64) ([]appshared.Au
 	if resp.Code != 1 {
 		return nil, fmt.Errorf("automation error: %s", resp.Msg)
 	}
-	var raw map[string]productItem
+	var raw []productItem
 	if err := json.Unmarshal(resp.Data, &raw); err != nil {
-		return nil, err
+		var rows map[string]productItem
+		if err := json.Unmarshal(resp.Data, &rows); err != nil {
+			return nil, err
+		}
+		raw = make([]productItem, 0, len(rows))
+		for _, row := range rows {
+			raw = append(raw, row)
+		}
 	}
 	out := make([]appshared.AutomationProduct, 0, len(raw))
 	for _, item := range raw {
-		price, _ := money.ParseNumberStringToCents(item.Price)
+		// PHP returns decimal strings, some compatible controllers return JSON numbers.
+		priceText := string(item.Price)
+		if strings.HasPrefix(priceText, `"`) {
+			_ = json.Unmarshal(item.Price, &priceText)
+		}
+		price, _ := money.ParseNumberStringToCents(priceText)
 		out = append(out, appshared.AutomationProduct{
 			ID:                item.ID,
 			Name:              item.Name,
