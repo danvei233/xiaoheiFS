@@ -28,7 +28,7 @@
 
 ## 有效期、查单和原路退款
 
-- 宿主在下单前保存唯一的 `order_no`，插件将它原样用作 `out_trade_no`。最多 32 位，允许数字、英文字母、下划线、短横线和星号。下单时 `trade_no` 为空，成功回调或查单后再取得微信交易号。
+- 宿主在下单前保存唯一的 `order_no`，插件将它原样用作 `out_trade_no`。新单号为 6 至 32 位，允许数字、英文字母、下划线、短横线和星号。下单时 `trade_no` 为空，成功回调或查单后再取得微信交易号。
 - `extra.expires_at` 为 Unix 秒数字符串，缺省有效期 15 分钟。H5 跳转链接仅在 5 分钟内有效，因此 H5 订单的有效期最多为 5 分钟。重新发起支付前请先查原单，避免重复支付。
 - `QueryPayment` 和 `ClosePayment` 均以商户支付单号请求微信。查无此单、超时、验签失败或关单失败时不能推定订单已关闭。关单与付款同时发生时，须重新查单确认。
 - `Refund` 优先使用微信交易号，缺少交易号时以商户支付单号申请原路退款。`total_amount` 为原支付总额，`amount` 为本次退款额，均为人民币整数分。每笔退款使用唯一且固定的 `refund_no`。
@@ -37,3 +37,17 @@
 ## 本地验证
 
 在 `backend` 目录执行 `go test ./plugin-demo/pluginv1/payment_wechatpay_v3`。测试使用本地模拟网关和临时密钥，不需要真实商户凭据。
+
+如需与独立网关联调，可在 `backend` 目录运行以下命令。需要 Go 1.24 或更高版本构建 [wxpay-sim](https://github.com/puppyhe/wxpay-sim/tree/29d9a3e94ac5e149f814f11e45b0d888fbbac9fb)。
+
+```sh
+simdir=$(mktemp -d)
+git clone https://github.com/puppyhe/wxpay-sim.git "$simdir/src"
+git -C "$simdir/src" checkout --detach 29d9a3e94ac5e149f814f11e45b0d888fbbac9fb
+go -C "$simdir/src" build -o "$simdir/wxpay-sim" .
+WXPAY_SIM_BIN="$simdir/wxpay-sim" go test -count=1 -v -run '^TestWXPaySim$' ./plugin-demo/pluginv1/payment_wechatpay_v3
+```
+
+测试自动创建临时商户和密钥，启动本机回调服务并开启严格验签。平台证书和微信支付公钥各跑一遍扫码、H5 和 JSAPI，检查查单、重复通知、错误签名、关单和退款。过期用例需要实际等待约 64 秒，添加 `-short` 可跳过等待。测试结束后会关闭服务并删除临时商户，下载的模拟器保留在 `$simdir`。
+
+模拟器可以验证接口行为。正式上线前还需要用真实商户检查支付产品权限、H5 授权域名、微信内调起与公网回调。

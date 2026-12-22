@@ -244,3 +244,18 @@ func TestExpiryTime(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepayRejectsShortMerchantNumber(t *testing.T) {
+	p, _, _ := testPlugin(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("short merchant number reached the gateway")
+	}))
+	defer srv.Close()
+	p.core.current.client.SetProxyHost(srv.URL)
+	_, err := p.CreatePayment(t.Context(), &pluginv1.CreatePaymentRpcRequest{Method: "wechat_native", Request: &pluginv1.PaymentCreateRequest{
+		OrderNo: "XH-qr", Amount: 1234, NotifyUrl: "https://shop.example.test/notify",
+	}})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("short merchant number: %v", err)
+	}
+}

@@ -64,8 +64,13 @@ func (p *payServer) CreatePayment(ctx context.Context, req *pluginv1.CreatePayme
 		return nil, err
 	}
 	in := req.GetRequest()
-	if !orderNumber.MatchString(in.GetOrderNo()) || in.GetAmount() <= 0 || cmp.Or(in.GetCurrency(), "CNY") != "CNY" {
-		return nil, status.Error(codes.InvalidArgument, "valid order_no and positive CNY amount required")
+	// Enforce the prepay minimum only on new orders. Keep historical
+	// transaction lookups and settlement compatible with existing identifiers.
+	if len(in.GetOrderNo()) < 6 || !orderNumber.MatchString(in.GetOrderNo()) {
+		return nil, status.Error(codes.InvalidArgument, "WeChat merchant order number must be 6-32 valid characters")
+	}
+	if in.GetAmount() <= 0 || cmp.Or(in.GetCurrency(), "CNY") != "CNY" {
+		return nil, status.Error(codes.InvalidArgument, "positive CNY amount required")
 	}
 	notifyURL := cmp.Or(strings.TrimSpace(in.NotifyUrl), g.cfg.DefaultNotifyURL)
 	returnURL := cmp.Or(strings.TrimSpace(in.ReturnUrl), g.cfg.DefaultReturnURL)

@@ -356,7 +356,9 @@ func (p *payServer) createEZPayByAPI(ctx context.Context, cfg config, endpoint s
 		extra["qr_code"] = extra["code_url"]
 	case strings.TrimSpace(out.URLScheme) != "":
 		u, err := url.Parse(strings.TrimSpace(out.URLScheme))
-		if err != nil || u.Scheme != "weixin" || u.User != nil || u.Host != "dl" || u.Path != "/business" {
+		if err != nil || u.Scheme != "weixin" || u.User != nil || u.Host != "dl" ||
+			(u.EscapedPath() != "/business" && u.EscapedPath() != "/business/") ||
+			u.RawQuery == "" || u.Fragment != "" {
 			return nil, status.Error(codes.FailedPrecondition, "invalid EZPay scheme")
 		}
 		extra["pay_kind"] = "urlscheme"

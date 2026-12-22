@@ -29,5 +29,11 @@
 ## 查询与退款
 
 - 默认在提交地址同目录请求 `GET api.php?act=order`。可用 `query_api_url` 覆盖。查询请求按网关协议含商户密钥，代理和网关日志须屏蔽查询参数。成功码为 `1`，状态 `1` 表示已付，`0` 表示未付。兼容 `POST /api/findorder`，要求返回唯一记录，字段必须包含匹配的商户、支付方式、商户单号、渠道单号、金额和明确的支付状态。
-- 网关未提供关单接口。付款码过期后先查单，未确认原单失效时不得另开一单或切换渠道。必要时联系网关核对。
+- 本插件使用的 MD5 接口没有关单能力。部分新版网关另有 RSA 接口 `api/pay/close`，本插件未接入。付款码过期后先查单，未确认原单失效时不得另开一单或切换渠道。必要时联系网关核对。
 - 原路退款默认关闭。商户后台开启退款 API 后再设置 `refund_enabled=true`。插件向提交地址同目录的 `api.php?act=refund` 发送 POST 表单，仅明确返回 `code=0` 才确认成功。部分通道只接受全额退款。此接口不支持商户退款幂等号，超时、断线或响应异常时须人工核对渠道记录，避免重复退款。
+
+有些网关在退款结果中还会返回商户号、原订单号、渠道交易号或退款金额。插件会核对这些字段。发现不一致时，先在网关核实资金去向，避免重复提交。
+
+## 本地验证
+
+在 `backend` 目录执行 `go test -count=1 ./plugin-demo/pluginv1/payment_ezpay`。测试包括 [彩虹易支付兼容文档](https://github.com/maajiko/Epay/blob/a4d0f0421cfcbc573913c8007bde3d0c04a5713a/template/default/doc.inc.php) 中带尾斜杠的小程序链接 `weixin://dl/business/?ticket=xxx`，以及通过[参考实现](https://github.com/maajiko/Epay/blob/a4d0f0421cfcbc573913c8007bde3d0c04a5713a/includes/functions.php#L500-L534)生成的固定签名通知。验签使用网关传来的原始金额文本，例如 `19.2`。验签通过后再转成 1920 分与本地订单核对。测试数据来自虚拟商户。

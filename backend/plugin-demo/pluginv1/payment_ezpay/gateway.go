@@ -211,13 +211,32 @@ func (p *payServer) Refund(ctx context.Context, req *pluginv1.RefundRpcRequest) 
 	}
 	// This endpoint does not accept an idempotency key. Never retry on timeout.
 	var result struct {
-		Code json.Number `json:"code"`
+		Code    json.Number `json:"code"`
+		UID     json.Number `json:"uid"`
+		PID     json.Number `json:"pid"`
+		TradeNo *string     `json:"trade_no"`
+		OrderNo *string     `json:"out_trade_no"`
+		Money   json.Number `json:"money"`
 	}
 	if err := callGateway(ctx, cfg, u.String(), form, &result); err != nil {
 		return nil, err
 	}
 	if result.Code != "0" {
 		return nil, status.Error(codes.FailedPrecondition, "EZPay refund rejected")
+	}
+	// Legacy gateways return only code/msg. Check all echoed payment data
+	// when present. The gateway generates its own refund_no for this API.
+	if (result.UID != "" && result.UID.String() != cfg.PID) ||
+		(result.PID != "" && result.PID.String() != cfg.PID) ||
+		(result.OrderNo != nil && *result.OrderNo != req.OrderNo) ||
+		(result.TradeNo != nil && req.TradeNo != "" && *result.TradeNo != req.TradeNo) {
+		return nil, status.Error(codes.FailedPrecondition, "EZPay refund order mismatch, reconcile before retrying")
+	}
+	if result.Money != "" {
+		amount, err := parseMoneyToCentsStrict(result.Money.String())
+		if err != nil || amount != req.Amount {
+			return nil, status.Error(codes.FailedPrecondition, "EZPay refund amount mismatch, reconcile before retrying")
+		}
 	}
 	return &pluginv1.RefundResponse{Ok: true, RefundNo: req.RefundNo, Status: pluginv1.PaymentStatus_PAYMENT_STATUS_REFUNDED}, nil
 }

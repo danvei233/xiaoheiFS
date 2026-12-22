@@ -119,7 +119,15 @@ func TestQueryOrderNoAndCredentials(t *testing.T) {
 }
 
 func TestRefundRequiresOptInAndExplicitZeroCode(t *testing.T) {
-	for _, reply := range []string{`{"code":0}`, `{"code":1}`, `{}`, `{"code":null}`} {
+	const extended = `{"code":0,"trade_no":"G9","out_trade_no":"W01","uid":"1001","money":"1.23","refund_no":"33"}`
+	for _, reply := range []string{
+		`{"code":0}`, extended, `{"code":1}`, `{}`, `{"code":null}`,
+		strings.Replace(extended, "G9", "G8", 1),
+		strings.Replace(extended, "W01", "W02", 1),
+		strings.Replace(extended, "1001", "1002", 1),
+		strings.Replace(extended, "1.23", "1.24", 1),
+		strings.Replace(extended, "1.23", "1.234", 1),
+	} {
 		t.Run(reply, func(t *testing.T) {
 			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != "POST" || r.URL.RawQuery != "act=refund" || r.PostFormValue("pid") != "1001" || r.PostFormValue("key") != "fixture-secret" || r.PostFormValue("trade_no") != "G9" || r.PostFormValue("money") != "1.23" {
@@ -137,7 +145,7 @@ func TestRefundRequiresOptInAndExplicitZeroCode(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := pay.Refund(t.Context(), req)
-			if reply == `{"code":0}` {
+			if reply == `{"code":0}` || reply == extended {
 				if err != nil || !result.GetOk() || result.GetStatus() != pluginv1.PaymentStatus_PAYMENT_STATUS_REFUNDED || result.GetRefundNo() != "R1" {
 					t.Fatalf("refund %v %v", result, err)
 				}
@@ -211,6 +219,58 @@ func TestMAPIRejectsUnsafeRedirect(t *testing.T) {
 		ts.Close()
 		if err == nil {
 			t.Errorf("accepted %s", target)
+		}
+	}
+}
+
+func TestMAPIMiniProgramScheme(t *testing.T) {
+	for _, tc := range []struct {
+		target string
+		valid  bool
+	}{
+		{"weixin://dl/business/?ticket=xxx", true},
+		{"weixin://dl/business?ticket=xxx", true},
+		{"weixin://dl/business//?ticket=xxx", false},
+		{"weixin://dl.example/business/?ticket=xxx", false},
+		{"weixin://user@dl/business/?ticket=xxx", false},
+		{"weixin://dl/business/", false},
+		{"weixin://dl/business/?ticket=xxx#fragment", false},
+		{"weixin://dl/business%2F?ticket=xxx", false},
+		{"javascript:alert(1)", false},
+	} {
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, `{"code":1,"trade_no":"G9","urlscheme":%q}`, tc.target)
+		}))
+		got, err := fixturePay(ts.URL).CreatePayment(t.Context(), &pluginv1.CreatePaymentRpcRequest{Method: "wxpay", Request: &pluginv1.PaymentCreateRequest{OrderNo: "W01", Amount: 123, NotifyUrl: "https://host.example/notify", ReturnUrl: "https://host.example/return", Extra: map[string]string{"client_ip": "127.0.0.1"}}})
+		ts.Close()
+		if (err == nil) != tc.valid || (tc.valid && (got.GetExtra()["pay_kind"] != "urlscheme" || got.GetExtra()["urlscheme"] != tc.target)) {
+			t.Errorf("scheme %q: valid=%v, err=%v", tc.target, tc.valid, err)
+		}
+	}
+}
+
+// Fixed callbacks from maajiko/Epay a4d0f04 creat_callback with the
+// synthetic fixturePay merchant. Do not calculate these with the Go signer:
+// PHP casts money to float and encodes spaces as '+' and literal '+' as '%2B'.
+func TestPHPCallbackFixtures(t *testing.T) {
+	const prefix = "pid=1001&trade_no=2026122200137900055&out_trade_no="
+	for _, tc := range []struct {
+		order, method, money, signature string
+		cents                           int64
+	}{
+		{"XHP1234567890123456789012345678", "wxpay", "12.34", "0973b80f50314a8bd536f73e38f77af9", 1234},
+		{"XHP1234567890123456789012345679", "alipay", "12", "3453fa89e599cff3e5d5e1f92a344fcb", 1200},
+		{"XHP1234567890123456789012345680", "qqpay", "19.2", "dc0bb096f55d9f5b4419de42842c99b8", 1920},
+		{"XHP1234567890123456789012345681", "wxpay", "0.01", "bb9bfce570978e5e065bab8266e04266", 1},
+	} {
+		q := prefix + tc.order + "&type=" + tc.method + "&name=%E6%B5%8B%E8%AF%95+%E8%AE%A2%E5%8D%95&money=" + tc.money +
+			"&trade_status=TRADE_SUCCESS&param=abc%2B123&sign=" + tc.signature + "&sign_type=MD5"
+		pay := fixturePay("https://gateway.example")
+		for _, raw := range []*pluginv1.RawHttpRequest{{Method: "GET", RawQuery: q}, {Method: "POST", Body: []byte(q)}} {
+			got, err := pay.VerifyNotify(t.Context(), &pluginv1.VerifyNotifyRequest{Method: tc.method, Raw: raw})
+			if err != nil || !got.GetOk() || got.Amount != tc.cents || got.OrderNo != tc.order || got.TradeNo != "2026122200137900055" || got.AckBody != "success" {
+				t.Errorf("%s %s %s: unexpected PHP notification result: %v", tc.method, tc.money, raw.Method, err)
+			}
 		}
 	}
 }
