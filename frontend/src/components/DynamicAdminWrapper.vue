@@ -25,6 +25,7 @@ const routeMap: Record<string, () => Promise<any>> = {
   profile: () => import('@/pages/admin/Profile.vue'),
   catalog: () => import('@/pages/admin/Catalog.vue'),
   systems: () => import('@/pages/admin/Systems.vue'),
+  'settings/update': () => import('@/pages/admin/settings/Update.vue'),
   'settings/site': () => import('@/pages/admin/settings/Site.vue'),
   'settings/auth': () => import('@/pages/admin/settings/Auth.vue'),
   'settings/captcha': () => import('@/pages/admin/settings/Captcha.vue'),

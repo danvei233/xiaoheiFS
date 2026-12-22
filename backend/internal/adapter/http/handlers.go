@@ -20,6 +20,7 @@ import (
 	apppush "xiaoheiplay/internal/app/push"
 	apprealname "xiaoheiplay/internal/app/realname"
 	appscheduledtask "xiaoheiplay/internal/app/scheduledtask"
+	"xiaoheiplay/internal/app/sysupdate"
 	appticket "xiaoheiplay/internal/app/ticket"
 	appuserapikey "xiaoheiplay/internal/app/userapikey"
 	appwallet "xiaoheiplay/internal/app/wallet"
@@ -65,6 +66,7 @@ type HandlerDeps struct {
 	VPSSvc            VPSService
 	AdminSvc          *appadmin.Service
 	AdminVPS          *appadminvps.Service
+	Updates           *sysupdate.Service
 	Integration       IntegrationService
 	ReportSvc         ReportService
 	CMSSvc            *appcms.Service
@@ -110,6 +112,7 @@ type Handler struct {
 	vpsSvc            VPSService
 	adminSvc          *appadmin.Service
 	adminVPS          *appadminvps.Service
+	updates           *sysupdate.Service
 	integration       IntegrationService
 	reportSvc         ReportService
 	cmsSvc            *appcms.Service
@@ -211,6 +214,7 @@ func NewHandler(deps HandlerDeps) *Handler {
 		vpsSvc:            deps.VPSSvc,
 		adminSvc:          deps.AdminSvc,
 		adminVPS:          deps.AdminVPS,
+		updates:           deps.Updates,
 		integration:       deps.Integration,
 		reportSvc:         deps.ReportSvc,
 		cmsSvc:            deps.CMSSvc,

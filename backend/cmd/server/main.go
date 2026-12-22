@@ -3,12 +3,20 @@ package main
 import (
 	"context"
 	"log"
+	"net"
 	nethttp "net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"xiaoheiplay/internal/app/sysupdate"
+	"xiaoheiplay/internal/pkg/upgrader"
 
 	"xiaoheiplay/internal/adapter/email"
 	"xiaoheiplay/internal/adapter/event"
@@ -65,7 +73,27 @@ import (
 	"xiaoheiplay/internal/pkg/permissions"
 )
 
+var stopServer = make(chan struct{}, 1)
+
+func stop() {
+	select {
+	case stopServer <- struct{}{}:
+	default:
+	}
+}
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == upgrader.Flag {
+		if err := upgrader.RunWatch(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if runService() {
+		return
+	}
+	serve()
+}
+func serve() {
 	cfg := config.Load()
 	var active atomic.Pointer[http.Server]
 	_, lockErr := os.Stat(filepath.Join(cfg.ConfigDir, "install.lock"))
@@ -85,10 +113,27 @@ func main() {
 		active.Store(application(cfg))
 	}
 	log.Printf("listening on %s", cfg.Addr)
-	if err := nethttp.ListenAndServe(cfg.Addr, nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+	server := &nethttp.Server{Addr: cfg.Addr, Handler: nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		active.Load().Engine.ServeHTTP(w, r)
-	})); err != nil {
-		log.Fatalf("server: %v", err)
+	})}
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
+	select {
+	case e := <-done:
+		if e != nil && e != nethttp.ErrServerClosed {
+			log.Fatal(e)
+		}
+		return
+	case <-signals:
+	case <-stopServer:
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		log.Print(err)
 	}
 }
 
@@ -229,7 +274,9 @@ func application(cfg config.Config) *http.Server {
 	_ = os.MkdirAll(pluginDir, 0o755)
 	_ = paymentRegistry.StartWatcher(context.Background(), pluginDir)
 
+	updates := sysupdate.New(cfg.Addr, stop)
 	handler := http.NewHandler(http.HandlerDeps{
+		Updates:           updates,
 		AuthSvc:           authSvc,
 		CatalogSvc:        catalogSvc,
 		GoodsTypes:        goodsTypeSvc,
@@ -279,5 +326,17 @@ func application(cfg config.Config) *http.Server {
 		log.Printf("permission register failed: %v", err)
 	}
 
+	server.Engine.GET(upgrader.HealthPath, func(c *gin.Context) {
+		host, _, _ := net.SplitHostPort(c.Request.RemoteAddr)
+		if !net.ParseIP(host).IsLoopback() {
+			c.AbortWithStatus(404)
+			return
+		}
+		sqlDB, e := conn.Gorm.DB()
+		ready := e == nil && sqlDB.PingContext(c.Request.Context()) == nil
+		c.Header("Cache-Control", "no-store")
+		c.JSON(200, gin.H{"PID": os.Getpid(), "Version": sysupdate.Version, "Ready": ready})
+	})
+	go updates.Start(context.Background())
 	return server
 }

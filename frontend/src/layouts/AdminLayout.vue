@@ -11,6 +11,7 @@ import {
   adminConfirmTwoFA,
 } from '@/services/admin';
 import QRCode from 'qrcode';
+import { useSystemUpdate } from '@/stores/systemUpdate';
 import { computed, provide, ref, shallowReactive, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAdminAuthStore } from '@/stores/adminAuth';
@@ -71,6 +72,10 @@ const buildAdminUrl = (subPath) => {
   return `/${adminPath}${subPath}`;
 };
 
+const updates = useSystemUpdate();
+const isPrimary = computed(() => admin.profile?.permissions?.includes('*'));
+let unsubscribeUpdates;
+onUnmounted(() => unsubscribeUpdates?.());
 const grantedPerms = computed(() => admin.profile?.permissions || []);
 const hasPermission = (required) => {
   const requiredPerm = String(required || '').trim();
@@ -210,6 +215,9 @@ const menuTree = computed(() => {
       label: '平台配置',
       icon: SettingIcon,
       children: [
+        {
+          key: `/${adminPath}/settings/update`, label: '系统更新', icon: SettingIcon, requireAny: ['*'],
+        },
         {
           key: `/${adminPath}/settings/site`,
           label: '站点设置',
@@ -469,6 +477,7 @@ async function loadProfile() {
   failed.value = false;
   try {
     await admin.fetchProfile();
+    if (isPrimary.value && !unsubscribeUpdates) unsubscribeUpdates = updates.subscribe();
     ready.value = true;
   } catch {
     failed.value = !mfaModalOpen.value;
@@ -572,7 +581,10 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
       <router-link class="ops-brand" to="/"
         ><img :src="site.logoUrl || '/mark.svg'" alt="" /><span>{{ site.siteName }}</span></router-link
       >
-      <router-link class="ops-label" :to="buildAdminUrl('/console')">管理后台</router-link>
+      <router-link v-if="isPrimary" class="ops-update" :to="buildAdminUrl('/settings/update')" aria-label="系统更新">
+        <i v-if="updates.state?.Available" />{{ updates.state?.Available ? '发现新版本' : updates.state?.Current || '系统更新' }}
+      </router-link>
+      <router-link v-else class="ops-label" :to="buildAdminUrl('/console')">管理后台</router-link>
       <div v-if="!mobile || searching" class="ops-search">
         <t-input
           :autofocus="mobile"
@@ -839,5 +851,14 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
   .twofa-meta {
     max-width: 100%;
   }
+}
+</style>
+
+<style scoped>
+.ops-update { display:inline-flex; align-items:center; color:#fff; font-size:13px; gap:6px; white-space:nowrap; padding:6px; }
+.ops-update i { width:7px; height:7px; border-radius:50%; background:#ff5959; }
+@media(max-width:600px){
+  .ops-update { font-size:11px; padding:2px; max-width:108px; overflow:hidden; }
+  .ops-update i { flex:none; }
 }
 </style>

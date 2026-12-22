@@ -169,6 +169,9 @@ func spaStaticFileMiddleware(
 			return
 		}
 
+		if serveBundle(c, rel) {
+			return
+		}
 		target := filepath.Join(selectedDir, filepath.FromSlash(rel))
 		targetAbs, err := filepath.Abs(target)
 		if err != nil {
@@ -232,6 +235,9 @@ func spaIndexFallbackHandler(
 		}
 
 		selectedDir, _ := resolveSPATarget(reqPath, publicStaticDir, adminStaticDir, adminPathResolver)
+		if serveBundle(c, "index.html") {
+			return
+		}
 		indexPath := filepath.Join(selectedDir, "index.html")
 
 		if _, err := os.Stat(indexPath); err == nil {

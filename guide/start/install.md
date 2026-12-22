@@ -4,7 +4,7 @@
 
 ## 下载与启动
 
-到 [GitHub Releases](https://github.com/danvei233/xiaoheiFS/releases) 找主系统版本，下载 `xiaohei-版本-linux-amd64.tar.gz` 或 `xiaohei-版本-windows-amd64.zip` 和同名 `.sha256` 校验文件。不要误选探针、手机 App 或源码压缩包。发布版本可能早于本手册，缺功能时先核对版本。
+到 [GitHub Releases](https://github.com/danvei233/xiaoheiFS/releases) 找主系统版本，新版下载 `xiaoheifs-版本-linux-amd64.zip` 或 `xiaoheifs-版本-windows-amd64.zip`，同时下载同名 `.sha256` 和 `.sig` 文件并[验证签名](../admin/update#维护者发布流程)。ARM64 机器选择 arm64 包。旧版 Linux 可能仍提供 tar.gz。不要误选探针、手机 App 或源码压缩包。发布版本可能早于本手册，缺功能时先核对版本。
 
 ### Linux x86_64
 
@@ -12,9 +12,9 @@
 
 ```bash
 uname -m
-sha256sum -c xiaohei-*-linux-amd64.tar.gz.sha256
+sha256sum -c xiaoheifs-*-linux-amd64.zip.sha256
 mkdir xiaohei
-tar -xzf xiaohei-*-linux-amd64.tar.gz -C xiaohei
+unzip xiaoheifs-*-linux-amd64.zip -d xiaohei
 cd xiaohei
 chmod +x server
 APP_ADDR=127.0.0.1:8080 ./server
@@ -31,7 +31,7 @@ $env:APP_ADDR = "127.0.0.1:8080"
 .\server.exe
 ```
 
-打开 `http://127.0.0.1:8080/install`。若首页空白，确认 `static/index.html` 与 `server.exe` 的相对位置没有变。
+打开 `http://127.0.0.1:8080/install`。新发行包已内置网页。若旧版首页空白，确认 `static/index.html` 与 `server.exe` 的相对位置没有变。
 
 ## 第一步，连接数据库
 

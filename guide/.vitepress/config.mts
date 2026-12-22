@@ -14,6 +14,7 @@ const sidebar = [
   {
     text: '管理后台',
     items: [
+      { text: '系统更新与回滚', link: '/admin/update' },
       { text: '站点与登录安全', link: '/admin/site' },
       { text: '售卖目录与月费', link: '/admin/catalog' },
       { text: '订单、钱包与收入', link: '/admin/orders' },

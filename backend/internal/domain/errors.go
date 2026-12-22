@@ -278,3 +278,13 @@ var (
 	ErrPaymentReview      = errors.New("该笔交易需要人工核对，请联系管理员")
 	ErrCheckoutRejected   = errors.New("支付参数不完整，请检查站点地址和渠道配置")
 )
+
+var (
+	ErrRelease         = errors.New("没有可用的签名发行包")
+	ErrUpdateSource    = errors.New("更新源不可用")
+	ErrUpdateSignature = errors.New("发布签名或文件校验失败")
+	ErrUpdateArchive   = errors.New("安装包内容不符合安全要求")
+	ErrUpdating        = errors.New("已有更新或回滚正在进行")
+	ErrUpdateBlocked   = errors.New("当前环境不允许自更新")
+	ErrUpdateRestart   = errors.New("重启或健康检查失败")
+)
