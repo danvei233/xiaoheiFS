@@ -1,5 +1,14 @@
 name: Build & Upload Release Assets
 on:
+  push:
+    branches: [main, feat/058-tdesign-workflows]
+    paths:
+      - '.github/workflows/release-build.yml'
+      - 'script/release/**'
+      - 'backend/cmd/release-sign/**'
+      - 'backend/internal/pkg/upgrader/**'
+      - 'backend/internal/pkg/release/**'
+      - 'backend/internal/app/sysupdate/**'
   release:
     types: [published]
   workflow_dispatch:
@@ -12,10 +21,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-${{ github.event.release.tag_name || inputs.tag || github.ref }}
   cancel-in-progress: false
 env:
-  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || 'v0.0.0-beta.0' }}
   UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
 
 jobs:
@@ -26,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -36,7 +45,7 @@ jobs:
         working-directory: backend
         run: |
           set -euo pipefail
-          test -n "$UPDATE_PUBLIC_KEY"
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then test -n "$UPDATE_PUBLIC_KEY"; fi
           beta=$(go run ./cmd/release-sign channel)
           echo "beta=$beta" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
@@ -53,7 +62,6 @@ jobs:
           if-no-files-found: error
 
   native-test:
-    needs: prepare
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -61,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -79,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -89,16 +97,31 @@ jobs:
         with:
           name: vue
           path: backend/internal/adapter/http/bundle
+      - name: Generate ephemeral key for branch verification
+        if: github.event_name == 'push'
+        working-directory: backend
+        run: |
+          public=$(go run ./cmd/release-sign generate "$RUNNER_TEMP/test-key")
+          echo "UPDATE_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
       - run: python3 script/release/build.py
         env:
           TARGET: ${{ matrix.target }}
+      - name: Verify test package without publishing it
+        if: github.event_name == 'push'
+        working-directory: backend
+        run: |
+          go build -o "$RUNNER_TEMP/sign" ./cmd/release-sign
+          UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/test-key")" "$RUNNER_TEMP/sign" ../dist/*.zip
+          "$RUNNER_TEMP/sign" verify ../dist/*.zip
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
         with:
           name: native-${{ matrix.target }}
           path: dist/*.zip
           if-no-files-found: error
 
   publish:
+    if: github.event_name != 'push'
     needs: [prepare, build, native-test]
     runs-on: ubuntu-latest
     permissions:
@@ -109,7 +132,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
