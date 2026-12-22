@@ -89,6 +89,7 @@ type hostListItem struct {
 }
 
 type lineItem struct {
+	AreaName    string            `json:"area_name"`
 	ID          int64             `json:"id"`
 	LineID      int64             `json:"line_id"`
 	ThirdLineID int64             `json:"third_line_id"`
@@ -108,9 +109,11 @@ type imageItem struct {
 }
 
 type areaItem struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"area_name"`
-	State int    `json:"state"`
+	AreaID int64  `json:"area_id"`
+	Label  string `json:"name"`
+	ID     int64  `json:"id"`
+	Name   string `json:"area_name"`
+	State  int    `json:"state"`
 }
 type productItem struct {
 	ID         int64  `json:"id"`
@@ -839,32 +842,67 @@ func (l *int64List) UnmarshalJSON(data []byte) error {
 }
 
 func (c *Client) ListAreas(ctx context.Context) ([]appshared.AutomationArea, error) {
-	lines, lineErr := c.ListLines(ctx)
-	if lineErr != nil {
-		return nil, lineErr
+	lines, err := c.lineItems(ctx)
+	if err != nil {
+		return nil, err
 	}
 	uniq := map[int64]appshared.AutomationArea{}
 	for _, line := range lines {
 		if line.AreaID <= 0 {
 			continue
 		}
-		if _, exists := uniq[line.AreaID]; exists {
+		a := uniq[line.AreaID]
+		a.ID = line.AreaID
+		if a.Name == "" {
+			a.Name = strings.TrimSpace(line.AreaName)
+		}
+		if line.State == 1 {
+			a.State = 1
+		}
+		uniq[a.ID] = a
+	}
+	for _, a := range uniq {
+		if a.Name != "" {
 			continue
 		}
-		uniq[line.AreaID] = appshared.AutomationArea{
-			ID:    line.AreaID,
-			Name:  fmt.Sprintf("Area %d", line.AreaID),
-			State: line.State,
+		// Older controllers have no /area endpoint. Keep line-derived IDs.
+		resp, e := c.doRequest(ctx, http.MethodGet, c.baseURL+"/area", nil, "")
+		if e == nil && resp.Code == 1 {
+			var items []areaItem
+			if json.Unmarshal(resp.Data, &items) != nil {
+				var byID map[string]areaItem
+				if json.Unmarshal(resp.Data, &byID) == nil {
+					for _, x := range byID {
+						items = append(items, x)
+					}
+				}
+			}
+			for _, x := range items {
+				if x.ID <= 0 {
+					x.ID = x.AreaID
+				}
+				if v, ok := uniq[x.ID]; ok && v.Name == "" {
+					v.Name = strings.TrimSpace(x.Name)
+					if v.Name == "" {
+						v.Name = strings.TrimSpace(x.Label)
+					}
+					uniq[x.ID] = v
+				}
+			}
 		}
+		break
 	}
 	out := make([]appshared.AutomationArea, 0, len(uniq))
 	for _, area := range uniq {
+		if area.Name == "" {
+			area.Name = fmt.Sprintf("Area %d", area.ID)
+		}
 		out = append(out, area)
 	}
 	return out, nil
 }
 
-func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, error) {
+func (c *Client) lineItems(ctx context.Context) ([]lineItem, error) {
 	endpoint := c.baseURL + "/line"
 	resp, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, "")
 	if err != nil {
@@ -875,6 +913,13 @@ func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, err
 	}
 	var items []lineItem
 	if err := json.Unmarshal(resp.Data, &items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, error) {
+	items, err := c.lineItems(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]appshared.AutomationLine, 0, len(items))

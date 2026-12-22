@@ -31,3 +31,26 @@ func TestListImages_DoesNotEmptyWhenLineImageIDsEmpty(t *testing.T) {
 		t.Fatalf("unexpected image id: %d", items[0].ImageID)
 	}
 }
+
+func TestAreaNames(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/index.php/api/cloud/line":
+			w.Write([]byte(`{"code":1,"data":[{"area_id":986,"area_name":"山西"},{"area_id":433},{"area_id":840}]}`))
+		case "/index.php/api/cloud/area":
+			w.Write([]byte(`{"code":1,"data":[{"id":986,"area_name":"old"},{"area_id":433,"area_name":"西安"}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	a, e := NewClient(srv.URL, "k", time.Second).ListAreas(t.Context())
+	if e != nil || len(a) != 3 {
+		t.Fatal(a, e)
+	}
+	for _, x := range a {
+		if x.Name != map[int64]string{986: "山西", 433: "西安", 840: "Area 840"}[x.ID] {
+			t.Fatal(x)
+		}
+	}
+}
