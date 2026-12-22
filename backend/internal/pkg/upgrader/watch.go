@@ -118,7 +118,25 @@ func Apply(target, save string, b []byte, digest string) error {
 			return domain.ErrUpdateBlocked
 		}
 	}
-	return update.Apply(bytes.NewReader(b), update.Options{TargetPath: target, OldSavePath: save, Checksum: checksum, TargetMode: 0755})
+	err := update.Apply(bytes.NewReader(b), update.Options{TargetPath: target, OldSavePath: save, Checksum: checksum, TargetMode: 0755})
+	if err == nil {
+		return nil
+	}
+	// Apply may leave a staging file after a failed write/rename. We checked it
+	// didn't exist before starting this transaction under the installer lock.
+	if regular(temp) {
+		_ = os.Remove(temp)
+	}
+	if update.RollbackError(err) != nil {
+		// A failed second rename must never replace an unexpected new target.
+		if _, statErr := os.Lstat(target); os.IsNotExist(statErr) && regular(save) {
+			if restoreErr := os.Rename(save, target); restoreErr == nil {
+				return err
+			}
+		}
+		return fmt.Errorf("%w: 无法恢复旧程序，请从任务目录检查备份", domain.ErrUpdateRestart)
+	}
+	return err
 }
 func unit() string {
 	if runtime.GOOS == "windows" {
