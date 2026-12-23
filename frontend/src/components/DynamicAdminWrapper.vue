@@ -37,7 +37,7 @@ const routeMap: Record<string, () => Promise<any>> = {
   'settings/fcm': () => import('@/pages/admin/settings/Fcm.vue'),
   'settings/pricing': () => import('@/pages/admin/settings/Pricing.vue'),
   'settings/lifecycle': () => import('@/pages/admin/settings/Lifecycle.vue'),
-  'settings/plugins': () => import('@/pages/admin/settings/Plugins.vue'),
+  'settings/plugins': () => import('@/pages/admin/settings/PluginCenter.vue'),
   'realname/providers': () => import('@/pages/admin/realname/Providers.vue'),
   'realname/config': () => import('@/pages/admin/realname/Config.vue'),
   'realname/records': () => import('@/pages/admin/realname/Records.vue'),

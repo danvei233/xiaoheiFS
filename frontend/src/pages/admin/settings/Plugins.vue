@@ -210,7 +210,7 @@
         <t-descriptions-item label="category">{{ current?.category }}</t-descriptions-item>
         <t-descriptions-item label="name">{{ current?.name }}</t-descriptions-item>
         <t-descriptions-item label="version">{{ current?.version }}</t-descriptions-item>
-        <t-descriptions-item label="signature">{{ signatureLabel(current?.signature_status) }}</t-descriptions-item>
+        <t-descriptions-item label="签名">{{ signatureLabel(current?.signature_status) }}</t-descriptions-item>
       </t-descriptions>
       <t-divider />
       <t-typography-title :level="5">Manifest JSON</t-typography-title>
@@ -330,9 +330,12 @@ const fetchData = async () => {
 fetchData();
 
 const signatureLabel = (s: any) => {
-  if (s === "official") return "official";
-  if (s === "unsigned") return "unsigned";
-  if (s === "untrusted") return "untrusted";
+  if (s === "official") return "官方已验证";
+  if (s === "unsigned") return "未签名";
+  if (s === "untrusted") return "未知密钥";
+  if (s === "local") return "开发者签名";
+  if (s === "modified") return "内容被修改";
+  if (s === "invalid") return "签名无效";
   return s || "-";
 };
 const signatureColor = (s: any) => {

@@ -251,7 +251,7 @@ const menuTree = computed(() => {
         },
         {
           key: `/${adminPath}/settings/plugins`,
-          label: '插件管理',
+          label: '插件中心',
           icon: ToolsIcon,
           requireAny: ['plugin.list'],
         },
