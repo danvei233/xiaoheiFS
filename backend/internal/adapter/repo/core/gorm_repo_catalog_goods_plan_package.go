@@ -167,6 +167,7 @@ func (r *GormRepo) ListPlanGroups(ctx context.Context) ([]domain.PlanGroup, erro
 	out := make([]domain.PlanGroup, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.PlanGroup{
+			UpstreamPaused:    row.UpstreamPaused == 1,
 			ID:                row.ID,
 			GoodsTypeID:       row.GoodsTypeID,
 			RegionID:          row.RegionID,
@@ -455,6 +456,7 @@ func (r *GormRepo) GetPlanGroup(ctx context.Context, id int64) (domain.PlanGroup
 		return domain.PlanGroup{}, r.ensure(err)
 	}
 	return domain.PlanGroup{
+		UpstreamPaused:    row.UpstreamPaused == 1,
 		ID:                row.ID,
 		GoodsTypeID:       row.GoodsTypeID,
 		RegionID:          row.RegionID,

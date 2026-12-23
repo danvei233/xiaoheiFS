@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"sort"
@@ -88,7 +89,17 @@ func (h *Handler) AdminRegions(c *gin.Context) {
 		}
 		items = filtered
 	}
-	c.JSON(http.StatusOK, gin.H{"items": toRegionDTOs(items)})
+	rows := toRegionDTOs(items)
+	if svc, ok := h.integration.(interface {
+		RegionBindings(context.Context, int64) (map[int64]int64, error)
+	}); ok && goodsTypeID > 0 {
+		if bindings, err := svc.RegionBindings(c.Request.Context(), goodsTypeID); err == nil {
+			for i := range rows {
+				rows[i].UpstreamID = bindings[rows[i].ID]
+			}
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 func (h *Handler) AdminRegionCreate(c *gin.Context) {

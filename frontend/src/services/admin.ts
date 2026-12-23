@@ -517,3 +517,13 @@ export function listUserIdentities(ids: number[]) {
   ids.forEach(id => params.append("identity_id", String(id)));
   return http.get<ApiList<Pick<User, "id" | "username" | "avatar_url">>>("/admin/api/v1/users", { params });
 }
+
+export interface CatalogChange {
+  key:string; region:string; line?:string; product?:string; field:string;
+  before:string; after:string; checked:boolean; disabled?:boolean; reason?:string; requires?:string[]
+}
+export interface CatalogReview {
+  revision:string; changes:CatalogChange[]; applied:number; undo?:string
+}
+export const reviewCatalog = (id:number, payload:Record<string,unknown>) =>
+  http.post<CatalogReview>(`/admin/api/v1/goods-types/${id}/sync-automation?review=1`,payload,{timeout:120000})

@@ -40,6 +40,7 @@ type UserDTO struct {
 }
 
 type RegionDTO struct {
+	UpstreamID  int64  `json:"upstream_id,omitempty"`
 	ID          int64  `json:"id"`
 	GoodsTypeID int64  `json:"goods_type_id"`
 	Code        string `json:"code"`
@@ -48,6 +49,7 @@ type RegionDTO struct {
 }
 
 type PlanGroupDTO struct {
+	UpstreamPaused    bool    `json:"upstream_paused,omitempty"`
 	ID                int64   `json:"id"`
 	GoodsTypeID       int64   `json:"goods_type_id"`
 	RegionID          int64   `json:"region_id"`
@@ -681,6 +683,7 @@ func toPlanGroupDTO(plan domain.PlanGroup) PlanGroupDTO {
 		RegionID:          plan.RegionID,
 		Name:              plan.Name,
 		LineID:            plan.LineID,
+		UpstreamPaused:    plan.UpstreamPaused,
 		UnitCore:          centsToFloat(plan.UnitCore),
 		UnitMem:           centsToFloat(plan.UnitMem),
 		UnitDisk:          centsToFloat(plan.UnitDisk),

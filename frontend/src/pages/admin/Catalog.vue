@@ -116,7 +116,8 @@
                 />
               </template>
               <template v-else-if="column.key === 'visible'">
-                <StatusLabel :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</StatusLabel>
+                <StatusLabel v-if="record.upstream_paused" color="orange">上游暂停新购</StatusLabel>
+                <StatusLabel v-else :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'capacity_remaining'">
                 <StatusLabel :color="capacityTagColor(record.capacity_remaining)">{{ formatCapacity(record.capacity_remaining) }}</StatusLabel>
@@ -286,26 +287,7 @@
       </t-tab-panel>
     </t-tabs>
 
-    <t-dialog
-      v-model:visible="syncOpen"
-      :header="`同步售卖目录 · ${syncTarget?.name || ''}`"
-      width="min(480px, 94vw)"
-      :close-on-overlay-click="false"
-      :close-on-esc-keydown="!syncBusy"
-      :close-btn="!syncBusy"
-      :cancel-btn="{ disabled: syncBusy }"
-      :confirm-btn="{ content: '开始同步', disabled: !syncScopes.length || syncBusy, loading: syncBusy }"
-      @confirm="submitSync"
-    >
-      <t-checkbox-group v-model="syncScopes" class="catalog-scopes" :disabled="syncBusy">
-        <t-checkbox v-for="item in scopeOptions" :key="item.value" :value="item.value">
-          {{ item.label }}
-          <span class="scope-note">{{ item.note }}</span>
-        </t-checkbox>
-      </t-checkbox-group>
-      <t-alert v-if="syncScopes.includes('products')" theme="info" message="仅新增正价套餐。零价和无有效报价的商品会跳过，已有套餐的配置和售价保持不变。" />
-      <t-alert v-if="!syncScopes.includes('lines') && (syncScopes.includes('images') || syncScopes.includes('products'))" theme="info" message="仅处理已关联的线路。要导入新线路，请同时选择地区和线路。" />
-    </t-dialog>
+    <CatalogSync ref="review" @completed="load" />
 
     <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || financeConfigUnavailable, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
@@ -595,6 +577,7 @@
 </template>
 
 <script setup lang="ts">
+import CatalogSync from './CatalogSync.vue';
 import { clearConfirmations, confirmationPending, connectorDefaults, needsCatalogOptions, parseConfigTemplates, productSelectorOptions } from "@/utils/automationOptions";
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
@@ -622,15 +605,12 @@ import {
   deleteSystemImage,
   bulkDeleteSystemImages,
   setLineSystemImages,
-  syncSystemImages,
   listBillingCycles,
   createBillingCycle,
   updateBillingCycle,
   deleteBillingCycle,
   bulkDeleteBillingCycles,
   listGoodsTypes,
-  type CatalogScope,
-  syncGoodsTypeAutomation,
   setRegionActive,
   getGoodsTypeAutomationOptions,
   getGoodsTypeCapabilities,
@@ -1034,6 +1014,7 @@ const regionColumns = [
   { title: "ID", dataIndex: "id", key: "id", sorter: sortByNumber("id") },
   { title: "名称", dataIndex: "name", key: "name", sorter: sortByString("name") },
   { title: "代码", dataIndex: "code", key: "code", sorter: sortByString("code") },
+  { title: "上游地区 ID", dataIndex: "upstream_id", key: "upstream_id" },
   { title: "线路数量", dataIndex: "line_count", key: "line_count", sorter: sortByNumber("line_count") },
   { title: "状态", dataIndex: "active", key: "active", sorter: sortByNumber("active") },
   { title: "操作", key: "action" }
@@ -1123,6 +1104,7 @@ const load = async () => {
     goods_type_id: row.goods_type_id ?? row.GoodsTypeID,
     name: row.name ?? row.Name,
     code: row.code ?? row.Code,
+    upstream_id: row.upstream_id || "—",
     active: row.active ?? row.Active
   }));
   lines.value = (lineRes.data?.items || []).map((row) => ({
@@ -1131,6 +1113,7 @@ const load = async () => {
     region_id: row.region_id ?? row.RegionID,
     name: row.name ?? row.Name ?? row.line_name ?? row.LineName,
     line_id: row.line_id ?? row.LineID,
+    upstream_paused: row.upstream_paused,
     unit_core: row.unit_core ?? row.UnitCore,
     unit_mem: row.unit_mem ?? row.UnitMem,
     unit_disk: row.unit_disk ?? row.UnitDisk,
@@ -1394,41 +1377,10 @@ const loadAutomationConfigTemplate = async () => {
   }
 };
 
-const syncOpen = ref(false);
-const syncBusy = ref(false);
-const syncTarget = ref<{ id: number; name: string }>();
-const syncScopes = ref<CatalogScope[]>([]);
-const scopeOptions = [
-  { value: "regions", label: "地区", note: "补充新地区，保留已有名称" },
-  { value: "lines", label: "线路", note: "只新增线路，保留已有地区归属和附加项" },
-  { value: "products", label: "套餐", note: "导入新套餐，使用上游报价作为初始月费" },
-  { value: "images", label: "系统镜像", note: "更新镜像信息和线路可选的镜像列表" }
-] as const;
-
-const openSync = (id: number) => {
+const review = ref<InstanceType<typeof CatalogSync>>();
+const openSync = (id: number, line = 0) => {
   const target = goodsTypes.value.find((item) => Number(item.id) === Number(id));
-  if (!target || syncBusy.value) return;
-  syncTarget.value = target;
-  syncScopes.value = ["regions", "lines", "images"];
-  syncOpen.value = true;
-};
-
-const submitSync = async () => {
-  if (!syncTarget.value || syncBusy.value || !syncScopes.value.length) return;
-  syncBusy.value = true;
-  try {
-    const { data } = await syncGoodsTypeAutomation(syncTarget.value.id, syncScopes.value);
-    const detail = scopeOptions.filter((item) => syncScopes.value.includes(item.value))
-      .map((item) => item.label + "新增 " + data[item.value]);
-    if (data.kept_products) detail.push("保留已有套餐 " + data.kept_products);
-    if (data.skipped_price) detail.push("跳过零价或无报价套餐 " + data.skipped_price);
-    if (data.skipped_lines) detail.push("跳过未关联线路 " + data.skipped_lines);
-    syncOpen.value = false;
-    message.success("同步完成，" + detail.join("，"), 6000);
-    await load();
-  } finally {
-    syncBusy.value = false;
-  }
+  if (target) review.value?.open(Number(id), target.name, line);
 };
 
 const openGoodsType = async (record?: any) => {
@@ -1985,9 +1937,7 @@ const syncImages = async () => {
     message.error("无法解析线路 ID");
     return;
   }
-  await syncSystemImages({ line_id: cloudLineId, plan_group_id: imageLineId.value });
-  message.success("已触发同步");
-  await load();
+  openSync(Number(goodsTypeId.value), Number(cloudLineId));
 };
 
 const batchForm = reactive({
@@ -2223,20 +2173,4 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.catalog-scopes {
-  display: grid;
-  gap: 18px;
-  margin: 4px 0 18px;
-}
-.catalog-scopes :deep(.t-checkbox) {
-  margin: 0;
-  align-items: flex-start;
-  white-space: normal;
-}
-.scope-note {
-  display: block;
-  margin-top: 3px;
-  color: var(--td-text-color-secondary);
-  font-size: 13px;
-}
 </style>

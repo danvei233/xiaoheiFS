@@ -14,7 +14,7 @@
       </div>
     </div>
     <div class="subtle" style="margin-bottom: 12px">
-      同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系
+      先预览线路镜像差异，再勾选需要应用的变更。
     </div>
 
     <FilterBar
@@ -88,6 +88,7 @@
       </t-form>
     </t-dialog>
 
+    <CatalogSync ref="review" @completed="reloadCatalog" />
     <t-dialog v-model:visible="syncOpen" header="同步镜像" :confirm-btn="{ loading: syncing }" @confirm="submitSync">
       <t-form :data="{ syncLineId }" reset-type="initial" label-align="top">
         <t-form-item label="线路">
@@ -97,13 +98,14 @@
             </t-option>
           </t-select>
         </t-form-item>
-        <div class="subtle">同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系</div>
+        <div class="subtle">先预览线路镜像差异，再勾选需要应用的变更。</div>
       </t-form>
     </t-dialog>
   </div>
 </template>
 
 <script setup>
+import CatalogSync from './CatalogSync.vue';
 import InfoHint from '@/components/InfoHint.vue';
 import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref, watch } from "vue";
@@ -112,7 +114,6 @@ import ProTable from "@/components/ProTable.vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import {
   listSystemImages,
-  syncSystemImages,
   createSystemImage,
   updateSystemImage,
   deleteSystemImage,
@@ -226,17 +227,13 @@ const submitSync = async () => {
     message.error("无法解析线路 ID");
     return;
   }
-  syncing.value = true;
-  try {
-    const { data } = await syncSystemImages({ line_id: cloudLineId });
-    if (data.count > 0) message.success(`同步完成，当前线路共 ${data.line_image_count ?? data.count} 个镜像`);
-    else message.warning("上游未返回可用镜像，已保留当前配置");
-    syncOpen.value = false;
-    await Promise.all([fetchData(), loadLineImageCounts()]);
-  } finally {
-    syncing.value = false;
-  }
+  const line=lines.value.find(v=>Number(v.id)===Number(syncLineId.value));
+  if (!line?.goods_type_id) return message.error("请先绑定商品类型");
+  syncOpen.value=false;
+  review.value?.open(Number(line.goods_type_id),line.name,Number(cloudLineId));
 };
+const review=ref();
+const reloadCatalog=()=>Promise.all([fetchData(),loadLineImageCounts()]);
 
 const openCreate = () => {
   Object.assign(form, { id: null, image_id: null, name: "", type: "linux", enabled: true });
@@ -379,6 +376,7 @@ const loadLines = async () => {
   lines.value = (res.data?.items || []).map((row) => ({
     id: row.id ?? row.ID,
     name: row.name ?? row.Name ?? row.line_name ?? row.LineName,
+    goods_type_id: row.goods_type_id ?? row.GoodsTypeID,
     line_id: row.line_id ?? row.LineID
   }));
   await loadLineImageCounts();

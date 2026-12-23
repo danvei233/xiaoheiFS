@@ -159,6 +159,32 @@ func (h *Handler) AdminGoodsTypeSyncAutomation(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidId.Error()})
 		return
 	}
+	if c.Query("review") == "1" {
+		var req appintegration.ReviewRequest
+		if err := bindJSON(c, &req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
+			return
+		}
+		provider, ok := h.integration.(interface {
+			ReviewCatalog(context.Context, int64, appintegration.ReviewRequest) (appintegration.ReviewResult, error)
+		})
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrNotSupported.Error()})
+			return
+		}
+		res, err := provider.ReviewCatalog(c.Request.Context(), uri.ID, req)
+		if err != nil {
+			switch err {
+			case domain.ErrCatalogUnavailable, domain.ErrCatalogSelection, domain.ErrCatalogStale, domain.ErrCatalogSource:
+				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			default:
+				c.JSON(http.StatusBadRequest, gin.H{"error": "读取上游或保存目录失败，请检查插件连接和同步范围"})
+			}
+			return
+		}
+		c.JSON(http.StatusOK, res)
+		return
+	}
 	var query struct {
 		Mode  string   `form:"mode" binding:"omitempty,oneof=merge replace"`
 		Scope []string `form:"scope" binding:"omitempty,min=1,max=4,dive,oneof=regions lines products images"`
@@ -637,7 +663,7 @@ func filterVisiblePlanGroups(items []domain.PlanGroup) []domain.PlanGroup {
 	}
 	out := make([]domain.PlanGroup, 0, len(items))
 	for _, item := range items {
-		if item.Active && item.Visible {
+		if item.Active && item.Visible && !item.UpstreamPaused {
 			out = append(out, item)
 		}
 	}

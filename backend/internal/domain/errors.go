@@ -288,3 +288,12 @@ var (
 	ErrUpdateBlocked   = errors.New("当前环境不允许自更新")
 	ErrUpdateRestart   = errors.New("重启或健康检查失败")
 )
+
+var (
+	ErrCatalogStale       = errors.New("本地或上游目录已变化，请重新计算差异")
+	ErrCatalogSelection   = errors.New("所选变更无效，请核对勾选的上级地区和线路")
+	ErrCatalogUnavailable = errors.New("上游目录为空或编号异常，未执行同步")
+	ErrCatalogPaused      = errors.New("上游线路暂停销售，请选择其他线路")
+)
+
+var ErrCatalogSource = errors.New("自动化实例已更换，请核对上游绑定，不能跨实例套用旧编号")

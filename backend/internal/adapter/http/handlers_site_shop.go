@@ -189,7 +189,7 @@ func (h *Handler) SystemImages(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"items": []SystemImageDTO{}})
 			return
 		}
-		if !plan.Active || !plan.Visible || plan.LineID <= 0 {
+		if plan.UpstreamPaused || !plan.Active || !plan.Visible || plan.LineID <= 0 {
 			c.JSON(http.StatusOK, gin.H{"items": []SystemImageDTO{}})
 			return
 		}

@@ -84,6 +84,7 @@ type regionRow struct {
 func (regionRow) TableName() string { return "regions" }
 
 type planGroupRow struct {
+	UpstreamPaused    int       `gorm:"column:upstream_paused;not null;default:0"`
 	ID                int64     `gorm:"primaryKey;autoIncrement;column:id"`
 	GoodsTypeID       int64     `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_plan_groups_gt_line_unique,where:line_id > 0"`
 	RegionID          int64     `gorm:"column:region_id;not null;index"`

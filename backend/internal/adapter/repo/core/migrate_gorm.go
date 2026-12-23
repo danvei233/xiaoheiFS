@@ -18,6 +18,7 @@ func migrateGorm(db *gorm.DB) error {
 		&verificationCodeRow{},
 		&goodsTypeRow{},
 		&regionRow{},
+		&catalogReviewRow{},
 		&planGroupRow{},
 		&packageRow{},
 		&systemImageRow{},
@@ -87,7 +88,7 @@ func migrateGorm(db *gorm.DB) error {
 		if err := createMissingTablesOnly(db, models); err != nil {
 			return err
 		}
-		for model, fields := range map[any][]string{&packageRow{}: {"PriceSync", "PricePercent", "Quotas"}, &resizeTaskRow{}: {"HostID", "RequestID", "Controller", "UpstreamTaskID", "Attempts", "NextCheckAt", "LastError"}, &provisionJobRow{}: {"UpstreamTaskID", "RequestID", "Controller"}, &operationRow{}: {"RequestID", "Controller"}} {
+		for model, fields := range map[any][]string{&planGroupRow{}: {"UpstreamPaused"}, &packageRow{}: {"PriceSync", "PricePercent", "Quotas"}, &resizeTaskRow{}: {"HostID", "RequestID", "Controller", "UpstreamTaskID", "Attempts", "NextCheckAt", "LastError"}, &provisionJobRow{}: {"UpstreamTaskID", "RequestID", "Controller"}, &operationRow{}: {"RequestID", "Controller"}} {
 			for _, field := range fields {
 				if !db.Migrator().HasColumn(model, field) {
 					if err := db.Migrator().AddColumn(model, field); err != nil {

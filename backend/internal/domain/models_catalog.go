@@ -24,6 +24,7 @@ type GoodsType struct {
 }
 
 type PlanGroup struct {
+	UpstreamPaused    bool
 	ID                int64
 	GoodsTypeID       int64
 	RegionID          int64

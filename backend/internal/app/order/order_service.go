@@ -157,6 +157,9 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 			return domain.Order{}, nil, err
 		}
 		plan, err := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
+		if plan.UpstreamPaused {
+			return domain.Order{}, nil, domain.ErrCatalogPaused
+		}
 		if err != nil {
 			return domain.Order{}, nil, err
 		}
@@ -339,6 +342,9 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			return domain.Order{}, nil, err
 		}
 		plan, err := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
+		if plan.UpstreamPaused {
+			return domain.Order{}, nil, domain.ErrCatalogPaused
+		}
 		if err != nil {
 			return domain.Order{}, nil, err
 		}
