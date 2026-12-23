@@ -35,6 +35,7 @@ const view = ref<View>(),
   loading = ref(false),
   err = ref(''),
   offline = ref(false);
+let reviewRevision = 0;
 const reviews = ref<Record<string, Review[]>>({});
 const tab = computed(() => String(route.query.tab || 'market'));
 const detail = computed(() => view.value?.Items.find((p) => p.ID === route.query.plugin));
@@ -262,9 +263,11 @@ async function refresh(check = false) {
     jobs.value = data.Jobs || [];
     reset();
     schedule();
+    const revision = reviewRevision;
     http
       .get(base + 'reviews')
       .then(({ data }) => {
+        if (revision !== reviewRevision) return;
         cache.reviews = data || {};
         reviews.value = cache.reviews;
       })
@@ -274,6 +277,11 @@ async function refresh(check = false) {
   } finally {
     loading.value = false;
   }
+}
+function setReviews(id: string, rows: Review[]) {
+  reviewRevision++;
+  cache.reviews = { ...cache.reviews, [id]: rows };
+  reviews.value = cache.reviews;
 }
 function loadCached() {
   if (!primary.value) return;
@@ -477,7 +485,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
               <t-button @click="ask('settings', { settings })">保存插件偏好</t-button>
             </template>
             <Reviews
-              @published="reviews[detail.ID] = $event"
+              @published="setReviews"
               :key="detail.ID"
               v-if="active === 'reviews'"
               :rows="reviews[detail.ID] || []"

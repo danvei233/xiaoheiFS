@@ -108,6 +108,8 @@ export interface Review {
   user: string;
   body: string;
   stars: number;
+  owner_stars?: number;
+  upvotes?: number;
   version: string;
   time: string;
   url: string;

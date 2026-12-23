@@ -14,6 +14,7 @@ type MarketService interface {
 	InvalidateView()
 	Summary() market.Summary
 	Reviews() market.Reviews
+	RefreshReviews(context.Context) bool
 	Jobs() []market.Job
 	Plan(string, string, string, market.Preference) (market.Plan, error)
 	Begin(string) (market.Job, error)
@@ -109,3 +110,8 @@ func (h *Handler) marketAction(c *gin.Context) {
 }
 func (h *Handler) marketReviews(c *gin.Context) { c.JSON(200, h.market.Reviews()) }
 func (h *Handler) marketSummary(c *gin.Context) { c.JSON(200, h.market.Summary()) }
+
+func (h *Handler) marketRefreshReviews(c *gin.Context) {
+	ok := h.market.RefreshReviews(c.Request.Context())
+	c.JSON(200, gin.H{"fresh": ok, "reviews": h.market.Reviews()})
+}

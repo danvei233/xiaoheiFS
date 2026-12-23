@@ -28,7 +28,7 @@ export async function findThread(token: string, number: number, target: string, 
     const { repository, viewer } = await discussionAPI(token, read, { number, cursor });
     const thread = repository?.discussion;
     if (!thread || thread.locked) throw Error('讨论暂不可用或已锁定');
-    if (rating && viewer.databaseId === 122994609) throw Error('维护者不能给自己的插件评分，可改为发表讨论');
+    const owner = viewer.databaseId === 122994609;
     const found = thread.comments.nodes.find(
       (n: any) =>
         !n.isMinimized &&
@@ -39,7 +39,7 @@ export async function findThread(token: string, number: number, target: string, 
     const page = thread.comments.pageInfo;
     if (found || (!rating && !target) || !page.hasNextPage) {
       if (target && !found) throw Error('原评论已删除或不可见');
-      return { id: thread.id, viewer: viewer.login, parent: found?.id };
+      return { id: thread.id, viewer: viewer.login, owner, parent: found?.id };
     }
     cursor = page.endCursor;
   }

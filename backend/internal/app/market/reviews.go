@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -14,11 +15,13 @@ type Comment struct {
 }
 type Review struct {
 	Comment
-	Time    string    `json:"time"`
-	Version string    `json:"version"`
-	Stars   int       `json:"stars"`
-	URL     string    `json:"url"`
-	Replies []Comment `json:"replies"`
+	Time       string    `json:"time"`
+	Version    string    `json:"version"`
+	OwnerStars int       `json:"owner_stars,omitempty"`
+	Upvotes    int       `json:"upvotes,omitempty"`
+	Stars      int       `json:"stars"`
+	URL        string    `json:"url"`
+	Replies    []Comment `json:"replies"`
 }
 type Reviews map[string][]Review
 
@@ -29,7 +32,7 @@ func decodeReviews(b []byte) Reviews {
 	}
 	for _, rows := range result {
 		for _, row := range rows {
-			if row.Stars < 0 || row.Stars > 5 || row.User == "" || len(row.Body) > 16000 {
+			if row.OwnerStars < 0 || row.OwnerStars > 5 || row.OwnerStars > 0 && row.Stars != 0 || row.Stars < 0 || row.Stars > 5 || row.User == "" || len(row.Body) > 16000 {
 				return nil
 			}
 		}
@@ -45,15 +48,35 @@ func (s *Service) Reviews() Reviews {
 	}
 	return Reviews{}
 }
-func (s *Service) syncReviews(ctx context.Context, source string) {
-	base := cnb
+
+// Review snapshots have a separate refresh budget and never invalidate the signed catalog.
+const reviewCooldown = 10 * time.Second
+
+func (s *Service) RefreshReviews(ctx context.Context) bool {
+	s.reviewMu.Lock()
+	defer s.reviewMu.Unlock()
+	if time.Since(s.reviewChecked) < reviewCooldown {
+		return s.reviewOK
+	}
+	s.mu.RLock()
+	source := s.state.Config.Index
+	s.mu.RUnlock()
+	bases := []string{cnb, github}
 	if source == "github" {
-		base = github
+		bases = bases[1:]
+	} else if source == "cnb" {
+		bases = bases[:1]
 	}
-	sub, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	b, e := network(sub, base+"reviews.json", 4<<20, nil)
-	if e == nil && decodeReviews(b) != nil {
-		_ = atomic(s.path("reviews"), b)
+	s.reviewOK = false
+	for _, base := range bases {
+		sub, cancel := context.WithTimeout(ctx, 6*time.Second)
+		b, err := s.fetch(sub, base+"reviews.json?refresh="+strconv.FormatInt(time.Now().Unix()/10, 10), 4<<20, nil)
+		cancel()
+		if err == nil && decodeReviews(b) != nil && atomic(s.path("reviews"), b) == nil {
+			s.reviewOK = true
+			break
+		}
 	}
+	s.reviewChecked = time.Now()
+	return s.reviewOK
 }

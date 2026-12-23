@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import type { Item, Review } from './market';
 import { findThread, publish } from './githubDiscussion';
 import { rating } from './market';
+import { http } from '@/services/http';
+import { uploadFile } from '@/services/admin';
+import { useAdminAuthStore } from '@/stores/adminAuth';
+import { credentialOwner, unlockCredential, forgetCredential, saveCredential } from './reviewVault';
+import ReviewAuthor from './ReviewAuthor.vue';
+import ReviewBody from './ReviewBody.vue';
+import { ImageIcon, RefreshIcon } from 'tdesign-icons-vue-next';
 const props = defineProps<{ item: Item; rows: Review[]; version: string }>();
 const star = ref(-1),
   version = ref(''),
@@ -17,7 +24,147 @@ const star = ref(-1),
   kind = ref('comment');
 const secure = window.isSecureContext;
 const editor = ref<HTMLElement>();
-const emit = defineEmits<{ published: [Review[]] }>();
+const emit = defineEmits<{ published: [string, Review[]] }>();
+const admin = useAdminAuthStore();
+const identity = String(admin.profile?.id || '');
+const saved = ref(''),
+  remember = ref(true),
+  picker = ref<HTMLInputElement>(),
+  preview = ref(false);
+const loading = ref(false),
+  syncNote = ref(''),
+  storing = ref(false);
+const files = ref<{ file: File; preview: string; url?: string }[]>([]);
+let stopped = false,
+  timer: number | undefined,
+  revision = 0;
+const pending = new Map<string, { row: Review; until: number }>();
+function keep(row: Review) {
+  pending.set(row.url, { row, until: Date.now() + 180000 });
+}
+async function reload() {
+  if (loading.value || busy.value || stopped || document.hidden) return;
+  const seq = revision;
+  loading.value = true;
+  try {
+    const { data } = await http.post('/admin/api/v1/plugin-market/reviews/refresh', {}, { timeout: 16000 });
+    if (stopped || revision !== seq) return;
+    if (!data.fresh) {
+      syncNote.value = '同步失败，正在显示缓存';
+      return;
+    }
+    const rows: Review[] = data.reviews?.[props.item.ID] || [];
+    for (const [url, entry] of pending) {
+      const i = rows.findIndex((r) => r.url === url);
+      if (
+        Date.now() > entry.until ||
+        (i >= 0 &&
+          Date.parse(rows[i].time) >= Date.parse(entry.row.time) &&
+          rows[i].replies.length >= entry.row.replies.length)
+      ) {
+        pending.delete(url);
+      } else if (i >= 0) rows[i] = entry.row;
+      else rows.unshift(entry.row);
+    }
+    emit('published', props.item.ID, rows);
+    syncNote.value = '已同步 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  } catch {
+    syncNote.value = '同步失败，正在显示缓存';
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(async () => {
+  reload();
+  timer = window.setInterval(reload, 60000);
+  document.addEventListener('visibilitychange', reload);
+  if (secure && identity)
+    try {
+      saved.value = (await credentialOwner(identity)) || '';
+    } catch {
+      remember.value = false;
+    }
+});
+onBeforeUnmount(() => {
+  stopped = true;
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', reload);
+  token.value = '';
+  files.value.forEach((f) => URL.revokeObjectURL(f.preview));
+});
+async function forget() {
+  try {
+    await forgetCredential(identity);
+    saved.value = '';
+    token.value = '';
+    note.value = '已清除此浏览器保存的令牌';
+  } catch {
+    note.value = '清除失败，请检查浏览器存储设置';
+  }
+}
+async function store(key: string, account: string) {
+  if (!remember.value || !identity || saved.value) return '';
+  try {
+    await saveCredential(identity, key, account);
+    saved.value = account;
+    return '';
+  } catch {
+    return ' 当前浏览器无法保存令牌。';
+  }
+}
+async function save() {
+  if (!token.value.trim() || storing.value) return;
+  storing.value = true;
+  try {
+    const key = token.value.trim();
+    const thread = await findThread(key, props.item.Discussion, '', false);
+    if (stopped) return;
+    const error = await store(key, thread.viewer);
+    if (!error) {
+      token.value = '';
+      note.value = '已验证并保存 ' + thread.viewer + ' 的令牌';
+    } else note.value = error;
+  } catch {
+    note.value = '无法验证令牌，请检查 GitHub 账号及讨论权限';
+  } finally {
+    storing.value = false;
+  }
+}
+function addFiles(list: FileList | null) {
+  if (!list || busy.value) return;
+  for (const file of Array.from(list)) {
+    if (files.value.length >= 4) {
+      note.value = '每条最多 4 张图片';
+      break;
+    }
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5 * 1024 * 1024 || !file.size) {
+      note.value = '请选择 5 MB 以内的 PNG、JPEG、WebP 或 GIF 图片';
+      continue;
+    }
+    files.value.push({ file, preview: URL.createObjectURL(file) });
+  }
+  if (picker.value) picker.value.value = '';
+}
+function removeFile(index: number) {
+  const [file] = files.value.splice(index, 1);
+  URL.revokeObjectURL(file.preview);
+}
+function paste(event: ClipboardEvent) {
+  const list = event.clipboardData?.files;
+  if (list?.length) {
+    event.preventDefault();
+    addFiles(list);
+  }
+}
+const ready = computed(
+  () =>
+    !!(saved.value || token.value.trim()) &&
+    !!(body.value.trim() || files.value.length) &&
+    (kind.value !== 'rating' || !!my.value) &&
+    !storing.value &&
+    !busy.value,
+);
+
 function respond(row?: Review) {
   reply.value = row;
   if (row) kind.value = 'comment';
@@ -42,16 +189,21 @@ const discussion = computed(() =>
 );
 watch([version, order, star], () => (page.value = 1));
 async function post() {
-  if (busy.value || !discussion.value || !body.value.trim() || !token.value.trim()) return;
+  if (!ready.value || !discussion.value) return;
   const rating = kind.value === 'rating' && !reply.value;
-  const key = token.value.trim();
-  token.value = '';
+  revision++;
   note.value = '';
   busy.value = true;
-  const text = body.value.trim();
+  let text = body.value.trim();
+  const target = reply.value,
+    targetVersion = props.version;
   try {
+    const key = saved.value ? await unlockCredential(identity) : token.value.trim();
+    if (!key) throw Error('请重新填写 GitHub 令牌');
     if (!rating && text.startsWith('/rate')) throw Error('如需评分，请切换为评价模式');
     const thread = await findThread(key, props.item.Discussion, reply.value?.url || '', rating);
+    if (stopped) return;
+    if (saved.value && thread.viewer !== saved.value) throw Error('账号发生变化，请忘记令牌后重新验证');
     const action = reply.value ? '回复' : rating && thread.parent ? '更新已有评分' : '发布';
     if (
       !window.confirm(
@@ -61,17 +213,36 @@ async function post() {
           action +
           '到「' +
           props.item.Title +
-          '」？请确保没有包含任何敏感信息。',
+          '」？' +
+          (files.value.length ? '图片将上传本站并公开图片地址。' : '') +
+          '请确保没有包含任何敏感信息。',
       )
     )
       return;
-    const message = rating ? '/rate ' + my.value + '\nversion: ' + props.version + '\n' + text : text;
+    const warning = await store(key, thread.viewer);
+    if (saved.value) token.value = '';
+    for (const f of files.value) {
+      if (stopped) return;
+      if (!f.url) {
+        const { data } = await uploadFile(f.file);
+        if (!data.url?.startsWith('/uploads/')) throw Error('图片上传未完成');
+        f.url = new URL(data.url, window.location.origin).href;
+      }
+      text += '\n\n![图片](' + f.url + ')';
+    }
+    if (stopped) return;
+    text = text.trim();
+    if (text.length > (target ? 1200 : 3500)) throw Error('图片链接和正文过长，请减少图片或缩短正文');
+    const message = rating ? '/rate ' + my.value + '\nversion: ' + targetVersion + '\n' + text : text;
     const result = await publish(key, thread, message, !!reply.value);
     const user = result.author.login;
     const rows = props.rows.slice();
     if (reply.value) {
       const i = rows.findIndex((r) => r.url === reply.value?.url);
-      if (i >= 0) rows[i] = { ...rows[i], replies: [...rows[i].replies, { user, body: text }] };
+      if (i >= 0) {
+        rows[i] = { ...rows[i], replies: [...rows[i].replies, { user, body: text }] };
+        keep(rows[i]);
+      }
     } else {
       const i = rows.findIndex((r) => r.url === result.url);
       const replies = i >= 0 ? rows.splice(i, 1)[0].replies : [];
@@ -80,12 +251,17 @@ async function post() {
         body: text,
         time: result.updatedAt,
         url: result.url,
-        stars: rating ? my.value : 0,
-        version: rating ? props.version : '',
+        stars: rating && !thread.owner ? my.value : 0,
+        owner_stars: rating && thread.owner ? my.value : 0,
+        version: rating ? targetVersion : '',
         replies,
       });
+      keep(rows[0]);
     }
-    emit('published', rows);
+    emit('published', props.item.ID, rows);
+    token.value = '';
+    while (files.value.length) removeFile(0);
+    preview.value = false;
     body.value = '';
     reply.value = undefined;
     my.value = 0;
@@ -93,7 +269,7 @@ async function post() {
     version.value = '';
     order.value = 'new';
     page.value = 1;
-    note.value = '已公开发布。其他站点将在同步后看到内容。';
+    note.value = '已公开发布。其他站点将在同步后看到内容。' + warning;
   } catch (e) {
     note.value = e instanceof TypeError ? '网络异常，请先打开原帖核对发布结果，避免重复提交。' : (e as Error).message;
   } finally {
@@ -103,7 +279,13 @@ async function post() {
 </script>
 <template>
   <div class="reviews">
-    <h3>{{ rating(rows) }} · {{ rows.length }} 条评价与讨论</h3>
+    <div class="line">
+      <h3>{{ rating(rows) }} · {{ rows.length }} 条评价与讨论</h3>
+      <t-button size="small" variant="outline" @click="reload" :disabled="busy" :loading="loading"
+        ><template #icon><RefreshIcon /></template>刷新评论</t-button
+      >
+      <small role="status">{{ syncNote }}</small>
+    </div>
     <div class="distribution">
       <button v-for="n in [5, 4, 3, 2, 1]" :key="n" :aria-pressed="star === n" @click="star = n">
         {{ n }} 星
@@ -150,12 +332,30 @@ async function post() {
     </div>
     <p v-if="!results.length">暂无符合条件的评价或讨论</p>
     <article v-for="r in results.slice((page - 1) * 8, page * 8)" :key="r.url">
-      <strong>{{ r.user }} · {{ r.stars ? r.stars + ' 星' : '讨论' }}</strong> {{ r.version }} ·
-      {{ r.time.slice(0, 10) }}
-      <a v-if="r.url.startsWith('https://github.com/')" :href="r.url" rel="noreferrer" target="_blank">原帖</a>
-      <t-link v-if="discussion" theme="primary" :disabled="busy" @click="respond(r)">回复</t-link>
-      <p>{{ r.body }}</p>
-      <blockquote v-for="(reply, i) in r.replies" :key="i">{{ reply.user }} · {{ reply.body }}</blockquote>
+      <ReviewAuthor :user="r.user">
+        <span v-if="r.owner_stars" class="owner">维护者 · 不计入均分</span>
+        <div class="score">
+          <span v-if="r.stars || r.owner_stars">{{ r.stars || r.owner_stars }} 星</span>
+          <span v-if="r.version">v{{ r.version }}</span>
+          <time>{{ new Date(r.time).toLocaleString('zh-CN', { hour12: false }) }}</time>
+        </div>
+      </ReviewAuthor>
+      <ReviewBody :body="r.body" />
+      <div class="line">
+        <span v-if="r.upvotes">赞同 {{ r.upvotes }}</span>
+        <t-link v-if="discussion && secure" theme="primary" :disabled="busy" @click="respond(r)">回复</t-link>
+        <a
+          v-if="discussion && r.url.startsWith(discussion + '#discussioncomment-')"
+          :href="r.url"
+          rel="noreferrer"
+          target="_blank"
+          >GitHub 原帖 ↗</a
+        >
+      </div>
+      <blockquote v-for="(entry, i) in r.replies" :key="i">
+        <ReviewAuthor :user="entry.user" compact />
+        <ReviewBody :body="entry.body" />
+      </blockquote>
     </article>
     <t-pagination
       v-if="results.length > 8"
@@ -178,30 +378,77 @@ async function post() {
           </t-radio-group>
           <t-rate v-if="kind === 'rating'" v-model="my" :disabled="busy" :allow-half="false" />
         </div>
-        <t-textarea
-          v-model="body"
-          :disabled="busy"
-          :maxlength="reply ? 1200 : 1500"
-          placeholder="内容将公开，请勿填写密钥、站点地址或客户信息。"
-        />
-        <p>
-          从这里发布需要自己的 GitHub 讨论读写权限。令牌仅由浏览器直连
-          GitHub，每次发送后清空。也可用上方链接在原帖评论。
-        </p>
-        <t-input
-          type="password"
-          v-model="token"
-          :disabled="busy"
-          autocomplete="off"
-          placeholder="个人 GitHub 令牌，仅限讨论权限"
-        />
+        <div class="composer" @paste="paste">
+          <div class="toolbar">
+            <button :aria-pressed="!preview" @click="preview = false">撰写</button>
+            <button :aria-pressed="preview" @click="preview = true">预览</button>
+            <input
+              type="file"
+              ref="picker"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              multiple
+              hidden
+              @change="addFiles(($event.target as HTMLInputElement).files)"
+            />
+            <t-button
+              variant="text"
+              size="small"
+              theme="primary"
+              :disabled="busy || files.length >= 4"
+              @click="picker?.click()"
+              ><template #icon><ImageIcon /></template>添加图片</t-button
+            >
+          </div>
+          <div v-if="preview" class="preview">{{ body || (!files.length ? '还没有内容' : '') }}</div>
+          <t-textarea
+            v-else
+            v-model="body"
+            :disabled="busy"
+            :maxlength="reply ? 1200 : 1500"
+            placeholder="写下你的使用体验，也可以粘贴图片。请勿包含密钥或客户信息。"
+          />
+          <div v-if="files.length" class="pictures" :class="{ preview }">
+            <div v-for="(f, i) in files" :key="f.preview">
+              <img :src="f.preview" alt="待发布的图片" /><button
+                v-if="!preview"
+                :disabled="busy"
+                @click="removeFile(i)"
+                aria-label="移除图片"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        </div>
+        <small>最多 4 张，每张不超过 5 MB。确认发布后图片存放在本站，GitHub 评论将公开图片链接。</small>
+        <div class="line" v-if="saved">
+          <b>GitHub · {{ saved }}</b
+          ><t-link theme="primary" :disabled="busy" @click="forget">忘记令牌</t-link>
+        </div>
+        <template v-else>
+          <div class="line">
+            <t-input
+              type="password"
+              v-model="token"
+              :disabled="busy || storing"
+              autocomplete="off"
+              placeholder="GitHub 个人令牌，仅限讨论权限"
+            />
+            <t-checkbox v-model="remember" :disabled="busy || storing || !identity">在此浏览器记住令牌</t-checkbox>
+            <t-link
+              v-if="remember && identity"
+              :disabled="!token.trim() || busy || storing"
+              theme="primary"
+              @click="save"
+              >{{ storing ? '正在验证…' : '验证并保存' }}</t-link
+            >
+          </div>
+          <small>令牌仅用于直连 GitHub，在此浏览器加密保存。共用设备请取消勾选。</small>
+        </template>
         <div class="line">
-          <t-button
-            :loading="busy"
-            :disabled="!token.trim() || !body.trim() || (kind === 'rating' && !my)"
-            @click="post"
-            >{{ reply ? '发布回复' : kind === 'rating' ? '发布评价' : '发表评论' }}</t-button
-          >
+          <t-button :loading="busy" :disabled="!ready" @click="post">{{
+            reply ? '发布回复' : kind === 'rating' ? '发布评价' : '发表评论'
+          }}</t-button>
           <span role="status">{{ note }}</span>
         </div>
       </template>
@@ -269,5 +516,89 @@ blockquote {
   .line :deep(.t-select__wrap) {
     width: 100% !important;
   }
+}
+.toolbar,
+.pictures {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.score,
+small {
+  font-size: 12px;
+  color: var(--td-text-color-secondary);
+}
+.owner {
+  margin-left: 8px;
+  color: var(--td-brand-color);
+  font-size: 12px;
+}
+.score span:first-child {
+  color: var(--td-warning-color);
+}
+.score span {
+  margin-right: 6px;
+}
+.composer {
+  border: 1px solid var(--td-component-stroke);
+  margin-bottom: 8px;
+}
+.toolbar {
+  background: var(--td-bg-color-secondarycontainer);
+  padding: 6px;
+  gap: 6px;
+}
+.toolbar > button:not(.t-button) {
+  padding: 5px 9px;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+.toolbar > button[aria-pressed='true'] {
+  background: var(--td-bg-color-container);
+  color: var(--td-brand-color);
+}
+.toolbar :deep(.t-button) {
+  margin-left: auto;
+}
+.composer :deep(.t-textarea__inner) {
+  min-height: 110px;
+  border: 0;
+}
+.preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+}
+.pictures {
+  padding: 10px;
+}
+.pictures div {
+  position: relative;
+  max-width: 100%;
+}
+.pictures img {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+}
+.pictures.preview img {
+  width: auto;
+  height: auto;
+  max-width: min(100%, 128px);
+  max-height: 112px;
+}
+.pictures button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: white;
+  background: #323944;
+  border: none;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
 }
 </style>

@@ -30,6 +30,7 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 		catalogMarket.GET("/status", handler.marketView)
 		catalogMarket.GET("/summary", handler.marketSummary)
 		catalogMarket.GET("/reviews", handler.marketReviews)
+		catalogMarket.POST("/reviews/refresh", handler.marketRefreshReviews)
 		catalogMarket.GET("/jobs", handler.marketJobs)
 		catalogMarket.POST("/plan", handler.marketPlan)
 		catalogMarket.POST("/check", handler.marketCheck)

@@ -37,3 +37,23 @@ test('plain HTTP cannot send a personal token',async()=>{
   await assert.rejects(c.findThread('test-only',6,'',false));
   assert.equal(c.calls.length,0);
 });
+
+test('review media only renders GitHub attachments and this site’s uploader output inline',()=>{
+  const src=readFileSync('src/pages/admin/settings/reviewMedia.ts','utf8');
+  const {outputText}=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  const exports={};
+  runInNewContext(outputText,{exports,URL});
+  const origin='https://example.invalid';
+  const attachment='https://github.com/user-attachments/assets/12345678-1234-1234-1234-123456789abc';
+  const path='/uploads/20261224/021004_123abcdef456.jpg';
+  const parts=exports.fragments('hello\n<img src="'+attachment+'" onerror="unsafe" />\n![test]('+origin+path+')',origin);
+  assert.equal(parts[0].text,'hello\n');
+  assert.equal(parts[1].image,attachment);
+  assert.equal(parts[3].image,origin+path);
+  const stranger='https://outside.invalid'+path;
+  assert.equal(exports.fragments('![]('+stranger+')',origin)[0].external,stranger);
+  for(const src of ['javascript:alert(1)','https://example.invalid.evil/pixel','https://github.com/login','data:text/html,test']){
+    const text='<img src="'+src+'"/>';
+    assert.equal(exports.fragments(text,origin)[0].text,text);
+  }
+});

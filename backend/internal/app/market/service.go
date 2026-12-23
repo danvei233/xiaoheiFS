@@ -46,6 +46,9 @@ type State struct {
 }
 type Service struct {
 	// Display-only snapshot. Never used for planning, trust or launch.
+	reviewMu                         sync.Mutex
+	reviewChecked                    time.Time
+	reviewOK                         bool
 	displayMu                        sync.Mutex
 	display                          *View
 	mu                               sync.RWMutex
@@ -301,11 +304,8 @@ func (s *Service) Start(ctx context.Context) {
 			full := time.Now().After(next)
 			if s.Refresh(ctx, full) && full {
 				next = time.Now().Add(6 * time.Hour)
-				s.mu.RLock()
-				src := s.state.Config.Index
-				s.mu.RUnlock()
-				s.syncReviews(ctx, src)
 			}
+			s.RefreshReviews(ctx)
 			select {
 			case <-ctx.Done():
 				return
