@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
-    if: github.repository == 'danvei233/xiaoheiFS-Plugins'
+    if: github.repository == 'XiaoheiCloud/xiaoheiFS-Plugins' && github.repository_id == '1508962701'
     runs-on: ubuntu-24.04
     strategy:
       matrix:
