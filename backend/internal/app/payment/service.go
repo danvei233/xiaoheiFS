@@ -109,13 +109,14 @@ func (s *Service) ListProvidersByScene(ctx context.Context, includeDisabled bool
 			continue
 		}
 		out = append(out, PaymentProviderInfo{
-			Key:           provider.Key(),
-			Name:          provider.Name(),
-			Enabled:       enabled && sceneEnabled,
-			OrderEnabled:  orderEnabled,
-			WalletEnabled: walletEnabled,
-			SchemaJSON:    provider.SchemaJSON(),
-			ConfigJSON:    configJSON,
+			Key:            provider.Key(),
+			Name:           provider.Name(),
+			Enabled:        enabled && sceneEnabled,
+			ChannelEnabled: enabled,
+			OrderEnabled:   orderEnabled,
+			WalletEnabled:  walletEnabled,
+			SchemaJSON:     provider.SchemaJSON(),
+			ConfigJSON:     configJSON,
 		})
 	}
 	return out, nil
@@ -168,6 +169,9 @@ func (s *Service) ListUserMethodsByScene(ctx context.Context, userID int64, scen
 	}
 	out := make([]PaymentMethodInfo, 0, len(providers))
 	for _, provider := range providers {
+		if provider.Key == "balance" && normalizeScene(scene) == SceneWallet {
+			continue
+		}
 		info := PaymentMethodInfo{
 			Key:        provider.Key,
 			Name:       provider.Name,

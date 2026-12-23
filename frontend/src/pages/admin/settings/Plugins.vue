@@ -222,12 +222,13 @@
       <NoticeBox
         theme="info"
 
-        title="ListMethods 由插件声明；启用/停用开关由宿主管理。未显式配置时 method 默认启用。"
+        title="这里控制渠道总开关。订单支付和钱包充值可在「平台配置 → 支付设置」分别开关。"
         style="margin-bottom: 12px"
       />
       <t-loading :loading="methodsLoading">
         <RecordTable :scroll="{ x: 680 }" :columns="methodsColumns" :data-source="methodItems" :pagination="false" row-key="method">
           <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'method'">{{ paymentLabel(current?.plugin_id + '.' + record.method, record.method) }}</template>
             <template v-if="column.key === 'enabled'">
               <t-switch
                 :value="!!record.enabled"
@@ -243,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { paymentLabel } from "@/utils/paymentMethod";
 import InfoHint from '@/components/InfoHint.vue';
 import { buildAdminUrl } from "@/services/adminPath";
 import { useRouter } from "vue-router";

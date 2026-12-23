@@ -9,7 +9,7 @@
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'scene'">
           {{ record.scene === 'wallet' ? '钱包充值' : '订单支付' }} #{{ record.target_id }}
-          <small>{{ record.method }}</small>
+          <small>{{ paymentLabel(record.method) }}</small>
         </template>
         <template v-else-if="column.key === 'trade_no'">
           {{ record.trade_no || '—' }}<small>商户单号 {{ record.merchant_no || '—' }}</small>
@@ -57,6 +57,7 @@ import dayjs from "dayjs";
 import { listPaymentExceptions, refundPaymentException } from "@/services/admin";
 import type { PaymentException } from "@/services/types";
 import { message } from "@/ui/feedback";
+import { paymentLabel } from "@/utils/paymentMethod";
 import { refundAllowed } from "./paymentException";
 
 const admin = inject<{ hasPermission: (key: string) => boolean }>("adminConsole");

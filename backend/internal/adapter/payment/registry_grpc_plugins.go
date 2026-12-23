@@ -34,6 +34,26 @@ var _ appshared.SettlementProvider = (*grpcPaymentProvider)(nil)
 
 func (p *grpcPaymentProvider) Key() string { return p.pluginID + "." + p.method }
 func (p *grpcPaymentProvider) Name() string {
+	switch p.Key() {
+	case "ezpay.alipay":
+		return "支付宝（易支付）"
+	case "ezpay.wxpay":
+		return "微信支付（易支付）"
+	case "ezpay.qqpay":
+		return "QQ 钱包（易支付）"
+	case "alipay_open.alipay_wap":
+		return "支付宝（手机网站）"
+	case "alipay_open.alipay_page":
+		return "支付宝（电脑网站）"
+	case "alipay_open.alipay_precreate":
+		return "支付宝扫码"
+	case "wechatpay_v3.wechat_native":
+		return "微信扫码"
+	case "wechatpay_v3.wechat_jsapi":
+		return "微信内支付"
+	case "wechatpay_v3.wechat_h5":
+		return "微信支付（手机网站）"
+	}
 	if p.name == "" {
 		return p.Key()
 	}

@@ -226,6 +226,7 @@
 </template>
 
 <script setup>
+import { walletMethods, paymentLabel } from "@/utils/paymentMethod";
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -329,7 +330,7 @@ function openWalletPayment(record, method, extra, payment) {
   providerPayment.value?.open({
     scene: "wallet", id: record.id, amount: record.amount,
     number: "#" + record.id,
-    label: rechargeMethods.value.find(item => item.key === method)?.name || method,
+    label: paymentLabel(method, rechargeMethods.value.find(item => item.key === method)?.name),
     renew: async () => (await payWalletOrder(record.id, { method, extra })).data.payment
   }, payment);
 }
@@ -446,8 +447,15 @@ function showRequests() {
   fetchAll();
 }
 
-function openRechargeModal() {
-  fetchRechargeMethods();
+async function openRechargeModal() {
+  if (!await fetchRechargeMethods()) {
+    message.error("支付方式加载失败，请重试");
+    return;
+  }
+  if (!rechargeMethods.value.length) {
+    message.warning("暂未开放钱包充值，请联系管理员");
+    return;
+  }
   rechargeModalVisible.value = true;
 }
 
@@ -459,24 +467,16 @@ function resetRechargeForm() {
 const fetchRechargeMethods = async () => {
   try {
     const res = await listPaymentProviders({ scene: "wallet" });
-    const methods = (res.data?.items || [])
-      .filter((x) => {
-        const key = String(x?.key || "").trim();
-        if (!key) return false;
-        if (key === "balance") return false;
-        return x?.enabled !== false;
-      })
-      .map((x) => ({ key: x.key, name: x.name }));
-    if (!methods.find((m) => m.key === "approval")) {
-      methods.unshift({ key: "approval", name: "人工审核" });
-    }
-    rechargeMethods.value = methods;
+    rechargeMethods.value = walletMethods(res.data?.items || []);
   } catch {
-    rechargeMethods.value = [{ key: "approval", name: "人工审核" }];
+    rechargeMethods.value = [];
+    recharge.method = "";
+    return false;
   }
-  if (!rechargeMethods.value.find((m) => m.key === recharge.method)) {
+  if (!rechargeMethods.value.some(m => m.key === recharge.method)) {
     recharge.method = rechargeMethods.value[0]?.key || "";
   }
+  return true;
 };
 
 function resetWithdrawForm() {

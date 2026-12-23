@@ -123,13 +123,14 @@ type PaymentSelectInput struct {
 }
 
 type PaymentProviderInfo struct {
-	Key           string
-	Name          string
-	Enabled       bool
-	OrderEnabled  bool
-	WalletEnabled bool
-	SchemaJSON    string
-	ConfigJSON    string
+	ChannelEnabled bool
+	Key            string
+	Name           string
+	Enabled        bool
+	OrderEnabled   bool
+	WalletEnabled  bool
+	SchemaJSON     string
+	ConfigJSON     string
 }
 
 type PaymentMethodInfo struct {

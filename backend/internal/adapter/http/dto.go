@@ -188,13 +188,14 @@ type OrderPaymentDTO struct {
 }
 
 type PaymentProviderDTO struct {
-	Key           string `json:"key"`
-	Name          string `json:"name"`
-	Enabled       bool   `json:"enabled"`
-	OrderEnabled  bool   `json:"order_enabled"`
-	WalletEnabled bool   `json:"wallet_enabled"`
-	SchemaJSON    string `json:"schema_json"`
-	ConfigJSON    string `json:"config_json"`
+	ChannelEnabled bool   `json:"channel_enabled"`
+	Key            string `json:"key"`
+	Name           string `json:"name"`
+	Enabled        bool   `json:"enabled"`
+	OrderEnabled   bool   `json:"order_enabled"`
+	WalletEnabled  bool   `json:"wallet_enabled"`
+	SchemaJSON     string `json:"schema_json"`
+	ConfigJSON     string `json:"config_json"`
 }
 
 type PaymentMethodDTO struct {
@@ -832,13 +833,14 @@ func toOrderPaymentDTO(payment domain.OrderPayment) OrderPaymentDTO {
 
 func toPaymentProviderDTO(info appshared.PaymentProviderInfo) PaymentProviderDTO {
 	return PaymentProviderDTO{
-		Key:           info.Key,
-		Name:          info.Name,
-		Enabled:       info.Enabled,
-		OrderEnabled:  info.OrderEnabled,
-		WalletEnabled: info.WalletEnabled,
-		SchemaJSON:    info.SchemaJSON,
-		ConfigJSON:    info.ConfigJSON,
+		ChannelEnabled: info.ChannelEnabled,
+		Key:            info.Key,
+		Name:           info.Name,
+		Enabled:        info.Enabled,
+		OrderEnabled:   info.OrderEnabled,
+		WalletEnabled:  info.WalletEnabled,
+		SchemaJSON:     info.SchemaJSON,
+		ConfigJSON:     info.ConfigJSON,
 	}
 }
 

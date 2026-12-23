@@ -126,7 +126,9 @@ const dataRows = computed(() =>
       @select-change="choose"
     />
     <t-loading v-else :loading="loading">
-      <t-empty v-if="!data.length" :description="slots.emptyText || '暂无数据'" />
+      <t-empty v-if="!data.length">
+        <template #title><slot name="emptyText">暂无数据</slot></template>
+      </t-empty>
       <div class="mobile-record" v-for="(row, i) in data" :key="rowId(row, i)">
         <t-checkbox v-if="rowSelection" :checked="selected.includes(rowId(row, i))" @change="(v) => select(row, i, v)"
           >选择</t-checkbox

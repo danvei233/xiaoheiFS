@@ -100,7 +100,7 @@
           </thead>
           <tbody>
             <tr v-for="payment in orderPayments" :key="payment.id">
-              <td>{{ providers.find(p => p.key === payment.method)?.name || payment.method }}</td>
+              <td>{{ paymentLabel(payment.method, providers.find(p => p.key === payment.method)?.name) }}</td>
               <td>{{ payment.trade_no || '—' }}</td>
               <td>{{ fmtMoney(payment.amount) }}</td>
               <td><OrderState :status="payment.status" /></td>
@@ -241,6 +241,7 @@
 </template>
 
 <script setup>
+import { paymentLabel } from "@/utils/paymentMethod";
 import { computed, inject, onMounted, onBeforeUnmount, reactive, ref, watch, h } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useOrdersStore } from "@/stores/orders";
@@ -836,7 +837,7 @@ const tryAutoNavigateToVps = async () => {
 
 async function loadProviders() {
   const res = await listPaymentProviders({ scene: "order" });
-  providers.value = res.data?.items || [];
+  providers.value = (res.data?.items || []).map(p => ({ ...p, name: paymentLabel(p.key, p.name) }));
   if (!providers.value.some(p => p.key === formModel.method)) {
     formModel.method = providers.value[0]?.key || "";
   }

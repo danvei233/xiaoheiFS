@@ -396,6 +396,7 @@ export interface PaymentRequest {
 }
 
 export interface PaymentProvider {
+  channel_enabled?: boolean;
   key?: string;
   name?: string;
   enabled?: boolean;

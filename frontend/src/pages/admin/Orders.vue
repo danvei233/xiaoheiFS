@@ -93,7 +93,7 @@
           <h3>付款信息</h3>
           <div v-for="pay in detailPayments" :key="pay.id" class="entry">
             <div class="spread">
-              <b>{{ paymentMethods[pay.method] || pay.method || '未指定方式' }}</b>
+              <b>{{ paymentLabel(pay.method) }}</b>
               <strong class="money">{{ money(pay) }}</strong>
               <StatusLabel :color="getPaymentStatusColor(pay.status)">{{ getPaymentStatusText(pay.status) }}</StatusLabel>
             </div>
@@ -155,6 +155,7 @@
 </template>
 
 <script setup>
+import { paymentLabel } from "@/utils/paymentMethod";
 import OrderActions from "@/components/admin/OrderActions.vue";
 import { CopyIcon, FilterIcon, RefreshIcon, DownloadIcon } from "tdesign-icons-vue-next";
 import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
@@ -366,7 +367,6 @@ const detailEvents = computed(() => {
 const order = computed(() => detail.value.order);
 const orderType = row => ({ REN: "续费", ORD: "新购", UPG: "升降配", EMR: "紧急续费", REF: "退款" })[row.order_no?.split("-")[0]] || "订单";
 const actionNames = { create: "新购", renew: "续费", resize: "升降配", emergency_renew: "紧急续费", refund: "退款" };
-const paymentMethods = { approval: "人工审核", wallet: "余额支付", balance: "余额支付", alipay: "支付宝", wechat: "微信支付", wxpay: "微信支付", manual: "线下支付" };
 
 function money(row) {
   const amount = row.total_amount ?? row.amount;
