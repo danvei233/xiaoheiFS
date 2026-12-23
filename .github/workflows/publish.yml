@@ -18,14 +18,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && github.repository == 'danvei233/xiaoheiFS-Registry'
+    if: github.ref == 'refs/heads/main' && github.repository == 'XiaoheiCloud/xiaoheiFS-Registry' && github.repository_id == '1508960752' && (github.event_name != 'push' || github.event.created != true)
     runs-on: ubuntu-24.04
     environment: registry-publish
-    permissions: {contents: write}
+    permissions: {contents: write, discussions: read}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
       - run: pip install -r requirements.txt
+      - name: Test the snapshot tooling
+        run: python -m unittest discover
       - name: Publish revocations independently
         if: inputs.mode == 'security' || !inputs.mode
         env: {REVOKE_SIGNING_KEY: '${{ secrets.REVOKE_SIGNING_KEY }}'}

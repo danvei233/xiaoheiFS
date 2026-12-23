@@ -2,7 +2,7 @@
 
 - [插件源代码](https://cnb.cool/XiaoheiCloud/Plugins) · [独立安装包](https://cnb.cool/XiaoheiCloud/Plugins/-/releases) · [Go 模板](https://cnb.cool/XiaoheiCloud/Plugin-Template)
 - [市场入口](https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/index.json) · [撤销入口](https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/revoke.json) · [站长说明](https://danvei233.github.io/xiaoheiFS/guide/plugins/market)
-- 当前 GitHub 审核入口为 danvei233/xiaoheiFS 的 plugin-registry 独立分支。请以此分支为 PR 目标。不要合入财务主程序分支。三个 GitHub 独立仓库创建前，定时签发需在维护端运行。客户端从 CNB 以及 GitHub 原始文件读取元数据，无需登录。
+- 提交插件和版本变更时，请以 [XiaoheiCloud/xiaoheiFS-Registry 的 main 分支](https://github.com/XiaoheiCloud/xiaoheiFS-Registry) 为目标创建 PR。[官方插件](https://github.com/XiaoheiCloud/xiaoheiFS-Plugins) · [开发模板](https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template) · [GitHub 签名目录](https://raw.githubusercontent.com/XiaoheiCloud/xiaoheiFS-Registry/main/v1/index.json)。站长读取目录和安装包无需登录。
 
 ## 收录与版本变更
 
@@ -28,6 +28,6 @@
 
 ## 仓库配置和社区
 
-独立仓库迁移采用相同 Git 历史快进 main。限制直接推送、开启 CODEOWNERS 审核及 PR 必过检查。保护 registry-publish 环境，只允许已审核 main。INDEX_SIGNING_KEY 与 REVOKE_SIGNING_KEY 分别为独立 32 字节 Ed25519 seed 的标准 Base64，公钥在 keys 下。CNB_TOKEN 仅需 Registry 写权限。工作流使用 Actions 临时 GH_TOKEN。请给机器人只开所需写权限。禁止外部 PR 读取这些 Secrets。repair 仅补镜像，security 不等待常规校验。先设定主机读取的 GitHub 地址，再迁移默认分支。关闭旧入口前保持回写。
+两个源使用相同的 Git 历史，推送只允许快进 main。限制直接推送、开启 CODEOWNERS 审核及 PR 必过检查。保护 registry-publish 环境，只允许已审核 main。INDEX_SIGNING_KEY 与 REVOKE_SIGNING_KEY 分别为独立 32 字节 Ed25519 seed 的标准 Base64，公钥在 keys 下。CNB_TOKEN 仅需 Registry 写权限。工作流使用 Actions 临时 GH_TOKEN。请给机器人只开所需写权限。禁止外部 PR 读取这些 Secrets。repair 仅补镜像，security 不等待常规校验。每周二自动续签，首次接入应先配置两个签名密钥和 CNB_TOKEN，再依次运行 security、catalog，复核两个源的文件。独立仓库签发后不能让旧仓库继续签发。
 
 在独立 Registry 打开 Discussions，并由维护者给每个插件建固定主题，将编号填入对应 YAML 的 discussion。运行 reviews 任务或 `python community.py reviews`。需 gh 登录和只读讨论权限。只处理顶层 /rate 1 至 /rate 5，第二行可填 version: 1.0.0，后面写评价。相同用户以最新一条为准，删除或隐藏后保留水位防止旧评论恢复。使用 GitHub 原帖编辑和撤回，勿发敏感信息。没有配置讨论时返回空评价，不影响安装。未提供 Giscus 页面。回复当前最多取每条前 100 条。
