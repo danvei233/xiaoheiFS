@@ -36,7 +36,9 @@
 
 本次下载优先于单插件偏好，单插件偏好优先于全局设置。要只访问国内源，把「源与信任」里的市场索引选为腾讯 CNB，下载策略选「仅使用指定源」，下载源选腾讯 CNB。检查现有插件的偏好，临时选择也要一致。GitHub 源码链接和公开评论需另外访问 GitHub。
 
-目前 GitHub 与 CNB 都有签名目录，官方安装包由 CNB Releases 分发。不存在对应附件时请勿强制只用 GitHub。自建镜像填公开 HTTPS 目录，按相同文件名放置原始 ZIP。不要带查询参数、账号或凭据。优先级数值小的先用。私网地址不支持。镜像不能更改插件或绕过签名。
+官方目录和安装包均提供 GitHub 与 CNB 来源。自动模式优先选择腾讯 CNB。相同插件、版本和平台的安装包共用一份作者签名和 SHA256。安装计划会列出本次可用的下载源。
+
+自建镜像填公开 HTTPS 目录，按相同文件名放置原始 ZIP。不要带查询参数、账号或凭据。优先级数值小的先用。私网地址不支持。镜像不能更改插件或绕过签名。
 
 ![安装计划包含临时来源、校验信息和实例数](/images/plugin-preview.png)
 
@@ -61,11 +63,15 @@
 - 元数据过期会阻止新安装、回滚和插件启动。运行中的进程不会仅因临时断网就被停止。请先核对时间和网络，恢复签名目录后手动检查更新并核对实例状态。收到撤销时立即检查运行记录，轮换相关服务商凭据，确认安全后切换到未撤销版本。
 - 卸载前先导出配置并解除业务引用。旧管理页的删除操作可能同时移除最后一个实例的程序文件。需要临时停止服务时请选择停用。
 
+## 迁移前已经安装了插件
+
+如果之前已经安装官方签名版本，切换到组织仓库后，点击「检查更新」即可。原有插件 ID、实例、配置和版本锁定沿用原来的值。无需为更换下载地址重新购买、清空配置或重新安装。如果使用旧版主控且手动指定了旧 GitHub 索引，先切回自动选源或腾讯 CNB，再升级主控。未签名的旧包按上面的升级说明处理。
+
 ## 开发与维护
 
-- [官方插件源码和 README](https://github.com/danvei233/xiaoheiFS/tree/official-plugins) · [CNB 下载](https://cnb.cool/XiaoheiCloud/Plugins/-/releases)
-- [开发模板](https://github.com/danvei233/xiaoheiFS/tree/plugin-template) · [维护者审核与撤销手册](https://github.com/danvei233/xiaoheiFS/tree/plugin-registry)
-- [签名目录](https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/index.json) · [撤销清单](https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/revoke.json)
+- [官方插件源码和 README](https://github.com/XiaoheiCloud/xiaoheiFS-Plugins) · [GitHub 下载](https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases) · [CNB 下载](https://cnb.cool/XiaoheiCloud/Plugins/-/releases)
+- [开发模板](https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template) · [维护者审核与撤销手册](https://github.com/XiaoheiCloud/xiaoheiFS-Registry)
+- [GitHub 签名目录](https://raw.githubusercontent.com/XiaoheiCloud/xiaoheiFS-Registry/main/v1/index.json) · [CNB 签名目录](https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/index.json) · [撤销清单](https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/revoke.json)
 
 [发布签名、目录续签和离线恢复](https://github.com/danvei233/xiaoheiFS/blob/feat/058-tdesign-workflows/script/market/README.md)供市场维护者使用。普通站长无需填写发布密钥。
 
