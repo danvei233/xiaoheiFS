@@ -1,0 +1,30 @@
+name: Check plugin source
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: check-source-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version: '1.25.14', cache: false}
+      - run: go test ./...
+      - run: pip install cryptography PyYAML
+      - name: Verify template packaging with a temporary key
+        if: github.repository_id == '1508964314'
+        run: |
+          set -eu
+          umask 077
+          python3 keygen.py "$RUNNER_TEMP/local.seed"
+          PLUGIN_SIGNING_KEY="$(cat "$RUNNER_TEMP/local.seed")" python3 script/market/package.py out --sign --target linux_amd64
+          tag="$(python3 -c 'import glob,json; m=json.load(open(glob.glob("plugins/*/*/manifest.json")[0])); print(m["plugin_id"]+"-v"+m["version"])')"
+          RELEASE_DATE="$(git log -1 --format=%cs)" GITHUB_REF_NAME="$tag" python3 script/market/candidate.py
