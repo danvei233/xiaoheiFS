@@ -43,3 +43,9 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o plugin ./pl
 原生构建使用 Go 1.25.14 和 Python 3.11 以上版本，安装 cryptography。运行 `python script/market/package.py out --target linux_amd64` 从源码重新编译并复核已提交的签名凭据，不需要私钥。修改任何包文件后旧签名会失效。自行修改请注册自己的发布者和密钥。
 
 独立 GitHub 仓库启用 plugin-release 受保护环境、限制标签创建、配置 PLUGIN_SIGNING_KEY 与 CNB_TOKEN，并先将对应 commit 同步到 CNB main。工作流从受保护标签构建五份单平台文件，签名后生成审核提案。GitHub 副本通过匿名校验后再发 CNB。历史版本沿用原始标签、提交和安装包签名。发布任务只允许在本组织的官方仓库执行。
+
+### 两个发布源
+
+提交插件版本时，将审核通过的源码提交同步到 GitHub 和 CNB，再从该提交创建标签。例如易支付的标签格式为 `ezpay-v1.1.1`，已发布标签不可复用。每次只打包该插件的五种系统架构。自动生成的候选 YAML 指向 CNB 和 GitHub，同一架构的两个文件具有相同的摘要和作者签名。两边都验证完毕再向[目录仓库](https://github.com/XiaoheiCloud/xiaoheiFS-Registry)提交 PR。更新时保留原版本条目。
+
+历史镜像工作流只处理迁仓时已核实的 30 个插件标签，按原始提交、文件名、长度和 SHA256 从 CNB 逐个核对。已公开的文件只检查，不覆盖。中断时可通过 Actions 中的 Verify and mirror original signed releases 手动重跑。迁仓无需重签旧包，也无需把作者密钥交给历史镜像任务。

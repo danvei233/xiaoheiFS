@@ -42,6 +42,11 @@ jobs:
         run: |
           set -eu
           python script/market/package.py out --plugin "${GITHUB_REF_NAME%-v*}" --sign --binaries build
+      - run: python -m pip install requests
+      - name: Publish and verify the signed CNB assets before proposing a mirror
+        env: {CNB_TOKEN: '${{ secrets.CNB_TOKEN }}'}
+        run: |
+          python script/market/cnb_publish.py "$GITHUB_SHA" out/*.zip
       - run: RELEASE_DATE=$(git log -1 --format=%cs) python script/market/candidate.py
       - name: Publish immutable assets and proposal
         env: {GH_TOKEN: '${{ github.token }}'}
@@ -62,13 +67,8 @@ jobs:
               gh release upload "$tag" "$file"
             fi
           done
-          gh release edit "$tag" --draft=false
+          gh release edit "$tag" --draft=false --latest=false
           for file in out/*.zip; do
             curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$(basename "$file")" -o check/public
             cmp "$file" check/public
           done
-      - name: Publish identical signed packages to CNB
-        env: {CNB_TOKEN: '${{ secrets.CNB_TOKEN }}'}
-        run: |
-          python -m pip install requests
-          python script/market/cnb_publish.py "$GITHUB_SHA" out/*.zip
