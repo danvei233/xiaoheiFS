@@ -480,3 +480,40 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	}
 	return nil
 }
+
+// Summary is used by the admin sidebar. Avoid hashing executables or doing
+// network I/O on page navigation. Installation and launch still recheck bytes.
+type Summary struct {
+	Updates, Revoked int
+	Expired          bool
+}
+
+func (s *Service) Summary() Summary {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	summary := Summary{Expired: s.expired()}
+	for _, p := range s.index.Plugins {
+		m, err := identify(filepath.Join(s.root, p.Category, p.PluginID))
+		if err != nil {
+			continue
+		}
+		if revoked(s.security.Rules, p, findVersion(p, m.Version), s.platform) != "" {
+			summary.Revoked++
+			continue
+		}
+		pref := s.state.Config.Preferences[p.ID]
+		if p.Withdrawn || pref.Locked || parse(m.Version) == nil {
+			continue
+		}
+		latest := m.Version
+		for _, v := range p.Versions {
+			if compatible(p, s.hostVersion, s.platform, s.state.Config.Channel, v) && parse(v.Version).GreaterThan(parse(latest)) && revoked(s.security.Rules, p, v, s.platform) == "" {
+				latest = v.Version
+			}
+		}
+		if latest != m.Version && latest != pref.Skip {
+			summary.Updates++
+		}
+	}
+	return summary
+}

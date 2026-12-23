@@ -60,6 +60,7 @@ http.interceptors.response.use(
     }
     const detail = data?.error || data?.message || error?.message;
     const msg = typeof detail !== "string" || isTechnical(detail) ? fallback : detail;
+    if (url === "/admin/api/v1/plugin-market/summary" && status !== 401) return Promise.reject(error);
     if (url === "/admin/api/v1/system-update/status" && (!status || status >= 500)) return Promise.reject(error);
     // The catalog editor handles optional selector failures inline and keeps manual input available.
     if (status === 400 && /^\/admin\/api\/v1\/goods-types\/\d+\/automation-options$/.test(url)) {

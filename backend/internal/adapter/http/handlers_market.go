@@ -11,6 +11,7 @@ import (
 
 type MarketService interface {
 	View() market.View
+	Summary() market.Summary
 	Reviews() market.Reviews
 	Jobs() []market.Job
 	Plan(string, string, string, market.Preference) (market.Plan, error)
@@ -110,3 +111,4 @@ func (h *Handler) marketAction(c *gin.Context) {
 	c.JSON(202, gin.H{"job": job})
 }
 func (h *Handler) marketReviews(c *gin.Context) { c.JSON(200, h.market.Reviews()) }
+func (h *Handler) marketSummary(c *gin.Context) { c.JSON(200, h.market.Summary()) }

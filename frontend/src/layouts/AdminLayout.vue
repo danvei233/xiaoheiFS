@@ -11,6 +11,7 @@ import {
   adminSetupTwoFA,
   adminConfirmTwoFA,
 } from '@/services/admin';
+import { http } from '@/services/http';
 import QRCode from 'qrcode';
 import { useSystemUpdate } from '@/stores/systemUpdate';
 import { computed, provide, ref, shallowReactive, watch, onMounted, onUnmounted } from 'vue';
@@ -505,12 +506,18 @@ onUnmounted(() => {
   document.body.classList.remove('admin-theme');
 });
 
-// Fetch only the two small queues used by the sidebar and overview, after authentication.
+// Read the server-side cache only. The sidebar never fetches a registry.
+const pluginNotice = ref(null)
+let noticeUntil = 0
 const review = ref(null);
 const support = ref(null);
 let refreshId = 0;
 async function refreshQueues() {
   const id = ++refreshId;
+  if (isPrimary.value && Date.now() > noticeUntil) {
+    noticeUntil = Date.now() + 5 * 60_000;
+    http.get('/admin/api/v1/plugin-market/summary').then(({data}) => { pluginNotice.value=data }).catch(() => {})
+  }
   const items = async (get, status) => (await get({ limit: 5, offset: 0, status })).data;
   await Promise.allSettled([
     hasPermission('order.list') &&
@@ -676,6 +683,8 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
                 ><small v-else-if="x.key === buildAdminUrl('/orders') && review?.total">{{
                   review?.total
                 }}</small>
+                <small v-else-if="x.key.endsWith('/settings/plugins') && (pluginNotice?.Revoked || pluginNotice?.Expired)" title="有撤销或安全信息过期，请查看插件中心">!</small>
+                <small v-else-if="x.key.endsWith('/settings/plugins') && pluginNotice?.Updates">{{pluginNotice.Updates}}</small>
               </router-link>
             </div>
           </template>

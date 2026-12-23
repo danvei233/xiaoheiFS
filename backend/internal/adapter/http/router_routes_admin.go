@@ -24,6 +24,7 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 		admin.Use(middleware.RequireAdminPermissionAuto())
 		catalogMarket := admin.Group("/plugin-market", middleware.RequireAdmin(), handler.marketAdmin)
 		catalogMarket.GET("/status", handler.marketView)
+		catalogMarket.GET("/summary", handler.marketSummary)
 		catalogMarket.GET("/reviews", handler.marketReviews)
 		catalogMarket.GET("/jobs", handler.marketJobs)
 		catalogMarket.POST("/plan", handler.marketPlan)
