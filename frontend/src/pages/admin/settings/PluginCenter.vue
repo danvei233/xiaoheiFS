@@ -718,13 +718,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
   </section>
 </template>
 <style scoped>
-:global(.xh-admin:has(.market.night)) {
-  --xh-bg: #16191e;
-  --xh-text: #e6ebf0;
-  --xh-surface: #22252b;
-  --xh-line: #393f46;
-}
-:global(.xh-admin .xh-scroll:has(.market.night)) {
+:global(.cloud-shell.ops:has(.ops-main > .market.night)) {
   background: #16191e;
 }
 .market.night {
@@ -991,8 +985,10 @@ code {
     gap: 10px;
   }
   nav {
-    padding: 0 12px;
-    gap: 18px;
+    justify-content: space-between;
+    padding: 0 9px;
+    gap: 10px;
+    font-size: 13px;
   }
   .tools button:not(.t-button) {
     padding: 5px;
