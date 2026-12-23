@@ -157,7 +157,7 @@ func (s *coreServer) GetManifest(_ context.Context, _ *pluginv1.Empty) (*pluginv
 	return &pluginv1.Manifest{
 		PluginId:    "openidc_default",
 		Name:        "OpenIDCS Automation (Built-in)",
-		Version:     "0.1.0",
+		Version:     "0.1.1",
 		Description: "Built-in OpenIDCS-Client automation plugin (catalog + lifecycle + port_mapping + backup + catalog_writeback).",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{

@@ -49,7 +49,7 @@ func (s *coreServer) GetManifest(context.Context, *pluginv1.Empty) (*pluginv1.Ma
 	return &pluginv1.Manifest{
 		PluginId:    pluginID,
 		Name:        "MockPay Disk Plugin",
-		Version:     "1.0.0",
+		Version:     "1.0.1",
 		Description: "Local test-only payment plugin. click pass => paid.",
 		Payment:     &pluginv1.PaymentCapability{Methods: []string{pluginMethod}},
 	}, nil

@@ -1,7 +1,7 @@
 {
   "plugin_id": "alipay_open",
   "name": "Alipay Open Platform",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "支付宝手机网站、电脑网站与当面付扫码支付，支持查单、关单和原路退款。",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

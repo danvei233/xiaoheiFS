@@ -39,7 +39,7 @@ type server struct {
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.0", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.1", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC},
 		NotSupportedReasons: map[int32]string{
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):       "魔方云两种模式没有统一的此项接口",
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT):     "魔方云两种模式没有统一的此项接口",

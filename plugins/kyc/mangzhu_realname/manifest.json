@@ -1,7 +1,7 @@
 {
   "plugin_id": "mangzhu_realname",
   "name": "Mangzhu Realname",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mangzhu realname verification plugin (two-factor/three-factor/face).",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

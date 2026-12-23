@@ -40,7 +40,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "duanxinbao",
 		Name:        "Duanxinbao SMS",
-		Version:     "1.0.0",
+		Version:     "1.0.1",
 		Description: "短信宝短信发送插件（国内短信 API）",
 		Sms:         &pluginv1.SmsCapability{Send: true},
 	}, nil

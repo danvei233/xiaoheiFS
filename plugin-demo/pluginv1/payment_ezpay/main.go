@@ -68,7 +68,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "ezpay",
 		Name:        "EZPay",
-		Version:     "1.1.0",
+		Version:     "1.1.1",
 		Description: "易支付聚合网关，支持支付、查单和可选原路退款，不支持关单。",
 		Payment:     &pluginv1.PaymentCapability{Query: true, Refund: true, Methods: []string{"alipay", "wxpay", "qqpay"}},
 	}, nil

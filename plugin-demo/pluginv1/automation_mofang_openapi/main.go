@@ -54,7 +54,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "mofang_openapi",
 		Name:        "魔方财务 · ZJMF / OpenAPI",
-		Version:     "0.2.0",
+		Version:     "0.2.1",
 		Description: "Mofang (ZJMF) OpenAPI automation plugin with JWT auth.",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{

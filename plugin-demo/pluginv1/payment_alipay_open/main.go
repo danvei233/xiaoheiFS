@@ -48,7 +48,7 @@ func (s *coreServer) GetManifest(context.Context, *pluginv1.Empty) (*pluginv1.Ma
 	return &pluginv1.Manifest{
 		PluginId:    "alipay_open",
 		Name:        "Alipay Open Platform",
-		Version:     "1.1.0",
+		Version:     "1.1.1",
 		Description: "支付宝手机网站、电脑网站与当面付扫码支付，支持查单、关单和原路退款。",
 		Payment:     &pluginv1.PaymentCapability{Methods: slices.Clone(methods), Query: true, Close: true, Refund: true},
 	}, nil

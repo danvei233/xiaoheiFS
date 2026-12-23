@@ -1,7 +1,7 @@
 {
   "plugin_id": "ezpay",
   "name": "EZPay",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "易支付聚合网关，支持支付、查单和可选原路退款，不支持关单。",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
