@@ -102,6 +102,7 @@ message AutomationPackage {
   int32 port_num = 7;
   int64 monthly_price = 8;
   optional int32 capacity_remaining = 9;
+  PackageQuotas quotas = 10;
 }
 
 message AutomationImage {
@@ -173,6 +174,9 @@ message CreateInstanceRequest {
   int32 memory_gb = 11;
   int32 disk_gb = 12;
   int32 bandwidth_mbps = 13;
+  optional int32 snapshot = 14;
+  optional int32 backups = 15;
+  bool port_specified = 16;
 }
 message CreateInstanceResponse { int64 instance_id = 1; string task_id = 2; string task_status = 3; }
 
@@ -289,3 +293,14 @@ message AddFirewallRuleRequest {
 message DeleteFirewallRuleRequest { int64 instance_id = 1; int64 rule_id = 2; }
 
 message QueryTaskRequest { string task_id = 1; int64 instance_id = 2; string request_id = 3; }
+
+// Absent limits inherit the provider defaults. Explicit zero disables a quota.
+message PackageQuotas {
+  bool port_specified = 1;
+  optional int32 snapshot = 2;
+  optional int32 backups = 3;
+  optional int64 traffic_gb = 4;
+  optional int32 ip_count = 5;
+  optional int32 domain_count = 6;
+  optional int32 is_nat = 7;
+}

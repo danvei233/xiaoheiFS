@@ -148,6 +148,9 @@ func (c *PluginInstanceClient) CreateHost(ctx context.Context, req appshared.Aut
 		DiskGb:        int32(req.DiskGB),
 		BandwidthMbps: int32(req.Bandwidth),
 	}
+	if q := req.Quotas; q != nil {
+		pb.Snapshot, pb.Backups, pb.PortSpecified = q.Snapshot, q.Backups, q.PortSpecified
+	}
 	respAny, err := c.call(ctx, "automation.CreateInstance", pb, func(cctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.CreateInstance(cctx, pb)
 	})

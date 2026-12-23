@@ -9,6 +9,7 @@ import (
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/pkg/pluginsdk"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
@@ -266,7 +267,12 @@ func (a *automationServer) ListPackages(ctx context.Context, req *pluginv1.ListP
 	}
 	out := make([]*pluginv1.AutomationPackage, 0, len(items))
 	for _, it := range items {
+		var quotas *pluginv1.PackageQuotas
+		if q := it.Quotas; q != nil {
+			quotas = &pluginv1.PackageQuotas{PortSpecified: q.PortSpecified, Snapshot: q.Snapshot, Backups: q.Backups, TrafficGb: q.TrafficGB, IpCount: q.IPCount, DomainCount: q.DomainCount, IsNat: q.IsNAT}
+		}
 		out = append(out, &pluginv1.AutomationPackage{
+			Quotas:        quotas,
 			Id:            it.ID,
 			Name:          it.Name,
 			Cpu:           int32(it.CPU),
@@ -330,6 +336,7 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 		VNCPwd:     req.GetVncPassword(),
 		PortNum:    int(req.GetPortNum()),
 	}
+	r.Quotas = &domain.PackageQuotas{Snapshot: req.Snapshot, Backups: req.Backups, PortSpecified: req.PortSpecified}
 	res, err := c.CreateHost(ctx, r)
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)

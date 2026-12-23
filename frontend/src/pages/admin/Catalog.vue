@@ -438,6 +438,9 @@
           <t-col :span="6"><t-form-item name="port_num" label="端口数"><t-input-number v-model="packageForm.port_num" :min="0" style="width: 100%" /></t-form-item></t-col>
         </t-row>
         <template v-if="packageForm.integration_package_id">
+          <t-form-item v-if="quotaSummary" label="上游套餐配额">
+            <span>{{ quotaSummary }}</span>
+          </t-form-item>
           <t-form-item name="price_sync" label="月费定价" :help="priceHelp">
             <t-select v-model="packageForm.price_sync" :options="priceModes" />
           </t-form-item>
@@ -1165,6 +1168,7 @@ const load = async () => {
     bandwidth_mbps: row.bandwidth_mbps ?? row.BandwidthMB,
     cpu_model: row.cpu_model ?? row.CPUModel,
     port_num: row.port_num ?? row.PortNum,
+    upstream_quotas: row.upstream_quotas,
     monthly_price: row.monthly_price ?? row.Monthly,
     integration_package_id: row.integration_package_id ?? row.IntegrationPackageID ?? 0,
     price_sync: row.price_sync || "inherit",
@@ -1755,8 +1759,24 @@ const onMonthlyEdit = () => {
   if (packageForm.integration_package_id && packageForm.price_sync === "inherit") packageForm.price_sync = "manual";
 };
 
+const quotaSummary = computed(() => {
+  const q = packages.value.find(item => item.id === packageForm.id)?.upstream_quotas;
+  if (!q) return "";
+  return [
+    q.snapshot_num != null && `快照 ${q.snapshot_num} 个`,
+    q.backup_num != null && `备份 ${q.backup_num} 个`,
+    q.traffic != null && `流量 ${q.traffic} GB`,
+    q.ipnum != null && `IP ${q.ipnum} 个`,
+    q.nat_domain_num != null && `域名 ${q.nat_domain_num} 个`,
+    q.is_nat === 1 && "NAT"
+  ].filter(Boolean).join(" · ");
+});
+
 const openPackage = async (record) => {
-  if (record) Object.assign(packageForm, record);
+  if (record) {
+    const { upstream_quotas, ...editable } = record;
+    Object.assign(packageForm, editable);
+  }
   else {
     resetPackage();
     if (packageLineId.value && packageLineId.value !== "all") {

@@ -575,3 +575,39 @@ func TestSelectiveCatalogSync(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestSyncedPackageKeepsExplicitZeroAndQuotas(t *testing.T) {
+	ctx := t.Context()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "lb", Name: "LB", Active: true, AutomationPluginID: "lightboat"}
+	if e := repo.CreateGoodsType(ctx, &gt); e != nil {
+		t.Fatal(e)
+	}
+	zero, two := int32(0), int32(2)
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 986, Name: "晋中", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 68, Name: "A", AreaID: 986, State: 1}},
+		products: map[int64][]appshared.AutomationProduct{68: {{ID: 1, Price: 0}, {ID: 2, Name: "new", Price: 1990, CapacityRemaining: -1, Quotas: &domain.PackageQuotas{Snapshot: &zero, Backups: &two, PortSpecified: true}}, {ID: 3, Name: "legacy", Price: 1, CapacityRemaining: -1}}}}
+	svc := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	res, e := svc.SyncAutomationForGoodsType(ctx, gt.ID, "merge", "regions", "lines", "products")
+	if e != nil || res.Products != 2 || res.SkippedPrice != 1 {
+		t.Fatal(res, e)
+	}
+	rows, e := repo.ListPackages(ctx)
+	if e != nil || len(rows) != 2 || rows[0].PortNum != 0 || rows[1].PortNum != 30 || rows[1].Quotas != nil {
+		t.Fatal(rows, e)
+	}
+	p := rows[0]
+	p.Monthly = 4990
+	p.Quotas = nil
+	if e := repo.UpdatePackage(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := svc.SyncAutomationForGoodsType(ctx, gt.ID, "merge", "products"); e != nil {
+		t.Fatal(e)
+	}
+	p, e = repo.GetPackage(ctx, p.ID)
+	if e != nil || p.Monthly != 4990 || p.Quotas == nil || p.Quotas.Snapshot == nil || *p.Quotas.Snapshot != 0 || p.Quotas.Backups == nil || *p.Quotas.Backups != 2 {
+		t.Fatal(p, e)
+	}
+}

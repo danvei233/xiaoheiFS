@@ -1335,7 +1335,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	bw := pkg.BandwidthMB + spec.AddBWMbps
 
 	portNum := pkg.PortNum
-	if portNum <= 0 {
+	if portNum <= 0 && (pkg.Quotas == nil || !pkg.Quotas.PortSpecified) {
 		portNum = defaultPortNum
 	}
 
@@ -1357,6 +1357,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		DiskGB:     disk,
 		Bandwidth:  bw,
 		PortNum:    portNum,
+		Quotas:     pkg.Quotas,
 		ExpireTime: expireAt,
 		HostName:   hostName,
 		SysPwd:     sysPwd,

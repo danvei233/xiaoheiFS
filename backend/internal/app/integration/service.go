@@ -365,7 +365,7 @@ func (s *Service) importProducts(ctx context.Context, cli AutomationClient, good
 			}
 			incomplete := finance && (product.CPU <= 0 || product.MemoryGB <= 0 || product.DiskGB <= 0 || product.Bandwidth <= 0)
 			portNum := 30
-			if product.PortNum > 0 {
+			if product.PortNum > 0 || (product.Quotas != nil && product.Quotas.PortSpecified) {
 				portNum = product.PortNum
 			}
 			pkg := domain.Package{
@@ -381,6 +381,7 @@ func (s *Service) importProducts(ctx context.Context, cli AutomationClient, good
 				CPUModel:             "",
 				Monthly:              product.Price,
 				PortNum:              portNum,
+				Quotas:               product.Quotas,
 				SortOrder:            0,
 				Active:               !incomplete,
 				Visible:              !incomplete,

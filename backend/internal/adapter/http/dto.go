@@ -76,31 +76,32 @@ type PlanGroupDTO struct {
 }
 
 type PackageDTO struct {
-	ID                   int64   `json:"id"`
-	GoodsTypeID          int64   `json:"goods_type_id"`
-	PlanGroupID          int64   `json:"plan_group_id"`
-	ProductID            int64   `json:"product_id"`
-	IntegrationPackageID int64   `json:"integration_package_id"`
-	Name                 string  `json:"name"`
-	Cores                int     `json:"cores"`
-	MemoryGB             int     `json:"memory_gb"`
-	DiskGB               int     `json:"disk_gb"`
-	BandwidthMB          int     `json:"bandwidth_mbps"`
-	CPUModel             string  `json:"cpu_model"`
-	MonthlyPrice         float64 `json:"monthly_price"`
-	PortNum              int     `json:"port_num"`
-	SortOrder            int     `json:"sort_order"`
-	Active               bool    `json:"active"`
-	Visible              bool    `json:"visible"`
-	CapacityRemaining    int     `json:"capacity_remaining"`
+	ID                   int64                 `json:"id"`
+	GoodsTypeID          int64                 `json:"goods_type_id"`
+	PlanGroupID          int64                 `json:"plan_group_id"`
+	ProductID            int64                 `json:"product_id"`
+	IntegrationPackageID int64                 `json:"integration_package_id"`
+	Name                 string                `json:"name"`
+	Cores                int                   `json:"cores"`
+	MemoryGB             int                   `json:"memory_gb"`
+	DiskGB               int                   `json:"disk_gb"`
+	BandwidthMB          int                   `json:"bandwidth_mbps"`
+	CPUModel             string                `json:"cpu_model"`
+	MonthlyPrice         float64               `json:"monthly_price"`
+	PortNum              int                   `json:"port_num"`
+	Quotas               *domain.PackageQuotas `json:"upstream_quotas,omitempty"`
+	SortOrder            int                   `json:"sort_order"`
+	Active               bool                  `json:"active"`
+	Visible              bool                  `json:"visible"`
+	CapacityRemaining    int                   `json:"capacity_remaining"`
 }
 
 type SystemImageDTO struct {
-	ID      int64  `json:"id"`
-	ImageID int64  `json:"image_id"`
-	Name    string `json:"name"`
-	Type    string `json:"type"`
-	Enabled bool   `json:"enabled"`
+	ID        int64    `json:"id"`
+	ImageID   int64    `json:"image_id"`
+	Name      string   `json:"name"`
+	Type      string   `json:"type"`
+	Enabled   bool     `json:"enabled"`
 	LineNames []string `json:"line_names,omitempty"`
 }
 
@@ -718,6 +719,7 @@ func toPackageDTO(pkg domain.Package) PackageDTO {
 		CPUModel:             pkg.CPUModel,
 		MonthlyPrice:         centsToFloat(pkg.Monthly),
 		PortNum:              pkg.PortNum,
+		Quotas:               pkg.Quotas,
 		SortOrder:            pkg.SortOrder,
 		Active:               pkg.Active,
 		Visible:              pkg.Visible,

@@ -211,6 +211,7 @@ type PaymentProviderRegistry interface {
 }
 
 type AutomationCreateHostRequest struct {
+	Quotas     *domain.PackageQuotas
 	PackageID  int64
 	ImageID    int64
 	LineID     int64
@@ -284,6 +285,7 @@ type AutomationArea struct {
 }
 
 type AutomationProduct struct {
+	Quotas            *domain.PackageQuotas
 	ID                int64
 	Name              string
 	CPU               int

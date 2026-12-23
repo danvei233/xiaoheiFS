@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -300,7 +301,12 @@ func (c *PluginInstanceClient) ListProducts(ctx context.Context, lineID int64) (
 		if it.CapacityRemaining != nil {
 			capacityRemaining = int(it.GetCapacityRemaining())
 		}
+		var quotas *domain.PackageQuotas
+		if q := it.GetQuotas(); q != nil {
+			quotas = &domain.PackageQuotas{PortSpecified: q.PortSpecified, Snapshot: q.Snapshot, Backups: q.Backups, TrafficGB: q.TrafficGb, IPCount: q.IpCount, DomainCount: q.DomainCount, IsNAT: q.IsNat}
+		}
 		out = append(out, appshared.AutomationProduct{
+			Quotas:            quotas,
 			ID:                it.GetId(),
 			Name:              it.GetName(),
 			CPU:               int(it.GetCpu()),

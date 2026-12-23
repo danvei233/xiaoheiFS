@@ -308,6 +308,7 @@ type AutomationPackage struct {
 	PortNum           int32                  `protobuf:"varint,7,opt,name=port_num,json=portNum,proto3" json:"port_num,omitempty"`
 	MonthlyPrice      int64                  `protobuf:"varint,8,opt,name=monthly_price,json=monthlyPrice,proto3" json:"monthly_price,omitempty"`
 	CapacityRemaining *int32                 `protobuf:"varint,9,opt,name=capacity_remaining,json=capacityRemaining,proto3,oneof" json:"capacity_remaining,omitempty"`
+	Quotas            *PackageQuotas         `protobuf:"bytes,10,opt,name=quotas,proto3" json:"quotas,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -403,6 +404,13 @@ func (x *AutomationPackage) GetCapacityRemaining() int32 {
 		return *x.CapacityRemaining
 	}
 	return 0
+}
+
+func (x *AutomationPackage) GetQuotas() *PackageQuotas {
+	if x != nil {
+		return x.Quotas
+	}
+	return nil
 }
 
 type AutomationImage struct {
@@ -1040,10 +1048,13 @@ type CreateInstanceRequest struct {
 	ExpireAtUnix int64  `protobuf:"varint,8,opt,name=expire_at_unix,json=expireAtUnix,proto3" json:"expire_at_unix,omitempty"`
 	PortNum      int32  `protobuf:"varint,9,opt,name=port_num,json=portNum,proto3" json:"port_num,omitempty"`
 	// For providers that require explicit resource specs (optional).
-	Cpu           int32 `protobuf:"varint,10,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	MemoryGb      int32 `protobuf:"varint,11,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
-	DiskGb        int32 `protobuf:"varint,12,opt,name=disk_gb,json=diskGb,proto3" json:"disk_gb,omitempty"`
-	BandwidthMbps int32 `protobuf:"varint,13,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3" json:"bandwidth_mbps,omitempty"`
+	Cpu           int32  `protobuf:"varint,10,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	MemoryGb      int32  `protobuf:"varint,11,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
+	DiskGb        int32  `protobuf:"varint,12,opt,name=disk_gb,json=diskGb,proto3" json:"disk_gb,omitempty"`
+	BandwidthMbps int32  `protobuf:"varint,13,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3" json:"bandwidth_mbps,omitempty"`
+	Snapshot      *int32 `protobuf:"varint,14,opt,name=snapshot,proto3,oneof" json:"snapshot,omitempty"`
+	Backups       *int32 `protobuf:"varint,15,opt,name=backups,proto3,oneof" json:"backups,omitempty"`
+	PortSpecified bool   `protobuf:"varint,16,opt,name=port_specified,json=portSpecified,proto3" json:"port_specified,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1167,6 +1178,27 @@ func (x *CreateInstanceRequest) GetBandwidthMbps() int32 {
 		return x.BandwidthMbps
 	}
 	return 0
+}
+
+func (x *CreateInstanceRequest) GetSnapshot() int32 {
+	if x != nil && x.Snapshot != nil {
+		return *x.Snapshot
+	}
+	return 0
+}
+
+func (x *CreateInstanceRequest) GetBackups() int32 {
+	if x != nil && x.Backups != nil {
+		return *x.Backups
+	}
+	return 0
+}
+
+func (x *CreateInstanceRequest) GetPortSpecified() bool {
+	if x != nil {
+		return x.PortSpecified
+	}
+	return false
 }
 
 type CreateInstanceResponse struct {
@@ -3622,6 +3654,99 @@ func (x *QueryTaskRequest) GetRequestId() string {
 	return ""
 }
 
+// Absent limits inherit the provider defaults. Explicit zero disables a quota.
+type PackageQuotas struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PortSpecified bool                   `protobuf:"varint,1,opt,name=port_specified,json=portSpecified,proto3" json:"port_specified,omitempty"`
+	Snapshot      *int32                 `protobuf:"varint,2,opt,name=snapshot,proto3,oneof" json:"snapshot,omitempty"`
+	Backups       *int32                 `protobuf:"varint,3,opt,name=backups,proto3,oneof" json:"backups,omitempty"`
+	TrafficGb     *int64                 `protobuf:"varint,4,opt,name=traffic_gb,json=trafficGb,proto3,oneof" json:"traffic_gb,omitempty"`
+	IpCount       *int32                 `protobuf:"varint,5,opt,name=ip_count,json=ipCount,proto3,oneof" json:"ip_count,omitempty"`
+	DomainCount   *int32                 `protobuf:"varint,6,opt,name=domain_count,json=domainCount,proto3,oneof" json:"domain_count,omitempty"`
+	IsNat         *int32                 `protobuf:"varint,7,opt,name=is_nat,json=isNat,proto3,oneof" json:"is_nat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PackageQuotas) Reset() {
+	*x = PackageQuotas{}
+	mi := &file_plugin_v1_automation_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PackageQuotas) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PackageQuotas) ProtoMessage() {}
+
+func (x *PackageQuotas) ProtoReflect() protoreflect.Message {
+	mi := &file_plugin_v1_automation_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PackageQuotas.ProtoReflect.Descriptor instead.
+func (*PackageQuotas) Descriptor() ([]byte, []int) {
+	return file_plugin_v1_automation_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *PackageQuotas) GetPortSpecified() bool {
+	if x != nil {
+		return x.PortSpecified
+	}
+	return false
+}
+
+func (x *PackageQuotas) GetSnapshot() int32 {
+	if x != nil && x.Snapshot != nil {
+		return *x.Snapshot
+	}
+	return 0
+}
+
+func (x *PackageQuotas) GetBackups() int32 {
+	if x != nil && x.Backups != nil {
+		return *x.Backups
+	}
+	return 0
+}
+
+func (x *PackageQuotas) GetTrafficGb() int64 {
+	if x != nil && x.TrafficGb != nil {
+		return *x.TrafficGb
+	}
+	return 0
+}
+
+func (x *PackageQuotas) GetIpCount() int32 {
+	if x != nil && x.IpCount != nil {
+		return *x.IpCount
+	}
+	return 0
+}
+
+func (x *PackageQuotas) GetDomainCount() int32 {
+	if x != nil && x.DomainCount != nil {
+		return *x.DomainCount
+	}
+	return 0
+}
+
+func (x *PackageQuotas) GetIsNat() int32 {
+	if x != nil && x.IsNat != nil {
+		return *x.IsNat
+	}
+	return 0
+}
+
 var File_plugin_v1_automation_proto protoreflect.FileDescriptor
 
 const file_plugin_v1_automation_proto_rawDesc = "" +
@@ -3655,7 +3780,7 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
 	"\aarea_id\x18\x03 \x01(\x03R\x06areaId\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\x05R\x05state\"\xb1\x02\n" +
+	"\x05state\x18\x04 \x01(\x05R\x05state\"\xe3\x02\n" +
 	"\x11AutomationPackage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -3665,7 +3790,9 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x0ebandwidth_mbps\x18\x06 \x01(\x05R\rbandwidthMbps\x12\x19\n" +
 	"\bport_num\x18\a \x01(\x05R\aportNum\x12#\n" +
 	"\rmonthly_price\x18\b \x01(\x03R\fmonthlyPrice\x122\n" +
-	"\x12capacity_remaining\x18\t \x01(\x05H\x00R\x11capacityRemaining\x88\x01\x01B\x15\n" +
+	"\x12capacity_remaining\x18\t \x01(\x05H\x00R\x11capacityRemaining\x88\x01\x01\x120\n" +
+	"\x06quotas\x18\n" +
+	" \x01(\v2\x18.plugin.v1.PackageQuotasR\x06quotasB\x15\n" +
 	"\x13_capacity_remaining\"I\n" +
 	"\x0fAutomationImage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
@@ -3712,7 +3839,7 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"gpu_mem_gb\x18\b \x01(\x05R\bgpuMemGb\"R\n" +
 	"\x14DeletePackageRequest\x12\x17\n" +
 	"\aline_id\x18\x01 \x01(\x03R\x06lineId\x12!\n" +
-	"\fpackage_name\x18\x02 \x01(\tR\vpackageName\"\xfd\x02\n" +
+	"\fpackage_name\x18\x02 \x01(\tR\vpackageName\"\xfd\x03\n" +
 	"\x15CreateInstanceRequest\x12\x17\n" +
 	"\aline_id\x18\x01 \x01(\x03R\x06lineId\x12\x1d\n" +
 	"\n" +
@@ -3728,7 +3855,13 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	" \x01(\x05R\x03cpu\x12\x1b\n" +
 	"\tmemory_gb\x18\v \x01(\x05R\bmemoryGb\x12\x17\n" +
 	"\adisk_gb\x18\f \x01(\x05R\x06diskGb\x12%\n" +
-	"\x0ebandwidth_mbps\x18\r \x01(\x05R\rbandwidthMbps\"s\n" +
+	"\x0ebandwidth_mbps\x18\r \x01(\x05R\rbandwidthMbps\x12\x1f\n" +
+	"\bsnapshot\x18\x0e \x01(\x05H\x00R\bsnapshot\x88\x01\x01\x12\x1d\n" +
+	"\abackups\x18\x0f \x01(\x05H\x01R\abackups\x88\x01\x01\x12%\n" +
+	"\x0eport_specified\x18\x10 \x01(\bR\rportSpecifiedB\v\n" +
+	"\t_snapshotB\n" +
+	"\n" +
+	"\b_backups\"s\n" +
 	"\x16CreateInstanceResponse\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x17\n" +
@@ -3914,7 +4047,23 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\vinstance_id\x18\x02 \x01(\x03R\n" +
 	"instanceId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId2\xfd\x16\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\"\xcf\x02\n" +
+	"\rPackageQuotas\x12%\n" +
+	"\x0eport_specified\x18\x01 \x01(\bR\rportSpecified\x12\x1f\n" +
+	"\bsnapshot\x18\x02 \x01(\x05H\x00R\bsnapshot\x88\x01\x01\x12\x1d\n" +
+	"\abackups\x18\x03 \x01(\x05H\x01R\abackups\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"traffic_gb\x18\x04 \x01(\x03H\x02R\ttrafficGb\x88\x01\x01\x12\x1e\n" +
+	"\bip_count\x18\x05 \x01(\x05H\x03R\aipCount\x88\x01\x01\x12&\n" +
+	"\fdomain_count\x18\x06 \x01(\x05H\x04R\vdomainCount\x88\x01\x01\x12\x1a\n" +
+	"\x06is_nat\x18\a \x01(\x05H\x05R\x05isNat\x88\x01\x01B\v\n" +
+	"\t_snapshotB\n" +
+	"\n" +
+	"\b_backupsB\r\n" +
+	"\v_traffic_gbB\v\n" +
+	"\t_ip_countB\x0f\n" +
+	"\r_domain_countB\t\n" +
+	"\a_is_nat2\xfd\x16\n" +
 	"\x11AutomationService\x12;\n" +
 	"\tListAreas\x12\x10.plugin.v1.Empty\x1a\x1c.plugin.v1.ListAreasResponse\x12;\n" +
 	"\tListLines\x12\x10.plugin.v1.Empty\x1a\x1c.plugin.v1.ListLinesResponse\x12O\n" +
@@ -3969,7 +4118,7 @@ func file_plugin_v1_automation_proto_rawDescGZIP() []byte {
 	return file_plugin_v1_automation_proto_rawDescData
 }
 
-var file_plugin_v1_automation_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
+var file_plugin_v1_automation_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
 var file_plugin_v1_automation_proto_goTypes = []any{
 	(*OperationResult)(nil),             // 0: plugin.v1.OperationResult
 	(*AutomationArea)(nil),              // 1: plugin.v1.AutomationArea
@@ -4033,100 +4182,102 @@ var file_plugin_v1_automation_proto_goTypes = []any{
 	(*AddFirewallRuleRequest)(nil),      // 59: plugin.v1.AddFirewallRuleRequest
 	(*DeleteFirewallRuleRequest)(nil),   // 60: plugin.v1.DeleteFirewallRuleRequest
 	(*QueryTaskRequest)(nil),            // 61: plugin.v1.QueryTaskRequest
-	(*Empty)(nil),                       // 62: plugin.v1.Empty
+	(*PackageQuotas)(nil),               // 62: plugin.v1.PackageQuotas
+	(*Empty)(nil),                       // 63: plugin.v1.Empty
 }
 var file_plugin_v1_automation_proto_depIdxs = []int32{
-	1,  // 0: plugin.v1.ListAreasResponse.items:type_name -> plugin.v1.AutomationArea
-	2,  // 1: plugin.v1.ListLinesResponse.items:type_name -> plugin.v1.AutomationLine
-	3,  // 2: plugin.v1.ListPackagesResponse.items:type_name -> plugin.v1.AutomationPackage
-	4,  // 3: plugin.v1.ListImagesResponse.items:type_name -> plugin.v1.AutomationImage
-	5,  // 4: plugin.v1.GetInstanceResponse.instance:type_name -> plugin.v1.AutomationInstance
-	18, // 5: plugin.v1.ListInstancesSimpleResponse.items:type_name -> plugin.v1.AutomationInstanceSimple
-	37, // 6: plugin.v1.ListPortMappingsResponse.items:type_name -> plugin.v1.AutomationPortMapping
-	44, // 7: plugin.v1.ListBackupsResponse.items:type_name -> plugin.v1.AutomationBackup
-	50, // 8: plugin.v1.ListSnapshotsResponse.items:type_name -> plugin.v1.AutomationSnapshot
-	56, // 9: plugin.v1.ListFirewallRulesResponse.items:type_name -> plugin.v1.AutomationFirewallRule
-	62, // 10: plugin.v1.AutomationService.ListAreas:input_type -> plugin.v1.Empty
-	62, // 11: plugin.v1.AutomationService.ListLines:input_type -> plugin.v1.Empty
-	8,  // 12: plugin.v1.AutomationService.ListPackages:input_type -> plugin.v1.ListPackagesRequest
-	10, // 13: plugin.v1.AutomationService.ListImages:input_type -> plugin.v1.ListImagesRequest
-	12, // 14: plugin.v1.AutomationService.UpsertPackage:input_type -> plugin.v1.UpsertPackageRequest
-	13, // 15: plugin.v1.AutomationService.DeletePackage:input_type -> plugin.v1.DeletePackageRequest
-	14, // 16: plugin.v1.AutomationService.CreateInstance:input_type -> plugin.v1.CreateInstanceRequest
-	16, // 17: plugin.v1.AutomationService.GetInstance:input_type -> plugin.v1.GetInstanceRequest
-	19, // 18: plugin.v1.AutomationService.ListInstancesSimple:input_type -> plugin.v1.ListInstancesSimpleRequest
-	21, // 19: plugin.v1.AutomationService.Start:input_type -> plugin.v1.StartRequest
-	22, // 20: plugin.v1.AutomationService.Shutdown:input_type -> plugin.v1.ShutdownRequest
-	23, // 21: plugin.v1.AutomationService.Reboot:input_type -> plugin.v1.RebootRequest
-	24, // 22: plugin.v1.AutomationService.Rebuild:input_type -> plugin.v1.RebuildRequest
-	25, // 23: plugin.v1.AutomationService.ResetPassword:input_type -> plugin.v1.ResetPasswordRequest
-	26, // 24: plugin.v1.AutomationService.ElasticUpdate:input_type -> plugin.v1.ElasticUpdateRequest
-	27, // 25: plugin.v1.AutomationService.Lock:input_type -> plugin.v1.LockRequest
-	28, // 26: plugin.v1.AutomationService.Unlock:input_type -> plugin.v1.UnlockRequest
-	29, // 27: plugin.v1.AutomationService.Renew:input_type -> plugin.v1.RenewRequest
-	30, // 28: plugin.v1.AutomationService.Destroy:input_type -> plugin.v1.DestroyRequest
-	31, // 29: plugin.v1.AutomationService.GetPanelURL:input_type -> plugin.v1.GetPanelURLRequest
-	33, // 30: plugin.v1.AutomationService.GetVNCURL:input_type -> plugin.v1.GetVNCURLRequest
-	35, // 31: plugin.v1.AutomationService.GetMonitor:input_type -> plugin.v1.GetMonitorRequest
-	38, // 32: plugin.v1.AutomationService.ListPortMappings:input_type -> plugin.v1.ListPortMappingsRequest
-	40, // 33: plugin.v1.AutomationService.AddPortMapping:input_type -> plugin.v1.AddPortMappingRequest
-	41, // 34: plugin.v1.AutomationService.DeletePortMapping:input_type -> plugin.v1.DeletePortMappingRequest
-	42, // 35: plugin.v1.AutomationService.FindPortCandidates:input_type -> plugin.v1.FindPortCandidatesRequest
-	45, // 36: plugin.v1.AutomationService.ListBackups:input_type -> plugin.v1.ListBackupsRequest
-	47, // 37: plugin.v1.AutomationService.CreateBackup:input_type -> plugin.v1.CreateBackupRequest
-	48, // 38: plugin.v1.AutomationService.DeleteBackup:input_type -> plugin.v1.DeleteBackupRequest
-	49, // 39: plugin.v1.AutomationService.RestoreBackup:input_type -> plugin.v1.RestoreBackupRequest
-	51, // 40: plugin.v1.AutomationService.ListSnapshots:input_type -> plugin.v1.ListSnapshotsRequest
-	53, // 41: plugin.v1.AutomationService.CreateSnapshot:input_type -> plugin.v1.CreateSnapshotRequest
-	54, // 42: plugin.v1.AutomationService.DeleteSnapshot:input_type -> plugin.v1.DeleteSnapshotRequest
-	55, // 43: plugin.v1.AutomationService.RestoreSnapshot:input_type -> plugin.v1.RestoreSnapshotRequest
-	57, // 44: plugin.v1.AutomationService.ListFirewallRules:input_type -> plugin.v1.ListFirewallRulesRequest
-	59, // 45: plugin.v1.AutomationService.AddFirewallRule:input_type -> plugin.v1.AddFirewallRuleRequest
-	60, // 46: plugin.v1.AutomationService.DeleteFirewallRule:input_type -> plugin.v1.DeleteFirewallRuleRequest
-	61, // 47: plugin.v1.AutomationService.QueryTask:input_type -> plugin.v1.QueryTaskRequest
-	6,  // 48: plugin.v1.AutomationService.ListAreas:output_type -> plugin.v1.ListAreasResponse
-	7,  // 49: plugin.v1.AutomationService.ListLines:output_type -> plugin.v1.ListLinesResponse
-	9,  // 50: plugin.v1.AutomationService.ListPackages:output_type -> plugin.v1.ListPackagesResponse
-	11, // 51: plugin.v1.AutomationService.ListImages:output_type -> plugin.v1.ListImagesResponse
-	0,  // 52: plugin.v1.AutomationService.UpsertPackage:output_type -> plugin.v1.OperationResult
-	0,  // 53: plugin.v1.AutomationService.DeletePackage:output_type -> plugin.v1.OperationResult
-	15, // 54: plugin.v1.AutomationService.CreateInstance:output_type -> plugin.v1.CreateInstanceResponse
-	17, // 55: plugin.v1.AutomationService.GetInstance:output_type -> plugin.v1.GetInstanceResponse
-	20, // 56: plugin.v1.AutomationService.ListInstancesSimple:output_type -> plugin.v1.ListInstancesSimpleResponse
-	0,  // 57: plugin.v1.AutomationService.Start:output_type -> plugin.v1.OperationResult
-	0,  // 58: plugin.v1.AutomationService.Shutdown:output_type -> plugin.v1.OperationResult
-	0,  // 59: plugin.v1.AutomationService.Reboot:output_type -> plugin.v1.OperationResult
-	0,  // 60: plugin.v1.AutomationService.Rebuild:output_type -> plugin.v1.OperationResult
-	0,  // 61: plugin.v1.AutomationService.ResetPassword:output_type -> plugin.v1.OperationResult
-	0,  // 62: plugin.v1.AutomationService.ElasticUpdate:output_type -> plugin.v1.OperationResult
-	0,  // 63: plugin.v1.AutomationService.Lock:output_type -> plugin.v1.OperationResult
-	0,  // 64: plugin.v1.AutomationService.Unlock:output_type -> plugin.v1.OperationResult
-	0,  // 65: plugin.v1.AutomationService.Renew:output_type -> plugin.v1.OperationResult
-	0,  // 66: plugin.v1.AutomationService.Destroy:output_type -> plugin.v1.OperationResult
-	32, // 67: plugin.v1.AutomationService.GetPanelURL:output_type -> plugin.v1.GetPanelURLResponse
-	34, // 68: plugin.v1.AutomationService.GetVNCURL:output_type -> plugin.v1.GetVNCURLResponse
-	36, // 69: plugin.v1.AutomationService.GetMonitor:output_type -> plugin.v1.GetMonitorResponse
-	39, // 70: plugin.v1.AutomationService.ListPortMappings:output_type -> plugin.v1.ListPortMappingsResponse
-	0,  // 71: plugin.v1.AutomationService.AddPortMapping:output_type -> plugin.v1.OperationResult
-	0,  // 72: plugin.v1.AutomationService.DeletePortMapping:output_type -> plugin.v1.OperationResult
-	43, // 73: plugin.v1.AutomationService.FindPortCandidates:output_type -> plugin.v1.FindPortCandidatesResponse
-	46, // 74: plugin.v1.AutomationService.ListBackups:output_type -> plugin.v1.ListBackupsResponse
-	0,  // 75: plugin.v1.AutomationService.CreateBackup:output_type -> plugin.v1.OperationResult
-	0,  // 76: plugin.v1.AutomationService.DeleteBackup:output_type -> plugin.v1.OperationResult
-	0,  // 77: plugin.v1.AutomationService.RestoreBackup:output_type -> plugin.v1.OperationResult
-	52, // 78: plugin.v1.AutomationService.ListSnapshots:output_type -> plugin.v1.ListSnapshotsResponse
-	0,  // 79: plugin.v1.AutomationService.CreateSnapshot:output_type -> plugin.v1.OperationResult
-	0,  // 80: plugin.v1.AutomationService.DeleteSnapshot:output_type -> plugin.v1.OperationResult
-	0,  // 81: plugin.v1.AutomationService.RestoreSnapshot:output_type -> plugin.v1.OperationResult
-	58, // 82: plugin.v1.AutomationService.ListFirewallRules:output_type -> plugin.v1.ListFirewallRulesResponse
-	0,  // 83: plugin.v1.AutomationService.AddFirewallRule:output_type -> plugin.v1.OperationResult
-	0,  // 84: plugin.v1.AutomationService.DeleteFirewallRule:output_type -> plugin.v1.OperationResult
-	0,  // 85: plugin.v1.AutomationService.QueryTask:output_type -> plugin.v1.OperationResult
-	48, // [48:86] is the sub-list for method output_type
-	10, // [10:48] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	62, // 0: plugin.v1.AutomationPackage.quotas:type_name -> plugin.v1.PackageQuotas
+	1,  // 1: plugin.v1.ListAreasResponse.items:type_name -> plugin.v1.AutomationArea
+	2,  // 2: plugin.v1.ListLinesResponse.items:type_name -> plugin.v1.AutomationLine
+	3,  // 3: plugin.v1.ListPackagesResponse.items:type_name -> plugin.v1.AutomationPackage
+	4,  // 4: plugin.v1.ListImagesResponse.items:type_name -> plugin.v1.AutomationImage
+	5,  // 5: plugin.v1.GetInstanceResponse.instance:type_name -> plugin.v1.AutomationInstance
+	18, // 6: plugin.v1.ListInstancesSimpleResponse.items:type_name -> plugin.v1.AutomationInstanceSimple
+	37, // 7: plugin.v1.ListPortMappingsResponse.items:type_name -> plugin.v1.AutomationPortMapping
+	44, // 8: plugin.v1.ListBackupsResponse.items:type_name -> plugin.v1.AutomationBackup
+	50, // 9: plugin.v1.ListSnapshotsResponse.items:type_name -> plugin.v1.AutomationSnapshot
+	56, // 10: plugin.v1.ListFirewallRulesResponse.items:type_name -> plugin.v1.AutomationFirewallRule
+	63, // 11: plugin.v1.AutomationService.ListAreas:input_type -> plugin.v1.Empty
+	63, // 12: plugin.v1.AutomationService.ListLines:input_type -> plugin.v1.Empty
+	8,  // 13: plugin.v1.AutomationService.ListPackages:input_type -> plugin.v1.ListPackagesRequest
+	10, // 14: plugin.v1.AutomationService.ListImages:input_type -> plugin.v1.ListImagesRequest
+	12, // 15: plugin.v1.AutomationService.UpsertPackage:input_type -> plugin.v1.UpsertPackageRequest
+	13, // 16: plugin.v1.AutomationService.DeletePackage:input_type -> plugin.v1.DeletePackageRequest
+	14, // 17: plugin.v1.AutomationService.CreateInstance:input_type -> plugin.v1.CreateInstanceRequest
+	16, // 18: plugin.v1.AutomationService.GetInstance:input_type -> plugin.v1.GetInstanceRequest
+	19, // 19: plugin.v1.AutomationService.ListInstancesSimple:input_type -> plugin.v1.ListInstancesSimpleRequest
+	21, // 20: plugin.v1.AutomationService.Start:input_type -> plugin.v1.StartRequest
+	22, // 21: plugin.v1.AutomationService.Shutdown:input_type -> plugin.v1.ShutdownRequest
+	23, // 22: plugin.v1.AutomationService.Reboot:input_type -> plugin.v1.RebootRequest
+	24, // 23: plugin.v1.AutomationService.Rebuild:input_type -> plugin.v1.RebuildRequest
+	25, // 24: plugin.v1.AutomationService.ResetPassword:input_type -> plugin.v1.ResetPasswordRequest
+	26, // 25: plugin.v1.AutomationService.ElasticUpdate:input_type -> plugin.v1.ElasticUpdateRequest
+	27, // 26: plugin.v1.AutomationService.Lock:input_type -> plugin.v1.LockRequest
+	28, // 27: plugin.v1.AutomationService.Unlock:input_type -> plugin.v1.UnlockRequest
+	29, // 28: plugin.v1.AutomationService.Renew:input_type -> plugin.v1.RenewRequest
+	30, // 29: plugin.v1.AutomationService.Destroy:input_type -> plugin.v1.DestroyRequest
+	31, // 30: plugin.v1.AutomationService.GetPanelURL:input_type -> plugin.v1.GetPanelURLRequest
+	33, // 31: plugin.v1.AutomationService.GetVNCURL:input_type -> plugin.v1.GetVNCURLRequest
+	35, // 32: plugin.v1.AutomationService.GetMonitor:input_type -> plugin.v1.GetMonitorRequest
+	38, // 33: plugin.v1.AutomationService.ListPortMappings:input_type -> plugin.v1.ListPortMappingsRequest
+	40, // 34: plugin.v1.AutomationService.AddPortMapping:input_type -> plugin.v1.AddPortMappingRequest
+	41, // 35: plugin.v1.AutomationService.DeletePortMapping:input_type -> plugin.v1.DeletePortMappingRequest
+	42, // 36: plugin.v1.AutomationService.FindPortCandidates:input_type -> plugin.v1.FindPortCandidatesRequest
+	45, // 37: plugin.v1.AutomationService.ListBackups:input_type -> plugin.v1.ListBackupsRequest
+	47, // 38: plugin.v1.AutomationService.CreateBackup:input_type -> plugin.v1.CreateBackupRequest
+	48, // 39: plugin.v1.AutomationService.DeleteBackup:input_type -> plugin.v1.DeleteBackupRequest
+	49, // 40: plugin.v1.AutomationService.RestoreBackup:input_type -> plugin.v1.RestoreBackupRequest
+	51, // 41: plugin.v1.AutomationService.ListSnapshots:input_type -> plugin.v1.ListSnapshotsRequest
+	53, // 42: plugin.v1.AutomationService.CreateSnapshot:input_type -> plugin.v1.CreateSnapshotRequest
+	54, // 43: plugin.v1.AutomationService.DeleteSnapshot:input_type -> plugin.v1.DeleteSnapshotRequest
+	55, // 44: plugin.v1.AutomationService.RestoreSnapshot:input_type -> plugin.v1.RestoreSnapshotRequest
+	57, // 45: plugin.v1.AutomationService.ListFirewallRules:input_type -> plugin.v1.ListFirewallRulesRequest
+	59, // 46: plugin.v1.AutomationService.AddFirewallRule:input_type -> plugin.v1.AddFirewallRuleRequest
+	60, // 47: plugin.v1.AutomationService.DeleteFirewallRule:input_type -> plugin.v1.DeleteFirewallRuleRequest
+	61, // 48: plugin.v1.AutomationService.QueryTask:input_type -> plugin.v1.QueryTaskRequest
+	6,  // 49: plugin.v1.AutomationService.ListAreas:output_type -> plugin.v1.ListAreasResponse
+	7,  // 50: plugin.v1.AutomationService.ListLines:output_type -> plugin.v1.ListLinesResponse
+	9,  // 51: plugin.v1.AutomationService.ListPackages:output_type -> plugin.v1.ListPackagesResponse
+	11, // 52: plugin.v1.AutomationService.ListImages:output_type -> plugin.v1.ListImagesResponse
+	0,  // 53: plugin.v1.AutomationService.UpsertPackage:output_type -> plugin.v1.OperationResult
+	0,  // 54: plugin.v1.AutomationService.DeletePackage:output_type -> plugin.v1.OperationResult
+	15, // 55: plugin.v1.AutomationService.CreateInstance:output_type -> plugin.v1.CreateInstanceResponse
+	17, // 56: plugin.v1.AutomationService.GetInstance:output_type -> plugin.v1.GetInstanceResponse
+	20, // 57: plugin.v1.AutomationService.ListInstancesSimple:output_type -> plugin.v1.ListInstancesSimpleResponse
+	0,  // 58: plugin.v1.AutomationService.Start:output_type -> plugin.v1.OperationResult
+	0,  // 59: plugin.v1.AutomationService.Shutdown:output_type -> plugin.v1.OperationResult
+	0,  // 60: plugin.v1.AutomationService.Reboot:output_type -> plugin.v1.OperationResult
+	0,  // 61: plugin.v1.AutomationService.Rebuild:output_type -> plugin.v1.OperationResult
+	0,  // 62: plugin.v1.AutomationService.ResetPassword:output_type -> plugin.v1.OperationResult
+	0,  // 63: plugin.v1.AutomationService.ElasticUpdate:output_type -> plugin.v1.OperationResult
+	0,  // 64: plugin.v1.AutomationService.Lock:output_type -> plugin.v1.OperationResult
+	0,  // 65: plugin.v1.AutomationService.Unlock:output_type -> plugin.v1.OperationResult
+	0,  // 66: plugin.v1.AutomationService.Renew:output_type -> plugin.v1.OperationResult
+	0,  // 67: plugin.v1.AutomationService.Destroy:output_type -> plugin.v1.OperationResult
+	32, // 68: plugin.v1.AutomationService.GetPanelURL:output_type -> plugin.v1.GetPanelURLResponse
+	34, // 69: plugin.v1.AutomationService.GetVNCURL:output_type -> plugin.v1.GetVNCURLResponse
+	36, // 70: plugin.v1.AutomationService.GetMonitor:output_type -> plugin.v1.GetMonitorResponse
+	39, // 71: plugin.v1.AutomationService.ListPortMappings:output_type -> plugin.v1.ListPortMappingsResponse
+	0,  // 72: plugin.v1.AutomationService.AddPortMapping:output_type -> plugin.v1.OperationResult
+	0,  // 73: plugin.v1.AutomationService.DeletePortMapping:output_type -> plugin.v1.OperationResult
+	43, // 74: plugin.v1.AutomationService.FindPortCandidates:output_type -> plugin.v1.FindPortCandidatesResponse
+	46, // 75: plugin.v1.AutomationService.ListBackups:output_type -> plugin.v1.ListBackupsResponse
+	0,  // 76: plugin.v1.AutomationService.CreateBackup:output_type -> plugin.v1.OperationResult
+	0,  // 77: plugin.v1.AutomationService.DeleteBackup:output_type -> plugin.v1.OperationResult
+	0,  // 78: plugin.v1.AutomationService.RestoreBackup:output_type -> plugin.v1.OperationResult
+	52, // 79: plugin.v1.AutomationService.ListSnapshots:output_type -> plugin.v1.ListSnapshotsResponse
+	0,  // 80: plugin.v1.AutomationService.CreateSnapshot:output_type -> plugin.v1.OperationResult
+	0,  // 81: plugin.v1.AutomationService.DeleteSnapshot:output_type -> plugin.v1.OperationResult
+	0,  // 82: plugin.v1.AutomationService.RestoreSnapshot:output_type -> plugin.v1.OperationResult
+	58, // 83: plugin.v1.AutomationService.ListFirewallRules:output_type -> plugin.v1.ListFirewallRulesResponse
+	0,  // 84: plugin.v1.AutomationService.AddFirewallRule:output_type -> plugin.v1.OperationResult
+	0,  // 85: plugin.v1.AutomationService.DeleteFirewallRule:output_type -> plugin.v1.OperationResult
+	0,  // 86: plugin.v1.AutomationService.QueryTask:output_type -> plugin.v1.OperationResult
+	49, // [49:87] is the sub-list for method output_type
+	11, // [11:49] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v1_automation_proto_init() }
@@ -4136,14 +4287,16 @@ func file_plugin_v1_automation_proto_init() {
 	}
 	file_plugin_v1_types_proto_init()
 	file_plugin_v1_automation_proto_msgTypes[3].OneofWrappers = []any{}
+	file_plugin_v1_automation_proto_msgTypes[14].OneofWrappers = []any{}
 	file_plugin_v1_automation_proto_msgTypes[26].OneofWrappers = []any{}
+	file_plugin_v1_automation_proto_msgTypes[62].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v1_automation_proto_rawDesc), len(file_plugin_v1_automation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   62,
+			NumMessages:   63,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

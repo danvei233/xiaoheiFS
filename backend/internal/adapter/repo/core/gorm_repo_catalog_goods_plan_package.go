@@ -296,6 +296,7 @@ func (r *GormRepo) ListPackages(ctx context.Context) ([]domain.Package, error) {
 			CPUModel:             row.CPUModel,
 			Monthly:              row.MonthlyPrice,
 			PortNum:              row.PortNum,
+			Quotas:               row.Quotas,
 			SortOrder:            row.SortOrder,
 			Active:               row.Active == 1,
 			Visible:              row.Visible == 1,
@@ -323,6 +324,7 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 		CPUModel:             pkg.CPUModel,
 		MonthlyPrice:         pkg.Monthly,
 		PortNum:              pkg.PortNum,
+		Quotas:               pkg.Quotas,
 		SortOrder:            pkg.SortOrder,
 		Active:               boolToInt(pkg.Active),
 		Visible:              boolToInt(pkg.Visible),
@@ -333,6 +335,11 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 	err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&row).Error; err != nil {
 			return err
+		}
+		if pkg.Quotas != nil && pkg.Quotas.PortSpecified && row.PortNum != pkg.PortNum {
+			if err := tx.Model(&row).Update("port_num", pkg.PortNum).Error; err != nil {
+				return err
+			}
 		}
 		if pkg.Active && pkg.Visible && pkg.CapacityRemaining != 0 {
 			return nil
@@ -349,7 +356,14 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 
 func (r *GormRepo) UpdatePackage(ctx context.Context, pkg domain.Package) error {
 
-	return r.gdb.WithContext(ctx).Model(&packageRow{}).Where("id = ?", pkg.ID).Updates(packageColumns(pkg)).Error
+	// Clear imported limits on rebind before updating IDs (MySQL evaluates
+	// assignments left to right). Edits to price or name leave them unchanged.
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&packageRow{}).Where("id = ? AND upstream_quotas IS NOT NULL AND (integration_package_id <> ? OR plan_group_id <> ? OR goods_type_id <> ?)", pkg.ID, pkg.IntegrationPackageID, pkg.PlanGroupID, pkg.GoodsTypeID).UpdateColumn("upstream_quotas", nil).Error; err != nil {
+			return err
+		}
+		return tx.Model(&packageRow{}).Where("id = ?", pkg.ID).Updates(packageColumns(pkg)).Error
+	})
 }
 
 func packageColumns(pkg domain.Package) map[string]any {
@@ -425,6 +439,7 @@ func (r *GormRepo) GetPackage(ctx context.Context, id int64) (domain.Package, er
 		CPUModel:             row.CPUModel,
 		Monthly:              row.MonthlyPrice,
 		PortNum:              row.PortNum,
+		Quotas:               row.Quotas,
 		SortOrder:            row.SortOrder,
 		Active:               row.Active == 1,
 		Visible:              row.Visible == 1,

@@ -51,7 +51,19 @@ type PlanGroup struct {
 	SortOrder         int
 }
 
+// PackageQuotas records the limits advertised at import. Missing and zero differ.
+type PackageQuotas struct {
+	PortSpecified bool   `json:"port_specified,omitempty"`
+	Snapshot      *int32 `json:"snapshot_num,omitempty"`
+	Backups       *int32 `json:"backup_num,omitempty"`
+	TrafficGB     *int64 `json:"traffic,omitempty"`
+	IPCount       *int32 `json:"ipnum,omitempty"`
+	DomainCount   *int32 `json:"nat_domain_num,omitempty"`
+	IsNAT         *int32 `json:"is_nat,omitempty"`
+}
+
 type Package struct {
+	Quotas               *PackageQuotas
 	ID                   int64
 	GoodsTypeID          int64
 	PlanGroupID          int64

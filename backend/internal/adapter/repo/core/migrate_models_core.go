@@ -2,6 +2,8 @@ package repo
 
 import (
 	"time"
+
+	"xiaoheiplay/internal/domain"
 )
 
 type userRow struct {
@@ -114,27 +116,28 @@ type planGroupRow struct {
 func (planGroupRow) TableName() string { return "plan_groups" }
 
 type packageRow struct {
-	ID                   int64     `gorm:"primaryKey;autoIncrement;column:id"`
-	GoodsTypeID          int64     `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
-	PlanGroupID          int64     `gorm:"column:plan_group_id;not null;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
-	ProductID            int64     `gorm:"column:product_id;not null;default:0;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
-	PriceSync            string    `gorm:"column:price_sync;size:16;not null;default:inherit"`
-	PricePercent         int       `gorm:"column:price_percent;not null;default:100"`
-	IntegrationPackageID int64     `gorm:"column:integration_package_id;not null;default:0;index:idx_packages_integration"`
-	Name                 string    `gorm:"column:name;not null"`
-	Cores                int       `gorm:"column:cores;not null"`
-	MemoryGB             int       `gorm:"column:memory_gb;not null"`
-	DiskGB               int       `gorm:"column:disk_gb;not null"`
-	BandwidthMbps        int       `gorm:"column:bandwidth_mbps;not null"`
-	CPUModel             string    `gorm:"column:cpu_model;not null"`
-	MonthlyPrice         int64     `gorm:"column:monthly_price;not null"`
-	PortNum              int       `gorm:"column:port_num;not null;default:30"`
-	SortOrder            int       `gorm:"column:sort_order;not null;default:0"`
-	Active               int       `gorm:"column:active;not null;default:1"`
-	Visible              int       `gorm:"column:visible;not null;default:1"`
-	CapacityRemaining    int       `gorm:"column:capacity_remaining;not null;default:-1"`
-	CreatedAt            time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt            time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	Quotas               *domain.PackageQuotas `gorm:"column:upstream_quotas;type:text;serializer:json"`
+	ID                   int64                 `gorm:"primaryKey;autoIncrement;column:id"`
+	GoodsTypeID          int64                 `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	PlanGroupID          int64                 `gorm:"column:plan_group_id;not null;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	ProductID            int64                 `gorm:"column:product_id;not null;default:0;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	PriceSync            string                `gorm:"column:price_sync;size:16;not null;default:inherit"`
+	PricePercent         int                   `gorm:"column:price_percent;not null;default:100"`
+	IntegrationPackageID int64                 `gorm:"column:integration_package_id;not null;default:0;index:idx_packages_integration"`
+	Name                 string                `gorm:"column:name;not null"`
+	Cores                int                   `gorm:"column:cores;not null"`
+	MemoryGB             int                   `gorm:"column:memory_gb;not null"`
+	DiskGB               int                   `gorm:"column:disk_gb;not null"`
+	BandwidthMbps        int                   `gorm:"column:bandwidth_mbps;not null"`
+	CPUModel             string                `gorm:"column:cpu_model;not null"`
+	MonthlyPrice         int64                 `gorm:"column:monthly_price;not null"`
+	PortNum              int                   `gorm:"column:port_num;not null;default:30"`
+	SortOrder            int                   `gorm:"column:sort_order;not null;default:0"`
+	Active               int                   `gorm:"column:active;not null;default:1"`
+	Visible              int                   `gorm:"column:visible;not null;default:1"`
+	CapacityRemaining    int                   `gorm:"column:capacity_remaining;not null;default:-1"`
+	CreatedAt            time.Time             `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt            time.Time             `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
 func (packageRow) TableName() string { return "packages" }
