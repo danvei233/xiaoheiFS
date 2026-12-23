@@ -1,0 +1,17 @@
+name: Maintainer candidate queue
+on:
+  schedule:
+    - cron: '10 4 * * 3'
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: pip install PyYAML
+      - run: python community.py discover > candidates.txt
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: candidates, path: candidates.txt, retention-days: 7}

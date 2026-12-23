@@ -88,6 +88,12 @@ def verify_assets(items):
                     if m['capabilities']!=v['capabilities'] or files['README.md'].decode()!=v['readme']:raise ValueError('documentation mismatch')
 
 def publish(role,items):
+    if role=="revoke":
+        rules=yaml.safe_load(Path("revocations.yaml").read_text())
+        if not isinstance(rules,list):raise ValueError("array required")
+        for rule in rules:
+            if not any(rule.get(k) for k in ("id","key_id","publisher","repo_id","sha256")) or not all(rule.get(k) for k in ("reason","advice","time")):raise ValueError("incomplete revocation")
+            if set(rule)-set("id key_id publisher repo_id sha256 reason advice time range".split()):raise ValueError("unknown field")
     now=dt.datetime.now(dt.timezone.utc)
     out=Path('v1/'+role+'.json')
     seq=int(now.timestamp())

@@ -1,0 +1,22 @@
+name: Review plugin proposal
+on: [pull_request]
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: base
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {path: candidate, persist-credentials: false}
+      - run: pip install -r base/requirements.txt
+      - name: No untrusted scripts or plugin execution
+        run: |
+          set -eu
+          ! find candidate/ -type l | grep .
+          cd candidate
+          PYTHONPATH="$GITHUB_WORKSPACE/base" python -P ../base/pipeline.py ../base

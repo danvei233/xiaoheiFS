@@ -1,0 +1,51 @@
+name: Publish registry
+on:
+  push:
+    branches: [main]
+    paths: ['plugins/**', 'publishers.yaml', 'revocations.yaml', 'keys/**']
+  schedule:
+    - cron: '23 2 * * 2'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [security, catalog, reviews, repair]
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: registry-publish
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'danvei233/xiaoheiFS-Registry'
+    runs-on: ubuntu-24.04
+    environment: registry-publish
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: pip install -r requirements.txt
+      - name: Publish revocations independently
+        if: inputs.mode == 'security' || !inputs.mode
+        env: {REVOKE_SIGNING_KEY: '${{ secrets.REVOKE_SIGNING_KEY }}'}
+        run: python registry.py revoke
+      - name: Distribute urgent revocations before bulk downloads
+        if: inputs.mode == 'security' || !inputs.mode
+        env: {GH_TOKEN: '${{ github.token }}', CNB_TOKEN: '${{ secrets.CNB_TOKEN }}'}
+        run: bash mirror.sh v1/revoke.json
+      - name: Validate reviewed release bytes
+        if: inputs.mode == 'catalog' || !inputs.mode
+        run: python registry.py verify && python pipeline.py
+      - name: Sign catalog
+        if: inputs.mode == 'catalog' || !inputs.mode
+        env: {INDEX_SIGNING_KEY: '${{ secrets.INDEX_SIGNING_KEY }}'}
+        run: python registry.py publish
+      - name: Community data only
+        if: inputs.mode == 'reviews'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: python community.py reviews
+      - name: Mirror and anonymously verify
+        if: inputs.mode != 'security'
+        env: {GH_TOKEN: '${{ github.token }}', CNB_TOKEN: '${{ secrets.CNB_TOKEN }}'}
+        run: bash mirror.sh v1
