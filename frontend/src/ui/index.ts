@@ -1,6 +1,7 @@
 import type { App } from 'vue';
 import {
   Affix,
+  Alert,
   AutoComplete,
   Avatar,
   Badge,
@@ -76,6 +77,7 @@ import {
 export function registerConsoleUI(app: App) {
   for (const [name, component] of Object.entries({
     Affix,
+    Alert,
     AutoComplete,
     Avatar,
     Badge,
