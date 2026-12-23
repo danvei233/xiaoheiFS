@@ -45,12 +45,20 @@ func Verify(key ed25519.PublicKey, name string, data, sum, sig []byte) error {
 	return nil
 }
 func Extract(data []byte, name string) ([]byte, error) {
+	return ExtractFor(data, name, runtime.GOOS, runtime.GOARCH)
+}
+
+// ExtractFor applies the updater's checks when signing cross-platform releases.
+func ExtractFor(data []byte, name, system, arch string) ([]byte, error) {
+	if len(data) > maxPackage {
+		return nil, domain.ErrUpdateArchive
+	}
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil || len(z.File) > 4096 {
 		return nil, domain.ErrUpdateArchive
 	}
 	exe := "server"
-	if runtime.GOOS == "windows" {
+	if system == "windows" {
 		exe += ".exe"
 	}
 	found := false
@@ -73,7 +81,7 @@ func Extract(data []byte, name string) ([]byte, error) {
 	if !found {
 		return nil, domain.ErrUpdateArchive
 	}
-	r, e := su.DecompressCommand(bytes.NewReader(data), name, "server", runtime.GOOS, runtime.GOARCH)
+	r, e := su.DecompressCommand(bytes.NewReader(data), name, "server", system, arch)
 	if e != nil {
 		return nil, domain.ErrUpdateArchive
 	}

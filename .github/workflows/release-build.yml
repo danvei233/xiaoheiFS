@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/release-build.yml'
       - 'script/release/**'
+      - 'script/build-linux.sh'
+      - 'script/build-win.bat'
       - 'backend/cmd/release-sign/**'
       - 'backend/internal/pkg/upgrader/**'
       - 'backend/internal/pkg/release/**'
@@ -45,7 +47,9 @@ jobs:
         working-directory: backend
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" != push ]]; then test -n "$UPDATE_PUBLIC_KEY"; fi
+          if [[ "$GITHUB_EVENT_NAME" != push && -n "$UPDATE_PUBLIC_KEY" ]]; then
+            test "$UPDATE_PUBLIC_KEY" = "$(cat ../script/release/publisher.pub)"
+          fi
           beta=$(go run ./cmd/release-sign channel)
           echo "beta=$beta" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
@@ -54,7 +58,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - working-directory: frontend
-        run: npm ci && npm run build
+        run: npm ci --replace-registry-host=always --no-audit --no-fund && npm run build
       - uses: actions/upload-artifact@v4
         with:
           name: vue
@@ -76,7 +80,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - working-directory: backend
-        run: go test ./internal/pkg/release ./internal/pkg/upgrader ./internal/app/sysupdate
+        run: go test ./cmd/release-sign ./internal/pkg/release ./internal/pkg/upgrader ./internal/app/sysupdate
 
   build:
     needs: prepare
@@ -103,7 +107,7 @@ jobs:
         run: |
           public=$(go run ./cmd/release-sign generate "$RUNNER_TEMP/test-key")
           echo "UPDATE_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
-      - run: python3 script/release/build.py
+      - run: python3 script/release/build.py --ci-stage
         env:
           TARGET: ${{ matrix.target }}
       - name: Verify test package without publishing it
@@ -153,7 +157,11 @@ jobs:
       - name: Sign one shared set of artifacts
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: ./sign dist/*.zip
+        run: |
+          set -euo pipefail
+          export UPDATE_PUBLIC_KEY="$(cat script/release/publisher.pub)"
+          ./sign dist/*.zip
+          for package in dist/*.zip; do ./sign verify "$package"; done
       - name: Upload GitHub release and capture its release notes
         env:
           GH_TOKEN: ${{ github.token }}
