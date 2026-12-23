@@ -44,22 +44,47 @@
 | NSSM | 设置应用工作目录及 `XH_WINDOWS_SERVICE`，另设 `XH_WINDOWS_WRAPPER=nssm`。通过 `nssm set 服务名 AppKillProcessTree 0` 避免重启时一并终止看护进程。先在测试机验证服务和插件的退出行为 |
 | Docker 或容器平台 | 后台不替换容器内的文件。保留数据库与数据卷，按原部署方式拉取新版镜像并重新创建容器 |
 
+## 本地签名构建
+
+本地正式包和 GitHub 正式包共用 `script/release/publisher.pub` 中的 Ed25519 公钥。已有站点请保留原来配对的私钥，重新生成会导致老版本无法信任后续更新。没有发布私钥时可以运行开发版本。
+
+1. 在可信电脑上准备 Go 1.25、Node.js 22、Python 3.9 或更高版本。从仓库根目录执行脚本。
+2. 推荐用 `UPDATE_SIGNING_KEY_FILE` 指定仓库外的私钥文件。也支持默认位置 `backend/xh-signing-seed`。Linux 下将权限设为 `600`。若已设置 `UPDATE_SIGNING_KEY`，脚本优先读取它的值。
+3. 选择要发布的真实标签。以下示例为不同平台的调用方式。
+
+```bash
+export UPDATE_SIGNING_KEY_FILE=/安全目录/xh-signing-seed
+./script/build-linux.sh v1.5.0
+GOARCH=arm64 ./script/build-linux.sh v1.6.0-beta.1
+```
+
+```bat
+set "UPDATE_SIGNING_KEY_FILE=D:\secure\xh-signing-seed"
+script\build-win.bat v1.5.0
+```
+
+脚本先核对签名身份，再构建网页、主程序和内置插件。签名前检查主程序的系统、架构、版本、公钥和网页构建标记。脚本会对签名结果重新验签，成功后才能在 `dist/<标签>/<系统>_<架构>/` 取到 ZIP、同名 `.sha256` 和 `.sig`。已有目录会阻止重复覆盖，请使用新版本号。对外分发时保留这三个原文件名。
+
+本地构建不自动上传。原始 `go build` 仅适合开发测试。请勿上传私钥、整个源码工作目录或构建中间目录。
+
 ## 维护者发布流程
 
-仓库的 `.github/workflows/release-build.yml` 在 GitHub Release 发布时运行，也可在 Actions 中用已有 Release 的标签手动运行。首次启用前，维护者需在可信电脑上生成一对 Ed25519 密钥，在仓库之外保管私钥并备份。
+GitHub Release 发布时自动运行 `.github/workflows/release-build.yml`。也可在 Actions 中用已有 Release 标签手动运行。分支测试只使用临时密钥，不发布测试包。
+
+如需为自己独立维护的新项目建立签名身份，只在首次发行前执行以下命令，并将打印出的公钥写入该项目的 `script/release/publisher.pub`。
 
 ```bash
 cd backend
 go run ./cmd/release-sign generate /安全目录/xh-signing-seed
 ```
 
-命令只打印公钥。到 GitHub 仓库「Settings → Secrets and variables → Actions」设置以下三项。
+在 GitHub 仓库「Settings → Secrets and variables → Actions」中配置发布凭据。
 
 | 类型 | 名称 | 内容 |
 | --- | --- | --- |
 | Secret | `CNB_TOKEN` | 对 XiaoheiCloud/XiaoheiFS 有发布版本及上传附件权限的令牌 |
-| Secret | `UPDATE_SIGNING_KEY` | 上述私密文件内的一行 Base64 文本 |
-| Variable | `UPDATE_PUBLIC_KEY` | 生成命令打印的公钥，将编入主程序 |
+| Secret | `UPDATE_SIGNING_KEY` | 与仓库公钥配对的私钥文件中的一行 Base64 文本 |
+| 可选 Variable | `UPDATE_PUBLIC_KEY` | 留空即使用仓库公钥。如已配置，必须和仓库公钥相同 |
 
 仅允许可信维护者创建发布标签及修改工作流。公钥应另行公开供首次安装者核对。换公钥前需先安排信任迁移，否则旧版会拒绝新签名。涉及不向后兼容的数据库变更时，发布前必须更改 `backend/internal/pkg/release/verify.go` 中的兼容标识 `Epoch`，另行提供人工迁移说明。
 
