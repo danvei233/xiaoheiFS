@@ -724,7 +724,11 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
   --xh-surface: #22252b;
   --xh-line: #393f46;
 }
+:global(.xh-admin .xh-scroll:has(.market.night)) {
+  background: #16191e;
+}
 .market.night {
+  background: #16191e;
   --td-brand-color: #70acff;
   --td-brand-color-light: #193559;
   --td-bg-color-container: #22252b;
