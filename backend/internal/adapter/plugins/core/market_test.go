@@ -16,13 +16,13 @@ func TestPublisherHandshake(t *testing.T) {
 	if from == "" {
 		t.Skip("requires publisher releases")
 	}
-	m := NewManager(filepath.Join(t.TempDir(), "plugins"), nil, nil, nil)
 	files, _ := filepath.Glob(filepath.Join(from, "*-"+runtime.GOOS+"_"+runtime.GOARCH+".zip"))
 	if len(files) == 0 {
 		t.Fatal("no releases")
 	}
 	for _, f := range files {
 		t.Run(filepath.Base(f), func(t *testing.T) {
+			m := NewManager(filepath.Join(t.TempDir(), "plugins"), nil, nil, nil)
 			z, e := os.Open(f)
 			if e != nil {
 				t.Fatal(e)
