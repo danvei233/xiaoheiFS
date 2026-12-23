@@ -1,0 +1,69 @@
+name: Renew verified plugin catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '12 3 * * 1'
+permissions: {contents: read}
+concurrency:
+  group: plugin-registry-renew
+  cancel-in-progress: false
+jobs:
+  renew:
+    if: github.repository == 'danvei233/xiaoheiFS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: registry-publish
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Check both heads and extract only the two signed files
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I -c "import cryptography" || sudo apt-get install -y python3-cryptography
+          /usr/bin/python3 -m unittest discover -s script/market -p test_renew.py
+          git clone --no-checkout --single-branch -b plugin-registry https://github.com/danvei233/xiaoheiFS.git "$RUNNER_TEMP/data"
+          cd "$RUNNER_TEMP/data"
+          test "$(git rev-parse HEAD)" = "$(git ls-remote https://cnb.cool/XiaoheiCloud/Registry.git refs/heads/main | cut -f1)"
+          git read-tree HEAD
+          mkdir -p v1
+          for file in v1/index.json v1/revoke.json; do
+            test "$(git ls-tree HEAD "$file" | cut -d' ' -f1)" = 100644
+            git show "HEAD:$file" > "$file"
+          done
+      - name: Refresh timestamps and re-sign without executing registry code
+        env:
+          INDEX_SIGNING_KEY: ${{ secrets.INDEX_SIGNING_KEY }}
+          REVOKE_SIGNING_KEY: ${{ secrets.REVOKE_SIGNING_KEY }}
+        run: /usr/bin/python3 -I script/market/renew.py "$RUNNER_TEMP/data/v1"
+      - name: Commit just the snapshots and verify anonymous downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CNB_TOKEN:?missing CNB_TOKEN}"
+          cd "$RUNNER_TEMP/data"
+          git add v1/index.json v1/revoke.json
+          git -c user.name='Registry publisher' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Renew signed plugin catalog and security snapshot'
+          gh auth setup-git
+          git push origin HEAD:refs/heads/plugin-registry
+          export GIT_ASKPASS="$RUNNER_TEMP/ask-cnb"
+          cat >"$GIT_ASKPASS" <<'ASK'
+          #!/bin/sh
+          case "$1" in
+            *Username*) echo cnb ;;
+            *cnb.cool*) printf '%s\n' "$CNB_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASK
+          chmod 700 "$GIT_ASKPASS"
+          git -c credential.helper= push https://cnb.cool/XiaoheiCloud/Registry.git HEAD:main
+          for base in https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main https://raw.githubusercontent.com/danvei233/xiaoheiFS/plugin-registry; do
+            for file in v1/index.json v1/revoke.json; do
+              curl -fsSL --max-time 40 --retry 4 "$base/$file?rev=$(git rev-parse HEAD)" | cmp - "$file"
+            done
+          done

@@ -28,3 +28,11 @@
 ## 主控接口
 
 主管理员使用现有管理会话访问 `/admin/api/v1/plugin-market/`。GET status 读取缓存目录、已安装状态和源设置，GET summary 读取更新和撤销数量，GET jobs 查看任务，GET reviews 读取独立评论快照。POST check 手动刷新。POST plan 传 id、version，可选 backup 或 mode、source。不接收平台、安装路径或 URL。POST action 必须有 code 和 action。install 与 cancel 用 token，settings 用完整 settings，trust 用 id、hash 和 confirmation。安装令牌同时作为幂等任务 ID。无令牌的匿名请求不可读取目录管理接口。
+
+## 当前分支如何保持有效
+
+在主仓库为 `registry-publish` 环境限制仅受保护的 main，配置 INDEX_SIGNING_KEY、REVOKE_SIGNING_KEY 和仅限 Registry 的 CNB_TOKEN，保护 plugin-registry 分支。合并到 main 后手动运行一次 **Renew verified plugin catalog**，核对两端提交号和有效时间。之后每周一自动运行。GitHub 环境如设有人工审批，需要及时批准。这个兼容流程只延长两份已签名数据的有效期，不读取新的 YAML，不执行插件或目录分支代码。新增插件和紧急撤销仍按 Registry 维护说明签发，撤销不能等到周一。迁入独立仓库前先停掉这里的定时任务，避免双签发。
+
+- 如某端推送失败，先核实两端提交历史，确认领先的提交由本次受信发布产生，分别复核公钥、版本和撤销规则。只对落后端做快进同步，再运行工作流。不得强推。
+- 离线续签时在干净、同版本的目录副本提供上述两把签名密钥作为环境变量，执行 `python3 -I script/market/renew.py ../Registry/v1`，核对变动仅为签名、时间、序号和安全版本后，提交这两个文件并把同一提交推到 GitHub plugin-registry 和 CNB main。
+- 已过期、内容被改动或时钟异常会阻止自动续签。先核对时间与两端历史，经人工复审后通过 Registry 正常的撤销签发和完整目录签发流程恢复。监控工作流失败通知和两份快照的 expires 字段，至少提前一周处理。
