@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.alipay_open",
+  "category": "payment",
+  "plugin_id": "alipay_open",
+  "title": "支付宝开放平台",
+  "summary": "电脑网站、手机网站与扫码支付，支持商户回调和主动查单。请核对应用与收款方。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "AP",
+    "Alipay Open Platform",
+    "alipay_open"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

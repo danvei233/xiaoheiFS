@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.lightboat",
+  "category": "automation",
+  "plugin_id": "lightboat",
+  "title": "轻舟与OpenQZ",
+  "summary": "同步地区、线路和镜像，提交云主机任务并查询结果。首次使用先核对上游机器编号。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "LB",
+    "Lightboat Automation (Built-in)",
+    "lightboat"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

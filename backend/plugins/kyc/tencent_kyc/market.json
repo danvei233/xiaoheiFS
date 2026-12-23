@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.tencent_kyc",
+  "category": "kyc",
+  "plugin_id": "tencent_kyc",
+  "title": "腾讯云人脸核身",
+  "summary": "通过腾讯云 FaceID 创建核身流程，查询用户完成状态。需开通核身服务。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "TK",
+    "Tencent Cloud FaceID",
+    "tencent_kyc"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}
