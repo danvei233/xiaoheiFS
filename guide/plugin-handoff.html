@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gFuwi1hsNr60G+1fdBz1Ct3DrIsOXbabcC/Tgo4Nw68='; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'">
+<title>接收插件签名密钥 · 小黑云财务</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:#172339;font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+header{background:#1e2229;color:#fff;padding:13px 18px;font-weight:600;font-size:16px}
+header span{color:#b5c6dc;font-size:13px;margin-left:14px;font-weight:400}
+main{max-width:610px;margin:auto;padding:20px 14px 44px}
+h1{font-size:23px;line-height:1.35;margin:0 0 8px}h2{font-size:17px;margin:0 0 7px}
+p{color:#52627b;margin:6px 0 12px}
+.card{padding:17px;background:#fff;margin:12px 0;border:1px solid #dfe5ed}
+code{font-size:14px;overflow-wrap:anywhere}button,a{font-family:inherit;font-size:15px;border-radius:2px;cursor:pointer;touch-action:manipulation}
+button{border:1px solid #b3c5e1;padding:10px 15px;background:white;color:#0052d9;min-height:44px}
+button:disabled{opacity:.6;cursor:wait}button.primary{background:#0052d9;color:#fff;border-color:#0052d9}
+.wide{width:100%}a{color:#0052d9;text-decoration:none}
+textarea{display:block;width:100%;min-height:75px;font:14px/1.45 monospace;border:1px solid #acb9cb;padding:10px;margin:12px 0;background:#fafbfc;resize:vertical;overflow-wrap:anywhere}
+textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid #0052d9;outline-offset:2px}
+.notice{background:#e8f1ff;color:#1a4c9b;padding:11px 14px;font-size:14px}
+#status{position:sticky;bottom:14px;background:#173353;color:#fff;padding:10px;box-shadow:0 3px 12px #10234029;text-align:center}
+#status:empty{display:none}.row{display:flex;gap:9px;align-items:center}.row button{flex:1}
+hr{border:0;border-top:1px solid #e0e6ee;margin:16px 0}.key{font:bold 15px/1.5 monospace;overflow-wrap:anywhere;user-select:all}
+small{display:block;color:#56667c;margin:8px 0 12px}.sub{font-size:13px;letter-spacing:.3px}
+</style>
+</head>
+<body>
+<header>小黑云财务<span>插件市场 · 发布管理</span></header>
+<main>
+<h1>接收插件签名密钥</h1>
+<p class="notice">仅在当前标签页解密。请保留此页，不要刷新。无需输入系统私钥、GitHub 密码或令牌。</p>
+<section class="card" id="first">
+<h2>1　生成临时公钥</h2>
+<p>点下方按钮，把复制的整段 <code>XH-PUB1.</code> 公钥发给保管密钥的人。只有此页能打开对方返回的加密包。</p>
+<button id="make" class="primary wide">生成并复制临时公钥</button>
+<div id="ready" hidden>
+<small id="finger"></small>
+<textarea id="publiccode" aria-label="临时公钥" readonly></textarea>
+<button id="copy" class="wide">重新复制公钥</button>
+</div>
+</section>
+<section class="card" id="second" hidden>
+<h2>2　打开加密包</h2>
+<p>只粘贴收到的 <code>XH-BOX1.</code> 加密包。页面不会把内容发到服务器。</p>
+<textarea aria-label="加密包" id="box" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="XH-BOX1.…"></textarea>
+<button id="unlock" class="primary wide">在本机解密</button>
+</section>
+<section id="handoff" hidden>
+<p class="notice">请用新标签页打开 GitHub，进入对应环境的 Environment secrets，选择 Add environment secret。先粘贴名称，再复制并粘贴密钥，最后点 Add secret。不要把密钥发到聊天或截图分享。</p>
+<div id="keys"></div>
+<p>两个环境另需分别添加各自的 CNB_TOKEN。请为两个项目分别签发权限受限的令牌。</p>
+<small>完成后清除此页并清理手机剪贴板历史。切换应用时请保留原标签页。</small>
+</section>
+<button id="clear" class="wide" hidden>清除本页密钥并结束</button>
+<p class="sub">如果浏览器重新加载，请重新生成公钥并重新申请加密包。本页不会持久保存临时私钥。</p>
+<div id="status" role="status" aria-live="polite"></div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const label = new TextEncoder().encode('XiaoheiCloud/xiaoheiFS-Registry/mobile/v1');
+const alg = {name:'RSA-OAEP',hash:'SHA-256',modulusLength:3072,publicExponent:new Uint8Array([1,0,1])};
+const b64 = bytes => btoa(String.fromCharCode(...bytes));
+const url64 = bytes => b64(bytes).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const read64 = code => Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+const rows = [
+  ['Plugins','plugin-release','PLUGIN_SIGNING_KEY','官方插件签名','31913862417'],
+  ['Registry','registry-publish','INDEX_SIGNING_KEY','市场目录签名','31913892676'],
+  ['Registry','registry-publish','REVOKE_SIGNING_KEY','撤销清单签名','31913892676']
+];
+let device,identifier,material,timer,expiry,deadline;
+function active() {
+  if(deadline && Date.now()<deadline)return true;
+  reset();show('已超时清除，请重新生成。');return false;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && deadline)active();
+});
+function show(msg) {
+  clearTimeout(timer);$('status').textContent=msg;
+  timer=setTimeout(()=>{$('status').textContent=''},5500);
+}
+async function copy(text,msg) {
+  try {await navigator.clipboard.writeText(text);show(msg);return true}
+  catch {show('浏览器禁止访问剪贴板，请允许复制后再点一次。');return false}
+}
+function reset() {
+  clearTimeout(expiry);deadline=null;
+  if(material)material.fill(0);
+  device=material=identifier=null;
+  $('keys').replaceChildren();
+  $('publiccode').value=$('box').value='';
+  $('finger').textContent='';
+  for(const id of ['ready','second','handoff','clear'])$(id).hidden=true;
+  $('first').hidden=$('make').hidden=false;
+}
+function button(text,fn){
+  const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b;
+}
+function render(i){
+  const [repo,env,name,purpose,eid]=rows[i];
+  const c=document.createElement('section');c.className='card';
+  const h=document.createElement('h2');h.textContent=purpose;
+  const link=document.createElement('a');
+  link.href='https://github.com/XiaoheiCloud/xiaoheiFS-'+repo+'/settings/environments/'+eid+'/edit';
+  link.textContent='打开 '+repo+' / '+env+' ↗';
+  link.target='_blank';link.rel='noreferrer noopener';
+  const n=document.createElement('p');n.className='key';n.textContent=name;
+  const row=document.createElement('div');row.className='row';
+  const save=button('复制密钥',()=>{if(active()&&material)copy(b64(material.subarray(32*i,32*i+32)),purpose+'密钥已复制，请粘贴到 Secret 栏')});
+  save.className='primary';
+  row.append(button('复制名称',()=>copy(name,'名称已复制，请粘贴到 Name 栏')),save);
+  c.append(h,link,n,row);$('keys').append(c);
+}
+$('make').onclick=async()=>{
+  $('make').disabled=true;
+  try{
+    const pair=await crypto.subtle.generateKey(alg,false,['encrypt','decrypt']);
+    const spki=new Uint8Array(await crypto.subtle.exportKey('spki',pair.publicKey));
+    const fp=new Uint8Array(await crypto.subtle.digest('SHA-256',spki));
+    identifier=Array.from(fp.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('');
+    device=pair.privateKey;
+    $('publiccode').value='XH-PUB1.'+url64(spki);
+    $('finger').textContent='本页编号 '+identifier+'，30 分钟后自动清除。';
+    $('ready').hidden=$('second').hidden=$('clear').hidden=false;
+    $('make').hidden=true;
+    deadline=Date.now()+1800000;
+    expiry=setTimeout(()=>{reset();show('已超时清除，请重新生成。')},1800000);
+    await copy($('publiccode').value,'公钥已复制，可粘贴到原对话。');
+  } catch{show('请使用新版 Chrome 或 Safari，在安全连接中打开页面。')}
+  finally{$('make').disabled=false}
+};
+$('copy').onclick=()=>copy($('publiccode').value,'已复制临时公钥');
+$('unlock').onclick=async()=>{
+  if(!active())return;
+  const box=$('box').value.replace(/\s/g,'');
+  if(!device||!/^XH-BOX1\.[0-9a-f]{16}\.[A-Za-z0-9_-]{512}$/.test(box)){show('请粘贴完整的 XH-BOX1 加密包。');return}
+  const parts=box.split('.');
+  if(parts[1]!==identifier){show('加密包对应另一把公钥，请返回生成公钥时的标签页。');return}
+  $('unlock').disabled=true;
+  try {
+    const current=device;
+    const raw=new Uint8Array(await crypto.subtle.decrypt({name:'RSA-OAEP',label},current,read64(parts[2])));
+    if(device!==current||raw.length!==96||!active()){raw.fill(0);throw new Error()}
+    material=raw;device=null;
+    $('box').value='';$('publiccode').value='';
+    $('first').hidden=$('second').hidden=true;
+    rows.forEach((_,i)=>render(i));$('handoff').hidden=false;
+    show('已解密。请按对应环境分别保存。');
+  } catch {show('无法解密，请核对加密包并使用原标签页。')}
+  finally{$('unlock').disabled=false}
+};
+$('clear').onclick=()=>{reset();copy('','已清除本页内容，请同时清理系统剪贴板历史。')};
+window.addEventListener('pagehide',()=>reset());
+if(window.top!==window.self||!globalThis.crypto?.subtle){
+  $('make').disabled=true;show('请用新版浏览器直接打开本页。')
+}
+</script>
+</body>
+</html>
