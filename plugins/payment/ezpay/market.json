@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.ezpay",
+  "category": "payment",
+  "plugin_id": "ezpay",
+  "title": "易支付",
+  "summary": "接入支付宝、微信和 QQ 钱包，分别控制订单与充值渠道。按商户能力配置退款。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "EZ",
+    "EZPay",
+    "ezpay"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

@@ -1,0 +1,15 @@
+{
+  "title": "支付宝开放平台",
+  "type": "object",
+  "properties": {
+    "app_id": {"type":"string","title":"应用 App ID","description":"与应用私钥及支付宝公钥属于同一应用和环境。"},
+    "app_private_key": {"type":"string","title":"应用私钥","format":"password","description":"RSA2 应用私钥，支持 PKCS#1 或 PKCS#8 的 PEM 或 Base64。"},
+    "alipay_public_key": {"type":"string","title":"支付宝公钥","format":"password","description":"使用开放平台提供的支付宝公钥（PKIX PEM 或 Base64），用于验签。"},
+    "seller_id": {"type":"string","title":"卖家 ID（推荐）","description":"填写收款方 PID 后，回调必须携带匹配的 seller_id。"},
+    "is_prod": {"type":"boolean","title":"生产环境","default":false,"description":"关闭时使用支付宝沙箱。正式收款前请切换密钥并开启。"},
+    "default_notify_url": {"type":"string","title":"备用异步通知地址","description":"通常留空。订单与钱包充值的通知地址由宿主分别生成。"},
+    "default_return_url": {"type":"string","title":"备用支付返回地址","description":"通常留空。仅在宿主未提供浏览器返回地址时使用。"},
+    "timeout_sec": {"type":"integer","title":"网关请求超时（秒）","default":10,"minimum":1,"maximum":60}
+  },
+  "required": ["app_id","app_private_key","alipay_public_key"]
+}

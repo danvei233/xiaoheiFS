@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.mockpay",
+  "category": "payment",
+  "plugin_id": "mockpay",
+  "title": "模拟支付",
+  "summary": "仅用于隔离环境的收银台联调。模拟付款不代表真实入账，生产环境禁止启用。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "仅测试，无真实支付。",
+  "keywords": [
+    "MP",
+    "MockPay Disk Plugin",
+    "mockpay"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

@@ -1,0 +1,5 @@
+{
+  "merchant_key": {"ui:widget": "password", "ui:help": "留空表示保留已有值"},
+  "key": {"ui:widget": "hidden"},
+  "sign_type": {"ui:widget": "hidden"}
+}

@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.wechatpay_v3",
+  "category": "payment",
+  "plugin_id": "wechatpay_v3",
+  "title": "微信支付V3",
+  "summary": "支持 Native、JSAPI 和 H5 收款。配置商户证书、回调和订单查询。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "WX",
+    "WeChat Pay v3",
+    "wechatpay_v3"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

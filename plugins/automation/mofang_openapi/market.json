@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.mofang_openapi",
+  "category": "automation",
+  "plugin_id": "mofang_openapi",
+  "title": "魔方财务",
+  "summary": "按上游商品编号代理多级分类商品，处理下单、余额支付和续费。退款默认关闭。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "MF",
+    "魔方财务 · ZJMF / OpenAPI",
+    "mofang_openapi"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

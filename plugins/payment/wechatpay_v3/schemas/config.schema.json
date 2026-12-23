@@ -1,0 +1,17 @@
+{
+  "title": "微信支付 API v3（直连商户）",
+  "type": "object",
+  "properties": {
+    "mch_id": { "type": "string", "title": "商户号 mchid" },
+    "app_id": { "type": "string", "title": "已绑定商户号的 AppID" },
+    "merchant_serial_no": { "type": "string", "title": "商户 API 证书序列号" },
+    "merchant_private_key_pem": { "type": "string", "title": "商户私钥 apiclient_key.pem", "format": "password", "description": "支持完整 PEM 或 Base64 内容，不要上传证书或公钥。" },
+    "api_v3_key": { "type": "string", "title": "API v3 密钥", "format": "password", "description": "在微信支付商户平台设置的 32 字节密钥，用于解密回调。" },
+    "wechat_public_key_id": { "type": "string", "title": "微信支付公钥 ID", "description": "保留 PUB_KEY_ID_ 前缀。使用平台证书的存量商户可将两项公钥配置一并留空。" },
+    "wechat_public_key_pem": { "type": "string", "title": "微信支付公钥 PEM", "description": "与公钥 ID 配套，填写商户平台下载的微信支付公钥。" },
+    "default_notify_url": { "type": "string", "title": "备用支付通知地址", "description": "通常留空，宿主会分别生成订单和充值回调地址。" },
+    "default_return_url": { "type": "string", "title": "备用支付返回地址", "description": "通常留空，优先使用宿主传入的地址。" },
+    "timeout_sec": { "type": "integer", "title": "请求超时（秒）", "default": 10, "minimum": 1, "maximum": 60 }
+  },
+  "required": ["mch_id", "merchant_serial_no", "merchant_private_key_pem", "api_v3_key", "app_id"]
+}
