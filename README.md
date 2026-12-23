@@ -32,3 +32,4 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o plugin ./pl
 ```
 
 在已发布版本的签名凭据文件就位后可执行 `python script/market/package.py dist --plugin ezpay --target linux_amd64` 复现并核对签名。构建输出不同会拒绝打包。官方发布者通过受保护环境提供 PLUGIN_SIGNING_KEY，使用 --sign 生成新凭据。不要给修改后的包套用旧版签名。Windows、Linux 支持 amd64 和 arm64，FreeBSD 支持 amd64。宿主程序与插件使用 gRPC v1，安装时将 ZIP 交给管理台，不要直接暴露插件端口。
+需要完整主程序的协议回放和用户接口测试保留在原项目中，在独立仓库用 host_integration 标签隔离。

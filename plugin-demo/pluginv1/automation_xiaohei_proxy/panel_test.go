@@ -1,3 +1,5 @@
+//go:build host_integration
+
 package main
 
 import (
