@@ -9,6 +9,9 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"market"))
+import package as plugin_package
 
 root = Path(__file__).resolve().parents[2]
 backend = root / 'backend'
@@ -53,18 +56,14 @@ def package_tree(stage, package):
     build('./cmd/server',stage/('server'+suffix),flags)
     for manifest in sorted((backend/'plugins').glob('*/*/manifest.json')):
         rel = manifest.parent.relative_to(backend)
-        category, plugin = rel.parts[-2:]
-        pkg = {'openidc_default':'openidc','alisms':'alisms_mock','tencent_sms':'tencent_mock',
-               'aliyun_kyc':'aliyun_mock','tencent_kyc':'tencent_mock'}.get(plugin,plugin)
         dest = stage/rel
-        dest.mkdir(parents=True, exist_ok=True)
-        if (manifest.parent/'schemas').is_dir():
-            shutil.copytree(manifest.parent/'schemas',dest/'schemas')
-        binary = f'bin/{system}_{arch}/plugin{suffix}'
-        meta = json.loads(manifest.read_text())
-        meta['binaries'] = {system+'_'+arch:binary}
-        (dest/'manifest.json').write_text(json.dumps(meta,ensure_ascii=False))
-        build(f'./plugin-demo/pluginv1/{category}_{pkg}',dest/binary)
+        path = manifest.parent
+        files = plugin_package.seal(plugin_package.build(path,target),path,target)
+        for name, data in files.items():
+            out = dest/name
+            out.parent.mkdir(exist_ok=True,parents=True)
+            out.write_bytes(data)
+            out.chmod(0o755 if name.startswith('bin/') else 0o644)
     for file in ['LICENSE','README.md']:
         shutil.copy(root/file,stage/file)
     with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:

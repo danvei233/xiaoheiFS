@@ -45,6 +45,7 @@ func TestUpstreamPluginProcesses(t *testing.T) {
 	defer srv.Close()
 	base := t.TempDir()
 	host := NewRuntime(base)
+	host.policy = func(string) error { return nil } // This test builds its own unsigned fixture.
 	for _, tt := range []struct{ id, config string }{
 		{"xiaohei_proxy", `{"base_url":%q,"open_akid":"test","open_key":"test","goods_type_id":1}`},
 		{"mofang_openapi", `{"base_url":%q,"api_mode":"zjmf","account":"test","api_password":"test"}`},

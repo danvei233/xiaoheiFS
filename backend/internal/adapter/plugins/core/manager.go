@@ -10,7 +10,7 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
+
 	"path/filepath"
 	"slices"
 	"sort"
@@ -934,10 +934,12 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 		}
 		return nil, nil, nil, err
 	}
-	cmd := exec.Command(entry.EntryPath)
-	cmd.Dir = pluginDir
+	cmd, err := m.runtime.command(pluginDir, entry)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	client := plugin.NewClient(&plugin.ClientConfig{
-		HandshakeConfig: pluginsdk.Handshake,
+		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,
 		},
@@ -971,6 +973,10 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 	if manifest.GetPluginId() == "" {
 		client.Kill()
 		return nil, nil, nil, fmt.Errorf("invalid manifest")
+	}
+	if e := validateManifestConsistency(manifestJSON, manifest); e != nil {
+		client.Kill()
+		return nil, nil, nil, e
 	}
 	return client, core, manifest, nil
 }

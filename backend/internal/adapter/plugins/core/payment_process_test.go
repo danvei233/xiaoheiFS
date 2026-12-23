@@ -40,6 +40,7 @@ func TestPaymentPluginProcesses(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..")
 	base := t.TempDir()
 	host := NewRuntime(base)
+	host.policy = func(string) error { return nil } // This test builds its own unsigned fixture.
 	for _, tc := range []struct {
 		id, method, kind string
 		cfg              map[string]string

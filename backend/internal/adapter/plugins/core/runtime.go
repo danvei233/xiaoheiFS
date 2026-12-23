@@ -3,7 +3,7 @@ package plugins
 import (
 	"context"
 	"fmt"
-	"os/exec"
+
 	"path/filepath"
 	"slices"
 	"sort"
@@ -19,6 +19,7 @@ import (
 )
 
 type Runtime struct {
+	policy  LaunchPolicy
 	baseDir string
 
 	mu      sync.Mutex
@@ -225,11 +226,13 @@ func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, con
 		return nil, err
 	}
 
-	cmd := exec.Command(entry.EntryPath)
-	cmd.Dir = pluginDir
+	cmd, err := r.command(pluginDir, entry)
+	if err != nil {
+		return nil, err
+	}
 
 	client := plugin.NewClient(&plugin.ClientConfig{
-		HandshakeConfig: pluginsdk.Handshake,
+		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,
 		},
