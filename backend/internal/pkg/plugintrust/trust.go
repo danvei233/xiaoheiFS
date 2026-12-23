@@ -127,3 +127,4 @@ func Verify(dir string, local []ed25519.PublicKey) (string, error) {
 	}
 	return "untrusted", fmt.Errorf("发布密钥未知")
 }
+func Author(s string) bool { return strings.TrimSpace(s) == strings.TrimSpace(author) }

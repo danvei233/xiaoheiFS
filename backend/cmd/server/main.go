@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"xiaoheiplay/internal/app/market"
 	"xiaoheiplay/internal/app/sysupdate"
 	"xiaoheiplay/internal/pkg/upgrader"
 
@@ -188,6 +189,15 @@ func application(cfg config.Config) *http.Server {
 		log.Fatalf("plugins_dir is empty in config")
 	}
 	pluginMgr := plugins.NewManager(cfg.PluginsDir, repoSQLite, pluginCipher, plugins.ParseEd25519PublicKeys(cfg.PluginOfficialKeys))
+	var marketAPI http.MarketService
+	marketSvc, marketErr := market.New(pluginMgr, repoSQLite, sysupdate.Version)
+	if marketErr != nil {
+		log.Printf("market offline, refusing new plugin launches: %v", marketErr)
+		pluginMgr.SetLaunchPolicy(func(string) error { return marketErr })
+	} else {
+		pluginMgr.SetLaunchPolicy(marketSvc.Launch)
+		marketAPI = marketSvc
+	}
 	pluginSMSSender := plugins.NewSMSSender(pluginMgr)
 	pluginAdminSvc := apppluginadmin.NewService(plugins.NewAdminManager(pluginMgr), repoSQLite, repoSQLite)
 	_ = pluginMgr.BootstrapFromDisk(context.Background(), repoSQLite)
@@ -276,6 +286,7 @@ func application(cfg config.Config) *http.Server {
 
 	updates := sysupdate.New(cfg.Addr, stop)
 	handler := http.NewHandler(http.HandlerDeps{
+		Market:            marketAPI,
 		Updates:           updates,
 		AuthSvc:           authSvc,
 		CatalogSvc:        catalogSvc,
@@ -337,6 +348,9 @@ func application(cfg config.Config) *http.Server {
 		c.Header("Cache-Control", "no-store")
 		c.JSON(200, gin.H{"PID": os.Getpid(), "Version": sysupdate.Version, "Ready": ready})
 	})
+	if marketSvc != nil {
+		marketSvc.Start(context.Background())
+	}
 	go updates.Start(context.Background())
 	return server
 }

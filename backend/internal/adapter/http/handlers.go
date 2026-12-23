@@ -66,6 +66,7 @@ type HandlerDeps struct {
 	VPSSvc            VPSService
 	AdminSvc          *appadmin.Service
 	AdminVPS          *appadminvps.Service
+	Market            MarketService
 	Updates           *sysupdate.Service
 	Integration       IntegrationService
 	ReportSvc         ReportService
@@ -112,6 +113,7 @@ type Handler struct {
 	vpsSvc            VPSService
 	adminSvc          *appadmin.Service
 	adminVPS          *appadminvps.Service
+	market            MarketService
 	updates           *sysupdate.Service
 	integration       IntegrationService
 	reportSvc         ReportService
@@ -214,6 +216,7 @@ func NewHandler(deps HandlerDeps) *Handler {
 		vpsSvc:            deps.VPSSvc,
 		adminSvc:          deps.AdminSvc,
 		adminVPS:          deps.AdminVPS,
+		market:            deps.Market,
 		updates:           deps.Updates,
 		integration:       deps.Integration,
 		reportSvc:         deps.ReportSvc,
