@@ -1,7 +1,7 @@
 {
   "plugin_id": "xiaohei_proxy",
   "name": "小黑财务 · 上游代理",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "通过小黑财务用户签名接口同步目录、下单并按订单项跟踪开通",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

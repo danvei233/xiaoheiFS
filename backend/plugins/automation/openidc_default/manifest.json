@@ -1,7 +1,7 @@
 {
   "plugin_id": "openidc_default",
   "name": "OpenIDCS Automation (Built-in)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Built-in OpenIDCS-Client automation plugin (catalog + lifecycle + port_mapping + backup + catalog_writeback).",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

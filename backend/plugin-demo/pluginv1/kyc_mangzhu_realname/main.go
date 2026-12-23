@@ -49,7 +49,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "mangzhu_realname",
 		Name:        "Mangzhu Realname",
-		Version:     "1.0.0",
+		Version:     "1.0.1",
 		Description: "Mangzhu realname verification: two-factor, three-factor, and face-flow (Baidu/WeChat).",
 		Kyc:         &pluginv1.KycCapability{Start: true, QueryResult: true},
 	}, nil

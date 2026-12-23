@@ -1,7 +1,7 @@
 {
   "plugin_id": "aliyun_kyc",
   "name": "Aliyun CloudAuth (eKYC/Real-Name)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Aliyun CloudAuth InitSmartVerify/DescribeSmartVerify flow.",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

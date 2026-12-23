@@ -35,7 +35,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "lightboat",
 		Name:        "Lightboat Automation (Built-in)",
-		Version:     "0.1.0",
+		Version:     "0.1.1",
 		Description: "Built-in Lightboat/Qingzhou automation plugin (catalog + lifecycle + port/backup/snapshot/firewall).",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{

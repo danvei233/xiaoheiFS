@@ -58,7 +58,7 @@ var methods = []string{"wechat_native", "wechat_jsapi", "wechat_h5"}
 
 func (*coreServer) GetManifest(context.Context, *pluginv1.Empty) (*pluginv1.Manifest, error) {
 	return &pluginv1.Manifest{
-		PluginId: "wechatpay_v3", Name: "WeChat Pay v3", Version: "1.1.0",
+		PluginId: "wechatpay_v3", Name: "WeChat Pay v3", Version: "1.1.1",
 		Description: "微信支付 API v3（GoPay），支持 Native、JSAPI、H5、查单、关单和原路退款。",
 		Payment:     &pluginv1.PaymentCapability{Methods: methods, Query: true, Close: true, Refund: true},
 	}, nil

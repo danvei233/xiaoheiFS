@@ -41,7 +41,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "xiaohei_proxy",
 		Name:        "小黑财务 · 上游代理",
-		Version:     "0.2.0",
+		Version:     "0.2.1",
 		Description: "Proxy another xiaohei finance node through user open API and admin API.",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{

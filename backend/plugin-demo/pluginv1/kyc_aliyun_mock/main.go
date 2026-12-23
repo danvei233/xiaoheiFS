@@ -41,7 +41,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "aliyun_kyc",
 		Name:        "Aliyun CloudAuth (eKYC/Real-Name)",
-		Version:     "1.0.0",
+		Version:     "1.0.1",
 		Description: "Aliyun CloudAuth InitSmartVerify/DescribeSmartVerify flow.",
 		Kyc:         &pluginv1.KycCapability{Start: true, QueryResult: true},
 	}, nil
