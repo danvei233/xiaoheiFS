@@ -1,0 +1,68 @@
+name: Build one plugin
+on:
+  push:
+    tags: ['*-v*']
+permissions:
+  contents: read
+concurrency:
+  group: plugin-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        target: [linux_amd64, linux_arm64, windows_amd64, windows_arm64, freebsd_amd64]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version: '1.25.14', cache: false}
+      - run: pip install cryptography && go test ./plugin-demo/pluginv1/... && python script/market/matrix.py
+        env: {TARGET: '${{ matrix.target }}'}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: binary-${{ matrix.target }}
+          path: build/
+          if-no-files-found: error
+  publish:
+    needs: matrix
+    runs-on: ubuntu-24.04
+    environment: plugin-release
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: binary-*, path: build, merge-multiple: true}
+      - run: pip install cryptography PyYAML
+      - name: Sign reviewed bytes
+        env: {PLUGIN_SIGNING_KEY: '${{ secrets.PLUGIN_SIGNING_KEY }}'}
+        run: |
+          set -eu
+          python script/market/package.py out --plugin "${GITHUB_REF_NAME%-v*}" --sign --binaries build
+      - run: RELEASE_DATE=$(git log -1 --format=%cs) python script/market/candidate.py
+      - name: Publish immutable assets and proposal
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -eu
+          tag="$GITHUB_REF_NAME"
+          args=()
+          if [[ "$tag" == *-beta.* ]]; then args+=(--prerelease); fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --draft --title "$tag" --notes "Source $GITHUB_SHA" "${args[@]}"
+          fi
+          mkdir check
+          for file in out/*.zip out/*.yaml; do
+            name=$(basename "$file")
+            if gh release download "$tag" -p "$name" -D check; then
+              cmp "$file" "check/$name"
+            else
+              gh release upload "$tag" "$file"
+            fi
+          done
+          gh release edit "$tag" --draft=false
+          for file in out/*.zip; do
+            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$(basename "$file")" -o check/public
+            cmp "$file" check/public
+          done

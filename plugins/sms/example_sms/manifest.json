@@ -1,0 +1,1 @@
+{"plugin_id":"example_sms","name":"Example SMS","version":"1.0.0","description":"仅演练，拒绝投递","capabilities":{"sms":{"send":true}}}

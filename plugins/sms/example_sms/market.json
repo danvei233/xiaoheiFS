@@ -1,0 +1,1 @@
+{"id":"example.example_sms","title":"短信演练","plugin_id":"example_sms","summary":"使用测试配置验证接入，不会发送短信。","keywords":["SMS"],"pricing":"free","source":"open","category":"sms","host":">=0.4.2-0","license":"GPL-3.0-only","external_cost":"无","protocol":1,"config_version":1,"permissions":["本机原生执行"],"redistribute":true}
