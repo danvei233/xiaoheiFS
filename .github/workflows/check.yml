@@ -1,0 +1,24 @@
+name: Check plugin source
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: check-source-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version: '1.25.14', cache: false}
+      - run: go test ./...
+      - run: pip install cryptography PyYAML
+      - name: Verify built-in detached signatures on the protected branch
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: python3 script/market/package.py "$RUNNER_TEMP/verified" --target linux_amd64
