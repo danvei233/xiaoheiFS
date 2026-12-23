@@ -57,3 +57,15 @@ test('review media only renders GitHub attachments and this site’s uploader ou
     assert.equal(exports.fragments(text,origin)[0].text,text);
   }
 });
+
+test('maintainer stars stay visible in filters but do not change community averages',()=>{
+  const src=readFileSync('src/pages/admin/settings/market.ts','utf8');
+  const {outputText}=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  const exports={};
+  runInNewContext(outputText,{exports});
+  const maintainer={owner_stars:1,stars:0};
+  assert.equal(exports.displayedStars(maintainer),1);
+  assert.equal(exports.displayedStars({stars:0}),0);
+  assert.equal(exports.rating([maintainer]),'暂无社区评分');
+  assert.equal(exports.rating([maintainer,{stars:5}]),'5.0 分 · 1 人');
+});

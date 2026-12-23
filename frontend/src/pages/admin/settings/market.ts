@@ -128,9 +128,13 @@ export const modes = [
 ];
 export const formatDate = (unix: number) => (unix ? new Date(unix * 1000).toLocaleString() : '尚未同步');
 export const size = (n: number) => (n ? (n / 1048576).toFixed(2) + ' MB' : '本地备份');
+// Filters reflect the stars displayed on the comment. Only community scores count toward the average.
+export function displayedStars(row: Review) {
+  return row.stars || row.owner_stars || 0;
+}
 export function rating(rows: Review[] = []) {
   const scored = rows.filter((r) => r.stars > 0);
   return scored.length
     ? (scored.reduce((n, r) => n + r.stars, 0) / scored.length).toFixed(1) + ' 分 · ' + scored.length + ' 人'
-    : '暂无评分';
+    : rows.some((r) => r.owner_stars) ? '暂无社区评分' : '暂无评分';
 }

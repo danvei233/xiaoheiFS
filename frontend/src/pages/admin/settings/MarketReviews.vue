@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import type { Item, Review } from './market';
 import { findThread, publish } from './githubDiscussion';
-import { rating } from './market';
+import { displayedStars, rating } from './market';
 import { http } from '@/services/http';
 import { uploadFile } from '@/services/admin';
 import { useAdminAuthStore } from '@/stores/adminAuth';
@@ -175,10 +175,13 @@ const versions = computed(() => Array.from(new Set(props.rows.map((r) => r.versi
 const matching = computed(() => props.rows.filter((r) => !version.value || version.value === r.version));
 const results = computed(() =>
   matching.value
-    .filter((r) => star.value === -1 || r.stars === star.value || (star.value === -2 && r.stars >= 1 && r.stars <= 2))
+    .filter((r) => {
+      const score = displayedStars(r);
+      return star.value === -1 || score === star.value || (star.value === -2 && score >= 1 && score <= 2);
+    })
     .sort(
       (a, b) =>
-        (order.value === 'high' ? b.stars - a.stars : order.value === 'low' ? a.stars - b.stars : 0) ||
+        (order.value === 'high' ? displayedStars(b) - displayedStars(a) : order.value === 'low' ? displayedStars(a) - displayedStars(b) : 0) ||
         b.time.localeCompare(a.time),
     ),
 );
@@ -290,9 +293,9 @@ async function post() {
       <button v-for="n in [5, 4, 3, 2, 1]" :key="n" :aria-pressed="star === n" @click="star = n">
         {{ n }} 星
         <progress
-          :value="matching.filter((r) => r.stars === n).length"
-          :max="matching.filter((r) => r.stars).length || 1"
-        />{{ matching.filter((r) => r.stars === n).length }} 人
+          :value="matching.filter((r) => displayedStars(r) === n).length"
+          :max="matching.filter(displayedStars).length || 1"
+        />{{ matching.filter((r) => displayedStars(r) === n).length }} 人
       </button>
     </div>
     <div class="line">
@@ -335,7 +338,7 @@ async function post() {
       <ReviewAuthor :user="r.user">
         <span v-if="r.owner_stars" class="owner">维护者 · 不计入均分</span>
         <div class="score">
-          <span v-if="r.stars || r.owner_stars">{{ r.stars || r.owner_stars }} 星</span>
+          <span v-if="displayedStars(r)">{{ displayedStars(r) }} 星</span>
           <span v-if="r.version">v{{ r.version }}</span>
           <time>{{ new Date(r.time).toLocaleString('zh-CN', { hour12: false }) }}</time>
         </div>
