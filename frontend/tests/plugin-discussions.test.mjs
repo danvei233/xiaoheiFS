@@ -69,3 +69,21 @@ test('maintainer stars stay visible in filters but do not change community avera
   assert.equal(exports.rating([maintainer]),'暂无社区评分');
   assert.equal(exports.rating([maintainer,{stars:5}]),'5.0 分 · 1 人');
 });
+
+test('plugin introduction resolves images from the selected release without fetching arbitrary URLs',()=>{
+  const src=readFileSync('src/pages/admin/settings/readmeImage.ts','utf8');
+  const {outputText}=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  const exports={};
+  runInNewContext(outputText,{exports,URL});
+  const repo='https://github.com/org/repo',commit='a'.repeat(40);
+  const root='https://raw.githubusercontent.com/org/repo/'+commit+'/';
+  const resolve=src=>exports.readmeImage(src,repo,commit,'payment','alipay_open');
+  assert.equal(resolve('./images/screen 1.jpg'),root+'plugins/payment/alipay_open/images/screen%201.jpg');
+  assert.equal(resolve('/docs/example.png'),root+'docs/example.png');
+  assert.equal(resolve('../../../guide/image.webp'),root+'guide/image.webp');
+  assert.equal(resolve(repo+'/blob/'+commit+'/docs/example.png?raw=true'),root+'docs/example.png');
+  const upload='https://github.com/user-attachments/assets/10000000-0000-0000-0000-000000000001';
+  assert.equal(resolve(upload),upload);
+  for(const path of ['http://localhost/a.png','//evil.test/a.png','https://example.com/a.png','javascript:alert(1)','data:image/png;base64,ABC','../../../../a.png','script.svg','https://raw.githubusercontent.com/org/other/main/x.png'])
+    assert.equal(resolve(path),'',path);
+});

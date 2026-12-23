@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, 
 import { useRoute, useRouter } from 'vue-router';
 import { RefreshIcon, SearchIcon, ArrowLeftIcon, CheckCircleFilledIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { readmeImage } from './readmeImage';
 import { forSession } from './pluginCache';
 import OperationVerify from './OperationVerify.vue';
 import PluginCapabilities from './PluginCapabilities.vue';
@@ -189,10 +190,23 @@ watch(selected, async (v) => {
   readme.value = '';
   source.value = '';
   policy.value = '';
-  if (!v) return;
+  const item = detail.value;
+  if (!v || !item) return;
   const [{ marked }, { default: purify }] = await Promise.all([import('marked'), import('dompurify')]);
   const raw = await marked.parse(v.Readme || '暂无介绍');
-  const doc = purify.sanitize(raw, {
+  // Parse into an inert template so untrusted image URLs never reach the live page.
+  const template = document.createElement('template');
+  template.innerHTML = raw;
+  template.content.querySelectorAll('img').forEach((img) => {
+    const url = readmeImage(img.getAttribute('src')?.trim() || '', item.Repo, v.Commit, item.Category, item.plugin_id);
+    if (!url) {
+      img.replaceWith(document.createTextNode(img.alt || '图片来源不受支持'));
+      return;
+    }
+    img.removeAttribute('srcset');
+    img.src = url;
+  });
+  const doc = purify.sanitize(template.innerHTML, {
     ALLOWED_TAGS: [
       'h1',
       'h2',
@@ -217,10 +231,31 @@ watch(selected, async (v) => {
       'a',
       'hr',
       'del',
+      'img',
     ],
-    ALLOWED_ATTR: ['href'],
+    ALLOWED_ATTR: ['href', 'src', 'alt'],
     ALLOWED_URI_REGEXP: /^https:\/\//i,
     RETURN_DOM: true,
+  });
+  doc.querySelectorAll('img').forEach((img) => {
+    const url = readmeImage(img.getAttribute('src') || '', item.Repo, v.Commit, item.Category, item.plugin_id);
+    if (!url) {
+      img.replaceWith(document.createTextNode(img.alt || '图片来源不受支持'));
+      return;
+    }
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.alt ||= '插件介绍图片';
+    const existing = img.closest('a');
+    if (existing?.hasAttribute('href')) return;
+    const link = existing || document.createElement('a');
+    if (!existing) {
+      img.replaceWith(link);
+      link.append(img);
+    }
+    link.href = url;
+    link.title = '查看原图';
   });
   doc.querySelectorAll('a').forEach((a) => {
     a.rel = 'noreferrer noopener';
@@ -981,6 +1016,16 @@ dd {
 .markdown {
   line-height: 1.85;
   overflow: auto;
+}
+.markdown :deep(img) {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 640px);
+  max-height: min(40vh, 320px);
+  margin: 10px 0;
+  object-fit: contain;
+  cursor: zoom-in;
 }
 .markdown :deep(h1) {
   font-size: 20px;
