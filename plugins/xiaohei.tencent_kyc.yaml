@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: tencent_kyc-v1.0.0-linux_amd64.zip
       size: 5253532
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: tencent_kyc-v1.0.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: tencent_kyc-v1.0.0-windows_amd64.zip
       size: 5397886
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: tencent_kyc-v1.0.0-windows_arm64.zip
       size: 4828927
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.0/tencent_kyc-v1.0.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 8a78a4fb3341838f5f1b23c4292554f04f67830798abb43f83478fcfe38510c0
@@ -116,6 +136,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: tencent_kyc-v1.0.1-linux_amd64.zip
       size: 5253794
@@ -125,6 +149,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: tencent_kyc-v1.0.1-linux_arm64.zip
@@ -136,6 +164,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: tencent_kyc-v1.0.1-windows_amd64.zip
       size: 5398149
@@ -146,6 +178,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: tencent_kyc-v1.0.1-windows_arm64.zip
       size: 4829195
@@ -155,6 +191,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 8ec9b77a11878f261b0109e3e9262727cc12ba57f04aaf17036c9bbc201530c5

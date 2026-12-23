@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: openidc_default-v0.1.0-linux_amd64.zip
       size: 5254528
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: openidc_default-v0.1.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: openidc_default-v0.1.0-windows_amd64.zip
       size: 5402806
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: openidc_default-v0.1.0-windows_arm64.zip
       size: 4833241
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 7a56d7b3ed4828872b5f49fdefacaa749d6d8ded13bd1df172d217bc8b2fbfbb
@@ -152,6 +172,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: openidc_default-v0.1.1-linux_amd64.zip
       size: 5254293
@@ -161,6 +185,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: openidc_default-v0.1.1-linux_arm64.zip
@@ -172,6 +200,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: openidc_default-v0.1.1-windows_amd64.zip
       size: 5402568
@@ -182,6 +214,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: openidc_default-v0.1.1-windows_arm64.zip
       size: 4833008
@@ -191,6 +227,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/openidc_default-v0.1.1/openidc_default-v0.1.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 7a0a2fc56676d43041ce1896f2d593aa5a6de8e47540608286adeaad6513f759

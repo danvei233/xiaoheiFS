@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: alipay_open-v1.1.0-linux_amd64.zip
       size: 5575139
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: alipay_open-v1.1.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: alipay_open-v1.1.0-windows_amd64.zip
       size: 5736279
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: alipay_open-v1.1.0-windows_arm64.zip
       size: 5142811
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.0/alipay_open-v1.1.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: df7db4b31f20a2e4ec80208282ff6f957ed45b62b5112ad31527bec8aa945024
@@ -207,6 +227,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: alipay_open-v1.1.1-linux_amd64.zip
       size: 5575379
@@ -216,6 +240,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: alipay_open-v1.1.1-linux_arm64.zip
@@ -227,6 +255,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: alipay_open-v1.1.1-windows_amd64.zip
       size: 5736519
@@ -237,6 +269,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: alipay_open-v1.1.1-windows_arm64.zip
       size: 5143048
@@ -246,6 +282,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alipay_open-v1.1.1/alipay_open-v1.1.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: c1a6f5c35e610bc8c1550cff6fe32c5885251720c53bf2306d9a8be046638f4b

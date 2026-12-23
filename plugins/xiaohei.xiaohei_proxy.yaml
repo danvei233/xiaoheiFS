@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: xiaohei_proxy-v0.2.0-linux_amd64.zip
       size: 5262267
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: xiaohei_proxy-v0.2.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: xiaohei_proxy-v0.2.0-windows_amd64.zip
       size: 5411840
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: xiaohei_proxy-v0.2.0-windows_arm64.zip
       size: 4843733
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 30302a442aa8edde3990f5e5cf73281c8c02d42f2e86ae9b41bf7cb601119109
@@ -134,6 +154,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: xiaohei_proxy-v0.2.1-linux_amd64.zip
       size: 5261945
@@ -143,6 +167,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: xiaohei_proxy-v0.2.1-linux_arm64.zip
@@ -154,6 +182,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: xiaohei_proxy-v0.2.1-windows_amd64.zip
       size: 5411514
@@ -164,6 +196,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: xiaohei_proxy-v0.2.1-windows_arm64.zip
       size: 4843407
@@ -173,6 +209,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/xiaohei_proxy-v0.2.1/xiaohei_proxy-v0.2.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 24d7bd181e7aadec676770281149d36528a05f63caedbeb4d376ac94ecb96d66

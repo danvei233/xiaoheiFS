@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.0/alisms-v1.0.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.0/alisms-v1.0.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: alisms-v1.0.0-linux_amd64.zip
       size: 5864858
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.0/alisms-v1.0.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.0/alisms-v1.0.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: alisms-v1.0.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.0/alisms-v1.0.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.0/alisms-v1.0.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: alisms-v1.0.0-windows_amd64.zip
       size: 6027164
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.0/alisms-v1.0.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.0/alisms-v1.0.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: alisms-v1.0.0-windows_arm64.zip
       size: 5372140
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.0/alisms-v1.0.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.0/alisms-v1.0.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 5c54c117f0ec2e9f117c0c546f014f9b3f134d9ab3e5ec3274d077f7ed48a58b
@@ -153,6 +173,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.1/alisms-v1.0.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: alisms-v1.0.1-linux_amd64.zip
       size: 5863233
@@ -162,6 +186,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.1/alisms-v1.0.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: alisms-v1.0.1-linux_arm64.zip
@@ -173,6 +201,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.1/alisms-v1.0.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: alisms-v1.0.1-windows_amd64.zip
       size: 6025532
@@ -183,6 +215,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.1/alisms-v1.0.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: alisms-v1.0.1-windows_arm64.zip
       size: 5370505
@@ -192,6 +228,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/alisms-v1.0.1/alisms-v1.0.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: ee62eb889fd0fba2e15a7f1178189266114b5d301bb25fc55b6e9bc16f44cbef

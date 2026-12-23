@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: wechatpay_v3-v1.1.0-linux_amd64.zip
       size: 5494667
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: wechatpay_v3-v1.1.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: wechatpay_v3-v1.1.0-windows_amd64.zip
       size: 5648500
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: wechatpay_v3-v1.1.0-windows_arm64.zip
       size: 5049279
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 009bee316317c8c3b40c82c0674b2f0875dc44396088dad6d784d50d6cd5b3ca
@@ -232,6 +252,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: wechatpay_v3-v1.1.1-linux_amd64.zip
       size: 5494432
@@ -241,6 +265,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: wechatpay_v3-v1.1.1-linux_arm64.zip
@@ -252,6 +280,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: wechatpay_v3-v1.1.1-windows_amd64.zip
       size: 5648265
@@ -262,6 +294,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: wechatpay_v3-v1.1.1-windows_arm64.zip
       size: 5049049
@@ -271,6 +307,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/wechatpay_v3-v1.1.1/wechatpay_v3-v1.1.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 282fa9224537cec12dffce8d3586bef47e64cdbce00870f0f39f52e02e54a5c4

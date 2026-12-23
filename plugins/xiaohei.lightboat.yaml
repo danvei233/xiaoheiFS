@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: lightboat-v0.1.0-linux_amd64.zip
       size: 5260392
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: lightboat-v0.1.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: lightboat-v0.1.0-windows_amd64.zip
       size: 5410139
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: lightboat-v0.1.0-windows_arm64.zip
       size: 4841672
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: e112e50ded2ccaab354b93ed5826cb266ac83b7d5e046a1c20cb828985acfeae
@@ -171,6 +191,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: lightboat-v0.1.1-linux_amd64.zip
       size: 5260747
@@ -180,6 +204,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: lightboat-v0.1.1-linux_arm64.zip
@@ -191,6 +219,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: lightboat-v0.1.1-windows_amd64.zip
       size: 5410493
@@ -201,6 +233,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: lightboat-v0.1.1-windows_arm64.zip
       size: 4842030
@@ -210,6 +246,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/lightboat-v0.1.1/lightboat-v0.1.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: e58ce97424c36a4bf34e311d542a0bf9734b8a48c3a28c34f159e178c744940c

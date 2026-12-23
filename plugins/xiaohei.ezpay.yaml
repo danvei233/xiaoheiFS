@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: ezpay-v1.1.0-linux_amd64.zip
       size: 5201594
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: ezpay-v1.1.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: ezpay-v1.1.0-windows_amd64.zip
       size: 5346267
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: ezpay-v1.1.0-windows_arm64.zip
       size: 4785141
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.0/ezpay-v1.1.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 1900f49ba5da17be2e885f3d452161660fd44f0e273a16b33a18a75607475fbe
@@ -132,6 +152,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: ezpay-v1.1.1-linux_amd64.zip
       size: 5201646
@@ -141,6 +165,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: ezpay-v1.1.1-linux_arm64.zip
@@ -152,6 +180,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: ezpay-v1.1.1-windows_amd64.zip
       size: 5346319
@@ -162,6 +194,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: ezpay-v1.1.1-windows_arm64.zip
       size: 4785192
@@ -171,6 +207,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: 7592e9315a7f6b3a3f1fe0e5c46826b796665c8bd922b4550d7b6059e7cd8935

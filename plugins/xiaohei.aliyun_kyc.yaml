@@ -41,6 +41,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: aliyun_kyc-v1.0.0-linux_amd64.zip
       size: 5815467
@@ -50,6 +54,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: aliyun_kyc-v1.0.0-linux_arm64.zip
@@ -61,6 +69,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: aliyun_kyc-v1.0.0-windows_amd64.zip
       size: 5979397
@@ -71,6 +83,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: aliyun_kyc-v1.0.0-windows_arm64.zip
       size: 5330786
@@ -80,6 +96,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: f3a076802cb8545815229643c2857bc480db59b35b4d42c8f3c1b44ae4d3dd39
@@ -168,6 +188,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-freebsd_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-freebsd_amd64.zip
+        priority: 10
+        enabled: true
     linux_amd64:
       filename: aliyun_kyc-v1.0.1-linux_amd64.zip
       size: 5816033
@@ -177,6 +201,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-linux_amd64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-linux_amd64.zip
+        priority: 10
         enabled: true
     linux_arm64:
       filename: aliyun_kyc-v1.0.1-linux_arm64.zip
@@ -188,6 +216,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-linux_arm64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-linux_arm64.zip
+        priority: 10
+        enabled: true
     windows_amd64:
       filename: aliyun_kyc-v1.0.1-windows_amd64.zip
       size: 5979965
@@ -198,6 +230,10 @@ versions:
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-windows_amd64.zip
         priority: 1
         enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-windows_amd64.zip
+        priority: 10
+        enabled: true
     windows_arm64:
       filename: aliyun_kyc-v1.0.1-windows_arm64.zip
       size: 5331350
@@ -207,6 +243,10 @@ versions:
       - source_id: cnb
         url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-windows_arm64.zip
         priority: 1
+        enabled: true
+      - source_id: github
+        url: https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/releases/download/aliyun_kyc-v1.0.1/aliyun_kyc-v1.0.1-windows_arm64.zip
+        priority: 10
         enabled: true
   tree:
     freebsd_amd64: b3277670bfc5d4259feb26a6b4e6f9fe7ead16e9989fe1359a3b64b410fd4e4e
