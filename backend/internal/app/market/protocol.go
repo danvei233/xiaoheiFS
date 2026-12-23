@@ -82,7 +82,7 @@ type Config struct {
 
 const (
 	cnb    = "https://cnb.cool/XiaoheiCloud/Registry/-/git/raw/main/v1/"
-	github = "https://raw.githubusercontent.com/danvei233/xiaoheiFS/plugin-registry/v1/"
+	github = "https://raw.githubusercontent.com/XiaoheiCloud/xiaoheiFS-Registry/main/v1/"
 	maxZIP = 64 << 20
 )
 

@@ -22,17 +22,21 @@
 
 - `cd backend`，运行 `go test ./internal/app/market ./internal/pkg/plugintrust ./internal/adapter/plugins/core ./internal/adapter/http ./cmd/server`。
 - 仅在包含索引全部历史附件的目录使用 MARKET_ASSETS。运行 `MARKET_ASSETS=/tmp/all-versions go test -count=1 ./internal/app/market ./internal/adapter/plugins/core`。只执行当前系统的官方包。
-- `MARKET_LIVE=1 go test -run TestLiveInstall -count=1 ./internal/app/market` 在临时 SQLite 里真实下载易支付并进行安装、升级、重装和回滚。不会发起交易。
-- Linux amd64 下将受审核的 plugin-template 分支单独检出到 ../template，从主仓库根运行 `bash script/market/rehearse.sh ../template`。使用临时密钥构建三个版本，验证多实例、加密配置、失败恢复、锁定、撤销和恢复。禁止对来源不明的代码运行该脚本。
+- `MARKET_LIVE=1 go test -run TestLiveInstall -count=1 ./internal/app/market` 在临时 SQLite 里分别严格指定 CNB 和 GitHub 下载易支付并进行安装、升级、重装和回滚。不会发起交易。
+- Linux amd64 下将[插件模板](https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template)的已审核提交单独检出到 ../template，从主仓库根运行 `bash script/market/rehearse.sh ../template`。使用临时密钥构建三个版本，验证多实例、加密配置、失败恢复、锁定、撤销和恢复。禁止对来源不明的代码运行该脚本。
 
 ## 主控接口
 
 主管理员使用现有管理会话访问 `/admin/api/v1/plugin-market/`。GET status 读取缓存目录、已安装状态和源设置，GET summary 读取更新和撤销数量，GET jobs 查看任务，GET reviews 读取独立评论快照。POST check 手动刷新。POST plan 传 id、version，可选 backup 或 mode、source。不接收平台、安装路径或 URL。POST action 必须有 code 和 action。install 与 cancel 用 token，settings 用完整 settings，trust 用 id、hash 和 confirmation。安装令牌同时作为幂等任务 ID。无令牌的匿名请求不可读取目录管理接口。
 
-## 当前分支如何保持有效
+## 交接到 XiaoheiCloud
 
-在主仓库为 `registry-publish` 环境限制仅受保护的 main，配置 INDEX_SIGNING_KEY、REVOKE_SIGNING_KEY 和仅限 Registry 的 CNB_TOKEN，保护 plugin-registry 分支。合并到 main 后手动运行一次 **Renew verified plugin catalog**，核对两端提交号和有效时间。之后每周一自动运行。GitHub 环境如设有人工审批，需要及时批准。这个兼容流程只延长两份已签名数据的有效期，不读取新的 YAML，不执行插件或目录分支代码。新增插件和紧急撤销仍按 Registry 维护说明签发，撤销不能等到周一。迁入独立仓库前先停掉这里的定时任务，避免双签发。
+[插件源码](https://github.com/XiaoheiCloud/xiaoheiFS-Plugins) · [市场目录](https://github.com/XiaoheiCloud/xiaoheiFS-Registry) · [开发模板](https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template)
 
-- 如某端推送失败，先核实两端提交历史，确认领先的提交由本次受信发布产生，分别复核公钥、版本和撤销规则。只对落后端做快进同步，再运行工作流。不得强推。
-- 离线续签时在干净、同版本的目录副本提供上述两把签名密钥作为环境变量，执行 `python3 -I script/market/renew.py ../Registry/v1`，核对变动仅为签名、时间、序号和安全版本后，提交这两个文件并把同一提交推到 GitHub plugin-registry 和 CNB main。
-- 已过期、内容被改动或时钟异常会阻止自动续签。先核对时间与两端历史，经人工复审后通过 Registry 正常的撤销签发和完整目录签发流程恢复。监控工作流失败通知和两份快照的 expires 字段，至少提前一周处理。
+独立市场由组织仓库发布。主程序仓库继续管理系统发布，保留原有 UPDATE_SIGNING_KEY 和系统专用 CNB_TOKEN。不要把系统私钥复制到插件仓库。旧的主仓库目录续签工作流已退出发布流程，以免两个仓库签发冲突的目录。
+
+1. 打开[插件仓库的环境设置](https://github.com/XiaoheiCloud/xiaoheiFS-Plugins/settings/environments)，新建 `plugin-release`。限制为审核过的插件标签。分别添加 PLUGIN_SIGNING_KEY 和仅允许写入 CNB Plugins 的 CNB_TOKEN。
+2. 打开[目录仓库的环境设置](https://github.com/XiaoheiCloud/xiaoheiFS-Registry/settings/environments)，新建 `registry-publish`。限制为受保护的 main 分支。分别添加 INDEX_SIGNING_KEY、REVOKE_SIGNING_KEY 和仅允许写入 CNB Registry 的 CNB_TOKEN。两个令牌可以使用同一个变量名，但要分别申请并限制权限。私钥值为上表所列文件的单行内容。不要把加密恢复码直接填在 Secrets 里。
+3. [在目录仓库运行 Publish registry](https://github.com/XiaoheiCloud/xiaoheiFS-Registry/actions/workflows/publish.yml)。首次配置后按顺序执行 security 和 catalog，核对两个源的签名、时间、序号。之后每周二自动刷新。设置了环境审批时需及时批准。紧急撤销单独跑 security。
+4. 开启分支、标签、环境保护和审批，允许受控发布流程将签名结果快进到 main，关注失败通知。配置完成前至少每周检查两份快照的 expires，预留一周处理故障。使用插件中心的普通站长无需配置任何签名密钥。
+5. 如某端推送失败，先核对历史和签名。确认领先的提交来自已审核发布，只对落后端快进。不要强推。用 repair 补发缺失的镜像。两份已签名数据均未过期时，可以在隔离的主程序源码目录向子进程传入对应的两把签名密钥，运行 `python3 -I script/market/renew.py ../Registry/v1` 后提交相同快照到两个 main。过期或被篡改的快照需人工复审，按目录维护手册重新签发。

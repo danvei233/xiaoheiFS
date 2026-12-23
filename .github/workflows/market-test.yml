@@ -41,8 +41,8 @@ jobs:
           go test -timeout 12m ./internal/app/market ./internal/pkg/plugintrust ./internal/adapter/plugins/core ./internal/adapter/http ./cmd/server ./plugin-demo/pluginv1/... ./cmd/release-sign ./internal/pkg/release ./internal/app/sysupdate
       - name: Exercise pinned sample with throwaway signing key and two instances
         run: |
-          git clone --single-branch -b plugin-template https://github.com/danvei233/xiaoheiFS.git "$RUNNER_TEMP/sample"
-          git -C "$RUNNER_TEMP/sample" checkout --detach d4ce3cdf4899f9c077b6e3858ff1a468c0bdab9f
+          git clone --single-branch -b main https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template.git "$RUNNER_TEMP/sample"
+          git -C "$RUNNER_TEMP/sample" checkout --detach 3e22efe1cb85b12787f3348d1cd54a426467ff87
           bash script/market/rehearse.sh "$RUNNER_TEMP/sample"
   frontend:
     runs-on: ubuntu-24.04

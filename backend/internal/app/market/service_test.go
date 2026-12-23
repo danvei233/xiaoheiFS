@@ -114,8 +114,21 @@ func TestLiveInstall(t *testing.T) {
 	if os.Getenv("MARKET_LIVE") != "1" {
 		t.Skip("explicit anonymous network test")
 	}
+	selected := os.Getenv("MARKET_LIVE_SOURCE")
+	if selected != "" && selected != "github" && selected != "cnb" {
+		t.Fatal("unknown MARKET_LIVE_SOURCE")
+	}
+	for _, source := range []string{"cnb", "github"} {
+		if selected != "" && selected != source {
+			continue
+		}
+		t.Run(source, func(t *testing.T) { liveInstall(t, source) })
+	}
+}
+
+func liveInstall(t *testing.T, source string) {
 	s, m := newTest(t)
-	s.state.Config.Index = "cnb"
+	s.state.Config.Index = source
 	if !s.Refresh(context.Background(), true) {
 		t.Fatal(s.state.Network)
 	}
@@ -137,7 +150,7 @@ func TestLiveInstall(t *testing.T) {
 				}
 			}
 		}
-		plan, e := s.Plan("xiaohei.ezpay", version, backup, Preference{})
+		plan, e := s.Plan("xiaohei.ezpay", version, backup, Preference{Mode: "only", Source: source})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -161,6 +174,9 @@ func TestLiveInstall(t *testing.T) {
 		j = s.View().Jobs[0]
 		b, _ := json.Marshal(j)
 		t.Log(string(b))
+		if backup == "" && j.Source != source {
+			t.Fatalf("expected %s package, got %s", source, j.Source)
+		}
 		if j.Error != "" || m.Running("payment", "ezpay", "default") {
 			t.Fatal(j)
 		}

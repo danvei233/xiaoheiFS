@@ -22,7 +22,7 @@ const results = computed(() =>
     ),
 );
 const discussion = computed(() =>
-  props.item.Discussion ? 'https://github.com/danvei233/xiaoheiFS-Registry/discussions/' + props.item.Discussion : '',
+  props.item.Discussion ? 'https://github.com/XiaoheiCloud/xiaoheiFS-Registry/discussions/' + props.item.Discussion : '',
 );
 watch([version, order, star], () => (page.value = 1));
 async function copy() {
