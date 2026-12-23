@@ -1,0 +1,157 @@
+id: xiaohei.lightboat
+category: automation
+plugin_id: lightboat
+title: 轻舟与OpenQZ
+summary: 同步地区、线路和镜像，提交云主机任务并查询结果。首次使用先核对上游机器编号。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- LB
+- Lightboat Automation (Built-in)
+- lightboat
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 0.1.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: lightboat-v0.1.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: lightboat-v0.1.0-freebsd_amd64.zip
+      size: 5240272
+      sha256: 9847a706c25a164d26871cc85dcffce977f4b7627f8f8bb9e5e6fa1a547e0be6
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: lightboat-v0.1.0-linux_amd64.zip
+      size: 5260392
+      sha256: f638d53d1f22b4eac66aaaa10f2872451ef792e6a3b0120582e1c69b0a4cd184
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: lightboat-v0.1.0-linux_arm64.zip
+      size: 4771664
+      sha256: 80c438d20a25137c719b1a4484fb4efc922874202a256a29d03df4dd00300a32
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: lightboat-v0.1.0-windows_amd64.zip
+      size: 5410139
+      sha256: f156894890f2cbd17a4da7ca0a5ae49c8657fd62b71622b65cc312255faa972f
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: lightboat-v0.1.0-windows_arm64.zip
+      size: 4841672
+      sha256: 04edd12ebf8576ac3863661bc18e02077d2cf152537323206f1885e06e96ba80
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/lightboat-v0.1.0/lightboat-v0.1.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: e112e50ded2ccaab354b93ed5826cb266ac83b7d5e046a1c20cb828985acfeae
+    linux_amd64: fc08deccf50d773bacf1770886802ffbb429bb210334dbec65a0405bcb6c3b51
+    linux_arm64: 92c17c8b59eb17ec34c3c8f95141ff3480967dd8f7cb077b7dd8b31c40b06cd9
+    windows_amd64: 3f365399e7588663aa5ab2bbf9ae402551cf8a6c36785cf495c521738d80a6a4
+    windows_arm64: 7848e80e20c824a5a56f421e6972caf9a70f24fced868deb9910588eadb5f950
+  readme: '# 轻舟与OpenQZ
+
+
+    同步地区、线路和镜像，提交云主机任务并查询结果。首次使用先核对上游机器编号。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `lightboat`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在售卖目录绑定实例，先预览同步内容，确认套餐、库存和价格后再开放购买。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/lightboat.html)
+
+
+    ## lightboat（轻舟自动化 / 面板对接）
+
+
+    ## 能力
+
+
+    manifest 中 `capabilities.automation.features` 声明支持的模块（当前内置 lightboat 默认支持完整实例能力：catalog_sync / lifecycle
+    / panel_login / vnc / reinstall / reset_password / resize / refund / port_mapping / backup / snapshot
+    / firewall）。
+
+
+    ## 配置项（插件管理页 -> 配置）
+
+
+    来自 `schemas/config.schema.json`：
+
+
+    - `base_url`：轻舟 API Base URL（示例：`https://panel.example.com/index.php/api/cloud`）
+
+    - `api_key`（secret）：API Key
+
+    - `timeout_sec`：请求超时（秒）
+
+    - `retry`：重试次数（仅对幂等请求生效）
+
+    - `dry_run`：仅调试用，开启后不会执行破坏性操作
+
+
+    ## 多实例（多套轻舟）
+
+
+    同一个 `plugin_id=lightboat` 可以创建多个 `instance_id`（例如 `qz_a`、`qz_b`），每个实例独立配置/启停。
+
+    '
+  capabilities:
+    automation:
+      features:
+      - catalog_sync
+      - lifecycle
+      - panel_login
+      - vnc
+      - reinstall
+      - reset_password
+      - resize
+      - refund
+      - port_mapping
+      - backup
+      - snapshot
+      - firewall

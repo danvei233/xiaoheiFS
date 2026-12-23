@@ -1,0 +1,132 @@
+id: xiaohei.mockpay
+category: payment
+plugin_id: mockpay
+title: 模拟支付
+summary: 仅用于隔离环境的收银台联调。模拟付款不代表真实入账，生产环境禁止启用。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 仅测试，无真实支付。
+keywords:
+- MP
+- MockPay Disk Plugin
+- mockpay
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 1.0.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: mockpay-v1.0.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: mockpay-v1.0.0-freebsd_amd64.zip
+      size: 5336358
+      sha256: 2f9fcc7974225059f137e8f81e3a238cff26e8a794b48c338aaca3769b60b068
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.0/mockpay-v1.0.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: mockpay-v1.0.0-linux_amd64.zip
+      size: 5370884
+      sha256: 63386b76058338c4f4555fffe0b9a326c9991422d2d607d00026bd25091f3554
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.0/mockpay-v1.0.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: mockpay-v1.0.0-linux_arm64.zip
+      size: 4869688
+      sha256: 6723678f6b3205a1f6ef5d76c1121c16a7ab2a68d31770644de811444d7e2622
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.0/mockpay-v1.0.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: mockpay-v1.0.0-windows_amd64.zip
+      size: 5526652
+      sha256: 6bd3c1285ade31f5a816603bfacb0e78d8b2613e7c364195b3ee871a7f11f8fe
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.0/mockpay-v1.0.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: mockpay-v1.0.0-windows_arm64.zip
+      size: 4944048
+      sha256: f84139e705b7dfcd04a3ebf978381c2adcc686cf745c19a365f8c375c2426fb1
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.0/mockpay-v1.0.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 41d07404018b2d25fd78aa25b3951d5cbb3caea35447fc046cfbb6eaeb792eae
+    linux_amd64: 19b56758352713a64df8a19766c33fa61705d551b348c1562420877ff8028355
+    linux_arm64: c9bf0307495479c79c882fc20673e42abff6e0549761255aca2bffd365f3cbce
+    windows_amd64: e4b055283bdfbbec0349d289b0f9b6cbca01be7337f91cf3e1f706e2c9ee0516
+    windows_arm64: c9eb850f71234b44c8d79c5185372ea3d10846064a3f897af518be99b3c3d201
+  readme: '# 模拟支付
+
+
+    仅用于隔离环境的收银台联调。模拟付款不代表真实入账，生产环境禁止启用。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `mockpay`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在支付设置中核对渠道总开关、订单支付和钱包充值，先在隔离环境检查支付状态与回调。
+
+
+    插件免费，GPL-3.0-only。仅测试，无真实支付。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html)
+
+
+    ## MockPay Disk Plugin
+
+
+    Test-only payment plugin for local/debug use.
+
+
+    Required config:
+
+    - `confirm_text`: `我已确认我在进行测试而非生产环境`
+
+    - `public_base_url`: public URL of your backend (ngrok/cloudflared)
+
+    - `sign_key`: any non-empty secret
+
+
+    Method exposed:
+
+    - `mock` (provider key in system: `mockpay.mock`)
+
+    '
+  capabilities:
+    payment:
+      methods:
+      - mock

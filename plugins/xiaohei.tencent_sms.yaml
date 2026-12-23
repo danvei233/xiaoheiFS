@@ -1,0 +1,143 @@
+id: xiaohei.tencent_sms
+category: sms
+plugin_id: tencent_sms
+title: 腾讯云短信
+summary: 通过腾讯云应用和签名发送短信，核对模板编号和参数顺序。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- TS
+- Tencent Cloud SMS
+- tencent_sms
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 1.0.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: tencent_sms-v1.0.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: tencent_sms-v1.0.0-freebsd_amd64.zip
+      size: 5222896
+      sha256: 16473426a84cf07b24fe6a55edcb1399c5fb1bce1ac994e49f0a26f2ee70b909
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.0/tencent_sms-v1.0.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: tencent_sms-v1.0.0-linux_amd64.zip
+      size: 5245228
+      sha256: 2e20a50cd654bcbdb4109782508f509abc488501bea4678b58b2686e33ddaf9f
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.0/tencent_sms-v1.0.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: tencent_sms-v1.0.0-linux_arm64.zip
+      size: 4756811
+      sha256: 16745d28d753599429662633142ee74e72f54e16e57519f165492ef16eafa19c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.0/tencent_sms-v1.0.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: tencent_sms-v1.0.0-windows_amd64.zip
+      size: 5393427
+      sha256: 007cbc2fcd60a8e707d0785fbcda89b05a83872cdf726dce506163893357ed95
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.0/tencent_sms-v1.0.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: tencent_sms-v1.0.0-windows_arm64.zip
+      size: 4826021
+      sha256: 10d69a9f0096a075a94fa783ecbc4a17ddd2e8146e7fb349fb67bb5b17a14246
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.0/tencent_sms-v1.0.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 5616c5a03002ef67660ff77c16f4bae87ee55e0ccdf32e6e2101dbc6daa39ced
+    linux_amd64: cb06f3b4ad59781e05ba5d567d13c60575a07c74b3a0e8462b49a941ef7a7318
+    linux_arm64: 9345145e5dac1f179e8ac6870911636578a41be4298661471cadc42d5e228d02
+    windows_amd64: 8e9b08f147711e835e54abe311558112ed6c92a82ffc0e3f721be041014e5198
+    windows_arm64: 13674e3b8e380d8cdf69a931138a6a3756992f039788a5c840429f1a23af62d1
+  readme: '# 腾讯云短信
+
+
+    通过腾讯云应用和签名发送短信，核对模板编号和参数顺序。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `tencent_sms`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在短信设置中绑定实例，配置模板变量和签名，经授权后向测试号码试发。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)
+
+
+    ## tencent_sms（腾讯云短信）
+
+
+    ## 能力
+
+
+    - `Send`：模板短信（TemplateId + TemplateParam）
+
+
+    ## 配置项（插件管理页 -> 配置）
+
+
+    来自 `schemas/config.schema.json`：
+
+
+    - `secret_id`
+
+    - `secret_key`（secret）
+
+    - `sdk_app_id`
+
+    - `sign_name`
+
+
+    ## Send 约定
+
+
+    - 按腾讯云短信 SendSms 接口发送模板短信。
+
+    - 变量参数需要按模板参数顺序传入；本插件会把 `vars` 视为有序参数（建议用 `"1".."n"` 作为 key）。
+
+    '
+  capabilities:
+    sms:
+      send: true

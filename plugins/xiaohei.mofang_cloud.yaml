@@ -1,0 +1,119 @@
+id: xiaohei.mofang_cloud
+category: automation
+plugin_id: mofang_cloud
+title: 魔方云
+summary: 对接魔方云主控，按可用区域与镜像创建、管理实例。不要使用财务用户端密钥。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- MC
+- 魔方云 · DCIMS / Legacy
+- mofang_cloud
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 0.1.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: mofang_cloud-v0.1.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: mofang_cloud-v0.1.0-freebsd_amd64.zip
+      size: 5205333
+      sha256: 65b7af948eef197253f3e4d3ca123022ba8944d1dfc1413aa8b09a607c084c56
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.0/mofang_cloud-v0.1.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: mofang_cloud-v0.1.0-linux_amd64.zip
+      size: 5227202
+      sha256: 2ed5c1b812e72d6ab7d8115facc8c7e938c6b5c598fb66c568df350f87a9d019
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.0/mofang_cloud-v0.1.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: mofang_cloud-v0.1.0-linux_arm64.zip
+      size: 4739729
+      sha256: 3a85fdf7e34b9a0f84d8c04c07cf9317d847a6d74c42b6f28db5bd1279aad03b
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.0/mofang_cloud-v0.1.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: mofang_cloud-v0.1.0-windows_amd64.zip
+      size: 5377839
+      sha256: 1273439196a423d9b86110d98b4c122183c4b02d3130a0394118f7fcb456361d
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.0/mofang_cloud-v0.1.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: mofang_cloud-v0.1.0-windows_arm64.zip
+      size: 4809937
+      sha256: 51f220c8419f22b24e611c71e41b9be990f0c223394bad5a7575596703462d47
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.0/mofang_cloud-v0.1.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 945b91cea4ef1b2b44fce8d0b7328f4507d9e497c14fc751681586e22db4dc67
+    linux_amd64: abbce19fb1790c44d3507e0883feab9bf9a714c7083c3cf53bdcb0f441da72af
+    linux_arm64: 02f3f0413d369404bc5ad9fe670fc5aa77a8d66d4fe47f9649da885ea4356ac5
+    windows_amd64: 697b0fe4770a172db71a021b91a6129ed79491c1b06876840d11dea307279e95
+    windows_arm64: a5d16279b156b23166ed9885efe58b9dae0cacd770ba3aba33b64649b3504842
+  readme: "# 魔方云\n\n对接魔方云主控，按可用区域与镜像创建、管理实例。不要使用财务用户端密钥。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `mofang_cloud`，新安装默认停用。\n\
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在售卖目录绑定实例，先预览同步内容，确认套餐、库存和价格后再开放购买。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
+    \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html)\n\n## 魔方云主控（mofang_cloud）\n\
+    \n本插件连接魔方云主控。若上游卖的是魔方财务商品，请选择 `mofang_openapi`。\n\n在小黑后台启用插件，在售卖目录的商品类型中绑定独立的自动化实例。地址填主控根地址，不带 `/api/v1`、`/v1`\
+    \ 或登录页面路径。生产环境使用 HTTPS。保存后先同步地区、线路、镜像，再按实际资源设置零售套餐、库存和价格。主控接口不提供零售报价。\n\n[官方 API 文档说明](https://docs.idcsmart.com/docs/魔方云/10.%20网站管理与升级/魔方云API文档)\
+    \ 将详细接口放在魔方云后台的「系统设置 → API 文档」。请按实际地址、认证方式和版本选择协议。\n\n## DCIMS\n\n```json\n{\n  \"api_mode\": \"dcims\"\
+    ,\n  \"base_url\": \"https://cloud.example.com\",\n  \"account\": \"<AppID>\",\n  \"secret\": \"<AppSecret>\"\
+    ,\n  \"server_group_id\": 8,\n  \"line_name\": \"华东计算组\",\n  \"catalog_namespace\": 1,\n  \"remote_port\"\
+    : 22,\n  \"ip_num\": 1,\n  \"ip_group\": 0,\n  \"local_billing\": false\n}\n```\n\n- 一个实例对应一个服务器分组。CPU、内存和磁盘由分组决定，请让本地套餐与分组一致。开通使用\
+    \ `server/auto_assign` 分配机器，再按选中的镜像安装系统。若分配后装机报错，请按错误内的主机编号到主控核对，避免再次分配。\n- 带宽分入方向、出方向两次修改。部分成功会提示核对。该接口无法在线修改\
+    \ CPU、内存、磁盘或 NAT 端口配额。\n- 若上游有独立到期策略，保留 `local_billing=false`，开通时传入到期时间，续费需由主控处理。仅在上游不自行到期且小黑独立计费时设为\
+    \ `true`，此时续费会检查主机存在并由小黑记录有效期。\n\n## 旧版\n\n选择 `legacy`，填普通账号、密码和上游已有的 `client_id`。代理账号开启 `agent_account`。通过\
+    \ `/v1/areas` 和 `/v1/image` 获取地区及镜像，按地区开通，内存从 GB 换算成 MB。仅展示启用镜像，重装密码由上游生成。支持 CPU、内存和带宽调整。旧接口没有统一的到期日更新端点，续费策略与上面相同。\n\
+    \n两种模式都提供开关机、重启、锁定与解锁、重装、重置密码、VNC 和销毁。仅使用测试机验证破坏性操作。每个上游实例使用独立的目录编号空间，已有目录保留 0，同步后不要调整。主机编号始终使用上游原值。\n"
+  capabilities:
+    automation:
+      features:
+      - catalog_sync
+      - lifecycle
+      - vnc
+      - reinstall
+      - reset_password
+      - resize
+      not_supported_reasons:
+        backup: 魔方云两种模式没有统一的此项接口
+        firewall: 魔方云两种模式没有统一的此项接口
+        panel_login: 主控只提供 VNC 直连
+        port_mapping: 魔方云两种模式没有统一的此项接口
+        refund: 主控不处理财务退款
+        snapshot: 魔方云两种模式没有统一的此项接口

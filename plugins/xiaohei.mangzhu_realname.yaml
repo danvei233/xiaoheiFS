@@ -1,0 +1,103 @@
+id: xiaohei.mangzhu_realname
+category: kyc
+plugin_id: mangzhu_realname
+title: 芒竹云实名认证
+summary: 对接芒竹云实名服务，配置应用接口后核对核验结果及计费。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- MZ
+- Mangzhu Realname
+- mangzhu_realname
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 1.0.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: mangzhu_realname-v1.0.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: mangzhu_realname-v1.0.0-freebsd_amd64.zip
+      size: 5150200
+      sha256: 141c1a04642c6827535bdd9fba782a5e8168b98b0ad5924977adbe37b442607c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mangzhu_realname-v1.0.0/mangzhu_realname-v1.0.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: mangzhu_realname-v1.0.0-linux_amd64.zip
+      size: 5176136
+      sha256: bd0f3c8ff3eabea35a1df6d0f982ded9fba0e5e4650ef52225d8282e4aad9d98
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mangzhu_realname-v1.0.0/mangzhu_realname-v1.0.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: mangzhu_realname-v1.0.0-linux_arm64.zip
+      size: 4694218
+      sha256: 50c803c55eb1282477c3e7a877f02b3f339e44d95edbb473d164a98495e94b5e
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mangzhu_realname-v1.0.0/mangzhu_realname-v1.0.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: mangzhu_realname-v1.0.0-windows_amd64.zip
+      size: 5320373
+      sha256: 7241e6b05d95a072551880224e1fb2f09750d9af0eb9479fc595a82ab88f4951
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mangzhu_realname-v1.0.0/mangzhu_realname-v1.0.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: mangzhu_realname-v1.0.0-windows_arm64.zip
+      size: 4762433
+      sha256: 612bd482eb3c48b3767b240aa78d3f0a953b1db069afcfdc6e73b41b808570a3
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mangzhu_realname-v1.0.0/mangzhu_realname-v1.0.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 7ca3cc6e199d36171db9731e96a63ebc4c8e62c47a425aba25e7a0d83437916d
+    linux_amd64: 6bc843612684c5d7577af5fb009f7aef4b63bc689ed959ac586a2f9b3dc07dd4
+    linux_arm64: 03a2024409479371933c7fedf23fbc6a588297b2e9998a16d4068a317dd6411f
+    windows_amd64: 5d9695b6092f18be1ef27b606e95c1f089652e279240f5657d4d11084e6264db
+    windows_arm64: c9c04cc197a34968a06937c908d85f21619765af0f5cc16100e77df242abea88
+  readme: "# 芒竹云实名认证\n\n对接芒竹云实名服务，配置应用接口后核对核验结果及计费。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `mangzhu_realname`，新安装默认停用。\n\
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在实名认证配置中选择实例，核对回跳地址和结果查询，使用已获授权的测试身份。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
+    \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)\n\n## mangzhu_realname（芒竹云实名认证）\n\
+    \n## 能力\n\n- `Start`：发起实名认证\n- `QueryResult`：查询实名认证结果\n\n## 配置项\n\n- `base_url`：默认 `https://e.mangzhuyun.cn`\n\
+    - `api_key`：芒竹云分配密钥（必填）\n- `auth_mode`：`two_factor` / `three_factor` / `face`\n- `face_provider`：`baidu`\
+    \ / `wechat`（`auth_mode=face` 时使用）\n- `callback_url`：面容流程回调地址（可由 Start 参数覆盖）\n- `timeout_sec`：HTTP\
+    \ 超时秒数\n\n## Start 参数约定\n\n- 通用必填：`params.name`、`params.id_number`\n- 三要素：额外传 `params.mobile`（兼容 `params.phone`）\n\
+    - 面容流程：可传 `params.callback_url`\n\n## 状态说明\n\n- 同步模式（二要素/三要素）：\n  - `Start` 会调用上游并缓存结果，返回 `next_step=query_result`\n\
+    \  - `QueryResult` 返回 `VERIFIED` 或 `FAILED`\n- 面容模式（百度/微信）：\n  - `Start` 返回 `url` 与 `token`，`next_step=redirect`\n\
+    \  - `QueryResult` 返回 `PENDING`/`VERIFIED`/`FAILED`\n"
+  capabilities:
+    kyc:
+      query_result: true
+      start: true

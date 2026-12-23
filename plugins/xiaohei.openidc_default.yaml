@@ -1,0 +1,138 @@
+id: xiaohei.openidc_default
+category: automation
+plugin_id: openidc_default
+title: OpenIDCS
+summary: 连接 OpenIDCS 客户端，同步镜像并执行实例操作。可限制到指定宿主机。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- ID
+- OpenIDCS Automation (Built-in)
+- openidc_default
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAIAAABoJHXvAAAF6UlEQVR4nO3cW2wUVRgH8DPT2Utb2y1tobeNlVKVyKVKKxIjQoIg4cFEE0PgpQmGhCgxGt8MDybEByVGTNAYEok+SPSBJsaoDURCqCg3SxroReiFdmlN29122ba7nb3M+KIWutvO2XZ2zn6z/1/28fTMtzP9zzcze3alro8rGdAhiy4A0qPoTBddA6QBCSNGQb5oQcKIQcKIUZgkugRIBxJGDHoYMUgYMUgYMUgYMUgYMThgxOCUSAwSRgwSRgwSRgwSRgwSRgyWCBCDj1eIQQ8jBj2MGCSMGCSMGCSMGCSMGCSMGCSMGCSMGCSMGCSMGCSMGCSMGCSMGBwwYnBKJAYJIwZLBIhBwogR1sOqGprrXzq2+Jg/TjweV+8vcxLGGNM1Xdd0La4lVC2uJqLTiWgoFpmMRQLq1Iga8kUm+2fGu2KRQFpvQQhFdAGWkGRJkiVZkRU3czFWuCrlKDV0L+i7FLjz08Td83oianGNnIQljGe7utEwc4t3FXsr1u2tWLc3Phsc7fzOd+3z6MyoqVswAXpYCoq7pKbx0OaDf9Zt+0B25Isu5yGy/t8/ssUvHqZMsmRyntPb9GZT88Vi7xZReyn5hYQZcHtqG14/U7l+v+hC/oUeZkySHU++fNxZuGrwynFLNrgYJIzX6hfe9246KLqK7H6WaEGjSsua7UenA39NDl4UWIP978PaHrj7lmSHw+1RXB5HfmlRxcbiqkZPzRZ3sZdzKkmSn9rz5dWvtwq8xbZ/D3twEl2LqWG/Gvazyb7gyDV24ytJkktX7/A+faBs9Q6OyZizoLxu65Ges+/yDM6EXO9huq4F+s91tOy7+UNzLDLB8yfVG/YXlq/NdGELEXYfxh8OCybRGRvr/eXyNy/OTNzhmFJ6tOkt3IeJF50Z62jZFw2PG46sWPuq4vJYUFIy+z/pSKuq8P2hzta3jfdanrO8fjcSlhUCA78G7102HFZet9OCYpKhh6V4DVz9zHDakupnhew0he9di8J5UEyeZMLXpsVVWXEtMsb1SJWzoJyn4ZkLp8QUtLgaHLliOCzfU2tBMfPgoiP1azpw23Bmd3GN9fsNCUuN5+FTnrPIgkrmya1HU/zUMMcBcxRYv/eQsNQkiWfPCPhvz+qEGQ4zZZKUHPmlhmPisTASli2cPAdMnbKgknns/wHm0iYpWrnecExkahgJywp5joKS6kbDYeHg3czXMl9W9zBRV4lltdsk2bH4mNmpYVXE585IWAprnnvHcMzkyPXMF5ICeth8lfV7Sio3GQ4b7T8rZNchYQ8pXFG3YdenhsO0RHS0r9WCepKhh81xF1Vvfu17ngv64Z6WmBrim9Vk9l/mxqnqiVc27vzE4S7hGKv3X/8i0/UsJNcTJklyRd2ux555Y2Xtdo7JGGNs6Oa3IX8352DT5VbCZNmhuIodbo8rv8xT0bCiqrHM+7y7qJp/BjXs7247mrkKDdn/KnH34V4TSmGMMabrWvvPh1S+5YsZInCJgGUnRdN0XjgyPnjByi0ms38PM0v3bx/2tZ+0cIOp5VYPWxpNi3Wce2/o1mnRhTCWCz1smWaCA+2thwPDxmtyrIGELSgRV/tvnOz5/aNEfFZ0LXMUXHMki80GB2+d7r12YnZmLCMbWAZcdMwJh3x+36Xh2z+ODZzXtJipc5smV06J//90USI+G49Ox9RQNDKhhv2RqZFwyDc92Rfyd/GslBJOOnOsTHQNkAZ8vEJMVl/WQzIkjBgkjBgkjBgkjBgkjBgkjBgkjBgkjJgs/xUBmE/RcbxIQQ8jBj2MGCSMGCSMGCSMGCSMGCSMGBwwYnBKJAYJIwaPpogxbSFp1YGsW4X59ykbLrm0cw+z5VtDDyMGCSMGCSMGCSPG3ksEbPjWTEuY75TxTzTB8on7yiwsiZ17mC3hKpEYJIwYJIwYJIwYJIwYJIwY3IcRg4QRgx5GDA4YMTglEoOEEYOEEYPLemKQMGLsvUTAhpAwYnCVSAwSRgwSRgy+bkQMEkYMehgxSBgx/wBh7BHD+aaWwAAAAABJRU5ErkJggg==
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 0.1.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: openidc_default-v0.1.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: openidc_default-v0.1.0-freebsd_amd64.zip
+      size: 5229022
+      sha256: 175e9dd26ac9c3b5ae94246eaeb70b1b4d5cd64df93be2fa20f585ae64a3bcbd
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: openidc_default-v0.1.0-linux_amd64.zip
+      size: 5254528
+      sha256: 9af4ad399b10f5dabbba350b4f372f6e0c3e76387ce6dcc0f7c128748c172af3
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: openidc_default-v0.1.0-linux_arm64.zip
+      size: 4760346
+      sha256: fb8ebc22c35a8626f79897fffe206fec1ab86fb1284f032162c247b630f198ef
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: openidc_default-v0.1.0-windows_amd64.zip
+      size: 5402806
+      sha256: 6bd974320a3452223f0a110b7b29d42431ffb313a5107a9b81abff61a2f8e4ed
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: openidc_default-v0.1.0-windows_arm64.zip
+      size: 4833241
+      sha256: 2eb54a34a4d564afbb6ef4f35bfb7d7af1d7318ab2e054262614e2f3ddff9bee
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/openidc_default-v0.1.0/openidc_default-v0.1.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 7a56d7b3ed4828872b5f49fdefacaa749d6d8ded13bd1df172d217bc8b2fbfbb
+    linux_amd64: 77cc47d53d653c208bf2d85c945ac38f5cad23fbef311908fac733d22402f188
+    linux_arm64: 7fdaf0be85b737fdea1d2ce68a80972ceb2e5cfbea01e137e3b11348f4780ecb
+    windows_amd64: 02f4414480960eca29001ef4419fe4a385f1e2aa1b4455463afb5ce7a99e9823
+    windows_arm64: aa2155e4f16fe04a1998612878d0e6358b00a588deaa6f02205aee613ae6790b
+  readme: '# OpenIDCS
+
+
+    连接 OpenIDCS 客户端，同步镜像并执行实例操作。可限制到指定宿主机。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `openidc_default`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在售卖目录绑定实例，先预览同步内容，确认套餐、库存和价格后再开放购买。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/overview.html)
+
+
+    ### 配置
+
+
+    - `base_url` 填 OpenIDCS-Client 地址，推荐内网 HTTPS。不要带 API 路径。
+
+    - `api_key` 填客户端签发的 Bearer 令牌本身。
+
+    - `hs_name` 填宿主机名称过滤镜像，留空查询全部。
+
+    - `timeout_sec` 默认 15 秒，`retry` 默认 1。长任务先核对上游状态再决定是否重试。
+
+
+    保存后在售卖目录绑定实例，同步前查看差异并核对镜像。若镜像为空，检查宿主机名称、令牌和网络。
+
+    '
+  capabilities:
+    automation:
+      features:
+      - catalog_sync
+      - lifecycle
+      - port_mapping
+      - backup
+      - snapshot
+      - firewall
+      - panel_login
+      - vnc
+      - reinstall
+      - reset_password
+      - resize
+      - refund

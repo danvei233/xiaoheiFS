@@ -1,0 +1,4 @@
+cryptography>=46
+PyYAML>=6.0.2
+jsonschema>=4.23
+packaging>=24

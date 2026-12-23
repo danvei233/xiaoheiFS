@@ -1,0 +1,120 @@
+id: xiaohei.xiaohei_proxy
+category: automation
+plugin_id: xiaohei_proxy
+title: 小黑财务上游
+summary: 将另一套小黑财务作为供应商，使用上游用户密钥同步商品并打开实例面板。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- XH
+- 小黑财务 · 上游代理
+- xiaohei_proxy
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 0.2.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: xiaohei_proxy-v0.2.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: xiaohei_proxy-v0.2.0-freebsd_amd64.zip
+      size: 5241160
+      sha256: 047a76a038a07793522f243fa99ff2284576361d140e69323cd932f07cc165b3
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: xiaohei_proxy-v0.2.0-linux_amd64.zip
+      size: 5262267
+      sha256: f0647eb05802dd9f988aeb5f76b74a592af3ea885157d477962a79a7ab398624
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: xiaohei_proxy-v0.2.0-linux_arm64.zip
+      size: 4773933
+      sha256: d25628c772fcbd33acee5f0226a9c76fb6f3c392bd59f83b0a4f49ada5805ea7
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: xiaohei_proxy-v0.2.0-windows_amd64.zip
+      size: 5411840
+      sha256: e9d89d021fecc4ced7e81c1b72826ac31711f1bca232c59306c39dc4b21a145a
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: xiaohei_proxy-v0.2.0-windows_arm64.zip
+      size: 4843733
+      sha256: 24a438b5c8413b0c67f95dffbbec101c1587817caa64e2ab20416aaa93ff4d11
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/xiaohei_proxy-v0.2.0/xiaohei_proxy-v0.2.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 30302a442aa8edde3990f5e5cf73281c8c02d42f2e86ae9b41bf7cb601119109
+    linux_amd64: 07e519d172cc61075d003b363e9f40f5cf4f7caf825e20d78c675bd6845beffa
+    linux_arm64: 73fc832bfe4c174116c845380fda3906f2bcc6e3bedad9f85b6295f4189f7e5c
+    windows_amd64: fd69e9e85f974982010b4cf1173d7d1d8e75c2d1e04a0d5fd418d182189acc98
+    windows_arm64: 52ff297548073d059573fa2167dbbf14e191b4cb8aa06b1a53d095e65c8778ad
+  readme: "# 小黑财务上游\n\n将另一套小黑财务作为供应商，使用上游用户密钥同步商品并打开实例面板。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `xiaohei_proxy`，新安装默认停用。\n\
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在售卖目录绑定实例，先预览同步内容，确认套餐、库存和价格后再开放购买。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
+    \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/proxy.html)\n\n## 小黑财务对接小黑财务（xiaohei_proxy）\n\
+    \n建议上下游同时升级。上游创建专用普通用户，在用户控制台的 API 密钥管理中创建 AKID 与 Key。上游钱包须有足够余额。下游启用插件，在售卖目录编辑商品类型并绑定该实例。\n\n```json\n\
+    {\n  \"base_url\": \"https://upstream.example.com\",\n  \"open_akid\": \"<AKID>\",\n  \"open_key\"\
+    : \"<Key>\",\n  \"goods_type_id\": 1,\n  \"catalog_namespace\": 3,\n  \"price_rate\": 1,\n  \"timeout_sec\"\
+    : 12,\n  \"retry\": 1,\n  \"dry_run\": false\n}\n```\n\n- `goods_type_id` 填上游商品类型 ID。每个上游使用独立的目录编号空间，已同步的旧目录保留\
+    \ 0。请求上游时插件会还原真实线路和镜像编号。主机 ID 使用上游财务实例 ID。\n- `open_secret` 兼容旧配置。签名使用请求方法、路径、查询参数、时间、随机值和请求体。请确保两台主机时间同步。\n\
+    - 新版目录、镜像和订单详情走用户签名接口。只有锁定、解锁、删除和旧版目录回退使用可选的 `admin_api_key`，请限制其权限。执行管理员动作前会校验用户归属和商品类型。\n- 先按合并模式同步，核对套餐编号、价格比例、库存、镜像和周期。已选择的商品、镜像和计费周期会传给上游。开通请求使用幂等键，未立即分配的实例通过订单项跟踪。没有唯一匹配时保持待核对。\n\
+    - 支持电源操作、系统重装、密码重置、续费、套餐范围内的附加资源升降配、监控、VNC、面板、端口、防火墙、快照及备份，实际可用性取决于上游对应产品权限。无自助退款。调试模式会模拟写入结果，只用于隔离测试。\n\
+    \n## 从下游打开实例面板\n\n1. 逐级升级小黑财务服务端及 `xiaohei_proxy` 插件。每级只配置直接上游的 HTTPS 地址、普通用户密钥和商品类型。该用户须拥有目标实例。若创建密钥时指定了权限列表，面板登录须包含\
+    \ `vps:panel` 或 `*`。控制台默认创建的空权限列表沿用原有访问权限。\n2. 确认最上游已为该实例开放用户面板。已有实例从最上游向下逐级刷新状态。下游用户可在实例列表选择“管理面板”，或在实例详情点击“打开面板”。VNC\
+    \ 入口独立，是否可用取决于上游的 VNC 能力。\n3. 每次点击时，插件用本级密钥签名请求 `GET /api/v1/open/vps/{id}`，核对绑定的实例 ID、商品类型、锁定状态和\
+    \ `capabilities.automation.features` 中的 `panel_login`。随后请求 `GET /api/v1/open/vps/{id}/panel?format=json`。若上游仍为代理，它会用自己的绑定和凭据继续请求。最终返回服务商签发的\
+    \ HTTPS 实例面板链接。\n\n插件兼容旧版接口返回的 302 和 307 跳转，服务器不会跟随跳转。面板登录不使用管理员密钥，不转发浏览器令牌或面板密码，不缓存链接，也不按同名主机猜测目标。调试模式、实例锁定、权限不足或上游未声明面板能力时，面板登录不可用。请先检查每级绑定并刷新状态，勿在日志或工单中粘贴登录链接。\n"
+  capabilities:
+    automation:
+      features:
+      - catalog_sync
+      - lifecycle
+      - port_mapping
+      - backup
+      - snapshot
+      - firewall
+      - vnc
+      - reinstall
+      - reset_password
+      - resize
+      not_supported_reasons:
+        panel_login: 上游实例未开放面板登录，请刷新实例状态
+        refund: 代理节点释放实例需要上游管理权限，默认不开放自助退款

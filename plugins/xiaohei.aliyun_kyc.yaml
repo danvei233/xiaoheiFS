@@ -1,0 +1,154 @@
+id: xiaohei.aliyun_kyc
+category: kyc
+plugin_id: aliyun_kyc
+title: 阿里云实人认证
+summary: 在阿里云已审核场景发起认证，按交易编号获取结果。请先确认隐私告知与服务费。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- AK
+- Aliyun CloudAuth (eKYC/Real-Name)
+- aliyun_kyc
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: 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
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 1.0.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: aliyun_kyc-v1.0.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: aliyun_kyc-v1.0.0-freebsd_amd64.zip
+      size: 5794433
+      sha256: d199d7c314e8a9d276fd34f0213103fa4c4967d1472dc420117c7dd5264a7618
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: aliyun_kyc-v1.0.0-linux_amd64.zip
+      size: 5815467
+      sha256: 5f82295eec719af57ca6b3d8d05c8c9f4be0f13957404afe46a952334c4ee0a9
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: aliyun_kyc-v1.0.0-linux_arm64.zip
+      size: 5257558
+      sha256: cc5abf5268f4bb6a6a787768e3b3cf017cb4faa47d832dba24464247c7e57e7e
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: aliyun_kyc-v1.0.0-windows_amd64.zip
+      size: 5979397
+      sha256: fa4fc6353af8d77dde62835db2acea5e9e05ef731ce202723015928833b8123c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: aliyun_kyc-v1.0.0-windows_arm64.zip
+      size: 5330786
+      sha256: 2312f98c15f38f40a99567272f087de31cdfbc157de2776d26b60a01c9e4241b
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/aliyun_kyc-v1.0.0/aliyun_kyc-v1.0.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: f3a076802cb8545815229643c2857bc480db59b35b4d42c8f3c1b44ae4d3dd39
+    linux_amd64: ed5a004d0369053e8fe98a598f73a02249a54abbbae450f14a3e94822e17b83a
+    linux_arm64: 7500e0969aeae34be02d0a19cbfaa5459285f0f029bf5ae9273fe19dfdc530ea
+    windows_amd64: 3f3890fe50296adca82cb6b26fa23c26dc17fd02042b794cc9448e7ec621b3f0
+    windows_arm64: 2b6cfa0298cd1ffc5f80af522272a8a6310a8bc2c63148956fecde29bce1961f
+  readme: '# 阿里云实人认证
+
+
+    在阿里云已审核场景发起认证，按交易编号获取结果。请先确认隐私告知与服务费。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `aliyun_kyc`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在实名认证配置中选择实例，核对回跳地址和结果查询，使用已获授权的测试身份。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)
+
+
+    ## aliyun_kyc（阿里云 CloudAuth 实名/eKYC）
+
+
+    ## 能力
+
+
+    - `Start`：发起认证（InitSmartVerify）
+
+    - `QueryResult`：查询结果（DescribeSmartVerify）
+
+
+    ## 配置项（插件管理页 -> 配置）
+
+
+    此插件的 schema 由插件进程 `CoreService.GetConfigSchema()` 返回（目录下不提供静态 schema 文件）。主要字段：
+
+
+    - `access_key_id`
+
+    - `access_key_secret`（secret）
+
+    - `scene_id`
+
+    - `region`（默认 `cn-hangzhou`）
+
+    - `endpoint`（默认 `cloudauth.cn-hangzhou.aliyuncs.com`）
+
+    - `mode`（默认 `FULL`）
+
+    - `h5_base_url`（可选）：用于拼接返回 `url`（例如 H5 页面基地址）
+
+    - `timeout_sec`（默认 10）
+
+
+    ## Start / QueryResult 约定
+
+
+    - `Start` 需要 `params.name` 与 `params.id_number`。
+
+    - 返回 token 使用阿里云 `certifyId`（或同等交易号字段）；宿主应保存并用于后续查询。
+
+    '
+  capabilities:
+    kyc:
+      query_result: true
+      start: true

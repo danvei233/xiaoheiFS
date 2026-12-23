@@ -1,0 +1,218 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "category": {
+      "enum": [
+        "automation",
+        "payment",
+        "sms",
+        "kyc"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "plugin_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "repo_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "repo": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "license": {
+      "enum": [
+        "GPL-3.0-only",
+        "GPL-3.0-or-later",
+        "Apache-2.0",
+        "MIT",
+        "BSD-3-Clause",
+        "AGPL-3.0-only"
+      ]
+    },
+    "source": {
+      "const": "open"
+    },
+    "pricing": {
+      "const": "free"
+    },
+    "redistribute": {
+      "const": true
+    },
+    "summary": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "external_cost": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": ".+"
+      },
+      "minItems": 1
+    },
+    "host": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-beta\\.[0-9]+)?$"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "tag": {
+            "type": "string",
+            "pattern": ".+"
+          },
+          "readme": {
+            "type": "string",
+            "pattern": ".+"
+          },
+          "notes": {
+            "type": "string",
+            "pattern": ".+"
+          },
+          "capabilities": {
+            "type": "object"
+          },
+          "tree": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "platforms": {
+            "type": "object",
+            "minProperties": 1,
+            "patternProperties": {
+              "^(linux_amd64|linux_arm64|windows_amd64|windows_arm64|freebsd_amd64)$": {
+                "type": "object",
+                "properties": {
+                  "filename": {
+                    "type": "string",
+                    "pattern": ".+"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 67108864
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "key_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{16}$"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]+$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "pattern": "^https://"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "priority": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "url",
+                        "enabled",
+                        "priority"
+                      ]
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "filename",
+                  "size",
+                  "sha256",
+                  "key_id",
+                  "sources"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "version",
+          "commit",
+          "tag",
+          "readme",
+          "notes",
+          "capabilities",
+          "tree",
+          "platforms"
+        ]
+      },
+      "minItems": 1
+    },
+    "protocol": {
+      "const": 1
+    },
+    "config_version": {
+      "const": 1
+    }
+  },
+  "required": [
+    "id",
+    "category",
+    "title",
+    "publisher",
+    "plugin_id",
+    "repo_id",
+    "repo",
+    "license",
+    "source",
+    "pricing",
+    "redistribute",
+    "summary",
+    "external_cost",
+    "permissions",
+    "host",
+    "versions",
+    "protocol",
+    "config_version"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://danvei233.github.io/xiaoheiFS/registry/plugin-v1.schema.json"
+}

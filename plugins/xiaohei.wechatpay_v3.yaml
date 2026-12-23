@@ -1,0 +1,218 @@
+id: xiaohei.wechatpay_v3
+category: payment
+plugin_id: wechatpay_v3
+title: 微信支付V3
+summary: 支持 Native、JSAPI 和 H5 收款。配置商户证书、回调和订单查询。
+license: GPL-3.0-only
+source: open
+pricing: free
+external_cost: 外部服务可能收费，请以签约价格为准。
+keywords:
+- WX
+- WeChat Pay v3
+- wechatpay_v3
+protocol: 1
+config_version: 1
+host: '>=0.4.2-0'
+permissions:
+- 网络访问
+- 读取本实例配置
+- 本机原生执行
+redistribute: true
+icon: iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAIAAABoJHXvAAANG0lEQVR4nO2deWxcxR3H5+299p6210kcBztOfCQmtuPE8S6iQipFqKiqlN60f4CE2tLE4halrYIKVIA4oqY5aP8ASkultqKqVJDaQqUiEPGzndixY8dH7MSxiR1fe3gv7zn9Y8nG7L73m3lvlzojzUdPKFlmfm/e/N53fr85diNsvvBnxGEHzUY3gKMMHcYb3QSOEnQICRvdBo4CdIgrjCl4DGMMrjDG4ApjDK4wxuAKYwyuMMbgCmMMrjDG4ApjDO4wxuBDImNwhTEGVxhjcIUxBlcYY3CFMQY/IsAYXGGMwWMYY3CFMYYO8SDGFFxhjMFjGGNwhTEGVxhjcIUxBlcYY3CFMQZXGGNwhTEGVxhjcIUxBncYY/AhkTG4whiDHxFgDK4wxlAcw5x6w5j7IPBTEb5EvEn8O6VVg0Yz5fmGUaMFynx/5KP/eOcpm3eq0f2tyhqgwMGh/34SWEQIlWh1H7bfXWuyAIVDqeQd/f+aXQtT3j3L7lLH+3vvMgiQHiYiq3cOvB9LpxRZVqwwXyI+EQkABZx6Q2OpndLaXksZ7C2EkNvmom0cQm47VDiB02eDK5k/R1LJw+M9afCFtWh1Jxo6NQp/ysQgaE41dsLeSmJ8eFxU6i2EkAZhpPTq9i/BRt02F6UpGme47bTWqg0l1cYSwNRg0LeWSmXL9wWWT8yOwXf32F0Pbm1Q1D9P1ty6u9QBmz06MzIY9KnofDUxTFwlOMwDvubrgQWRoc1KViGlNTGQ2/KXpodHwn641s9rWxpLaMeM/bbyw9VNcJmBoPfXMxcoDeawkQrTYKHDVkFsokHQtFvKqPRK47DPV4mn04dGxThOQw3QaE42deop+sosaE82urUCNISupVOHx8RkGqvoeZUKm49FZ8A4vMVorgGDeYbdFrtNp6e5I40QEUnZGKHewHL+56PhwIuXz8OWWyzOx2uaiQ14ZkfbdjPhwZ+9NDgZCRJNyaFGYVQis1eQBUGdTdCEsXKdsb7EBhgZCwf8ibhk3VOz4z1SvlzPw7fsardCQr/Dsfn+qp2wkY99C69/elFdn2cVpqaeGFiEW+axu4hG3A5ah3XYK7QCIlkjjK6if1Gubhqnu8bEcCoJVNcKwokmt0kj3WN2nf5YUwfcgNVk4qGxHpVD4fVLrcJ8pLzDUUk00mknB7AMFq2uudQBW/PYK2Ejoj83gK2/rkRCT08OwBZ2llifrmuVrP5i/b4qMEFFCD01cfbqWqQwf6ld6bgUDS7G14AC282WSoMJLrDJYKa/IzGMEQsQB70/zk19sDIHl3mguuFLzk05H37Nte2bm2rgiu8tzb6zMA2XoUGlwhBGIimMeeyQyOT6V25ccjugMGbV6pstDqAxM9HwHMXb/ehory8RA+wICP2mqdOm1WeruPSmVxr3w12xFF97YuxMgdoqSGEIkR0Ghyi3Q3oEe+vqpHR5UEAd9go4mc6fgUmyGF97YvwMXGarqeSFhn3Zvx5t6ijTG+Eqj471esH3gB71Cuv2kfIOUBNy7nzz00lfIp7/eYXBtMNslbNGnKqLPiiArb/eXZh959oV2Nq3N9feU1GNMPrBlrq7K7bChd+em3p/aa4o8ipIYaPhQCAp0bNZmkrtdp1B8n9VGkyS85W5WORKNNQrowZAssSEU/QTXq/1/Gz87FwsApd5tamj3Vb+XEM7XGwmGj4yMUB/ayLqFZZO414/FMY1gtApMxuT69+MDuRSULkwZhS0e23lQEtW4rHJcJD+0QKJ+EMjPRjsuHKD8d39d1q0OqBMGuOuETGcTBZLXgUpDCFycu92SjtGzmGZ+bgIOEyKdnuZQQM9CDHc5vORd+GN2YtwGT24Ho8Qem1mXMWtYdQrDGHZns0iNxvzyGQcGYUNrXojUrlijdmyxWCmt5ZjVun1zMS5ybD6NaTRkP+FyaEiauszhRVS/dyqN5qCdnRabE6TVptTy6rT77LY8wv7EvHxUAAjlMC4L7AiabDT6cpvBjGAdfuXVDxdNJ06PCImVZ2hiKfTPxkWY+l0sf1V2JCYwOmzMj2bQS9o9uctZxxwuDRSKXiPfynbN3IpaL5vtILQAS5KhVPJ4aAPKADQH1g5dlnNPsjLl4ZHgn51N4UpaEhEqpJ7OOP4zKxXerD1OHOttVidpWDk7/Uvp9TuZSCMXpkaHlz1UvZmhj7/8vHLo0VW1vWr0EM4xDCWn3d4ZDKR9abOBlbiaYk9qiaLw6H/3FSBnNCTWgiTxPjQeQV7+ZFU8tCwmPrCDqNpEMaFXH3+pQS4+7ffXqFHQra8UdC02cryi0VTqaGAN1sslkoOSA22AkIH7BXrGyDn/iyib7HAZ5wIBd7+9BJlh/5+dnI6HCzwjsBVqMKiqdTQKhQhzFptq/2Gh9rt5ZIp+JnAco7jZcPYOg8JCHWCDoun0/1glKWh2lTynapaysL3bq3bZFSwqK2UQmMYwqjbqyCMyc3MRG9u5i0XxtzrwlhjqR1exxtc9a4lU4U8nYDR8T1uK93OOELIqTcca+78ggJYEWIYQrI9m8VTdmOeJB/Acr3e61+WjARt9jKTVptvWaZtClakJPlRbePtZbn7KTB3urbct42w9ayaIiisx7eUBmPsAUeFBgkIIy0S9kul4EmM+3zLOWZDicSw1GCrFzT7bOWwXrPkC1fRVV9iO9LQqqhDMzzbtLfWbLlJFRZIxMdC0NFSu96QmSk3Wx2SY8tgQHoCLruoeF1YsMMwQn3gaieMThBOtXooT9jlUKLVnWxxS043C6QICkPy8SaLx1mJMHI7ZVakZHTQvSKfd2B0i9lSZYJ25UeDfn9c+tQNzfXYjlvb7BIJLSUHnK6u7btuRoUhilDhKXNl/5tPfgC7/vmNtY/1dDgrdIJwm4y1da1SPwNrs5c9upN8rg3mp/V7dlkdBRrJoTgKE1dI0+eySoSlU3CMUK83N4BlLm8sNiE12JZqdbdanRQBbFHd4xgF7clWjw4c0KKp1AP9n0jO7rMYNJrXWj0GoTidXEyFLcSil8GF7Uqj6a7KKpdR4ljOeDDgjctun3fLvAruMhcxRexRq7Cnm1obLNARR4TQL0cH/jE/8/JFwgnUZpvjyYY96pohSaErHdlLJPWO3AgjeqGViG7vgmStr2+5pa7UCtzuSiQ0H42oeJDbyyp/uL0RfpYPl669OT2BMD4+eaHPR8hruup2dTjKb5aVjiynSWGswym9pg57Wk5hctZuVFQ1A7Pq9Mfb3HBuF0jEHx4UM8E1hfGhgdOSu3dZtIJwss1TAq5Q01O04VWUyeiIiCtQpJmPRq5EQqrMqpmBPd+8r9pcClt+6vyZueiNE3PT4dCRkX64yvZS6zO7995EMQwhNB0Oza8RDq7kMxsNX40Saskl9zAqXqB7Nld/b1sdXOa9+dl3rk7nfPiHK5MfLBBOoN5fU//lyi1Km5RPMRMYYq6YTzcor8wlNyoCLMfWpkIKTt0gjMr1xldbDsBml2Jrjw/2SlZ/5JwIpE4ZjrW6HTpDoQornr/USKF7hbx5f1qFWa/iMwFH2zorpJLY9Twy2LMSj0lWX8j4EmSzyfxSS0eBnVxMhamQgrhMVtjlUPDaWrToZtdf926ru2dzNWzzTzNT/56/Chh5d272r7OXYSMHt9YcrKoppJOL+bMPY6t+Xxw6WprDSix2MbRKU1KpdhW9OtXm0uf37IPLzEbCvzhPyCwQQk+dP0MMyS+1dGwyqd8wK6bCMEY9SpJp+pUIRdExlEyMBHyUlgWMTrQTtrswQl39YiiRIFpbjSe6+rsx2DynwXCsTf2Gmcov9Mld3ctKHLYs+w27PLPS02dJer3LKZymtPzjHY23VxC2u347NfbJ8jVKgx8vXfvdFOGXCb6yqeq+2p3qerjIv4SjaOyiH7hGlQy29Al9vdV2ZHcbXGYiGPjVhXOUBjM8d+HcRBDab0IIPbenvbaU/DXwfIo5JCKMhnzSh3bzCSeTw34vpVmMUQ+1G7rpMg4dEl5rv82ohba7khgfOtsdU3jIIJZMPXjmdAJcFy7R6k6235bZ11V0FVlhSYz7Vqj2DPu8S4oO1VIm9/F0ut9HdermsaY9bU7oKxQIoaNj58/RWcthyO99ZYywLtxZ7uqq36XUslD+t7dVNIizUfBfc2MM/oukjMEVxhj8H3xjDK4wxuAxjDG4whiDK4wxuMIYgyuMMXSYe4wpuMIYg8cwxuAKYwyuMMbgCmMMHeIeYwquMMbgMYwxuMMYgw+JjMEVxhj8iABjFOeLtwihv3z1vmKZYoXv/vOt//9NeQwrgI3oOh7DGIMrrAC4wjhEeJZYABvRdTruL9VsSNcJztff2IDbctTCYxhj8BjGGDytZwyuMMbgMYwxuMIYg8cwxuAKYwwewxiDK4wxeAxjDO4wxuBHtRmDK4wxeNLBGFxhjMFjGGPwIwKMwWMYY/AYxhg8hjEGVxhj8BjGGFxhjMFjGGNwhTHG/wDBGJ1e8zpFMAAAAABJRU5ErkJggg==
+publisher: xiaohei
+repo: https://github.com/danvei233/xiaoheiFS
+repo_id: 1143389989
+author: 小黑云财务
+versions:
+- version: 1.1.0
+  commit: fdde9040266b40ed63dd26debcf8fb69f88f889b
+  tag: wechatpay_v3-v1.1.0
+  published: '2026-12-23'
+  notes: 首个独立签名包，按主控平台提供安装和重装。
+  platforms:
+    freebsd_amd64:
+      filename: wechatpay_v3-v1.1.0-freebsd_amd64.zip
+      size: 5467815
+      sha256: cbb3c02e2072d3fd2543dcc3c2e4fb429199af00aedfb524ed98710443c97f28
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: wechatpay_v3-v1.1.0-linux_amd64.zip
+      size: 5494667
+      sha256: 4c4aa661e8ad3f0ea409a01e0820fbff7c4efc47ea86166b46b3b2680b77e2c9
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: wechatpay_v3-v1.1.0-linux_arm64.zip
+      size: 4974300
+      sha256: c4b5c8dc684d0905b9073bac53dec6995a18f58304c27a857fe2b517f233e27c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: wechatpay_v3-v1.1.0-windows_amd64.zip
+      size: 5648500
+      sha256: 0aae4a1e080bed59d34ec173c9ef0644b84f549e8aa2b17385f621fbdd7c3a84
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: wechatpay_v3-v1.1.0-windows_arm64.zip
+      size: 5049279
+      sha256: ebbc4ec85edf54866a9956418bf907cd187d744b3f2f4f03d03db9a377f570fd
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/wechatpay_v3-v1.1.0/wechatpay_v3-v1.1.0-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 009bee316317c8c3b40c82c0674b2f0875dc44396088dad6d784d50d6cd5b3ca
+    linux_amd64: 9ee4a509af66a75e023436b53a5537a1d5a59d92b97762a9a2668b70854883c4
+    linux_arm64: 3bec5c37a295a5ebf3472f9add9b07e401b4032885799eebfed11d3911114630
+    windows_amd64: 517cd40ea019a36aa108807834c397a068789edf006e6d718fd14d475de20064
+    windows_arm64: 334421573a18276680a54d414528efcf9c62dfc297c8acd5e113eae1d2325b58
+  readme: '# 微信支付V3
+
+
+    支持 Native、JSAPI 和 H5 收款。配置商户证书、回调和订单查询。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `wechatpay_v3`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在支付设置中核对渠道总开关、订单支付和钱包充值，先在隔离环境检查支付状态与回调。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html)
+
+
+    ## 微信支付 API v3（wechatpay_v3）
+
+
+    插件通过 GoPay 接入微信支付直连商户 API v3。订单支付与钱包充值均可使用已开通的支付方式。商户号、AppID 和支付产品权限须匹配。
+
+
+    | 支付方式 | 适用场景 | 下单参数和返回值 |
+
+    | --- | --- | --- |
+
+    | `wechatpay_v3.wechat_native` | 桌面浏览器扫码 | 返回 `pay_type=qr`、`qr_code` 和 `pay_url`，请将链接生成二维码。 |
+
+    | `wechatpay_v3.wechat_jsapi` | 微信内置浏览器或小程序 | 传入当前 AppID 对应的用户 `extra.openid`，返回 `pay_type=jsapi`
+    和已签名的 JSON 字符串 `extra.jsapi`。 |
+
+    | `wechatpay_v3.wechat_h5` | 微信以外的手机浏览器 | 宿主从可信请求来源取得 `extra.client_ip`。返回 `pay_type=redirect` 和 `pay_url`，应在已登记域名的浏览器内及时打开。
+    |
+
+
+    `pay_type`、`qr_code` 和 `expires_at` 位于返回值的 `extra` 中。为兼容已有收银台，插件保留 `extra.pay_kind`、`extra.code_url`
+    和 `extra.jsapi_params_json`。
+
+
+    ## 配置步骤
+
+
+    1. 在微信支付商户平台确认已绑定 AppID，开通所需产品。JSAPI 需要设置支付授权目录并取得用户 OpenID。H5 需要登记支付域名，反向代理应保留真实客户端 IP。只启用已满足条件的方式。
+
+    2. 在插件配置填写商户号 `mch_id`、`app_id`、商户 API 证书序列号 `merchant_serial_no` 和对应的商户私钥 `merchant_private_key_pem`。私钥可使用
+    `apiclient_key.pem` 全文或其 Base64 正文。另填 32 字节的 `api_v3_key`，用于解密通知。请勿把私钥或 API v3 密钥放入前端、日志或工单。
+
+    3. 使用微信支付公钥时，填写带 `PUB_KEY_ID_` 前缀的 `wechat_public_key_id` 和对应的 `wechat_public_key_pem`。使用平台证书的存量商户可同时留空这两项。插件会在初始化时下载平台证书，每隔
+    10 小时在下次使用时刷新。请允许服务器访问 `api.mch.weixin.qq.com`，保持系统时间同步。
+
+    4. 将站点地址设为公网可访问的 HTTPS 域名。通常留空 `default_notify_url` 和 `default_return_url`，插件优先采用宿主按业务生成的地址。请求超时 `timeout_sec`
+    默认 10 秒，可设为 1 到 60 秒。
+
+
+    ## 通知和入账
+
+
+    订单与充值分别使用以下地址。将 `{provider}` 替换成表中完整的支付方式标识。
+
+
+    - 订单使用 `POST /api/v1/payments/notify/{provider}`
+
+    - 充值使用 `POST /api/v1/wallet/payments/notify/{provider}`
+
+
+    反向代理应原样转发请求体和 `Wechatpay-*` 请求头。插件验证时间戳（允许前后 5 分钟）、平台签名和密文，核对商户号、AppID、交易类型、币种及交易状态。支付成功时返回商户支付单号
+    `order_no`、微信交易号 `trade_no` 和订单总金额（整数分）。宿主应核对本地支付记录和金额，幂等入账后再响应 `{"code":"SUCCESS","message":"SUCCESS"}`。页面跳转和
+    JSAPI 调起结果均不能作为到账依据。
+
+
+    ## 有效期、查单和原路退款
+
+
+    - 宿主在下单前保存唯一的 `order_no`，插件将它原样用作 `out_trade_no`。新单号为 6 至 32 位，允许数字、英文字母、下划线、短横线和星号。下单时 `trade_no`
+    为空，成功回调或查单后再取得微信交易号。
+
+    - `extra.expires_at` 为 Unix 秒数字符串，缺省有效期 15 分钟。H5 跳转链接仅在 5 分钟内有效，因此 H5 订单的有效期最多为 5 分钟。重新发起支付前请先查原单，避免重复支付。
+
+    - `QueryPayment` 和 `ClosePayment` 均以商户支付单号请求微信。查无此单、超时、验签失败或关单失败时不能推定订单已关闭。关单与付款同时发生时，须重新查单确认。
+
+    - `Refund` 优先使用微信交易号，缺少交易号时以商户支付单号申请原路退款。`total_amount` 为原支付总额，`amount` 为本次退款额，均为人民币整数分。每笔退款使用唯一且固定的
+    `refund_no`。
+
+    - 微信返回 `SUCCESS` 时退款成功，`PROCESSING` 表示仍在处理。支付查单的 `REFUND` 也不能证明退款到账。本版本不自动重试或轮询退款。处理超时、结果不明或状态异常时，请在微信支付商户平台按原退款单号核实，避免以新单号重复退款。
+
+
+    ## 本地验证
+
+
+    在 `backend` 目录执行 `go test ./plugin-demo/pluginv1/payment_wechatpay_v3`。测试使用本地模拟网关和临时密钥，不需要真实商户凭据。
+
+
+    如需与独立网关联调，可在 `backend` 目录运行以下命令。需要 Go 1.24 或更高版本构建 [wxpay-sim](https://github.com/puppyhe/wxpay-sim/tree/29d9a3e94ac5e149f814f11e45b0d888fbbac9fb)。
+
+
+    ```sh
+
+    simdir=$(mktemp -d)
+
+    git clone https://github.com/puppyhe/wxpay-sim.git "$simdir/src"
+
+    git -C "$simdir/src" checkout --detach 29d9a3e94ac5e149f814f11e45b0d888fbbac9fb
+
+    go -C "$simdir/src" build -o "$simdir/wxpay-sim" .
+
+    WXPAY_SIM_BIN="$simdir/wxpay-sim" go test -count=1 -v -run ''^TestWXPaySim$'' ./plugin-demo/pluginv1/payment_wechatpay_v3
+
+    ```
+
+
+    测试自动创建临时商户和密钥，启动本机回调服务并开启严格验签。平台证书和微信支付公钥各跑一遍扫码、H5 和 JSAPI，检查查单、重复通知、错误签名、关单和退款。过期用例需要实际等待约 64 秒，添加
+    `-short` 可跳过等待。测试结束后会关闭服务并删除临时商户，下载的模拟器保留在 `$simdir`。
+
+
+    模拟器可以验证接口行为。正式上线前还需要用真实商户检查支付产品权限、H5 授权域名、微信内调起与公网回调。
+
+    '
+  capabilities:
+    payment:
+      close: true
+      methods:
+      - wechat_native
+      - wechat_jsapi
+      - wechat_h5
+      query: true
+      refund: true
