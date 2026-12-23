@@ -1,4 +1,5 @@
 <script setup>
+import HelpLink from "@/components/HelpLink.vue";
 import AdminAppApproval from '@/components/AdminAppApproval.vue';
 import AccountAvatar from '@/components/AccountAvatar.vue';
 import ConsoleLayout from '@/components/ConsoleLayout.vue';
@@ -619,7 +620,7 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
         </button>
         <template v-else
           ><router-link to="/console">用户控制台 <JumpIcon /></router-link
-          ><router-link to="/docs">帮助文档</router-link></template
+          ><HelpLink admin>帮助文档</HelpLink></template
         >
         <router-link v-if="hasPermission('tickets.list')" :to="buildAdminUrl('/tickets')" title="待回复工单"
           ><t-badge :count="support?.total" size="small"><NotificationIcon size="19px" /></t-badge
@@ -639,7 +640,7 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
       <div class="ops-results ops-account" v-if="account" @click="close">
         <router-link :to="buildAdminUrl('/profile')"><UserIcon />个人资料</router-link
         ><router-link to="/console"><JumpIcon />用户控制台</router-link
-        ><router-link to="/docs"><HelpCircleIcon />帮助文档</router-link
+        ><HelpLink admin><HelpCircleIcon />帮助文档</HelpLink
         ><router-link to="/"><HomeIcon />返回官网</router-link>
         <button @click="logout"><LogoutIcon />退出登录</button>
       </div>

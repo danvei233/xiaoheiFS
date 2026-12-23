@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from "@/components/HelpLink.vue";
 import { ArrowLeftIcon, SecuredIcon } from "tdesign-icons-vue-next";
 import { useSiteStore } from "@/stores/site";
 
@@ -16,7 +17,7 @@ const site = useSiteStore();
         <strong>{{ site.siteName }}</strong>
       </router-link>
       <div>
-        <router-link to="/docs">文档中心</router-link>
+        <HelpLink :admin="admin">文档中心</HelpLink>
         <router-link to="/">
           <ArrowLeftIcon />
           返回首页
