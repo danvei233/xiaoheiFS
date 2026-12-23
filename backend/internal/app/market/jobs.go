@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/rs/zerolog/log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -78,9 +79,25 @@ func (s *Service) Jobs() []Job {
 	defer s.mu.RUnlock()
 	return slices.Clone(s.state.History)
 }
+func (s *Service) CachedView() View {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	s.displayMu.Lock()
+	defer s.displayMu.Unlock()
+	if s.display == nil {
+		v := s.viewLocked()
+		s.display = &v
+	}
+	v := *s.display
+	v.Jobs = slices.Clone(s.state.History)
+	return v
+}
 func (s *Service) View() View {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.viewLocked()
+}
+func (s *Service) viewLocked() View {
 	cfg := s.state.Config
 	view := View{Config: cfg, Platform: s.platform, Host: s.hostVersion, LastCheck: s.state.LastCheck, Network: s.state.Network, Sequence: s.index.Sequence, Security: s.security.Sequence, Expires: min(s.index.Expires, s.security.Expires), Jobs: slices.Clone(s.state.History), Items: []Entry{}}
 	for _, p := range s.index.Plugins {
@@ -473,6 +490,12 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	if e = os.Remove(s.path("journal")); e != nil {
 		return rollback(e)
 	}
+	if len(list) > 0 {
+		status, _ := trust.Verify(live, []ed25519.PublicKey{trust.Public(p.AuthorKey)})
+		if err := s.repo.UpdatePluginSignatureStatus(ctx, p.Category, p.PluginID, domain.PluginSignatureStatus(status)); err != nil {
+			log.Error().Err(err).Msg("refresh installed plugin status")
+		}
+	}
 	for i, b := range s.backups(p) {
 		if i >= keep {
 			_ = os.RemoveAll(filepath.Join(s.dir, "backups", p.ID, b.ID))
@@ -516,4 +539,10 @@ func (s *Service) Summary() Summary {
 		}
 	}
 	return summary
+}
+
+func (s *Service) InvalidateView() {
+	s.mu.Lock()
+	s.display = nil
+	s.mu.Unlock()
 }

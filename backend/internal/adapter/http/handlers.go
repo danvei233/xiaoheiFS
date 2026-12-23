@@ -104,6 +104,7 @@ type HandlerDeps struct {
 
 type Handler struct {
 	approvals         appauth.AdminApprovals
+	maintenance       maintenanceWindows
 	installed         func()
 	authSvc           AuthService
 	catalogSvc        *appcatalog.Service

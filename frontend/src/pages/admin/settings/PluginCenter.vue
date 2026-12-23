@@ -3,6 +3,9 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, 
 import { useRoute, useRouter } from 'vue-router';
 import { RefreshIcon, SearchIcon, ArrowLeftIcon, CheckCircleFilledIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { forSession } from './pluginCache';
+import OperationVerify from './OperationVerify.vue';
+import PluginCapabilities from './PluginCapabilities.vue';
 import { http } from '@/services/http';
 import { useAdminAuthStore } from '@/stores/adminAuth';
 import { categories, modes, size, formatDate, rating } from './market';
@@ -24,6 +27,9 @@ const route = useRoute(),
   auth = useAdminAuthStore();
 const base = '/admin/api/v1/plugin-market/';
 const primary = computed(() => auth.profile?.permissions?.includes('*'));
+const cache = forSession(auth.token);
+const verified = ref(false),
+  verifyAttempt = ref(0);
 const view = ref<View>(),
   settings = ref<Settings>(),
   loading = ref(false),
@@ -249,23 +255,44 @@ async function refresh(check = false) {
   try {
     if (check) offline.value = !(await http.post(base + 'check', {}, { timeout: 30000 })).data.fresh;
     const { data } = await http.get<View>(base + 'status', { timeout: 30000 });
+    cache.view = data;
+    cache.checked = Date.now();
+    cache.installed = undefined;
     view.value = data;
     jobs.value = data.Jobs || [];
     reset();
     schedule();
-    reviews.value = (await http.get(base + 'reviews')).data || {};
+    http
+      .get(base + 'reviews')
+      .then(({ data }) => {
+        cache.reviews = data || {};
+        reviews.value = cache.reviews;
+      })
+      .catch(() => {});
   } catch (e) {
     err.value = reason(e);
   } finally {
     loading.value = false;
   }
 }
+function loadCached() {
+  if (!primary.value) return;
+  if (cache.view) {
+    view.value = cache.view;
+    reviews.value = cache.reviews;
+    jobs.value = cache.view.Jobs || [];
+    reset();
+    schedule();
+    if (Date.now() - cache.checked < 60000) return;
+  }
+  refresh();
+}
 watch(primary, (ok) => {
-  if (ok) refresh();
+  if (ok) loadCached();
 });
 onMounted(() => {
   applyTheme();
-  refresh();
+  loadCached();
 });
 onUnmounted(() => {
   stopped = true;
@@ -274,6 +301,7 @@ onUnmounted(() => {
   else document.documentElement.removeAttribute('theme-mode');
 });
 function ask(type: string, values: Record<string, unknown> = {}) {
+  verified.value = false;
   payload.value = values;
   action.value = type;
   code.value = '';
@@ -309,6 +337,8 @@ async function submit() {
       code: code.value,
       confirmation: confirmText.value,
     });
+    cache.checked = 0;
+    cache.installed = undefined;
     dialog.value = false;
     if (action.value === 'install') {
       jobs.value = [data.job, ...jobs.value];
@@ -318,6 +348,8 @@ async function submit() {
       await refresh();
     }
   } catch (e) {
+    verified.value = false;
+    verifyAttempt.value++;
     failure.value = reason(e);
   } finally {
     pending.value = false;
@@ -366,7 +398,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
     <nav v-if="!detail">
       <button v-for="[id, title] in menu" :key="id" :aria-pressed="tab === id" @click="setTab(id)">{{ title }}</button>
     </nav>
-    <Installed v-if="tab === 'installed'" />
+    <Installed v-if="tab === 'installed' && !detail" :catalog="view?.Items" @details="open" @disk-change="refresh()" />
     <template v-else-if="view && settings">
       <template v-if="detail && selected && pref">
         <t-link theme="primary" @click="fromList ? router.back() : setTab(tab)"><ArrowLeftIcon />返回列表</t-link>
@@ -404,7 +436,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
               <p>{{ detail.Permissions.join('、') }}</p>
               <p class="muted">原生进程按主控系统账号权限运行，权限声明不提供沙箱隔离。</p>
               <h3>此版本的接口能力</h3>
-              <pre>{{ JSON.stringify(selected.Capabilities, null, 2) }}</pre>
+              <PluginCapabilities :data="selected.Capabilities" />
             </template>
             <template v-if="active === 'versions'">
               <h3>版本与更新日志</h3>
@@ -444,7 +476,14 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
               </div>
               <t-button @click="ask('settings', { settings })">保存插件偏好</t-button>
             </template>
-            <Reviews v-if="active === 'reviews'" :rows="reviews[detail.ID] || []" :item="detail" :version="version" />
+            <Reviews
+              @published="reviews[detail.ID] = $event"
+              :key="detail.ID"
+              v-if="active === 'reviews'"
+              :rows="reviews[detail.ID] || []"
+              :item="detail"
+              :version="version"
+            />
           </div>
           <aside class="box">
             <h3>安装信息</h3>
@@ -687,7 +726,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
           action
         ]
       "
-      :confirm-btn="{ loading: pending, disabled: code.length !== 6 }"
+      :confirm-btn="{ loading: pending, disabled: !verified && !/^\d{6}$/.test(code) }"
       @confirm="submit"
     >
       <template v-if="action === 'install' && plan">
@@ -705,14 +744,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
         <p>我接受运行此未签名插件的风险</p>
         <t-input v-model="confirmText"
       /></template>
-      <p>请输入身份验证器的 6 位动态验证码</p>
-      <t-input
-        v-model="code"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        :maxlength="6"
-        placeholder="动态验证码"
-      />
+      <OperationVerify v-if="dialog" :key="verifyAttempt" v-model="code" v-model:verified="verified" />
       <p v-if="failure" style="color: var(--td-error-color)">{{ failure }}</p>
     </t-dialog>
   </section>
@@ -977,8 +1009,28 @@ code {
   }
 }
 @media (max-width: 620px) {
+  .market > .bar:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .market > .bar:first-child .muted {
+    display: none;
+  }
+  .market h1 {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .market > .bar:first-child .line {
+    gap: 6px;
+  }
+  .market > .bar:first-child :deep(.t-button) {
+    padding: 0 9px;
+  }
   .box {
-    padding: 16px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 14px;
   }
   .market,
   .cards {

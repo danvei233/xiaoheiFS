@@ -37,7 +37,7 @@ func (h *Handler) updateCheck(c *gin.Context) {
 func (h *Handler) updateAction(c *gin.Context) {
 	var input struct {
 		Action   string              `json:"action" validate:"required,oneof=settings install rollback"`
-		Code     string              `json:"code" validate:"required,len=6,numeric"`
+		Code     string              `json:"code" validate:"omitempty,len=6,numeric"`
 		Tag      string              `json:"tag" validate:"required_unless=Action settings,max=110"`
 		Backup   string              `json:"backup" validate:"required_if=Action rollback,excluded_unless=Action rollback,max=64"`
 		Settings *sysupdate.Settings `json:"settings" validate:"required_if=Action settings,excluded_unless=Action settings"`
@@ -46,14 +46,9 @@ func (h *Handler) updateAction(c *gin.Context) {
 		c.JSON(400, gin.H{"error": domain.ErrInvalidInput.Error()})
 		return
 	}
-	if !updateAttempts.Allow() {
-		c.JSON(429, gin.H{"error": "验证过于频繁，请稍后重试"})
-		return
-	}
 	id := getUserID(c)
-	if err := h.authSvc.VerifyTOTP(c, id, input.Code); err != nil {
-		h.adminSvc.Audit(c, id, "system.update.denied", "system", input.Action, nil)
-		c.JSON(403, gin.H{"error": "请先绑定身份验证器，并输入有效的动态验证码"})
+	finish, ok := h.authorizeMaintenance(c, input.Code, "system.update", input.Action)
+	if !ok {
 		return
 	}
 	var err error
@@ -67,5 +62,6 @@ func (h *Handler) updateAction(c *gin.Context) {
 		c.JSON(409, gin.H{"error": err.Error()})
 		return
 	}
+	finish()
 	c.JSON(202, h.updates.Status())
 }

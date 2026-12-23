@@ -371,6 +371,9 @@ func (h *Handler) AdminPluginInstall(c *gin.Context) {
 			"signature_status": inst.SignatureStatus,
 		})
 	}
+	if h.market != nil {
+		h.market.InvalidateView()
+	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "plugin": inst})
 }
 
@@ -424,6 +427,9 @@ func (h *Handler) AdminPluginImportFromDisk(c *gin.Context) {
 		h.adminSvc.Audit(c, getUserID(c), "plugin.import", "plugin", inst.Category+"/"+inst.PluginID, map[string]any{
 			"signature_status": inst.SignatureStatus,
 		})
+	}
+	if h.market != nil {
+		h.market.InvalidateView()
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "plugin": inst})
 }
@@ -484,6 +490,9 @@ func (h *Handler) AdminPluginUninstall(c *gin.Context) {
 	}
 	if h.adminSvc != nil {
 		h.adminSvc.Audit(c, getUserID(c), "plugin.uninstall", "plugin", uri.Category+"/"+uri.PluginID+"/"+apppluginadmin.DefaultInstanceID, map[string]any{})
+	}
+	if h.market != nil {
+		h.market.InvalidateView()
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

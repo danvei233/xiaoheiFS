@@ -38,6 +38,7 @@ const sidebar = [
     text: '插件对接',
     items: [
       { text: '插件中心与独立更新', link: '/plugins/market' },
+      { text: '管理员 App 操作确认', link: '/plugins/app-operations' },
       { text: '选插件与管理实例', link: '/plugins/overview' },
       { text: '轻舟与 OpenIDCS', link: '/plugins/lightboat' },
       { text: '小黑财务代理', link: '/plugins/proxy' },

@@ -32,7 +32,7 @@ func (m *AdminManager) List(ctx context.Context) ([]appshared.PluginListItem, er
 	}
 	out := make([]appshared.PluginListItem, 0, len(items))
 	for _, it := range items {
-		it.SignatureStatus, _ = m.inner.SignatureStatusOnDisk(it.Category, it.PluginID)
+		// Bootstrap and installs persist the verified status. Launch still rechecks the live files.
 		out = append(out, mapListItem(it))
 	}
 	return out, nil

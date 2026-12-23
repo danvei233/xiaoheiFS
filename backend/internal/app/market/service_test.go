@@ -239,3 +239,30 @@ func TestRecovery(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestCachedOfficialCatalog(t *testing.T) {
+	s, _ := newTest(t)
+	v := s.CachedView()
+	if len(v.Items) != 15 {
+		t.Fatal("incomplete catalog")
+	}
+	seen := map[int]bool{}
+	for _, item := range v.Items {
+		if item.Discussion <= 0 || seen[item.Discussion] || item.Icon == "" {
+			t.Fatalf("bad discussion or logo %s", item.ID)
+		}
+		seen[item.Discussion] = true
+	}
+	first := s.display
+	s.CachedView()
+	if first != s.display {
+		t.Fatal("repeated scan")
+	}
+	s.mu.Lock()
+	s.state.LastCheck = 42
+	err := s.save()
+	s.mu.Unlock()
+	if err != nil || s.CachedView().LastCheck != 42 || first == s.display {
+		t.Fatal("stale catalog")
+	}
+}

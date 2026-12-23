@@ -10,7 +10,8 @@ import (
 )
 
 type MarketService interface {
-	View() market.View
+	CachedView() market.View
+	InvalidateView()
 	Summary() market.Summary
 	Reviews() market.Reviews
 	Jobs() []market.Job
@@ -31,7 +32,7 @@ func (h *Handler) marketAdmin(c *gin.Context) {
 	}
 	h.updateAdmin(c)
 }
-func (h *Handler) marketView(c *gin.Context) { c.JSON(200, h.market.View()) }
+func (h *Handler) marketView(c *gin.Context) { c.JSON(200, h.market.CachedView()) }
 func (h *Handler) marketJobs(c *gin.Context) { c.JSON(200, gin.H{"jobs": h.market.Jobs()}) }
 func (h *Handler) marketCheck(c *gin.Context) {
 	if !marketChecks.Allow() {
@@ -63,7 +64,7 @@ func (h *Handler) marketPlan(c *gin.Context) {
 func (h *Handler) marketAction(c *gin.Context) {
 	var input struct {
 		Action       string         `json:"action" validate:"required,oneof=install settings cancel trust"`
-		Code         string         `json:"code" validate:"required,len=6,numeric"`
+		Code         string         `json:"code" validate:"omitempty,len=6,numeric"`
 		Token        string         `json:"token" validate:"required_if=Action install,required_if=Action cancel,omitempty,len=32,hexadecimal"`
 		Settings     *market.Config `json:"settings" validate:"required_if=Action settings,excluded_unless=Action settings"`
 		ID           string         `json:"id" validate:"required_if=Action trust,max=129"`
@@ -74,14 +75,9 @@ func (h *Handler) marketAction(c *gin.Context) {
 		c.JSON(400, gin.H{"error": domain.ErrInvalidInput.Error()})
 		return
 	}
-	if !updateAttempts.Allow() {
-		c.JSON(429, gin.H{"error": "验证过于频繁，请稍后重试"})
-		return
-	}
 	id := getUserID(c)
-	if err := h.authSvc.VerifyTOTP(c, id, input.Code); err != nil {
-		h.adminSvc.Audit(c, id, "market.denied", "plugin", input.Action, nil)
-		c.JSON(403, gin.H{"error": "请输入有效的身份验证器动态验证码"})
+	finish, ok := h.authorizeMaintenance(c, input.Code, "market", input.Action)
+	if !ok {
 		return
 	}
 	var job market.Job
@@ -108,6 +104,7 @@ func (h *Handler) marketAction(c *gin.Context) {
 		c.JSON(409, gin.H{"error": err.Error()})
 		return
 	}
+	finish()
 	c.JSON(202, gin.H{"job": job})
 }
 func (h *Handler) marketReviews(c *gin.Context) { c.JSON(200, h.market.Reviews()) }

@@ -137,17 +137,7 @@ func (h *Handler) startApproval(c *gin.Context, method, path string, user domain
 		rejectApproval(c)
 		return
 	}
-	agent := c.Request.UserAgent()
-	browser := "其他浏览器"
-	for _, name := range []string{"Edg", "Firefox", "Chrome", "Safari"} {
-		if strings.Contains(agent, name+"/") {
-			browser = name
-			if name == "Edg" {
-				browser = "Edge"
-			}
-			break
-		}
-	}
+	browser := approvalBrowser(c)
 	ch, err := h.approvals.Start(time.Now(), method, path, c.ClientIP(), browser, user)
 	if err != nil {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": domain.ErrTooManyAttempts.Error()})
@@ -231,6 +221,7 @@ func (h *Handler) AdminApprovalScan(c *gin.Context) {
 func (h *Handler) AdminApprovalDecision(c *gin.Context) {
 	var in struct {
 		ID       string `json:"id" validate:"required,len=32,hexadecimal"`
+		Purpose  string `json:"purpose" validate:"omitempty,oneof=login maintenance"`
 		Decision string `json:"decision" validate:"required,oneof=approve deny"`
 	}
 	if bindJSON(c, &in) != nil {
@@ -241,7 +232,10 @@ func (h *Handler) AdminApprovalDecision(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.approvals.Decide(time.Now(), in.ID, u, in.Decision == "approve", mfa); err != nil {
+	if in.Purpose == "login" {
+		in.Purpose = ""
+	}
+	if err := h.approvals.DecideFor(time.Now(), in.ID, u, in.Decision == "approve", mfa, in.Purpose); err != nil {
 		approvalChallengeError(c, err)
 		return
 	}
@@ -291,4 +285,19 @@ func (h *Handler) AdminApprovalResult(c *gin.Context) {
 	c.JSON(200, gin.H{"status": "approved", "access_token": access, "refresh_token": refresh, "expires_in": tokenExpirySeconds,
 		"totp_enabled": u.TOTPEnabled, "mfa_unlocked": true, "mfa_required": false, "mfa_bind_required": false,
 		"user": gin.H{"id": u.ID, "username": u.Username, "role": u.Role}})
+}
+
+func approvalBrowser(c *gin.Context) string {
+	agent := c.Request.UserAgent()
+	browser := "其他浏览器"
+	for _, name := range []string{"Edg", "Firefox", "Chrome", "Safari"} {
+		if strings.Contains(agent, name+"/") {
+			browser = name
+			if name == "Edg" {
+				browser = "Edge"
+			}
+			break
+		}
+	}
+	return browser
 }

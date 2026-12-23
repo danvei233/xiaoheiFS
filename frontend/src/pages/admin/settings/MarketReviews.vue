@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { Item, Review } from './market';
+import { findThread, publish } from './githubDiscussion';
 import { rating } from './market';
 const props = defineProps<{ item: Item; rows: Review[]; version: string }>();
 const star = ref(-1),
@@ -9,7 +10,20 @@ const star = ref(-1),
   page = ref(1),
   my = ref(0),
   body = ref(''),
-  copied = ref('');
+  token = ref(''),
+  busy = ref(false),
+  note = ref(''),
+  reply = ref<Review>(),
+  kind = ref('comment');
+const secure = window.isSecureContext;
+const editor = ref<HTMLElement>();
+const emit = defineEmits<{ published: [Review[]] }>();
+function respond(row?: Review) {
+  reply.value = row;
+  if (row) kind.value = 'comment';
+  editor.value?.scrollIntoView({ block: 'center' });
+}
+
 const versions = computed(() => Array.from(new Set(props.rows.map((r) => r.version).filter(Boolean))));
 const matching = computed(() => props.rows.filter((r) => !version.value || version.value === r.version));
 const results = computed(() =>
@@ -22,16 +36,68 @@ const results = computed(() =>
     ),
 );
 const discussion = computed(() =>
-  props.item.Discussion ? 'https://github.com/XiaoheiCloud/xiaoheiFS-Registry/discussions/' + props.item.Discussion : '',
+  props.item.Discussion
+    ? 'https://github.com/XiaoheiCloud/xiaoheiFS-Registry/discussions/' + props.item.Discussion
+    : '',
 );
 watch([version, order, star], () => (page.value = 1));
-async function copy() {
-  const text = '/rate ' + my.value + '\nversion: ' + props.version + '\n' + body.value.trim();
+async function post() {
+  if (busy.value || !discussion.value || !body.value.trim() || !token.value.trim()) return;
+  const rating = kind.value === 'rating' && !reply.value;
+  const key = token.value.trim();
+  token.value = '';
+  note.value = '';
+  busy.value = true;
+  const text = body.value.trim();
   try {
-    await navigator.clipboard.writeText(text);
-    copied.value = '已复制，请在对应公开讨论中确认发布。';
-  } catch {
-    copied.value = text;
+    if (!rating && text.startsWith('/rate')) throw Error('如需评分，请切换为评价模式');
+    const thread = await findThread(key, props.item.Discussion, reply.value?.url || '', rating);
+    const action = reply.value ? '回复' : rating && thread.parent ? '更新已有评分' : '发布';
+    if (
+      !window.confirm(
+        '以 GitHub 用户 ' +
+          thread.viewer +
+          ' 公开' +
+          action +
+          '到「' +
+          props.item.Title +
+          '」？请确保没有包含任何敏感信息。',
+      )
+    )
+      return;
+    const message = rating ? '/rate ' + my.value + '\nversion: ' + props.version + '\n' + text : text;
+    const result = await publish(key, thread, message, !!reply.value);
+    const user = result.author.login;
+    const rows = props.rows.slice();
+    if (reply.value) {
+      const i = rows.findIndex((r) => r.url === reply.value?.url);
+      if (i >= 0) rows[i] = { ...rows[i], replies: [...rows[i].replies, { user, body: text }] };
+    } else {
+      const i = rows.findIndex((r) => r.url === result.url);
+      const replies = i >= 0 ? rows.splice(i, 1)[0].replies : [];
+      rows.unshift({
+        user,
+        body: text,
+        time: result.updatedAt,
+        url: result.url,
+        stars: rating ? my.value : 0,
+        version: rating ? props.version : '',
+        replies,
+      });
+    }
+    emit('published', rows);
+    body.value = '';
+    reply.value = undefined;
+    my.value = 0;
+    star.value = -1;
+    version.value = '';
+    order.value = 'new';
+    page.value = 1;
+    note.value = '已公开发布。其他站点将在同步后看到内容。';
+  } catch (e) {
+    note.value = e instanceof TypeError ? '网络异常，请先打开原帖核对发布结果，避免重复提交。' : (e as Error).message;
+  } finally {
+    busy.value = false;
   }
 }
 </script>
@@ -87,6 +153,7 @@ async function copy() {
       <strong>{{ r.user }} · {{ r.stars ? r.stars + ' 星' : '讨论' }}</strong> {{ r.version }} ·
       {{ r.time.slice(0, 10) }}
       <a v-if="r.url.startsWith('https://github.com/')" :href="r.url" rel="noreferrer" target="_blank">原帖</a>
+      <t-link v-if="discussion" theme="primary" :disabled="busy" @click="respond(r)">回复</t-link>
       <p>{{ r.body }}</p>
       <blockquote v-for="(reply, i) in r.replies" :key="i">{{ reply.user }} · {{ reply.body }}</blockquote>
     </article>
@@ -97,15 +164,50 @@ async function copy() {
       :page-size="8"
       :show-page-size="false"
     />
-    <h3>评价 v{{ props.version }}</h3>
-    <t-rate v-model="my" :allow-half="false" />
-    <t-textarea v-model="body" :maxlength="1500" placeholder="请勿填写站点地址、密钥或客户信息，讨论内容将公开。" />
-    <div class="line">
-      <t-button :disabled="!my || !body.trim()" @click="copy">复制评价</t-button>
-      <a v-if="discussion" :href="discussion" target="_blank" rel="noreferrer">前往 GitHub 发布或编辑</a>
-      <span v-else>此插件尚未关联公开讨论，暂不能发布。</span>
-    </div>
-    <pre v-if="copied">{{ copied }}</pre>
+    <section v-if="discussion" ref="editor">
+      <div class="line">
+        <h3>{{ reply ? '回复 ' + reply.user : '参与讨论' }}</h3>
+        <t-link v-if="reply" :disabled="busy" @click="respond()">取消回复</t-link>
+        <a :href="discussion" target="_blank" rel="noreferrer">在 GitHub 直接评论 ↗</a>
+      </div>
+      <template v-if="secure">
+        <div v-if="!reply" class="line">
+          <t-radio-group v-model="kind" :disabled="busy" variant="default-filled">
+            <t-radio-button value="comment">讨论</t-radio-button
+            ><t-radio-button value="rating">评价 v{{ props.version }}</t-radio-button>
+          </t-radio-group>
+          <t-rate v-if="kind === 'rating'" v-model="my" :disabled="busy" :allow-half="false" />
+        </div>
+        <t-textarea
+          v-model="body"
+          :disabled="busy"
+          :maxlength="reply ? 1200 : 1500"
+          placeholder="内容将公开，请勿填写密钥、站点地址或客户信息。"
+        />
+        <p>
+          从这里发布需要自己的 GitHub 讨论读写权限。令牌仅由浏览器直连
+          GitHub，每次发送后清空。也可用上方链接在原帖评论。
+        </p>
+        <t-input
+          type="password"
+          v-model="token"
+          :disabled="busy"
+          autocomplete="off"
+          placeholder="个人 GitHub 令牌，仅限讨论权限"
+        />
+        <div class="line">
+          <t-button
+            :loading="busy"
+            :disabled="!token.trim() || !body.trim() || (kind === 'rating' && !my)"
+            @click="post"
+            >{{ reply ? '发布回复' : kind === 'rating' ? '发布评价' : '发表评论' }}</t-button
+          >
+          <span role="status">{{ note }}</span>
+        </div>
+      </template>
+      <p v-else>请通过 HTTPS 访问管理台，或使用上方链接直接参与讨论。</p>
+    </section>
+    <p v-else>此插件尚未关联公开讨论。</p>
   </div>
 </template>
 <style scoped>
@@ -148,5 +250,24 @@ p,
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.reviews {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reviews a {
+  color: var(--td-brand-color);
+  margin-right: 8px;
+}
+blockquote {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 2px solid var(--td-component-stroke);
+  background: var(--td-bg-color-secondarycontainer);
+}
+@media (max-width: 600px) {
+  .line :deep(.t-select__wrap) {
+    width: 100% !important;
+  }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OperationVerify from './OperationVerify.vue'
 import { computed, reactive, ref, watch } from 'vue';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -20,16 +21,17 @@ const notes = computed(() => DOMPurify.sanitize(marked.parse(s.value?.Latest?.No
   ALLOWED_ATTR: ['href'], ALLOWED_URI_REGEXP: /^https:\/\//i
 }));
 watch(() => JSON.stringify(s.value?.Settings), () => Object.assign(options,s.value?.Settings), {immediate:true});
+const verified=ref(false), verifyAttempt=ref(0);
 const confirm = ref(false), code = ref(''), tag = ref(''), backup = ref('');
 const action = ref<'settings'|'install'|'rollback'>('settings');
 const title = computed(() => action.value === 'settings' ? '保存更新设置' : (action.value === 'rollback' ? '回滚至 ' : '更新至 ') + tag.value);
 function open(a: typeof action.value, version = '', id = '') {
-  code.value='';action.value=a;tag.value=version;backup.value=id;confirm.value=true;
+  verified.value=false;code.value='';action.value=a;tag.value=version;backup.value=id;confirm.value=true;
 }
 async function submit() {
-  if (locked.value || !/^\d{6}$/.test(code.value)) return;
+  if (locked.value || !verified.value && !/^\d{6}$/.test(code.value)) return;
   const data= action.value==='settings' ? {settings:{...options}} : {tag:tag.value,backup:backup.value};
-  if(await store.run(action.value,{...data,code:code.value}))confirm.value=false;
+  if(await store.run(action.value,{...data,code:code.value}))confirm.value=false; else {verified.value=false;verifyAttempt.value++}
   code.value='';
 }
 </script>
@@ -89,10 +91,9 @@ async function submit() {
         </div>
       </t-card>
     </template>
-    <t-dialog v-model:visible="confirm" width="min(440px,94vw)" :header="title" :confirm-btn="{loading:store.busy,disabled:locked || !/^\d{6}$/.test(code)}" @confirm="submit" @close="code=''">
+    <t-dialog v-model:visible="confirm" width="min(440px,94vw)" :header="title" :confirm-btn="{loading:store.busy,disabled:locked || !verified && !/^\d{6}$/.test(code)}" @confirm="submit" @close="code=''">
       <p v-if="action!=='settings'">操作将短暂中断服务。请先备份数据库并确认迁移兼容。回滚只恢复程序和内置前端，不会还原数据库。</p>
-      <p>请输入管理员身份验证器中的 6 位动态验证码。</p>
-      <t-input v-model="code" :maxlength="6" autocomplete="one-time-code" placeholder="动态验证码" @enter="submit" />
+      <OperationVerify v-if="confirm" :key="verifyAttempt" v-model="code" v-model:verified="verified" />
     </t-dialog>
   </div>
   <t-alert v-else theme="warning" message="仅主管理员可进行系统更新" />
@@ -114,4 +115,5 @@ small{display:block;color:var(--td-text-color-secondary);font-size:13px}
 .update-page :deep(.t-alert){margin-top:12px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.overview{grid-template-columns:1fr 1fr}}
 @media(max-width:480px){.overview{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.update-page>.page-header{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;gap:6px}}
 </style>

@@ -45,6 +45,9 @@ type State struct {
 	Trust     map[string]string
 }
 type Service struct {
+	// Display-only snapshot. Never used for planning, trust or launch.
+	displayMu                        sync.Mutex
+	display                          *View
 	mu                               sync.RWMutex
 	change, refresh                  sync.Mutex
 	root, dir, platform, hostVersion string
@@ -118,6 +121,7 @@ func New(host Host, repo ports.PluginInstallationRepository, version string) (*S
 }
 func (s *Service) path(name string) string { return filepath.Join(s.dir, name+".json") }
 func (s *Service) save() error {
+	s.display = nil
 	b, e := json.Marshal(s.state)
 	if e != nil {
 		return e
@@ -291,6 +295,7 @@ func (s *Service) Approve(local, hash, confirmation string) error {
 }
 func (s *Service) Start(ctx context.Context) {
 	go func() {
+		s.CachedView()
 		next := time.Time{}
 		for {
 			full := time.Now().After(next)
@@ -404,5 +409,6 @@ func (s *Service) Refresh(ctx context.Context, full bool) bool {
 			}
 		}
 	}
+	s.CachedView()
 	return good && fresh
 }
