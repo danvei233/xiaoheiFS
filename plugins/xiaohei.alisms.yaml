@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: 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
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,118 @@ versions:
     linux_arm64: e91344323dcded96954e88668b9d38a02d1a534be1d37b3da0438df650f31547
     windows_amd64: 92db231b3841808e8f9621f0b05006e36d245bce6309027ab2a480069bd48e15
     windows_arm64: 684a0421035bd9394d4155ccc1efed4d31062fadfa9e0b819c88c65fe70d3d04
+  readme: '# 阿里云短信
+
+
+    将验证码和业务通知发往已审核的阿里云短信模板，按实际发送计费。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `alisms`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在短信设置中绑定实例，配置模板变量和签名，经授权后向测试号码试发。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)
+
+
+    ## alisms（阿里云短信）
+
+
+    ## 能力
+
+
+    - `Send`：模板短信（TemplateCode + TemplateParam）
+
+
+    ## 配置项（插件管理页 -> 配置）
+
+
+    来自 `schemas/config.schema.json`：
+
+
+    - `access_key_id`
+
+    - `access_key_secret`（secret）
+
+    - `sign_name`：短信签名
+
+
+    ## Send 约定
+
+
+    本插件按阿里云短信产品能力发送“模板短信”。如果宿主传入 `content` 但未传 `template_id`，插件会返回参数错误（InvalidArgument），不会静默忽略。
+
+    '
+  capabilities:
+    sms:
+      send: true
+- version: 1.0.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: alisms-v1.0.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: alisms-v1.0.1-freebsd_amd64.zip
+      size: 5836709
+      sha256: 7777dacf3aa2322059cb47d498e415ceedcbd23276ae9f3fdc26461fd0d18ac8
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: alisms-v1.0.1-linux_amd64.zip
+      size: 5863233
+      sha256: c1b53424fbb6ab8c22bf639320b50ef0debf6a1aae941ac49eea5933b67f879e
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: alisms-v1.0.1-linux_arm64.zip
+      size: 5296236
+      sha256: 8210c9c491bcc9c39a4c31c22786a8c2441a3372d940e8763268b750af66a04d
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: alisms-v1.0.1-windows_amd64.zip
+      size: 6025532
+      sha256: 83378e06d8a6b7117a272c8bc81648880be9494d79a7c8ea1c6e99895449253c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: alisms-v1.0.1-windows_arm64.zip
+      size: 5370505
+      sha256: 5b362217130ae038e8f6ae575eb9f4eb9edd5989b1f61c923a281805d9fa16a0
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/alisms-v1.0.1/alisms-v1.0.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: ee62eb889fd0fba2e15a7f1178189266114b5d301bb25fc55b6e9bc16f44cbef
+    linux_amd64: 1fa4d646182d824d59e2271dd22c5def7f9837665856f72269b9e9d7c32217db
+    linux_arm64: b6a73d9fc7c8af7d17f8ef8155ef1bbe1548a59311777cc835c89cd855d65d72
+    windows_amd64: 17f89e951a6da1367b63f5ed592e08b12ca4fb884dbefda4827ff8b673bd361d
+    windows_arm64: 0c8d61bd924e5d80ca6234f8ebad42c5c5054409c9b8a59bf063da5f805747fd
   readme: '# 阿里云短信
 
 

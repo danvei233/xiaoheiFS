@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAIAAABoJHXvAAAFjklEQVR4nO2db0xVdRjHz70cARNEFAiQBYqI0GBdYpDGHEiu3rTqhS/6K7M1W1ub2dboRcvWslqbuTVrNauR2Z+tmsze1AJDF2Ihf0Tu2MUQkyQYoKgoXO+fXtiWwe137p9zfvf3vff7eQkP53n4HT7nee7vnnOxOZuyNYKDPdoFkNDQ/Zo/2jWQEKBhYOj0CwsaBgYNA4OGgUHDwKBhYNAwMGgYGDQMDBoGBk8YGLwkgkHDwKBhYNAwMGgYGDQMDN4iAAYNA4M9DAwaBgYNA4OGgUHDwKBhYNAwMGgYGDQMDBoGBg0Dg4aBQcPAoGFg8ISBwUsiGDQMDN4iAAYNA0NSD8tZu3XNPe9YdPAR5/tnO3cF/FZh9Vu5xdssyruQmYv9XYfrLE1Bw8CQZJjVWdTpw1ZXQsPAiJHXYYr8Fn4aRuYRCz1M8Hct2Ty/103DYPB53Wc6X7E6C3uYaQwc33Fp/Fers+hWJwieY18VedzT5h7TdaLRdaIxkiPYE5Id9zcvzXCIw4ZP7Rkb+iaSREGiUA+TMGKFjq2kZp/h2Rofbh7qeVtOQexhIlY7Xs7Kf1Acc3miy/nL89L+2HS/lERBGebX5BQTJNmFWwrKdohjZmdGeluf8npmpVSkaTTs/1iWVV2y4V1xjNcz09vyhPv6uJySbqLQlKhOD1ucml++qcluTxTE+P2+vrbtVy46pVV1Exo2Hz0x7a76g4uSlovDBjtfnRj5UU5Jt8Ip8T/YbHp57cdL0taKw0ZcTeecH8opaR66Aqv0D3WPDobxU872F/4c/NysGtZV716es1EcMzXaNtDRGK114yXxX/JLn80rbhDHzEwP9v78tN/vkVJRABQaOsLDrAtpZt7mosrXxDE35qa6Wx67YfZ2TEjQME3TtNT00rKNH9lsotXw+dw9R7ZeuzIsq6jAKDR0ROvgiYszHfUH9UUp4rD+9p1TYx2RpTKBeDfMnpBUselA8pI8cdhQ394Lv38tpyQx8IZF1sNsZTX70jLuFgf9de6wq2t3+ElMJa4NK3I0Zhc8JI6ZnujuO/acOi9+4KdELdy1zF29pbB8pzhm9tqFk61Perzy9nYNUegNzJ++XCNtYk7PqirbsFcc4/XMnGx5fO76mJSKgkXW2ytBZJH29sptKXdU1H1mTzDY2+1u2z49eVpGQaEQdz1MT1xaed8XickrxGEDnbvGz/8gp6SQUKiHSdj8tdl1R+3+lGXF4rA/XAeG+j+wuJYwiS/D7qx6IzPX4OmSidGjpzteklNPGCj0Osxqw1aVPJO/zuDRo6vTZ04e2ebzRW1v15B4MSxrZX1p1eviGPfc1G/R3ts1JC4MS00vqajdb7MlCGJ8Pndna8PVy2etKcE0Yt+wpOSM6iD2dk+1vzg5dlxOSZFga/40Q0KaguKG8vVWPTKradrR7zdfmuhZ+HV7QtK9DxxKz6y0LvU8BrrfdPXuse740m4RkPAMZoAUjpr3ZJ6tW4qxCoV6WITHX5hixe3rV656xOLMQVViIroy29CREWidxDcWyqzERBTa6YiEgKsUrV/N0ryxPyXGGDxhYMTI0CEnRTBYPXTQMDBs335i8M4QUQoaBkaMjPXxQ6y8cI4baBgY7GFg0DAwaBgYNAwMGgYGDQNDV+vjgogRNAwM9jAwaBgYNAwMGgYGDQND0iOzxCxoGBg8YWBw6ACDhoFBw8Aw7ZNwch6eNOtQqjF6SKFbNznWG6PUErGHgcEeZoxSS0TDwKBhxii1RAr9owGFUWiJTJsSz39n8M9KiCmwh4HBHgYGDQODhoFBw8DgXiIYNAwM9jAwaBgYNAwMfuwDGLwkgsFLIhg0DAwaBgYNA4NbU2Dofs71UNAwMNjDwKBhYHCsB4OGgcEeBgYNA4M9DIy/Aas5rFXBWvvuAAAAAElFTkSuQmCC
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,97 @@ versions:
     linux_arm64: a7c0a5169d5bdca7b75fffcc488e20698fed147da1e7d7843c02af2778249f7f
     windows_amd64: 7aa91c606a90b94e894758a172bf39321317003417e704567e83de49f004e5f2
     windows_arm64: da5eaad40b56b1bf1f4d5b5cc6c732bfe794047dd2e6405065ca82befcff555a
+  readme: "# 易支付\n\n接入支付宝、微信和 QQ 钱包，分别控制订单与充值渠道。按商户能力配置退款。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `ezpay`，新安装默认停用。\n\
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在支付设置中核对渠道总开关、订单支付和钱包充值，先在隔离环境检查支付状态与回调。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
+    \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html)\n\n## 易支付（EZPay）\n\n订单和钱包充值可选\
+    \ `ezpay.alipay`、`ezpay.wxpay` 或 `ezpay.qqpay`。请只启用网关实际开通的支付方式。升级时同步更新插件二进制、清单和配置表单。\n\n## 配置\n\n\
+    ```json\n{\n  \"gateway_base_url\": \"https://pay.example.com\",\n  \"submit_path\": \"mapi.php\"\
+    ,\n  \"pid\": \"1001\",\n  \"merchant_key\": \"<商户密钥>\",\n  \"sign_key_mode\": \"plain\",\n  \"refund_enabled\"\
+    : false\n}\n```\n\n- 将示例域名换成商户确认的 HTTPS 网关。仅本机回环地址允许 HTTP 测试。可用 `submit_url` 指定完整提交地址。\n- 默认使用 `mapi.php`。宿主传入客户\
+    \ IP，未填设备时使用 `pc`。接口返回跳转链接、二维码或微信小程序链接。选择 `submit.php` 时使用表单跳转。\n- 签名算法为 MD5。默认 `plain` 在排序后的非空参数串后追加密钥，`amp_key`\
+    \ 在密钥前加 `&key=`。下单与通知使用同一配置。密钥只保存在服务端。\n- `timeout_sec` 默认 10 秒。`order_expire_minutes` 默认 5 分钟，仅控制插件进程内的下单结果缓存。支付尝试的有效期由宿主保存。\n\
+    \n## 下单与通知\n\n宿主生成并持久化每次支付的 `out_trade_no`，插件原样用于下单、回调和查询。渠道返回的 `trade_no` 单独保存。旧版本已在渠道生成带后缀的单号，迁移时需保留完整原号。缺失原号时先对账，不能按当前时间推算。\n\
+    \n宿主按场景提供 `notify_url` 和 `return_url`。以微信为例，订单通知地址为 `/api/v1/payments/notify/ezpay.wxpay`，钱包通知地址为\
+    \ `/api/v1/wallet/payments/notify/ezpay.wxpay`。支持 GET 和 POST 表单。插件核验签名、商户、支付方式、订单号、渠道单号和正数金额。仅 `TRADE_SUCCESS`\
+    \ 视为已付款。宿主再比对已保存的金额及订单信息，完成幂等处理后返回纯文本 `success`。浏览器返回页面不触发入账。\n\n## 查询与退款\n\n- 默认在提交地址同目录请求 `GET api.php?act=order`。可用\
+    \ `query_api_url` 覆盖。查询请求按网关协议含商户密钥，代理和网关日志须屏蔽查询参数。成功码为 `1`，状态 `1` 表示已付，`0` 表示未付。兼容 `POST /api/findorder`，要求返回唯一记录，字段必须包含匹配的商户、支付方式、商户单号、渠道单号、金额和明确的支付状态。\n\
+    - 本插件使用的 MD5 接口没有关单能力。部分新版网关另有 RSA 接口 `api/pay/close`，本插件未接入。付款码过期后先查单，未确认原单失效时不得另开一单或切换渠道。必要时联系网关核对。\n\
+    - 原路退款默认关闭。商户后台开启退款 API 后再设置 `refund_enabled=true`。插件向提交地址同目录的 `api.php?act=refund` 发送 POST 表单，仅明确返回\
+    \ `code=0` 才确认成功。部分通道只接受全额退款。此接口不支持商户退款幂等号，超时、断线或响应异常时须人工核对渠道记录，避免重复退款。\n\n有些网关在退款结果中还会返回商户号、原订单号、渠道交易号或退款金额。插件会核对这些字段。发现不一致时，先在网关核实资金去向，避免重复提交。\n\
+    \n## 本地验证\n\n在 `backend` 目录执行 `go test -count=1 ./plugin-demo/pluginv1/payment_ezpay`。测试包括 [彩虹易支付兼容文档](https://github.com/maajiko/Epay/blob/a4d0f0421cfcbc573913c8007bde3d0c04a5713a/template/default/doc.inc.php)\
+    \ 中带尾斜杠的小程序链接 `weixin://dl/business/?ticket=xxx`，以及通过[参考实现](https://github.com/maajiko/Epay/blob/a4d0f0421cfcbc573913c8007bde3d0c04a5713a/includes/functions.php#L500-L534)生成的固定签名通知。验签使用网关传来的原始金额文本，例如\
+    \ `19.2`。验签通过后再转成 1920 分与本地订单核对。测试数据来自虚拟商户。\n"
+  capabilities:
+    payment:
+      close: false
+      methods:
+      - alipay
+      - wxpay
+      - qqpay
+      query: true
+      refund: true
+- version: 1.1.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: ezpay-v1.1.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: ezpay-v1.1.1-freebsd_amd64.zip
+      size: 5178622
+      sha256: 165480fefe79672a8e3a3d5f164262fd6a779efd7b0fae3ce2f4fe7dd18709bc
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: ezpay-v1.1.1-linux_amd64.zip
+      size: 5201646
+      sha256: 97e546cdd91ff2627bcceb6257d60bd32f039e936bbe9650077b1b1e3484c048
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: ezpay-v1.1.1-linux_arm64.zip
+      size: 4715466
+      sha256: 6ee0af286cee8df0187f6821f1a457ace1c1d1a7f8c1e40ca0e0458fcb792010
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: ezpay-v1.1.1-windows_amd64.zip
+      size: 5346319
+      sha256: abeccc45231e03f53fcc0617b43d4a9cb3f20aa109ae0618b9f0f80b583a07e2
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: ezpay-v1.1.1-windows_arm64.zip
+      size: 4785192
+      sha256: 0e3efc8f511704ad1e740a72e4f7bca0fd9b68be4296b017ae1aa6934e903679
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/ezpay-v1.1.1/ezpay-v1.1.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 7592e9315a7f6b3a3f1fe0e5c46826b796665c8bd922b4550d7b6059e7cd8935
+    linux_amd64: 1d648942f00bf28ac7d406b6a88c86d0d1a4f27a3facfe1e40aadd1fb82e6190
+    linux_arm64: fd692f9ec1e74665a7c5a5b92645b9f0f28ab942330b679e435075d794bdd483
+    windows_amd64: 2f846b313dbe0258325dc9a4c3d624fc523aaec993f62c6e94bcc6d1064cc1d3
+    windows_arm64: bb4f811ba22b0241e800397d409e4c401c7e45a169fd4d6369fbd1aa844daad2
   readme: "# 易支付\n\n接入支付宝、微信和 QQ 钱包，分别控制订单与充值渠道。按商户能力配置退款。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `ezpay`，新安装默认停用。\n\
     2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在支付设置中核对渠道总开关、订单支付和钱包充值，先在隔离环境检查支付状态与回调。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
     \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html)\n\n## 易支付（EZPay）\n\n订单和钱包充值可选\

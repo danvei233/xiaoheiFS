@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: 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
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,98 @@ versions:
     linux_arm64: 02f3f0413d369404bc5ad9fe670fc5aa77a8d66d4fe47f9649da885ea4356ac5
     windows_amd64: 697b0fe4770a172db71a021b91a6129ed79491c1b06876840d11dea307279e95
     windows_arm64: a5d16279b156b23166ed9885efe58b9dae0cacd770ba3aba33b64649b3504842
+  readme: "# 魔方云\n\n对接魔方云主控，按可用区域与镜像创建、管理实例。不要使用财务用户端密钥。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `mofang_cloud`，新安装默认停用。\n\
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在售卖目录绑定实例，先预览同步内容，确认套餐、库存和价格后再开放购买。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
+    \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html)\n\n## 魔方云主控（mofang_cloud）\n\
+    \n本插件连接魔方云主控。若上游卖的是魔方财务商品，请选择 `mofang_openapi`。\n\n在小黑后台启用插件，在售卖目录的商品类型中绑定独立的自动化实例。地址填主控根地址，不带 `/api/v1`、`/v1`\
+    \ 或登录页面路径。生产环境使用 HTTPS。保存后先同步地区、线路、镜像，再按实际资源设置零售套餐、库存和价格。主控接口不提供零售报价。\n\n[官方 API 文档说明](https://docs.idcsmart.com/docs/魔方云/10.%20网站管理与升级/魔方云API文档)\
+    \ 将详细接口放在魔方云后台的「系统设置 → API 文档」。请按实际地址、认证方式和版本选择协议。\n\n## DCIMS\n\n```json\n{\n  \"api_mode\": \"dcims\"\
+    ,\n  \"base_url\": \"https://cloud.example.com\",\n  \"account\": \"<AppID>\",\n  \"secret\": \"<AppSecret>\"\
+    ,\n  \"server_group_id\": 8,\n  \"line_name\": \"华东计算组\",\n  \"catalog_namespace\": 1,\n  \"remote_port\"\
+    : 22,\n  \"ip_num\": 1,\n  \"ip_group\": 0,\n  \"local_billing\": false\n}\n```\n\n- 一个实例对应一个服务器分组。CPU、内存和磁盘由分组决定，请让本地套餐与分组一致。开通使用\
+    \ `server/auto_assign` 分配机器，再按选中的镜像安装系统。若分配后装机报错，请按错误内的主机编号到主控核对，避免再次分配。\n- 带宽分入方向、出方向两次修改。部分成功会提示核对。该接口无法在线修改\
+    \ CPU、内存、磁盘或 NAT 端口配额。\n- 若上游有独立到期策略，保留 `local_billing=false`，开通时传入到期时间，续费需由主控处理。仅在上游不自行到期且小黑独立计费时设为\
+    \ `true`，此时续费会检查主机存在并由小黑记录有效期。\n\n## 旧版\n\n选择 `legacy`，填普通账号、密码和上游已有的 `client_id`。代理账号开启 `agent_account`。通过\
+    \ `/v1/areas` 和 `/v1/image` 获取地区及镜像，按地区开通，内存从 GB 换算成 MB。仅展示启用镜像，重装密码由上游生成。支持 CPU、内存和带宽调整。旧接口没有统一的到期日更新端点，续费策略与上面相同。\n\
+    \n两种模式都提供开关机、重启、锁定与解锁、重装、重置密码、VNC 和销毁。仅使用测试机验证破坏性操作。每个上游实例使用独立的目录编号空间，已有目录保留 0，同步后不要调整。主机编号始终使用上游原值。\n"
+  capabilities:
+    automation:
+      features:
+      - catalog_sync
+      - lifecycle
+      - vnc
+      - reinstall
+      - reset_password
+      - resize
+      not_supported_reasons:
+        backup: 魔方云两种模式没有统一的此项接口
+        firewall: 魔方云两种模式没有统一的此项接口
+        panel_login: 主控只提供 VNC 直连
+        port_mapping: 魔方云两种模式没有统一的此项接口
+        refund: 主控不处理财务退款
+        snapshot: 魔方云两种模式没有统一的此项接口
+- version: 0.1.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: mofang_cloud-v0.1.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: mofang_cloud-v0.1.1-freebsd_amd64.zip
+      size: 5205151
+      sha256: 29fdecb799b094e94ae1aaddaabadf0a4259e0177afceadb573638fc0783fdea
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.1/mofang_cloud-v0.1.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: mofang_cloud-v0.1.1-linux_amd64.zip
+      size: 5227010
+      sha256: ec4aa6cc5fa83a73faf6645a103d428aef39139739f616b7316155f12f756b8d
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.1/mofang_cloud-v0.1.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: mofang_cloud-v0.1.1-linux_arm64.zip
+      size: 4739555
+      sha256: cd36c0fbdd5b327af18ee4f422f25802445ea85bdbbd681abfea2dc32e6616df
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.1/mofang_cloud-v0.1.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: mofang_cloud-v0.1.1-windows_amd64.zip
+      size: 5377651
+      sha256: ec33303f9e2f7ceaa65dfc496e28b87942f354cb67e5679e41959f1b45b3859b
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.1/mofang_cloud-v0.1.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: mofang_cloud-v0.1.1-windows_arm64.zip
+      size: 4809746
+      sha256: d88a868e296780e5621f2a566806a54715f98c8d6fb2084bdbbebd6fa3664e35
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mofang_cloud-v0.1.1/mofang_cloud-v0.1.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 1ed0a447faec3e20e5966314981e9735db9a3650f35e43382265492cc5911491
+    linux_amd64: 10852f1bb379bba6060cf52ced414a2c80129426a83b0be0340ac2ff81f81e49
+    linux_arm64: 512227fdc5b84587ab84a198c256a7d2a4222d63d068079dcc2954d6e9a80b23
+    windows_amd64: 1db53bdd563d4af49edb2be54bffd2998d30e626a087d44426857c289bda2d52
+    windows_arm64: 2021675d026d19686bcfca738a9ebabd5d0db6571919b631924a512a26b986f2
   readme: "# 魔方云\n\n对接魔方云主控，按可用区域与镜像创建、管理实例。不要使用财务用户端密钥。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `mofang_cloud`，新安装默认停用。\n\
     2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在售卖目录绑定实例，先预览同步内容，确认套餐、库存和价格后再开放购买。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
     \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html)\n\n## 魔方云主控（mofang_cloud）\n\

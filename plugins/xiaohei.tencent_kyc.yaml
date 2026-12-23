@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAIAAABoJHXvAAAGjklEQVR4nO2de2xTVRzHT9u7ss3BZMzJcPIYezC2tWOoiAxlARxQ3KDgBMmiMZhI1BijxhgTYyQajfqHIT4gRoLgAw0z2dY5fEAC6QbKeA5kPDJhAhuja+n7sa3+4cQF4Z7btffe/sb3k/6z5dxzfjm/fs7v9Pa01Wwcf4IBOmjVDgBEhsDCYbVjABEAw4ghMAbDKAHDiCFoYBgpYBgxUMOIAcOIAcOIAcOIAcOIAcOIgYQRA0siMWAYMWAYMWAYMWAYMWAYMXBEgBgwjBioYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcSAYcRAwoiBJZEYMIwYOCJADBhGDFlqWMVXhRMXpsW8Wyk0rWrr3GUf+p+CJzLL3s8Rv2pLbkvwap/EIZLu0Jtqi8fmJ3Pahdnel0+f3NolsVuJCLHtbsSTPF6/tNaQmpMk3iw8wPa8cOrU9u6YBzAid4lh0T9vdgm/WUrWKFOtYcxkXrb6w7ufbT9be1nCuBEDw6QyelLi0h8MKVmJ4s0GQuFdz/zRUX9FpjBkMkxFayW5EulVqdlJplrjbRNGifcyEAz/svb4uSZb5AFIBYbxuT0v2VRrTM7QizfrDwz8/OTxzl97ZQ1m5NWw/7sSVQ1Lm55i2mFMHJcgfn2fr/+nmrYLe+zizaIHhomRbhi95HvDqLGcbIU8/TvXHLvU7FAgpFvBsGFelVE6ZvF2oz6V85wOuvqaVh3t/v1q5IMOB1kM27nmqPTGNe1liaJP4SMbzv+2/mzUQUXG+Fmpi74xJqToxJsFHH0/Pnak55BTmagYEcOGJ83QyyMbYkLZ2IptBiGZky2/PdS48rDtmCuK2CIGNex6ssrTFm4xCImcu6y+K0GL+ZD9pEeZqK5BwjCmmGETH05f8EWxTs/Jlrc7YDEfcpxWOlsMhg1lsilj/qYibYJGvJnngr/BfNDZ4VMmqusgYViUNUzSEFOXZ8z7uEgrcLLl6vRZlh90nVcnWwzvh/1DXnVm+af8bDn/9DVUtaqYLUbEMCZ3DZv9dj63zdUzngZzq7crEEUkMUBQP1/cABRYEXnYT7ot5lZfT1DlOBgT1J4KPqrny9bmsqxo9feGVI1iEBJLopop6znsbHy0NeCIi2wxbOvFuXLMZVlxIOiUetxDAUgYxuR/4XxjUqckpRWkdO2X/U0T6WBbL0ZCirDku5mZD6hzAuyGaP+tECo+uCgwxE0RknWLvy2dMDdN7VkafMAwPkKSbtHXpVnl6WoHwhgRw5hael1DSNRVbCu9e3662nMFwxhjjIXc/H2gTq+t+LJ0UkWGAvGIEA+GcSWQXeKmxw/4bfy7GFq9duHm0smmO2GYythOuOqr9nkv8+8TahM0Cz6fkV2ZqUBUNw5Abbf4T3/GmAL929tdDVUt3i4/f8oEzfxNJTnmTBimMo4znrrKfZ6L/JxpdJryT0pyq+9SIKrruBUMkzLEYEtnh7u+stndyX/HS6PTzNtgzF+dBcNUxnnOW1fV7Drv5bbUaDUPfWScVjNRgaiuQcIwpYdwd3rrHrE6OyScsdGwBz80TH9qknKGxX+6os/YMPp3X/TXVTY7zril5KzsveLCp6coM10kDIsyZcPs39Plq6+y2tslnROd806RYV22AtOlHfn5kjLETS70dgfqKq29JySdxJ79VmHJ8zlyTxcJw9Qcwm8L1C+z2tokfdZh1hvTS1/KlXW6sEvk4+8N1i+z9hx2SGl872sF97w6Tb5gSBjGVO8/4Ag2mK2XW+1S+pr5Sv59rxfAMJUJOkOWldau/ZI+vzzjxbz73yyUIwwkLAKCrr7G6pZLLZJyZnwud/b64pjHQGJJjKMhQp5QY7X1wt4eKZNrWDd1zrsGLIkq0+frb1rd8tduSd+bUrQ2e+4HJYxzaD8CNJ+N2xGzzoD8wDBiCGFJSzyIF2AYMagc1QaDwDBiwDBiwDBiwDBiwDBiwDBiCPidAVrAMGKghhEDhhEDhhEDhhEDhhEDhhGDwJeDgaFgSSQGlkRiwDBiwDBixOz7EvPaa2LVlVqcyt+qdgh8YNhQCEwFahgxcJD0P0hMBQwjBmrYUAhMRRz80ED8QGEqYmZYe97mmPQDxEENIwZ2icSAYcTALpEYMIwYMIwYMIwYMIwYOIRDDBhGDNQwYiBhxMCSSAwYRgzc/CUGDCMGahgxcESAGDCMGLg1RQwYRgzsEokBw4gBw4iBOx3EgGHE+BuYtNJxQdcPRQAAAABJRU5ErkJggg==
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,81 @@ versions:
     linux_arm64: cbbd18bd068c50f400f2543ceaceef210da5f0b7a0c82c627cca81ade3db2a62
     windows_amd64: 9032f95ba6e779e2ee379fe8266348694ac942eb8d4571014145cfcb8777469c
     windows_arm64: 1c72e6f1ece9b9d77feba8c14db621ea860d9d061ff8e8ebdb4e6336a9b06abf
+  readme: "# 腾讯云人脸核身\n\n通过腾讯云 FaceID 创建核身流程，查询用户完成状态。需开通核身服务。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `tencent_kyc`，新安装默认停用。\n\
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在实名认证配置中选择实例，核对回跳地址和结果查询，使用已获授权的测试身份。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
+    \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)\n\n## tencent_kyc（腾讯云\
+    \ FaceID 实名/eKYC）\n\n## 能力\n\n- `Start`：发起认证（DetectAuth）\n- `QueryResult`：查询结果（GetDetectInfo）\n\n\
+    ## 配置项（插件管理页 -> 配置）\n\n此插件的 schema 由插件进程 `CoreService.GetConfigSchema()` 返回（目录下不提供静态 schema 文件）。主要字段：\n\
+    \n- `secret_id`\n- `secret_key`（secret）\n- `rule_id`\n- `region`（默认 `ap-guangzhou`）\n- `timeout_sec`（默认\
+    \ 10）\n\n## Start / QueryResult 约定\n\n- `Start` 需要 `params.name` 与 `params.id_number`，可选：\n  - `redirect_url`：完成后跳转\
+    \ URL\n  - `extra`：回传透传字段\n  - `image_base64`：可选（具体能力取决于 RuleId 配置）\n- `Start` 返回 token 为 `BizToken`，并返回\
+    \ `url`（H5 认证地址）。\n"
+  capabilities:
+    kyc:
+      query_result: true
+      start: true
+- version: 1.0.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: tencent_kyc-v1.0.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: tencent_kyc-v1.0.1-freebsd_amd64.zip
+      size: 5227712
+      sha256: 3732a079fcff293294b1c815d434b219386553b23db880fe9c22e85973a28d3c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: tencent_kyc-v1.0.1-linux_amd64.zip
+      size: 5253794
+      sha256: 80b216f84819528b3706898c80b0e3a6c4a5dd04c1fe76bb4bdbdd2afc2d3d68
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: tencent_kyc-v1.0.1-linux_arm64.zip
+      size: 4760770
+      sha256: eabf7c2769f1f83fcd997f00ad6744471335c8e4c3c61f6098ec376194cd3291
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: tencent_kyc-v1.0.1-windows_amd64.zip
+      size: 5398149
+      sha256: eda4e4fd74924c5fa92b0ecd198781ba06d3ff791503cc334bb6169f8c421af7
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: tencent_kyc-v1.0.1-windows_arm64.zip
+      size: 4829195
+      sha256: 6cdb0d59488bd3a3615f39e3fb17ee6f1df4a4c7f4e77b52627475775e2ea492
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_kyc-v1.0.1/tencent_kyc-v1.0.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 8ec9b77a11878f261b0109e3e9262727cc12ba57f04aaf17036c9bbc201530c5
+    linux_amd64: 82bdbb87a1cfb8ee9fd28e38a98068a10f6e370baf021e092a908ad70d8fdcc1
+    linux_arm64: 05ba1777aaad856be9557a8b152f364ae1eb2f181c78cb9f545e4d87fbc379e1
+    windows_amd64: d1769ee2997e1d8c0c3f490c6576c8659d477991afc5fd763d865a30bbdedb85
+    windows_arm64: b6e6b6dfc6b4321442fd0dd3af49c0dd20d5e95955fa00fd0b737e029dbb0be5
   readme: "# 腾讯云人脸核身\n\n通过腾讯云 FaceID 创建核身流程，查询用户完成状态。需开通核身服务。\n\n## 快速使用\n\n1. 在管理台的插件市场安装 `tencent_kyc`，新安装默认停用。\n\
     2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。\n3. 在实名认证配置中选择实例，核对回跳地址和结果查询，使用已获授权的测试身份。\n\n插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。\
     \ [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)\n\n## tencent_kyc（腾讯云\

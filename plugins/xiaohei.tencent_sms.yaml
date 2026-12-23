@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: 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
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,122 @@ versions:
     linux_arm64: 9345145e5dac1f179e8ac6870911636578a41be4298661471cadc42d5e228d02
     windows_amd64: 8e9b08f147711e835e54abe311558112ed6c92a82ffc0e3f721be041014e5198
     windows_arm64: 13674e3b8e380d8cdf69a931138a6a3756992f039788a5c840429f1a23af62d1
+  readme: '# 腾讯云短信
+
+
+    通过腾讯云应用和签名发送短信，核对模板编号和参数顺序。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `tencent_sms`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在短信设置中绑定实例，配置模板变量和签名，经授权后向测试号码试发。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)
+
+
+    ## tencent_sms（腾讯云短信）
+
+
+    ## 能力
+
+
+    - `Send`：模板短信（TemplateId + TemplateParam）
+
+
+    ## 配置项（插件管理页 -> 配置）
+
+
+    来自 `schemas/config.schema.json`：
+
+
+    - `secret_id`
+
+    - `secret_key`（secret）
+
+    - `sdk_app_id`
+
+    - `sign_name`
+
+
+    ## Send 约定
+
+
+    - 按腾讯云短信 SendSms 接口发送模板短信。
+
+    - 变量参数需要按模板参数顺序传入；本插件会把 `vars` 视为有序参数（建议用 `"1".."n"` 作为 key）。
+
+    '
+  capabilities:
+    sms:
+      send: true
+- version: 1.0.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: tencent_sms-v1.0.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: tencent_sms-v1.0.1-freebsd_amd64.zip
+      size: 5222300
+      sha256: cc6ea55d36e024b061e76253323735143b59d82509135d6f53276d2177123801
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.1/tencent_sms-v1.0.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: tencent_sms-v1.0.1-linux_amd64.zip
+      size: 5244646
+      sha256: dc3be8164bb3bca0cd619049407aa75f4ed93b7ac3e587480b39da4c34123859
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.1/tencent_sms-v1.0.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: tencent_sms-v1.0.1-linux_arm64.zip
+      size: 4756224
+      sha256: 208e710c18b730d28aa32880d6db0b50b0c3e9a8f121d090e6b3ce3f8fad0665
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.1/tencent_sms-v1.0.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: tencent_sms-v1.0.1-windows_amd64.zip
+      size: 5392843
+      sha256: 1ededc77927693d39a11323f2b9ea8e1d77d324d3b5050b5f3b7657373e9ca6c
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.1/tencent_sms-v1.0.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: tencent_sms-v1.0.1-windows_arm64.zip
+      size: 4825442
+      sha256: 08d090b510e7e89ab7998294efee6d368f6bd6ab2e5b840c2da34d900e3881b0
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/tencent_sms-v1.0.1/tencent_sms-v1.0.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 230aec78bca14d573b9c72b76533a6c25e350b86a06d515d3f854780d56cc93d
+    linux_amd64: 523cc1a3471ecd8fcac20e9c1995bec4be97e45ef68e315413f35b534d644f07
+    linux_arm64: 18256bef3bd2e89d471a3c77d6b58869cc30cfe1cfbe453039d10a495447504c
+    windows_amd64: 3d4abec3610dd06b79ad8f97a46d26cb0986c745e8e20fc22085a64a208d5e03
+    windows_arm64: 030fe8ff33c4941bcc220c66cf37b2b6ac573c0ffa49a1d2cfa0dc3000a494bc
   readme: '# 腾讯云短信
 
 

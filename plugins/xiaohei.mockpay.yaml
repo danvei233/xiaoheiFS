@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: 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
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,111 @@ versions:
     linux_arm64: c9bf0307495479c79c882fc20673e42abff6e0549761255aca2bffd365f3cbce
     windows_amd64: e4b055283bdfbbec0349d289b0f9b6cbca01be7337f91cf3e1f706e2c9ee0516
     windows_arm64: c9eb850f71234b44c8d79c5185372ea3d10846064a3f897af518be99b3c3d201
+  readme: '# 模拟支付
+
+
+    仅用于隔离环境的收银台联调。模拟付款不代表真实入账，生产环境禁止启用。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `mockpay`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在支付设置中核对渠道总开关、订单支付和钱包充值，先在隔离环境检查支付状态与回调。
+
+
+    插件免费，GPL-3.0-only。仅测试，无真实支付。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html)
+
+
+    ## MockPay Disk Plugin
+
+
+    Test-only payment plugin for local/debug use.
+
+
+    Required config:
+
+    - `confirm_text`: `我已确认我在进行测试而非生产环境`
+
+    - `public_base_url`: public URL of your backend (ngrok/cloudflared)
+
+    - `sign_key`: any non-empty secret
+
+
+    Method exposed:
+
+    - `mock` (provider key in system: `mockpay.mock`)
+
+    '
+  capabilities:
+    payment:
+      methods:
+      - mock
+- version: 1.0.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: mockpay-v1.0.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: mockpay-v1.0.1-freebsd_amd64.zip
+      size: 5336060
+      sha256: 23d68461044b3940b7ae8264e8c0e8f4bcb5c30f2ee2fbe39c773e4d80f77277
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.1/mockpay-v1.0.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: mockpay-v1.0.1-linux_amd64.zip
+      size: 5370582
+      sha256: d56f9b32dc34200f8511140213e1e836a6c27b8822f27e00fd0d769da153b086
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.1/mockpay-v1.0.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: mockpay-v1.0.1-linux_arm64.zip
+      size: 4869379
+      sha256: fffc075b513efe63dc1659452289b2be74ff18ddb284fc41eae9ec6147033ac7
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.1/mockpay-v1.0.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: mockpay-v1.0.1-windows_amd64.zip
+      size: 5526352
+      sha256: dad7de4ac090a4a7def5bb2c709ae15163566378da05239ea0662908fa3cdda1
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.1/mockpay-v1.0.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: mockpay-v1.0.1-windows_arm64.zip
+      size: 4943747
+      sha256: a5f758ad1743269f44d10d28005f464174f8fb556b22c74cb9c46ae499696612
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/mockpay-v1.0.1/mockpay-v1.0.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: e06f2e94341e95f3e9736c1af19ac02d9beda19bc8cc8ea6aed2a8df957783a6
+    linux_amd64: 434a35957f8b2427a495b0842a600f9700592a3d004ff2a58c00b3d8bf59a43c
+    linux_arm64: 9ce3d0de9e5ad1e31b927d2f09dccb74aefeab308c4b9ce280bec104b9a5971a
+    windows_amd64: 1e238bb3f57977d4b16351d0e03d2b8dc049aa5ce6e375d5fe77d41b44a4a03d
+    windows_arm64: bd43fd052bfc289a4d68c63fdc917c065037945e5d294a9ae16e360265856fe7
   readme: '# 模拟支付
 
 

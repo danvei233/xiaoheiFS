@@ -19,7 +19,7 @@ permissions:
 - 读取本实例配置
 - 本机原生执行
 redistribute: true
-icon: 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
+icon: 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
 publisher: xiaohei
 repo: https://github.com/danvei233/xiaoheiFS
 repo_id: 1143389989
@@ -87,6 +87,126 @@ versions:
     linux_arm64: b60812961088d73117c0218e92e9fda633faa65a45caf8918b6da567c933cbbe
     windows_amd64: a19595881ca43b7b9901e6ec5bfbe91341f9611d4982ed38f905053e724c0a64
     windows_arm64: 9d9ad9c9d5d17b899b7d6db23a60ccab8da51e9f9f35b1f7ccdcff1004408df1
+  readme: '# 短信宝
+
+
+    使用短信宝账号发送模板短信。先确认密码格式和短信内容签名。
+
+
+    ## 快速使用
+
+
+    1. 在管理台的插件市场安装 `duanxinbao`，新安装默认停用。
+
+    2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+
+    3. 在短信设置中绑定实例，配置模板变量和签名，经授权后向测试号码试发。
+
+
+    插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)
+
+
+    ## Duanxinbao SMS Plugin
+
+
+    - Plugin ID: `duanxinbao`
+
+    - Category: `sms`
+
+
+    ## Config
+
+
+    - `username`: 短信宝用户名（必填）
+
+    - `passwd`: 密码或 32 位 MD5（必填）
+
+    - `passwd_is_md5`: `true` 表示 `passwd` 已是 MD5，`false` 表示插件内自动转 MD5
+
+    - `goods_id`: 专用通道产品 ID（可选）
+
+    - `endpoint`: 发送接口地址，默认 `https://api.smsbao.com/sms`
+
+    - `timeout_sec`: 请求超时秒数
+
+
+    ## Send behavior
+
+
+    - 使用 `SendSmsRequest.content` 作为短信内容（必填）
+
+    - `SendSmsRequest.phones` 支持单发/逗号拼接群发
+
+    - 当 `SendSmsRequest.template_id` 非空时，作为 `g` 参数覆盖 `goods_id`
+
+    - 返回 `0` 视为成功
+
+    '
+  capabilities:
+    sms:
+      send: true
+- version: 1.0.1
+  commit: 098789b4d245ad4028aee2763e65ab5201f09dab
+  tag: duanxinbao-v1.0.1
+  published: '2026-12-23'
+  notes: 改用纯色图形图标，保留原有功能和配置。
+  platforms:
+    freebsd_amd64:
+      filename: duanxinbao-v1.0.1-freebsd_amd64.zip
+      size: 5144291
+      sha256: 3b0611d615d08e2fbfc943592953da31b736e942a17c6368b6727c5a4a25143f
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/duanxinbao-v1.0.1/duanxinbao-v1.0.1-freebsd_amd64.zip
+        priority: 1
+        enabled: true
+    linux_amd64:
+      filename: duanxinbao-v1.0.1-linux_amd64.zip
+      size: 5167735
+      sha256: f616553844fef6dc624e16399276b963f78df4aeda144ad056382be16db5ed53
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/duanxinbao-v1.0.1/duanxinbao-v1.0.1-linux_amd64.zip
+        priority: 1
+        enabled: true
+    linux_arm64:
+      filename: duanxinbao-v1.0.1-linux_arm64.zip
+      size: 4685588
+      sha256: 7759a7fd47a54e14e3bd3530190e7e05366624d6d5c51fd6888d04d3f7dffebe
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/duanxinbao-v1.0.1/duanxinbao-v1.0.1-linux_arm64.zip
+        priority: 1
+        enabled: true
+    windows_amd64:
+      filename: duanxinbao-v1.0.1-windows_amd64.zip
+      size: 5312057
+      sha256: 3e8ed0ec207f8226fc861b359f81d865451364223d74297780ec885bd97e941b
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/duanxinbao-v1.0.1/duanxinbao-v1.0.1-windows_amd64.zip
+        priority: 1
+        enabled: true
+    windows_arm64:
+      filename: duanxinbao-v1.0.1-windows_arm64.zip
+      size: 4756437
+      sha256: 8c4b4296a92df3016fb71fe24a4f001e5d55ccc6bc3e8ae3de8bbb5b3668efd9
+      key_id: 6bac9c3a5311df93
+      sources:
+      - source_id: cnb
+        url: https://cnb.cool/XiaoheiCloud/Plugins/-/releases/download/duanxinbao-v1.0.1/duanxinbao-v1.0.1-windows_arm64.zip
+        priority: 1
+        enabled: true
+  tree:
+    freebsd_amd64: 9a2a05065d991a7efb9cc51f8c5c92508d31e395e3beb9f36b741d02b47b753f
+    linux_amd64: ac47e1d474a8c0eb38a19168a65fa907877cd2c85a51e4a739e73395103dc138
+    linux_arm64: 6798be07dade1a103248e9f4bb006502d68fcc0a9b26ea30d53d8e6a4059588a
+    windows_amd64: aa9092d835f528a7d4760a8f05c4117d63c5fff94133834a16a23d2e32fd8cf3
+    windows_arm64: d14f10548fe20d4bb9cae853bcbafa3edfa698f9ea71e01e403ebf641260930d
   readme: '# 短信宝
 
 
