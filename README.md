@@ -33,3 +33,13 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w' -o plugin ./pl
 
 在已发布版本的签名凭据文件就位后可执行 `python script/market/package.py dist --plugin ezpay --target linux_amd64` 复现并核对签名。构建输出不同会拒绝打包。官方发布者通过受保护环境提供 PLUGIN_SIGNING_KEY，使用 --sign 生成新凭据。不要给修改后的包套用旧版签名。Windows、Linux 支持 amd64 和 arm64，FreeBSD 支持 amd64。宿主程序与插件使用 gRPC v1，安装时将 ZIP 交给管理台，不要直接暴露插件端口。
 需要完整主程序的协议回放和用户接口测试保留在原项目中，在独立仓库用 host_integration 标签隔离。
+
+## 已发布的安装包
+
+[CNB 独立下载](https://cnb.cool/XiaoheiCloud/Plugins/-/releases) · [签名目录](https://cnb.cool/XiaoheiCloud/Registry) · [管理台使用教程](https://danvei233.github.io/xiaoheiFS/guide/plugins/market)
+
+每个插件单独使用「短名-v版本」标签。请按后端系统选择文件。先核对签名目录中的 SHA256，再验证包内签名，建议直接用插件中心安装。安装包的 README、图标和 JSON 同样受签名保护。旧包保留用于恢复。最新补丁采用无渐变图标。
+
+原生构建使用 Go 1.25.14 和 Python 3.11 以上版本，安装 cryptography。运行 `python script/market/package.py out --target linux_amd64` 从源码重新编译并复核已提交的签名凭据，不需要私钥。修改任何包文件后旧签名会失效。自行修改请注册自己的发布者和密钥。
+
+独立 GitHub 仓库启用 plugin-release 受保护环境、限制标签创建、配置 PLUGIN_SIGNING_KEY 与 CNB_TOKEN，并先将对应 commit 同步到 CNB main。工作流从受保护标签构建五份单平台文件，签名后生成审核提案。GitHub 副本通过匿名校验后再发 CNB。只读分支上的工作流不会向系统仓库发 Release。
