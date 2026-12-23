@@ -14,7 +14,7 @@ def sha(b):
 def b64(b):
     return base64.b64encode(b).decode()
 def key(role):
-    return base64.b64decode(Path('keys/'+role+'.pub').read_text().strip(),validate=True)
+    return base64.b64decode((Path(__file__).parent/'keys'/(role+'.pub')).read_text().strip(),validate=True)
 def verify(pub,sig,data):
     Ed25519PublicKey.from_public_bytes(pub).verify(sig,data)
 def signed(role,data):
@@ -52,7 +52,7 @@ def inspect(data,meta,version,target,pub):
     return files,m
 
 def plugins():
-    schema=json.loads(Path('schema.json').read_text())
+    schema=json.loads(Path(__file__).with_name('schema.json').read_text())
     owners=yaml.safe_load(Path('publishers.yaml').read_text())
     seen=set()
     for path in sorted(Path('plugins').glob('*.yaml')):

@@ -2,7 +2,7 @@ name: Publish registry
 on:
   push:
     branches: [main]
-    paths: ['plugins/**', 'publishers.yaml', 'revocations.yaml', 'keys/**']
+    paths: ['plugins/**', 'publishers.yaml', 'revocations.yaml', 'keys/**', '.github/workflows/publish.yml', 'registry.py', 'snapshot.py']
   schedule:
     - cron: '23 2 * * 2'
   workflow_dispatch:
@@ -17,8 +17,29 @@ concurrency:
   group: registry-publish
   cancel-in-progress: false
 jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && github.repository == 'XiaoheiCloud/xiaoheiFS-Registry' && github.repository_id == '1508960752'
+    runs-on: ubuntu-24.04
+    outputs:
+      current: ${{ steps.snapshot.outputs.current }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover
+      - name: Check if the push contains a complete manually signed snapshot
+        id: snapshot
+        if: github.event_name == 'push'
+        run: python snapshot.py >> "$GITHUB_OUTPUT"
+      - name: Verify generated files in a signed push
+        if: steps.snapshot.outputs.current == 'true'
+        run: |
+          python pipeline.py
+          git diff --exit-code -- v1
+          test -z "$(git ls-files -o --exclude-standard -- v1)"
   release:
-    if: github.ref == 'refs/heads/main' && github.repository == 'XiaoheiCloud/xiaoheiFS-Registry' && github.repository_id == '1508960752' && (github.event_name != 'push' || github.event.created != true)
+    needs: inspect
+    if: github.event_name != 'push' || needs.inspect.outputs.current != 'true'
     runs-on: ubuntu-24.04
     environment: registry-publish
     permissions: {contents: write, discussions: read}
@@ -26,8 +47,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
       - run: pip install -r requirements.txt
-      - name: Test the snapshot tooling
-        run: python -m unittest discover
       - name: Publish revocations independently
         if: inputs.mode == 'security' || !inputs.mode
         env: {REVOKE_SIGNING_KEY: '${{ secrets.REVOKE_SIGNING_KEY }}'}
