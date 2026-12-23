@@ -20,6 +20,7 @@ import (
 
 type Runtime struct {
 	policy  LaunchPolicy
+	launch  sync.RWMutex
 	baseDir string
 
 	mu      sync.Mutex
@@ -201,6 +202,11 @@ func (r *Runtime) key(category, pluginID, instanceID string) string {
 }
 
 func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, configJSON string) (*pluginv1.Manifest, error) {
+	r.launch.RLock()
+	defer r.launch.RUnlock()
+	return r.start(ctx, category, pluginID, instanceID, configJSON)
+}
+func (r *Runtime) start(ctx context.Context, category, pluginID, instanceID, configJSON string) (*pluginv1.Manifest, error) {
 	if category == "" || pluginID == "" || instanceID == "" {
 		return nil, fmt.Errorf("invalid input")
 	}

@@ -119,18 +119,25 @@ func TestLiveInstall(t *testing.T) {
 	if !s.Refresh(context.Background(), true) {
 		t.Fatal(s.state.Network)
 	}
-	for i := 0; i < 3; i++ {
+	for i, version := range []string{"1.1.0", "1.1.1", "1.1.1", "1.1.0"} {
 		view := s.View()
 		var backup string
 		for _, p := range view.Items {
-			if p.ID == "xiaohei.ezpay" && i == 2 {
+			if p.ID == "xiaohei.ezpay" && i == 3 {
 				if len(p.Backups) == 0 {
 					t.Fatal("no backup")
 				}
-				backup = p.Backups[0].ID
+				for _, b := range p.Backups {
+					if b.Version == version {
+						backup = b.ID
+					}
+				}
+				if backup == "" {
+					t.Fatal("missing original backup")
+				}
 			}
 		}
-		plan, e := s.Plan("xiaohei.ezpay", "1.1.0", backup, Preference{})
+		plan, e := s.Plan("xiaohei.ezpay", version, backup, Preference{})
 		if e != nil {
 			t.Fatal(e)
 		}

@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	appports "xiaoheiplay/internal/app/ports"
@@ -30,6 +31,7 @@ import (
 )
 
 type Manager struct {
+	adminGate    sync.RWMutex
 	baseDir      string
 	officialKeys []ed25519.PublicKey
 	cipher       *cryptox.AESGCM
@@ -922,6 +924,8 @@ func newInstanceID(category, pluginID string) string {
 }
 
 func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plugin.Client, pluginv1.CoreServiceClient, *pluginv1.Manifest, error) {
+	m.runtime.launch.RLock()
+	defer m.runtime.launch.RUnlock()
 	pluginDir := filepath.Join(m.baseDir, category, pluginID)
 	manifestJSON, err := ReadManifest(pluginDir)
 	if err != nil {

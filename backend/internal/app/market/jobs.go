@@ -392,6 +392,8 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	s.state.History[0].Phase = "切换"
 	keep := s.state.Config.Keep
 	s.mu.Unlock()
+	release := s.host.ExclusiveSwitch()
+	defer release()
 	if e = s.Launch(staged); e != nil {
 		return e
 	}

@@ -44,7 +44,7 @@ func (m *Manager) Resume(list []domain.PluginInstallation) error {
 			cfg = "{}"
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-		_, e = m.runtime.Start(ctx, inst.Category, inst.PluginID, inst.InstanceID, cfg)
+		_, e = m.runtime.start(ctx, inst.Category, inst.PluginID, inst.InstanceID, cfg)
 		rp, ok := m.runtime.GetRunning(inst.Category, inst.PluginID, inst.InstanceID)
 		if !ok || e != nil {
 			cancel()
@@ -63,3 +63,11 @@ func (m *Manager) Running(category, id, instance string) bool {
 	return ok
 }
 func (m *Manager) Root() string { return filepath.Clean(m.baseDir) }
+
+// ExclusiveSwitch prevents legacy admin mutations and lazy starts from racing
+// the two directory renames. Health checks use the already-held launch gate.
+func (m *Manager) ExclusiveSwitch() func() {
+	m.adminGate.Lock()
+	m.runtime.launch.Lock()
+	return func() { m.runtime.launch.Unlock(); m.adminGate.Unlock() }
+}

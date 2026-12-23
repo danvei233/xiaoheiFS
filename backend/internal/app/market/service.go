@@ -26,6 +26,7 @@ var builtinIndex []byte
 var builtinSafety []byte
 
 type Host interface {
+	ExclusiveSwitch() func()
 	Root() string
 	Stage(root, category, id, version string, data []byte, key ed25519.PublicKey) (string, error)
 	Running(category, id, instance string) bool
