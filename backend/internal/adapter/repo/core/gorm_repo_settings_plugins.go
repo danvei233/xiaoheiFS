@@ -572,6 +572,14 @@ func marshalTaskSettingRow(row scheduledTaskConfigRow) (string, error) {
 	return string(raw), nil
 }
 
+// UpdatePluginSignatureStatus refreshes only the on-disk signature cache.
+// All instances share one plugin tree. Never rewrite credentials or enablement.
+func (r *GormRepo) UpdatePluginSignatureStatus(ctx context.Context, category, pluginID string, status domain.PluginSignatureStatus) error {
+	return r.gdb.WithContext(ctx).Model(&pluginInstallationRow{}).
+		Where("category = ? AND plugin_id = ? AND (signature_status IS NULL OR signature_status <> ?)", category, pluginID, string(status)).
+		UpdateColumn("signature_status", string(status)).Error
+}
+
 func (r *GormRepo) UpsertPluginInstallation(ctx context.Context, inst *domain.PluginInstallation) error {
 	if inst == nil || strings.TrimSpace(inst.Category) == "" || strings.TrimSpace(inst.PluginID) == "" || strings.TrimSpace(inst.InstanceID) == "" {
 		return appshared.ErrInvalidInput

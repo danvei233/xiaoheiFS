@@ -63,6 +63,13 @@ type fakePluginInstallationRepo struct {
 	inst domain.PluginInstallation
 }
 
+func (f *fakePluginInstallationRepo) UpdatePluginSignatureStatus(_ context.Context, category, pluginID string, status domain.PluginSignatureStatus) error {
+	if f.inst.Category == category && f.inst.PluginID == pluginID {
+		f.inst.SignatureStatus = status
+	}
+	return nil
+}
+
 func (f *fakePluginInstallationRepo) UpsertPluginInstallation(_ context.Context, inst *domain.PluginInstallation) error {
 	if inst == nil {
 		return fmt.Errorf("nil installation")

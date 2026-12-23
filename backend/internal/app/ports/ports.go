@@ -186,6 +186,7 @@ type SettingsRepository interface {
 }
 
 type PluginInstallationRepository interface {
+	UpdatePluginSignatureStatus(ctx context.Context, category, pluginID string, status domain.PluginSignatureStatus) error
 	UpsertPluginInstallation(ctx context.Context, inst *domain.PluginInstallation) error
 	GetPluginInstallation(ctx context.Context, category, pluginID, instanceID string) (domain.PluginInstallation, error)
 	ListPluginInstallations(ctx context.Context) ([]domain.PluginInstallation, error)

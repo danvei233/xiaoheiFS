@@ -217,6 +217,42 @@ func public(ip netip.Addr) bool {
 	}
 	return true
 }
+
+// Tencent Cloud VPC DNS can return link-local aliases for CNB. Never connect
+// to the aliases. Resolve only the two fixed CNB hosts via Tencent Public DNS
+// and apply the same destination checks to every address in the new answer.
+func cnbPublicLookup(ctx context.Context, host string) ([]netip.Addr, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	resolver := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, "119.29.29.29:53")
+	}}
+	return resolver.LookupNetIP(ctx, "ip4", host+".")
+}
+
+func publicDestinations(ctx context.Context, host string, ips []netip.Addr, lookup func(context.Context, string) ([]netip.Addr, error)) ([]netip.Addr, error) {
+	aliases := len(ips) > 0 && (host == "cnb.cool" || host == "asset.cnb.cool")
+	for _, ip := range ips {
+		aliases = aliases && ip.Unmap().Is4() && ip.Unmap().IsLinkLocalUnicast()
+	}
+	if aliases {
+		var err error
+		ips, err = lookup(ctx, host)
+		if err != nil {
+			return nil, fmt.Errorf("CNB 公网解析失败: %w", err)
+		}
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("DNS 未返回地址")
+	}
+	for _, ip := range ips {
+		if !public(ip) {
+			return nil, fmt.Errorf("不能访问内部网络")
+		}
+	}
+	return ips, nil
+}
+
 func network(ctx context.Context, address string, max int64, tick func(int64)) ([]byte, error) {
 	if !secureURL(address) {
 		return nil, fmt.Errorf("仅支持公开 HTTPS 地址")
@@ -230,10 +266,9 @@ func network(ctx context.Context, address string, max int64, tick func(int64)) (
 		if e != nil {
 			return nil, fmt.Errorf("DNS 解析失败")
 		}
-		for _, ip := range ips {
-			if !public(ip) {
-				return nil, fmt.Errorf("不能访问内部网络")
-			}
+		ips, e = publicDestinations(ctx, host, ips, cnbPublicLookup)
+		if e != nil {
+			return nil, e
 		}
 		for _, ip := range ips {
 			d := net.Dialer{Timeout: 6 * time.Second}
