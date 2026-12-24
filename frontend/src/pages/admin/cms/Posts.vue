@@ -1,14 +1,14 @@
 <template>
   <div class="cms-posts-page">
     <div class="page-header">
-      <h1 class="page-title">CMS文章管理</h1>
+      <h1 class="page-title">文章管理</h1>
       <a-button type="primary" @click="openCreateModal">
         <template #icon><PlusOutlined /></template>
         新建文章
       </a-button>
     </div>
 
-    <a-card :bordered="false">
+
       <ProTable
         :columns="columns"
         :data-source="posts"
@@ -75,7 +75,7 @@
           </template>
         </template>
       </ProTable>
-    </a-card>
+
 
     <!-- Create/Edit Modal -->
     <a-modal
@@ -83,16 +83,16 @@
       :title="isEditing ? '编辑文章' : '新建文章'"
       @ok="handleSubmit"
       :confirm-loading="submitting"
-      width="800px"
+      width="min(96vw,960px)" :destroy-on-close="true"
     >
       <a-form :model="form" layout="vertical">
         <a-row :gutter="16">
-          <a-col :span="12">
+          <a-col :xs="24" :md="12">
             <a-form-item label="标题">
               <a-input v-model:value="form.title" />
             </a-form-item>
           </a-col>
-          <a-col :span="12">
+          <a-col :xs="24" :md="12">
             <a-form-item label="分类">
               <a-select v-model:value="form.category_id">
                 <a-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
@@ -112,11 +112,13 @@
         </a-form-item>
 
         <a-form-item label="封面图URL">
-          <a-input v-model:value="form.cover_url" />
+          <a-input v-model:value="form.cover_url">
+            <template #addonAfter><a-button type="link" size="small" @click="writer?.pickCover()">选择封面</a-button></template>
+          </a-input>
         </a-form-item>
 
         <a-row :gutter="16">
-          <a-col :span="8">
+          <a-col :xs="24" :md="8">
             <a-form-item label="语言">
               <a-select v-model:value="form.lang">
                 <a-select-option value="zh-CN">简体中文</a-select-option>
@@ -124,7 +126,7 @@
               </a-select>
             </a-form-item>
           </a-col>
-          <a-col :span="8">
+          <a-col :xs="24" :md="8">
             <a-form-item label="状态">
               <a-select v-model:value="form.status">
                 <a-select-option value="draft">草稿</a-select-option>
@@ -132,7 +134,7 @@
               </a-select>
             </a-form-item>
           </a-col>
-          <a-col :span="8">
+          <a-col :xs="24" :md="8">
             <a-form-item label="排序">
               <a-input-number v-model:value="form.sort_order" :min="0" style="width: 100%" />
             </a-form-item>
@@ -144,7 +146,8 @@
         </a-form-item>
 
         <a-form-item label="内容">
-          <a-textarea v-model:value="form.content_html" :rows="10" placeholder="HTML内容" />
+          <ArticleEditor v-if="modalVisible" ref="writer" v-model="form.content_html" :title="form.title"
+            :summary="form.summary" :cover="form.cover_url" @cover="form.cover_url = $event" />
         </a-form-item>
 
         <a-form-item v-if="form.status === 'published'" label="发布时间">
@@ -161,7 +164,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, defineAsyncComponent } from "vue";
+const ArticleEditor = defineAsyncComponent(()=>import("@/components/cms/ArticleEditor.vue"));
+const writer = ref();
 import { message } from "ant-design-vue";
 import { PlusOutlined } from "@ant-design/icons-vue";
 import type { Dayjs } from "dayjs";
@@ -251,6 +256,7 @@ const fetchCategories = async () => {
 
 const handleTableChange = (pag: any) => {
   pagination.current = pag.current;
+  pagination.pageSize = pag.pageSize;
   fetchPosts();
 };
 
@@ -282,13 +288,12 @@ const openCreateModal = () => {
 const openEditModal = (record: any) => {
   isEditing.value = true;
   Object.assign(form, record);
-  if (record.published_at) {
-    publishedAtDate.value = dayjs(record.published_at);
-  }
+  publishedAtDate.value = record.published_at ? dayjs(record.published_at) : undefined;
   modalVisible.value = true;
 };
 
 const handleSubmit = async () => {
+  if (writer.value?.uploading) return message.warning("请等待图片上传完成");
   if (!form.title || !form.category_id) {
     message.error("请填写标题和选择分类");
     return;
