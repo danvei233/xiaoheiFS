@@ -1,5 +1,5 @@
 <template>
-  <a-card class="card price-card">
+  <t-card class="card price-card">
     <div class="section-title">价格计算</div>
     <div class="price-rows">
       <div class="price-row">
@@ -24,7 +24,7 @@
         <strong>{{ format(total) }}</strong>
       </div>
     </div>
-  </a-card>
+  </t-card>
 </template>
 
 <script setup>

@@ -58,18 +58,18 @@
     </div>
 
     <!-- 编辑模式：Popover 编辑器 -->
-    <a-popover
+    <t-popup
       v-if="!isEditing"
-      v-model:open="popoverVisible"
-      :title="label || '编辑'"
+      v-model:visible="popoverVisible"
+
       trigger="click"
-      placement="topLeft"
-      @openChange="handlePopoverChange"
+      placement="top-left"
+      @visible-change="handlePopoverChange"
     >
       <template #content>
         <div class="inline-edit-content">
           <!-- 文本输入 -->
-          <a-input
+          <t-input
             v-if="editType === 'text' || editType === 'url'"
             :model-value="modelValue"
             @update:model-value="handleUpdate"
@@ -81,18 +81,18 @@
             autofocus
           />
           <!-- 多行文本 -->
-          <a-textarea
+          <t-textarea
             v-else-if="editType === 'textarea'"
             :model-value="modelValue"
             @update:model-value="handleUpdate"
             :placeholder="placeholder"
-            :rows="rows || 3"
+            :autosize="{minRows:rows || 3,maxRows:Math.max(12,rows || 3)}"
             size="small"
             ref="inputRef"
             autofocus
           />
           <!-- 数字输入 -->
-          <a-input-number
+          <t-input-number
             v-else-if="editType === 'number'"
             :model-value="modelValue"
             @update:model-value="handleUpdate"
@@ -104,19 +104,19 @@
           />
           <!-- 操作按钮 -->
           <div class="inline-edit-actions">
-            <a-button size="small" @click="handleCancel">取消</a-button>
-            <a-button size="small" type="primary" @click="handleSave">确定</a-button>
+            <t-button theme="default" variant="outline" size="small" @click="handleCancel">取消</t-button>
+            <t-button theme="primary" variant="base" size="small"  @click="handleSave">确定</t-button>
           </div>
         </div>
       </template>
       <div class="editable-content" @click="handleClick">
         <slot>{{ displayValue }}</slot>
       </div>
-    </a-popover>
+    </t-popup>
 
     <!-- 编辑中：内联输入 -->
     <div v-else class="inline-editing">
-      <a-input
+      <t-input
         v-if="editType === 'text' || editType === 'url'"
         :model-value="modelValue"
         @update:model-value="handleUpdate"
@@ -127,17 +127,17 @@
         ref="inputRef"
         autofocus
       />
-      <a-textarea
+      <t-textarea
         v-else-if="editType === 'textarea'"
         :model-value="modelValue"
         @update:model-value="handleUpdate"
         :placeholder="placeholder"
-        :rows="rows || 3"
+        :autosize="{minRows:rows || 3,maxRows:Math.max(12,rows || 3)}"
         size="small"
         ref="inputRef"
         autofocus
       />
-      <a-input-number
+      <t-input-number
         v-else-if="editType === 'number'"
         :model-value="modelValue"
         @update:model-value="handleUpdate"

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { Modal } from "ant-design-vue";
+import { Modal } from "@/ui/feedback";
 import { useAuthStore } from "@/stores/auth";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { useInstallStore } from "@/stores/install";
@@ -113,11 +113,11 @@ router.beforeEach(async (to) => {
 
   // Check installation status
   const install = useInstallStore();
-  
+
   if (!install.loaded) {
     await install.fetchStatus();
   }
-  
+
   // If not installed and trying to access homepage, redirect to install
   if ((to.path === "/" || to.name === "public-home") && !install.installed) {
     return { path: "/install", replace: true };

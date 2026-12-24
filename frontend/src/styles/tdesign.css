@@ -1,0 +1,259 @@
+/* Shared business pages and teleported controls */
+:root {
+  --td-brand-color: #0052d9;
+  --td-brand-color-hover: #266fe8;
+  --td-radius-default: 3px;
+}
+:where(body) {
+  margin: 0;
+}
+*,
+*::after,
+*::before {
+  box-sizing: border-box;
+}
+:where(button, input, textarea, select) {
+  font-family: inherit;
+}
+.xh-page > *,
+.t-form__controls,
+.t-form__controls-content,
+.t-card__body,
+.t-col {
+  min-width: 0;
+}
+.xh-page .t-card {
+  border-radius: 4px;
+  box-shadow: none;
+}
+.xh-page .t-card__title {
+  font-weight: 600;
+}
+.xh-page .t-card__header {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.xh-page .t-card__actions {
+  max-width: 100%;
+}
+.xh-page .t-card__actions .t-space {
+  flex-wrap: wrap;
+}
+.xh-page .t-button--variant-text,
+.t-dialog .t-button--variant-text {
+  padding-inline: 7px;
+}
+.t-dialog {
+  max-width: calc(100vw - 28px);
+}
+.t-dialog__body {
+  min-width: 0;
+  max-height: calc(100dvh - 182px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.t-dialog__body .t-form,
+.t-drawer__body .t-form {
+  padding: 4px 1px;
+}
+.t-dialog__footer,
+.t-drawer__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.t-dialog__footer .t-button + .t-button {
+  margin-left: 0;
+}
+.t-drawer__content-wrapper {
+  max-width: 100vw;
+}
+.t-drawer__body {
+  min-height: 0;
+  overflow: auto;
+}
+.t-form .t-form__item {
+  margin-bottom: 20px;
+}
+.t-form .t-form__label--top {
+  height: auto;
+  line-height: 22px;
+}
+.t-form .t-form__controls-content {
+  min-width: 0;
+}
+.t-form :is(.t-select__wrap, .t-select-input, .t-input__wrap, .t-textarea, .t-date-picker__wrap, .t-input-number) {
+  max-width: 100%;
+}
+.t-button,
+.t-form__label,
+.t-radio-button {
+  white-space: nowrap;
+}
+.t-tabs .t-tabs__content {
+  padding-top: 16px;
+}
+.t-form .t-input-number {
+  width: 100%;
+}
+.t-form .t-input-number .t-input__suffix {
+  white-space: nowrap;
+}
+.xh-list-meta {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  align-items: center;
+}
+.xh-menu-panel {
+  min-width: 120px;
+  max-height: 65vh;
+  overflow: auto;
+}
+.xh-menu-panel .t-button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+}
+.xh-menu-panel .t-divider {
+  margin: 5px 0;
+}
+.xh-menu-panel .t-button:hover {
+  background: var(--td-bg-color-container-hover);
+}
+.xh-variable-group strong {
+  display: block;
+  padding: 8px;
+  color: var(--td-text-color-secondary);
+}
+.xh-input-group {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.xh-input-group > :not(.t-button) {
+  min-width: 0;
+}
+.xh-input-group > .t-button {
+  flex: none;
+}
+:is(.xh-side, .xh-drawer) .t-default-menu {
+  width: 100%;
+  height: auto;
+  background: transparent;
+}
+:is(.xh-side, .xh-drawer) .t-menu {
+  background: none;
+  padding: 0 9px;
+}
+:is(.xh-side, .xh-drawer) .t-menu__item {
+  border-radius: 3px;
+  height: 40px;
+  margin: 2px 0;
+  color: #d6deec;
+  gap: 8px;
+}
+:is(.xh-side, .xh-drawer) .t-menu__item.t-is-active {
+  background: #1268ee;
+  color: white;
+}
+:is(.xh-side, .xh-drawer) .t-menu__item .t-icon {
+  font-size: 17px;
+}
+.xh-drawer .t-drawer__body {
+  padding: 10px 0;
+  background: #202124;
+}
+.xh-top .t-button--variant-text {
+  background: transparent;
+  color: #f3f6fc;
+}
+.xh-top .t-input__inner {
+  color: white;
+}
+.xh-top .t-input__inner::placeholder {
+  color: #aab4c2;
+}
+.xh-page .t-table .t-button--variant-text.t-button--theme-primary {
+  color: var(--td-brand-color);
+  background: transparent;
+  border: 0;
+}
+@media (max-width: 767px) {
+  .xh-page .t-card__body {
+    padding: 14px;
+  }
+  .xh-page .t-card__header {
+    padding: 14px 14px 0;
+  }
+  .t-dialog {
+    padding: 18px;
+    max-width: calc(100vw - 20px);
+  }
+  .t-dialog__body {
+    max-height: calc(100dvh - 148px);
+  }
+  .t-form .t-form__label {
+    white-space: normal;
+  }
+  .t-drawer__content-wrapper {
+    max-width: 96vw;
+  }
+  :is(.xh-page, .t-dialog__body, .t-drawer__body) .t-space {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  :is(.xh-page, .t-dialog__body) .t-radio-group {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .record-table .t-radio-group {
+    flex-wrap: wrap;
+  }
+  .t-form .t-row > .t-col:not([class*='t-col-xs-']) {
+    max-width: 100%;
+  }
+  .t-dialog .t-col {
+    width: 100%;
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xh-console *,
+  .t-dialog,
+  .t-drawer__content-wrapper {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.t-form .t-row .t-form__item:last-child {
+  margin-bottom: 20px;
+}
+.t-form .t-form__controls-content > .subtle {
+  flex-basis: 100%;
+  line-height: 20px;
+}
+.t-form .t-form__controls-content:has(> .subtle) {
+  flex-wrap: wrap;
+}
+.t-form .t-form__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .t-drawer__body .t-form .t-row > [class*='t-col-'] {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .t-steps.t-steps--horizontal {
+    overflow-x: auto;
+  }
+  .t-steps.t-steps--horizontal .t-steps-item {
+    min-width: max-content;
+  }
+}

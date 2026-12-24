@@ -1,30 +1,30 @@
 <template>
-  <a-card class="card">
+  <t-card class="card">
     <div v-if="tabOptions.length" class="status-tabs">
-      <a-segmented :options="tabOptions" v-model:value="tabValue" @change="onTabChange" />
+      <ChoiceBar :options="tabOptions" v-model="tabValue" @change="onTabChange" />
     </div>
     <div class="filter-bar">
-      <a-input-search v-model:value="local.keyword" placeholder="关键词搜索" style="width: 220px" @search="emitSearch" />
-      <a-select v-model:value="local.status" @change="liveStatus && emitSearch()" placeholder="状态" style="width: 160px" allow-clear>
-        <a-select-option v-for="item in statusOptions" :key="item.value" :value="item.value">
+      <SearchField v-model="local.keyword" placeholder="关键词搜索" style="width: 220px" @search="emitSearch" />
+      <t-select v-model="local.status" @change="liveStatus && emitSearch()" placeholder="状态" style="width: 160px" clearable>
+        <t-option :label="String(item.label)" v-for="item in statusOptions" :key="item.value" :value="item.value">
           {{ item.label }}
-        </a-select-option>
-      </a-select>
-      <a-range-picker v-if="showRange" v-model:value="local.range" />
-      <a-popover trigger="click" placement="bottomLeft">
+        </t-option>
+      </t-select>
+      <CalendarField kind="range" v-if="showRange" v-model="local.range" />
+      <t-popup trigger="click" placement="bottom-left">
         <template #content>
           <slot name="advanced">
             <div class="subtle">无高级筛选项</div>
           </slot>
         </template>
-        <a-button>高级筛选</a-button>
-      </a-popover>
-      <a-button @click="emitReset">重置</a-button>
-      <a-button @click="$emit('refresh')">刷新</a-button>
-      <a-button v-if="showExport" @click="$emit('export')">导出 CSV</a-button>
+        <t-button theme="default" variant="outline">高级筛选</t-button>
+      </t-popup>
+      <t-button theme="default" variant="outline" @click="emitReset">重置</t-button>
+      <t-button theme="default" variant="outline" @click="$emit('refresh')">刷新</t-button>
+      <t-button theme="default" variant="outline" v-if="showExport" @click="$emit('export')">导出 CSV</t-button>
       <slot name="actions" />
     </div>
-  </a-card>
+  </t-card>
 </template>
 
 <script setup>

@@ -1,25 +1,25 @@
 ﻿<template>
-  <a-card class="card">
+  <t-card class="card">
     <div v-if="!cardView || $slots.toolbar" class="table-toolbar flex space-between">
       <div class="subtle">共 {{ pagination.total }} 条</div>
       <div class="flex gap-8">
-        <a-dropdown>
-          <a-button>列设置</a-button>
-          <template #overlay>
-            <a-menu>
-              <a-menu-item v-for="col in columns" :key="col.key" @click="toggleColumn(col.key)">
-                <a-checkbox :checked="visibleKeys.includes(col.key)">{{ col.title }}</a-checkbox>
-              </a-menu-item>
-            </a-menu>
+        <ActionMenu>
+          <t-button theme="default" variant="outline">列设置</t-button>
+          <template #content>
+            <div>
+              <t-button variant="text" theme="default" v-for="col in columns" :key="col.key" @click="toggleColumn(col.key)">
+                <t-checkbox :checked="visibleKeys.includes(col.key)">{{ col.title }}</t-checkbox>
+              </t-button>
+            </div>
           </template>
-        </a-dropdown>
+        </ActionMenu>
         <slot name="toolbar" />
       </div>
     </div>
     <template v-if="cardView">
       <slot name="mobile" />
     </template>
-    <a-table
+    <RecordTable
       v-else
       :columns="visibleColumns"
       :scroll="{ x: tableWidth }"
@@ -33,13 +33,13 @@
       <template #bodyCell="slotProps">
         <slot name="bodyCell" v-bind="slotProps" />
       </template>
-    </a-table>
-  </a-card>
+    </RecordTable>
+  </t-card>
 </template>
 
 <script setup>
 import { computed, ref, useSlots } from "vue";
-import { Grid } from "ant-design-vue";
+import { useBreakpoints } from "@/ui/feedback";
 
 const props = defineProps({
   cards: { type: Boolean, default:false },
@@ -55,7 +55,7 @@ const props = defineProps({
 const emit = defineEmits(["change", "selectionChange"]);
 
 const visibleKeys = ref(props.columns.map((col) => col.key));
-const screens = Grid.useBreakpoint();
+const screens = useBreakpoints();
 
 const isMobile = computed(() => !screens.value?.md);
 
@@ -88,9 +88,9 @@ const toggleColumn = (key) => {
 .table-toolbar,.table-toolbar > .flex { flex-wrap:wrap; gap:8px; min-width:0 }
 .table-toolbar > .subtle { white-space:nowrap }
 .table-toolbar > .flex { max-width:100% }
-.table-toolbar :deep(.ant-select),.table-toolbar :deep(.ant-input-group-wrapper) {max-width:100%}
+.table-toolbar :deep(.t-select),.table-toolbar :deep(.t-input__wrap) {max-width:100%}
 @media(max-width:680px){
   .table-toolbar > .flex {width:100%}
-  .table-toolbar :deep(.ant-space) {flex-wrap:wrap}
+  .table-toolbar :deep(.t-space) {flex-wrap:wrap}
 }
 </style>
