@@ -2,14 +2,14 @@
   <div class="cms-categories-page">
     <div class="page-header">
       <h1 class="page-title">CMS分类管理</h1>
-      <a-button type="primary" @click="openCreateModal">
+      <t-button theme="primary" variant="base"  @click="openCreateModal">
         <template #icon><PlusOutlined /></template>
         新建分类
-      </a-button>
+      </t-button>
     </div>
 
-    <a-card :bordered="false">
-      <a-table
+    <t-card :bordered="false">
+      <RecordTable
         :columns="columns"
         :data-source="categories"
         :loading="loading"
@@ -18,69 +18,69 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'visible'">
-            <a-switch
-              :checked="record.visible"
+            <t-switch
+              :value="record.visible"
               @change="(checked: boolean) => handleToggle(record, checked)"
             />
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" size="small" @click="openEditModal(record)">
+            <t-space>
+              <t-button theme="primary" variant="text"  size="small" @click="openEditModal(record)">
                 编辑
-              </a-button>
-              <a-popconfirm
-                title="确定要删除此分类吗？"
+              </t-button>
+              <t-popconfirm
+                content="确定要删除此分类吗？"
                 @confirm="handleDelete(record)"
               >
-                <a-button type="link" danger size="small">
+                <t-button theme="danger" variant="text"   size="small">
                   删除
-                </a-button>
-              </a-popconfirm>
-            </a-space>
+                </t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
     <!-- Create/Edit Modal -->
-    <a-modal
-      v-model:open="modalVisible"
-      :title="isEditing ? '编辑分类' : '新建分类'"
-      @ok="handleSubmit"
+    <t-dialog
+      v-model:visible="modalVisible"
+      :header="isEditing ? '编辑分类' : '新建分类'"
+      @confirm="handleSubmit"
       :confirm-loading="submitting"
     >
-      <a-form :model="form" layout="vertical">
-        <a-form-item label="分类Key">
-          <a-input
-            v-model:value="form.key"
+      <t-form reset-type="initial" :data="form" label-align="top">
+        <t-form-item label="分类Key">
+          <t-input
+            v-model="form.key"
             placeholder="如: docs, announcements"
             :disabled="isEditing"
           />
-        </a-form-item>
-        <a-form-item label="分类名称">
-          <a-input v-model:value="form.name" placeholder="分类显示名称" />
-        </a-form-item>
-        <a-form-item label="语言">
-          <a-select v-model:value="form.lang">
-            <a-select-option value="zh-CN">简体中文</a-select-option>
-            <a-select-option value="en-US">English</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="排序">
-          <a-input-number v-model:value="form.sort_order" :min="0" style="width: 100%" />
-        </a-form-item>
-        <a-form-item label="可见">
-          <a-switch v-model:checked="form.visible" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+        <t-form-item label="分类名称">
+          <t-input v-model="form.name" placeholder="分类显示名称" />
+        </t-form-item>
+        <t-form-item label="语言">
+          <t-select v-model="form.lang">
+            <t-option label="简体中文" value="zh-CN">简体中文</t-option>
+            <t-option label="English" value="en-US">English</t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item label="排序">
+          <t-input-number v-model="form.sort_order" :min="0" style="width: 100%" />
+        </t-form-item>
+        <t-form-item label="可见">
+          <t-switch v-model="form.visible" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { message } from "ant-design-vue";
-import { PlusOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { PlusIcon as PlusOutlined } from "tdesign-icons-vue-next";
 import { listCmsCategories, createCmsCategory, updateCmsCategory, deleteCmsCategory } from "@/services/admin";
 
 const loading = ref(false);

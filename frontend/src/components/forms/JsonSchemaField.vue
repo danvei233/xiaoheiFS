@@ -1,6 +1,6 @@
 <template>
   <template v-if="isObject">
-    <a-card size="small" class="object-card">
+    <t-card size="small" class="object-card">
       <template #title>
         <div class="object-title">
           <span>{{ title }}</span>
@@ -18,46 +18,46 @@
           :ui="ui?.[key]"
         />
       </div>
-    </a-card>
+    </t-card>
   </template>
 
   <template v-else>
-    <a-form-item :label="title" :required="required" :help="description" class="field-item">
-      <a-select
+    <t-form-item :name="path.join('.')" :label="title" :required-mark="required" :help="description" class="field-item">
+      <t-select
         v-if="hasEnum"
         :value="value"
-        @update:value="(v:any)=>setValue(v)"
-        allow-clear
+        @change="(v:any)=>setValue(v)"
+        clearable
         :placeholder="placeholder"
       >
-        <a-select-option v-for="(opt, idx) in schema.enum" :key="String(opt)" :value="opt">
+        <t-option :label="String(enumLabel(idx, opt))" v-for="(opt, idx) in schema.enum" :key="String(opt)" :value="opt">
           {{ enumLabel(idx, opt) }}
-        </a-select-option>
-      </a-select>
+        </t-option>
+      </t-select>
 
-      <a-switch
+      <t-switch
         v-else-if="isBoolean"
-        :checked="Boolean(value)"
-        @update:checked="(v:boolean)=>setValue(v)"
+        :value="Boolean(value)"
+        @change="(v:boolean)=>setValue(v)"
       />
 
-      <a-input-number
+      <t-input-number
         v-else-if="isNumber"
         :value="value"
-        @update:value="(v:any)=>setValue(v)"
+        @change="(v:any)=>setValue(v)"
         style="width: 100%"
         :placeholder="placeholder"
       />
 
-      <a-input
+      <t-input
         v-else
         :value="value"
-        @update:value="(v:string)=>setValue(v)"
+        @change="(v:string)=>setValue(v)"
         :type="isSecret ? 'password' : 'text'"
         :placeholder="placeholder"
         autocomplete="off"
       />
-    </a-form-item>
+    </t-form-item>
   </template>
 </template>
 
@@ -165,7 +165,7 @@ const enumLabel = (idx: number, opt: any) => {
   grid-template-columns: 1fr;
   gap: 8px;
 }
-.field-item :deep(.ant-form-item-label > label) {
+.field-item :deep(.t-form__label > label) {
   font-weight: 600;
 }
 </style>

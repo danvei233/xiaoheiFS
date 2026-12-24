@@ -2,9 +2,9 @@
   <div class="cms-blocks-page">
     <div class="page-header">
       <h1 class="page-title">页面模块</h1>
-      <a-button type="primary" @click="openCreateModal">
+      <t-button theme="primary" variant="base"  @click="openCreateModal">
         <template #icon><PlusOutlined /></template> 新建模块
-      </a-button>
+      </t-button>
     </div>
 
       <ProTable
@@ -16,271 +16,271 @@
         row-key="id"
       >
         <template #toolbar>
-          <a-select
-            v-model:value="filters.page"
+          <t-select
+            v-model="filters.page"
             placeholder="页面筛选"
             style="width: 150px"
-            allow-clear
+            clearable
             @change="handleFilterChange"
           >
-            <a-select-option value="">全部页面</a-select-option>
-            <a-select-option value="home">首页</a-select-option>
-            <a-select-option value="products">产品页</a-select-option>
-            <a-select-option value="docs">文档页</a-select-option>
-            <a-select-option value="announcements">公告页</a-select-option>
-            <a-select-option value="activities">活动页</a-select-option>
-            <a-select-option value="tutorials">教程页</a-select-option>
-            <a-select-option value="help">帮助页</a-select-option>
-            <a-select-option value="footer">Footer</a-select-option>
-          </a-select>
-          <a-select
-            v-model:value="filters.type"
+            <t-option label="全部页面" value="">全部页面</t-option>
+            <t-option label="首页" value="home">首页</t-option>
+            <t-option label="产品页" value="products">产品页</t-option>
+            <t-option label="文档页" value="docs">文档页</t-option>
+            <t-option label="公告页" value="announcements">公告页</t-option>
+            <t-option label="活动页" value="activities">活动页</t-option>
+            <t-option label="教程页" value="tutorials">教程页</t-option>
+            <t-option label="帮助页" value="help">帮助页</t-option>
+            <t-option label="Footer" value="footer">Footer</t-option>
+          </t-select>
+          <t-select
+            v-model="filters.type"
             placeholder="类型筛选"
             style="width: 150px"
-            allow-clear
+            clearable
             @change="handleFilterChange"
           >
-            <a-select-option value="">全部类型</a-select-option>
-            <a-select-option value="hero">Hero</a-select-option>
-            <a-select-option value="features">Features</a-select-option>
-            <a-select-option value="cta">CTA</a-select-option>
-            <a-select-option value="products">Products</a-select-option>
-            <a-select-option value="calculator">Calculator</a-select-option>
-            <a-select-option value="pricing">Pricing</a-select-option>
-            <a-select-option value="comparison">Comparison</a-select-option>
-            <a-select-option value="footer">Footer</a-select-option>
-            <a-select-option value="posts">Posts</a-select-option>
-            <a-select-option value="resources">Resources</a-select-option>
-            <a-select-option value="help_hero">Help: Hero</a-select-option>
-            <a-select-option value="help_actions">Help: Actions</a-select-option>
-            <a-select-option value="help_faq">Help: FAQ</a-select-option>
-            <a-select-option value="help_contact">Help: Contact</a-select-option>
-            <a-select-option value="custom_html">自定义HTML</a-select-option>
-          </a-select></template
+            <t-option label="全部类型" value="">全部类型</t-option>
+            <t-option label="Hero" value="hero">Hero</t-option>
+            <t-option label="Features" value="features">Features</t-option>
+            <t-option label="CTA" value="cta">CTA</t-option>
+            <t-option label="Products" value="products">Products</t-option>
+            <t-option label="Calculator" value="calculator">Calculator</t-option>
+            <t-option label="Pricing" value="pricing">Pricing</t-option>
+            <t-option label="Comparison" value="comparison">Comparison</t-option>
+            <t-option label="Footer" value="footer">Footer</t-option>
+            <t-option label="Posts" value="posts">Posts</t-option>
+            <t-option label="Resources" value="resources">Resources</t-option>
+            <t-option label="Help: Hero" value="help_hero">Help: Hero</t-option>
+            <t-option label="Help: Actions" value="help_actions">Help: Actions</t-option>
+            <t-option label="Help: FAQ" value="help_faq">Help: FAQ</t-option>
+            <t-option label="Help: Contact" value="help_contact">Help: Contact</t-option>
+            <t-option label="自定义HTML" value="custom_html">自定义HTML</t-option>
+          </t-select></template
         >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'visible'">
-            <a-switch
-              :checked="record.visible"
+            <t-switch
+              :value="record.visible"
               @change="(checked: boolean) => handleToggle(record, checked)"
             />
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" size="small" @click="openEditModal(record)">
+            <t-space>
+              <t-button theme="primary" variant="text"  size="small" @click="openEditModal(record)">
                 编辑
-              </a-button>
-              <a-popconfirm
-                title="确定要删除此块吗？"
+              </t-button>
+              <t-popconfirm
+                content="确定要删除此块吗？"
                 @confirm="handleDelete(record)"
               >
-                <a-button type="link" danger size="small"> 删除 </a-button>
-              </a-popconfirm>
-            </a-space>
+                <t-button theme="danger" variant="text"   size="small"> 删除 </t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
       </ProTable>
     <!-- Create/Edit Modal -->
-    <a-modal
-      v-model:open="modalVisible"
-      :title="isEditing ? '编辑模块' : '新建模块'"
-      @ok="handleSubmit"
+    <t-dialog
+      v-model:visible="modalVisible"
+      :header="isEditing ? '编辑模块' : '新建模块'"
+      @confirm="handleSubmit"
       :confirm-loading="submitting"
-      width="min(1280px, 96vw)" centered :destroy-on-close="true"
+      width="min(1280px, 96vw)" placement="center" :destroy-on-close="true"
     >
-      <a-row :gutter="16" class="editor-layout">
-        <a-col :xs="24" :lg="9" class="editor-form">
-          <a-form :model="form" layout="vertical">
-            <a-row :gutter="16">
-              <a-col :span="12">
-                <a-form-item label="页面">
-                  <a-select v-model:value="form.page">
-                    <a-select-option value="home">首页</a-select-option>
-                    <a-select-option value="products">产品页</a-select-option>
-                    <a-select-option value="docs">文档页</a-select-option>
-                    <a-select-option value="announcements">公告页</a-select-option>
-                    <a-select-option value="activities">活动页</a-select-option>
-                    <a-select-option value="tutorials">教程页</a-select-option>
-                    <a-select-option value="help">帮助页</a-select-option>
-                    <a-select-option value="footer">Footer</a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="类型">
-                  <a-select v-model:value="form.type">
+      <t-row :gutter="16" class="editor-layout">
+        <t-col :xs="12" :lg="4" class="editor-form">
+          <t-form reset-type="initial" :data="form" label-align="top">
+            <t-row :gutter="16">
+              <t-col :span="6">
+                <t-form-item label="页面">
+                  <t-select v-model="form.page">
+                    <t-option label="首页" value="home">首页</t-option>
+                    <t-option label="产品页" value="products">产品页</t-option>
+                    <t-option label="文档页" value="docs">文档页</t-option>
+                    <t-option label="公告页" value="announcements">公告页</t-option>
+                    <t-option label="活动页" value="activities">活动页</t-option>
+                    <t-option label="教程页" value="tutorials">教程页</t-option>
+                    <t-option label="帮助页" value="help">帮助页</t-option>
+                    <t-option label="Footer" value="footer">Footer</t-option>
+                  </t-select>
+                </t-form-item>
+              </t-col>
+              <t-col :span="6">
+                <t-form-item label="类型">
+                  <t-select v-model="form.type">
                     <template v-if="form.page === 'help'">
-                      <a-select-option value="help_hero">Help: Hero</a-select-option>
-                      <a-select-option value="help_actions">Help: Actions</a-select-option>
-                      <a-select-option value="help_faq">Help: FAQ</a-select-option>
-                      <a-select-option value="help_contact">Help: Contact</a-select-option>
-                      <a-select-option value="custom_html">自定义HTML</a-select-option>
+                      <t-option label="Help: Hero" value="help_hero">Help: Hero</t-option>
+                      <t-option label="Help: Actions" value="help_actions">Help: Actions</t-option>
+                      <t-option label="Help: FAQ" value="help_faq">Help: FAQ</t-option>
+                      <t-option label="Help: Contact" value="help_contact">Help: Contact</t-option>
+                      <t-option label="自定义HTML" value="custom_html">自定义HTML</t-option>
                     </template>
                     <template v-else>
-                      <a-select-option value="hero">Hero Banner</a-select-option>
-                      <a-select-option value="features"
-                        >Feature Cards</a-select-option
+                      <t-option label="Hero Banner" value="hero">Hero Banner</t-option>
+                      <t-option label="Feature Cards" value="features"
+                        >Feature Cards</t-option
                       >
-                      <a-select-option value="cta">CTA Banner</a-select-option>
-                      <a-select-option value="products">Products</a-select-option>
-                      <a-select-option value="calculator"
-                        >Calculator</a-select-option
+                      <t-option label="CTA Banner" value="cta">CTA Banner</t-option>
+                      <t-option label="Products" value="products">Products</t-option>
+                      <t-option label="Calculator" value="calculator"
+                        >Calculator</t-option
                       >
-                      <a-select-option value="pricing">Pricing</a-select-option>
-                      <a-select-option value="comparison"
-                        >Comparison</a-select-option
+                      <t-option label="Pricing" value="pricing">Pricing</t-option>
+                      <t-option label="Comparison" value="comparison"
+                        >Comparison</t-option
                       >
-                      <a-select-option value="footer">Footer</a-select-option>
-                      <a-select-option value="posts">Posts</a-select-option>
-                      <a-select-option value="resources">Resources</a-select-option>
-                      <a-select-option value="custom_html">自定义HTML</a-select-option>
+                      <t-option label="Footer" value="footer">Footer</t-option>
+                      <t-option label="Posts" value="posts">Posts</t-option>
+                      <t-option label="Resources" value="resources">Resources</t-option>
+                      <t-option label="自定义HTML" value="custom_html">自定义HTML</t-option>
                     </template>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-            </a-row>
-            <a-form-item label="模块名称（后台识别）">
-              <a-input v-model:value="form.title" />
-            </a-form-item>
-            <a-form-item label="模块备注">
-              <a-input v-model:value="form.subtitle" />
-            </a-form-item>
-            <a-form-item
+                  </t-select>
+                </t-form-item>
+              </t-col>
+            </t-row>
+            <t-form-item label="模块名称（后台识别）">
+              <t-input v-model="form.title" />
+            </t-form-item>
+            <t-form-item label="模块备注">
+              <t-input v-model="form.subtitle" />
+            </t-form-item>
+            <t-form-item
               label="内容JSON"
               v-if="!structuredTypes.includes(form.type)"
             >
-              <a-textarea
-                v-model:value="form.content_json"
-                :rows="6"
+              <t-textarea
+                v-model="form.content_json"
+                :autosize="{minRows:6,maxRows:Math.max(12,6)}"
                 placeholder='{"items": [...]}'
               />
-            </a-form-item>
+            </t-form-item>
             <template v-if="form.page === 'home' && form.type === 'hero'">
-              <a-form-item label="徽标文案">
-                <a-input v-model:value="formContent.hero.badge" />
-              </a-form-item>
-              <a-form-item label="标题第一行">
-                <a-input v-model:value="formContent.hero.title1" />
-              </a-form-item>
-              <a-form-item label="副标题">
-                <a-textarea
-                  v-model:value="formContent.hero.subtitle"
-                  :rows="2"
+              <t-form-item label="徽标文案">
+                <t-input v-model="formContent.hero.badge" />
+              </t-form-item>
+              <t-form-item label="标题第一行">
+                <t-input v-model="formContent.hero.title1" />
+              </t-form-item>
+              <t-form-item label="副标题">
+                <t-textarea
+                  v-model="formContent.hero.subtitle"
+                  :autosize="{minRows:2,maxRows:Math.max(12,2)}"
                 />
-              </a-form-item>
-              <a-row :gutter="16">
-                <a-col :span="12">
-                  <a-form-item label="主按钮文案">
-                    <a-input
-                      v-model:value="formContent.hero.primary_button_text"
+              </t-form-item>
+              <t-row :gutter="16">
+                <t-col :span="6">
+                  <t-form-item label="主按钮文案">
+                    <t-input
+                      v-model="formContent.hero.primary_button_text"
                     />
-                  </a-form-item>
-                </a-col>
-                <a-col :span="12">
-                  <a-form-item label="主按钮链接">
-                    <a-input
-                      v-model:value="formContent.hero.primary_button_link"
+                  </t-form-item>
+                </t-col>
+                <t-col :span="6">
+                  <t-form-item label="主按钮链接">
+                    <t-input
+                      v-model="formContent.hero.primary_button_link"
                     />
-                  </a-form-item>
-                </a-col>
-              </a-row>
-              <a-row :gutter="16">
-                <a-col :span="12">
-                  <a-form-item label="次按钮文案">
-                    <a-input
-                      v-model:value="formContent.hero.secondary_button_text"
+                  </t-form-item>
+                </t-col>
+              </t-row>
+              <t-row :gutter="16">
+                <t-col :span="6">
+                  <t-form-item label="次按钮文案">
+                    <t-input
+                      v-model="formContent.hero.secondary_button_text"
                     />
-                  </a-form-item>
-                </a-col>
-                <a-col :span="12">
-                  <a-form-item label="次按钮链接">
-                    <a-input
-                      v-model:value="formContent.hero.secondary_button_link"
+                  </t-form-item>
+                </t-col>
+                <t-col :span="6">
+                  <t-form-item label="次按钮链接">
+                    <t-input
+                      v-model="formContent.hero.secondary_button_link"
                     />
-                  </a-form-item>
-                </a-col>
-              </a-row>
-              <a-form-item label="打字机词组">
+                  </t-form-item>
+                </t-col>
+              </t-row>
+              <t-form-item label="打字机词组">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(word, index) in formContent.hero.typewriter_words"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="formContent.hero.typewriter_words[index]"
+                    <t-input
+                      v-model="formContent.hero.typewriter_words[index]"
                     />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(formContent.hero.typewriter_words, index)
                       "
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.hero.typewriter_words, '')"
-                    >新增词组</a-button
+                    >新增词组</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="浮动卡片">
+              </t-form-item>
+              <t-form-item label="浮动卡片">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(card, index) in formContent.hero.cards"
                     :key="index"
                   >
-                    <a-input v-model:value="card.title" placeholder="标题" />
-                    <a-input v-model:value="card.desc" placeholder="描述" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-input v-model="card.title" placeholder="标题" />
+                    <t-input v-model="card.desc" placeholder="描述" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.hero.cards, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.hero.cards, {
                         title: '',
                         desc: '',
                       })
                     "
-                    >新增卡片</a-button
+                    >新增卡片</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="统计数据（Hero 内）">
+              </t-form-item>
+              <t-form-item label="统计数据（Hero 内）">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(stat, index) in formContent.hero.stats"
                     :key="index"
                   >
-                    <a-input-number
-                      v-model:value="stat.value"
+                    <t-input-number
+                      v-model="stat.value"
                       :min="0"
                       style="width: 120px"
                     />
-                    <a-input
-                      v-model:value="stat.suffix"
+                    <t-input
+                      v-model="stat.suffix"
                       placeholder="后缀"
                       style="width: 80px"
                     />
-                    <a-input v-model:value="stat.label" placeholder="标签" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-input v-model="stat.label" placeholder="标签" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.hero.stats, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.hero.stats, {
                         value: 0,
@@ -288,39 +288,39 @@
                         label: '',
                       })
                     "
-                    >新增统计</a-button
+                    >新增统计</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template v-if="form.type === 'stats'">
-              <a-form-item label="统计数据">
+              <t-form-item label="统计数据">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(stat, index) in formContent.stats.items"
                     :key="index"
                   >
-                    <a-input-number
-                      v-model:value="stat.value"
+                    <t-input-number
+                      v-model="stat.value"
                       :min="0"
                       style="width: 120px"
                     />
-                    <a-input
-                      v-model:value="stat.suffix"
+                    <t-input
+                      v-model="stat.suffix"
                       placeholder="后缀"
                       style="width: 80px"
                     />
-                    <a-input v-model:value="stat.label" placeholder="标签" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-input v-model="stat.label" placeholder="标签" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.stats.items, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.stats.items, {
                         value: 0,
@@ -328,94 +328,94 @@
                         label: '',
                       })
                     "
-                    >新增统计</a-button
+                    >新增统计</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template v-if="form.page === 'home' && form.type === 'features'">
-              <a-form-item label="模块徽标">
-                <a-input v-model:value="formContent.features.badge" />
-              </a-form-item>
-              <a-form-item label="模块标题">
-                <a-input v-model:value="formContent.features.title" />
-              </a-form-item>
-              <a-form-item label="模块描述">
-                <a-textarea
-                  v-model:value="formContent.features.desc"
-                  :rows="2"
+              <t-form-item label="模块徽标">
+                <t-input v-model="formContent.features.badge" />
+              </t-form-item>
+              <t-form-item label="模块标题">
+                <t-input v-model="formContent.features.title" />
+              </t-form-item>
+              <t-form-item label="模块描述">
+                <t-textarea
+                  v-model="formContent.features.desc"
+                  :autosize="{minRows:2,maxRows:Math.max(12,2)}"
                 />
-              </a-form-item>
-              <a-form-item label="特性卡片">
+              </t-form-item>
+              <t-form-item label="特性卡片">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(item, index) in formContent.features.items"
                     :key="index"
                   >
-                    <a-input v-model:value="item.title" placeholder="标题" />
-                    <a-input
-                      v-model:value="item.description"
+                    <t-input v-model="item.title" placeholder="标题" />
+                    <t-input
+                      v-model="item.description"
                       placeholder="描述"
                     />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.features.items, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.features.items, {
                         title: '',
                         description: '',
                       })
                     "
-                    >新增卡片</a-button
+                    >新增卡片</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template v-if="form.page === 'home' && form.type === 'products'">
-              <a-form-item label="模块徽标">
-                <a-input v-model:value="formContent.products.badge" />
-              </a-form-item>
-              <a-form-item label="模块标题">
-                <a-input v-model:value="formContent.products.title" />
-              </a-form-item>
-              <a-form-item label="产品卡片">
+              <t-form-item label="模块徽标">
+                <t-input v-model="formContent.products.badge" />
+              </t-form-item>
+              <t-form-item label="模块标题">
+                <t-input v-model="formContent.products.title" />
+              </t-form-item>
+              <t-form-item label="产品卡片">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(item, index) in formContent.products.items"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="item.tag"
+                    <t-input
+                      v-model="item.tag"
                       placeholder="标签"
                       style="width: 100px"
                     />
-                    <a-input v-model:value="item.title" placeholder="标题" />
-                    <a-input
-                      v-model:value="item.description"
+                    <t-input v-model="item.title" placeholder="标题" />
+                    <t-input
+                      v-model="item.description"
                       placeholder="描述"
                     />
-                    <a-input
-                      v-model:value="item.price"
+                    <t-input
+                      v-model="item.price"
                       placeholder="价格"
                       style="width: 120px"
                     />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.products.items, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.products.items, {
                         tag: '',
@@ -424,92 +424,92 @@
                         price: '',
                       })
                     "
-                    >新增产品</a-button
+                    >新增产品</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template v-if="form.page === 'home' && form.type === 'cta'">
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.cta.title" />
-              </a-form-item>
-              <a-form-item label="描述">
-                <a-textarea v-model:value="formContent.cta.desc" :rows="2" />
-              </a-form-item>
-              <a-row :gutter="16">
-                <a-col :span="12">
-                  <a-form-item label="按钮文案">
-                    <a-input v-model:value="formContent.cta.button_text" />
-                  </a-form-item>
-                </a-col>
-                <a-col :span="12">
-                  <a-form-item label="按钮链接">
-                    <a-input v-model:value="formContent.cta.button_link" />
-                  </a-form-item>
-                </a-col>
-              </a-row>
-              <a-form-item label="亮点列表">
+              <t-form-item label="标题">
+                <t-input v-model="formContent.cta.title" />
+              </t-form-item>
+              <t-form-item label="描述">
+                <t-textarea v-model="formContent.cta.desc" :autosize="{minRows:2,maxRows:Math.max(12,2)}" />
+              </t-form-item>
+              <t-row :gutter="16">
+                <t-col :span="6">
+                  <t-form-item label="按钮文案">
+                    <t-input v-model="formContent.cta.button_text" />
+                  </t-form-item>
+                </t-col>
+                <t-col :span="6">
+                  <t-form-item label="按钮链接">
+                    <t-input v-model="formContent.cta.button_link" />
+                  </t-form-item>
+                </t-col>
+              </t-row>
+              <t-form-item label="亮点列表">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(item, index) in formContent.cta.features"
                     :key="index"
                   >
-                    <a-input v-model:value="formContent.cta.features[index]" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-input v-model="formContent.cta.features[index]" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.cta.features, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.cta.features, '')"
-                    >新增亮点</a-button
+                    >新增亮点</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template v-if="form.page === 'products' && form.type === 'hero'">
-              <a-form-item label="徽标文案">
-                <a-input v-model:value="formContent.productsHero.badge" />
-              </a-form-item>
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.productsHero.title" />
-              </a-form-item>
-              <a-form-item label="副标题">
-                <a-textarea
-                  v-model:value="formContent.productsHero.subtitle"
-                  :rows="2"
+              <t-form-item label="徽标文案">
+                <t-input v-model="formContent.productsHero.badge" />
+              </t-form-item>
+              <t-form-item label="标题">
+                <t-input v-model="formContent.productsHero.title" />
+              </t-form-item>
+              <t-form-item label="副标题">
+                <t-textarea
+                  v-model="formContent.productsHero.subtitle"
+                  :autosize="{minRows:2,maxRows:Math.max(12,2)}"
                 />
-              </a-form-item>
-              <a-form-item label="卖点列表">
+              </t-form-item>
+              <t-form-item label="卖点列表">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(item, index) in formContent.productsHero.features"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="formContent.productsHero.features[index]"
+                    <t-input
+                      v-model="formContent.productsHero.features[index]"
                     />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(formContent.productsHero.features, index)
                       "
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.productsHero.features, '')"
-                    >新增卖点</a-button
+                    >新增卖点</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template
               v-if="
@@ -520,12 +520,12 @@
                 form.type === 'hero'
               "
             >
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.docsHero.title" />
-              </a-form-item>
-              <a-form-item label="副标题">
-                <a-textarea v-model:value="formContent.docsHero.subtitle" :rows="2" />
-              </a-form-item>
+              <t-form-item label="标题">
+                <t-input v-model="formContent.docsHero.title" />
+              </t-form-item>
+              <t-form-item label="副标题">
+                <t-textarea v-model="formContent.docsHero.subtitle" :autosize="{minRows:2,maxRows:Math.max(12,2)}" />
+              </t-form-item>
             </template>
             <template
               v-if="
@@ -536,34 +536,34 @@
                 form.type === 'resources'
               "
             >
-              <a-form-item label="模块标题">
-                <a-input v-model:value="formContent.docsResources.title" />
-              </a-form-item>
-              <a-form-item label="资源卡片">
+              <t-form-item label="模块标题">
+                <t-input v-model="formContent.docsResources.title" />
+              </t-form-item>
+              <t-form-item label="资源卡片">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(item, index) in formContent.docsResources.items"
                     :key="index"
                   >
-                    <a-select v-model:value="item.icon_key" style="width: 120px">
-                      <a-select-option value="book">book</a-select-option>
-                      <a-select-option value="video">video</a-select-option>
-                      <a-select-option value="code">code</a-select-option>
-                      <a-select-option value="chat">chat</a-select-option>
-                    </a-select>
-                    <a-input v-model:value="item.title" placeholder="标题" />
-                    <a-input v-model:value="item.description" placeholder="描述" />
-                    <a-input v-model:value="item.url" placeholder="链接" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-select v-model="item.icon_key" style="width: 120px">
+                      <t-option label="book" value="book">book</t-option>
+                      <t-option label="video" value="video">video</t-option>
+                      <t-option label="code" value="code">code</t-option>
+                      <t-option label="chat" value="chat">chat</t-option>
+                    </t-select>
+                    <t-input v-model="item.title" placeholder="标题" />
+                    <t-input v-model="item.description" placeholder="描述" />
+                    <t-input v-model="item.url" placeholder="链接" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.docsResources.items, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.docsResources.items, {
                         icon_key: 'book',
@@ -572,66 +572,66 @@
                         url: '#',
                       })
                     "
-                    >新增资源</a-button
+                    >新增资源</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
 
             <template v-if="form.page === 'help' && form.type === 'help_hero'">
-              <a-form-item label="徽标文案">
-                <a-input v-model:value="formContent.helpHero.badge" />
-              </a-form-item>
-              <a-form-item label="标题（前半）">
-                <a-input v-model:value="formContent.helpHero.title_main" />
-              </a-form-item>
-              <a-form-item label="标题（渐变）">
-                <a-input v-model:value="formContent.helpHero.title_gradient" />
-              </a-form-item>
-              <a-form-item label="副标题">
-                <a-textarea v-model:value="formContent.helpHero.subtitle" :rows="2" />
-              </a-form-item>
-              <a-form-item label="搜索占位符">
-                <a-input v-model:value="formContent.helpHero.search_placeholder" />
-              </a-form-item>
-              <a-form-item label="顶部统计">
+              <t-form-item label="徽标文案">
+                <t-input v-model="formContent.helpHero.badge" />
+              </t-form-item>
+              <t-form-item label="标题（前半）">
+                <t-input v-model="formContent.helpHero.title_main" />
+              </t-form-item>
+              <t-form-item label="标题（渐变）">
+                <t-input v-model="formContent.helpHero.title_gradient" />
+              </t-form-item>
+              <t-form-item label="副标题">
+                <t-textarea v-model="formContent.helpHero.subtitle" :autosize="{minRows:2,maxRows:Math.max(12,2)}" />
+              </t-form-item>
+              <t-form-item label="搜索占位符">
+                <t-input v-model="formContent.helpHero.search_placeholder" />
+              </t-form-item>
+              <t-form-item label="顶部统计">
                 <div class="form-list">
                   <div class="form-list-item" v-for="(item, index) in formContent.helpHero.quick_stats" :key="index">
-                    <a-input v-model:value="item.value" placeholder="值" style="width: 140px" />
-                    <a-input v-model:value="item.label" placeholder="标签" />
-                    <a-button type="link" danger @click="removeListItem(formContent.helpHero.quick_stats, index)"
-                      >删除</a-button
+                    <t-input v-model="item.value" placeholder="值" style="width: 140px" />
+                    <t-input v-model="item.label" placeholder="标签" />
+                    <t-button theme="danger" variant="text"   @click="removeListItem(formContent.helpHero.quick_stats, index)"
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.helpHero.quick_stats, { value: '', label: '' })"
-                    >新增统计</a-button
+                    >新增统计</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
 
             <template v-if="form.page === 'help' && form.type === 'help_actions'">
-              <a-form-item label="快捷卡片">
+              <t-form-item label="快捷卡片">
                 <div class="form-list">
                   <div class="form-list-item" v-for="(item, index) in formContent.helpActions.cards" :key="index">
-                    <a-select v-model:value="item.key" style="width: 140px">
-                      <a-select-option value="docs">docs</a-select-option>
-                      <a-select-option value="tickets">tickets</a-select-option>
-                      <a-select-option value="announcements">announcements</a-select-option>
-                      <a-select-option value="contact">contact</a-select-option>
-                    </a-select>
-                    <a-input v-model:value="item.title" placeholder="标题" />
-                    <a-input v-model:value="item.description" placeholder="描述" />
-                    <a-input v-model:value="item.url" placeholder="链接/URL" />
-                    <a-input v-if="item.key === 'tickets'" v-model:value="item.guest_url" placeholder="未登录跳转" />
-                    <a-button type="link" danger @click="removeListItem(formContent.helpActions.cards, index)"
-                      >删除</a-button
+                    <t-select v-model="item.key" style="width: 140px">
+                      <t-option label="docs" value="docs">docs</t-option>
+                      <t-option label="tickets" value="tickets">tickets</t-option>
+                      <t-option label="announcements" value="announcements">announcements</t-option>
+                      <t-option label="contact" value="contact">contact</t-option>
+                    </t-select>
+                    <t-input v-model="item.title" placeholder="标题" />
+                    <t-input v-model="item.description" placeholder="描述" />
+                    <t-input v-model="item.url" placeholder="链接/URL" />
+                    <t-input v-if="item.key === 'tickets'" v-model="item.guest_url" placeholder="未登录跳转" />
+                    <t-button theme="danger" variant="text"   @click="removeListItem(formContent.helpActions.cards, index)"
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.helpActions.cards, {
                         key: 'docs',
@@ -640,123 +640,123 @@
                         url: '/docs',
                       })
                     "
-                    >新增卡片</a-button
+                    >新增卡片</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
 
             <template v-if="form.page === 'help' && form.type === 'help_faq'">
-              <a-form-item label="模块标题">
-                <a-input v-model:value="formContent.helpFaq.title" />
-              </a-form-item>
-              <a-form-item label="模块副标题">
-                <a-input v-model:value="formContent.helpFaq.subtitle" />
-              </a-form-item>
-              <a-form-item label="分类Tabs">
+              <t-form-item label="模块标题">
+                <t-input v-model="formContent.helpFaq.title" />
+              </t-form-item>
+              <t-form-item label="模块副标题">
+                <t-input v-model="formContent.helpFaq.subtitle" />
+              </t-form-item>
+              <t-form-item label="分类Tabs">
                 <div class="form-list">
                   <div class="form-list-item" v-for="(item, index) in formContent.helpFaq.categories" :key="index">
-                    <a-select v-model:value="item.key" style="width: 140px">
-                      <a-select-option value="all">all</a-select-option>
-                      <a-select-option value="account">account</a-select-option>
-                      <a-select-option value="payment">payment</a-select-option>
-                      <a-select-option value="vps">vps</a-select-option>
-                      <a-select-option value="billing">billing</a-select-option>
-                    </a-select>
-                    <a-input v-model:value="item.label" placeholder="显示名称" />
-                    <a-button type="link" danger @click="removeListItem(formContent.helpFaq.categories, index)"
-                      >删除</a-button
+                    <t-select v-model="item.key" style="width: 140px">
+                      <t-option label="all" value="all">all</t-option>
+                      <t-option label="account" value="account">account</t-option>
+                      <t-option label="payment" value="payment">payment</t-option>
+                      <t-option label="vps" value="vps">vps</t-option>
+                      <t-option label="billing" value="billing">billing</t-option>
+                    </t-select>
+                    <t-input v-model="item.label" placeholder="显示名称" />
+                    <t-button theme="danger" variant="text"   @click="removeListItem(formContent.helpFaq.categories, index)"
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.helpFaq.categories, { key: 'all', label: '' })"
-                    >新增分类</a-button
+                    >新增分类</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="FAQ 列表">
+              </t-form-item>
+              <t-form-item label="FAQ 列表">
                 <div class="form-list">
                   <div class="form-list-item" v-for="(item, index) in formContent.helpFaq.faqs" :key="index">
-                    <a-select v-model:value="item.category" style="width: 140px">
-                      <a-select-option value="account">account</a-select-option>
-                      <a-select-option value="payment">payment</a-select-option>
-                      <a-select-option value="vps">vps</a-select-option>
-                      <a-select-option value="billing">billing</a-select-option>
-                    </a-select>
-                    <a-input v-model:value="item.question" placeholder="问题" />
-                    <a-textarea v-model:value="item.answer" :rows="2" placeholder="答案" />
-                    <a-button type="link" danger @click="removeListItem(formContent.helpFaq.faqs, index)"
-                      >删除</a-button
+                    <t-select v-model="item.category" style="width: 140px">
+                      <t-option label="account" value="account">account</t-option>
+                      <t-option label="payment" value="payment">payment</t-option>
+                      <t-option label="vps" value="vps">vps</t-option>
+                      <t-option label="billing" value="billing">billing</t-option>
+                    </t-select>
+                    <t-input v-model="item.question" placeholder="问题" />
+                    <t-textarea v-model="item.answer" :autosize="{minRows:2,maxRows:Math.max(12,2)}" placeholder="答案" />
+                    <t-button theme="danger" variant="text"   @click="removeListItem(formContent.helpFaq.faqs, index)"
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.helpFaq.faqs, { category: 'account', question: '', answer: '' })"
-                    >新增 FAQ</a-button
+                    >新增 FAQ</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
 
             <template v-if="form.page === 'help' && form.type === 'help_contact'">
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.helpContact.title" />
-              </a-form-item>
-              <a-form-item label="说明">
-                <a-textarea v-model:value="formContent.helpContact.description" :rows="2" />
-              </a-form-item>
-              <a-form-item label="联系渠道">
+              <t-form-item label="标题">
+                <t-input v-model="formContent.helpContact.title" />
+              </t-form-item>
+              <t-form-item label="说明">
+                <t-textarea v-model="formContent.helpContact.description" :autosize="{minRows:2,maxRows:Math.max(12,2)}" />
+              </t-form-item>
+              <t-form-item label="联系渠道">
                 <div class="form-list">
                   <div class="form-list-item" v-for="(item, index) in formContent.helpContact.channels" :key="index">
-                    <a-select v-model:value="item.key" style="width: 140px">
-                      <a-select-option value="chat">chat</a-select-option>
-                      <a-select-option value="mail">mail</a-select-option>
-                      <a-select-option value="tickets">tickets</a-select-option>
-                    </a-select>
-                    <a-input v-model:value="item.title" placeholder="标题" />
-                    <a-input v-model:value="item.subtitle" placeholder="副标题" />
-                    <a-button type="link" danger @click="removeListItem(formContent.helpContact.channels, index)"
-                      >删除</a-button
+                    <t-select v-model="item.key" style="width: 140px">
+                      <t-option label="chat" value="chat">chat</t-option>
+                      <t-option label="mail" value="mail">mail</t-option>
+                      <t-option label="tickets" value="tickets">tickets</t-option>
+                    </t-select>
+                    <t-input v-model="item.title" placeholder="标题" />
+                    <t-input v-model="item.subtitle" placeholder="副标题" />
+                    <t-button theme="danger" variant="text"   @click="removeListItem(formContent.helpContact.channels, index)"
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.helpContact.channels, { key: 'chat', title: '', subtitle: '' })"
-                    >新增渠道</a-button
+                    >新增渠道</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="CTA 标题">
-                <a-input v-model:value="formContent.helpContact.cta_title" />
-              </a-form-item>
-              <a-form-item label="CTA 文案">
-                <a-input v-model:value="formContent.helpContact.cta_desc" />
-              </a-form-item>
-              <a-form-item label="CTA 按钮">
-                <a-row :gutter="16">
-                  <a-col :span="12">
-                    <a-input v-model:value="formContent.helpContact.cta_button_text" placeholder="按钮文案" />
-                  </a-col>
-                  <a-col :span="12">
-                    <a-input v-model:value="formContent.helpContact.cta_url" placeholder="按钮链接" />
-                  </a-col>
-                </a-row>
-              </a-form-item>
+              </t-form-item>
+              <t-form-item label="CTA 标题">
+                <t-input v-model="formContent.helpContact.cta_title" />
+              </t-form-item>
+              <t-form-item label="CTA 文案">
+                <t-input v-model="formContent.helpContact.cta_desc" />
+              </t-form-item>
+              <t-form-item label="CTA 按钮">
+                <t-row :gutter="16">
+                  <t-col :span="6">
+                    <t-input v-model="formContent.helpContact.cta_button_text" placeholder="按钮文案" />
+                  </t-col>
+                  <t-col :span="6">
+                    <t-input v-model="formContent.helpContact.cta_url" placeholder="按钮链接" />
+                  </t-col>
+                </t-row>
+              </t-form-item>
             </template>
             <template
               v-if="form.page === 'products' && form.type === 'calculator'"
             >
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.productsCalculator.title" />
-              </a-form-item>
-              <a-form-item label="说明">
-                <a-textarea
-                  v-model:value="formContent.productsCalculator.desc"
-                  :rows="2"
+              <t-form-item label="标题">
+                <t-input v-model="formContent.productsCalculator.title" />
+              </t-form-item>
+              <t-form-item label="说明">
+                <t-textarea
+                  v-model="formContent.productsCalculator.desc"
+                  :autosize="{minRows:2,maxRows:Math.max(12,2)}"
                 />
-              </a-form-item>
-              <a-form-item label="场景列表">
+              </t-form-item>
+              <t-form-item label="场景列表">
                 <div class="form-list">
                   <div
                     class="form-list-item"
@@ -764,35 +764,35 @@
                       .scenarios"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="item.icon"
+                    <t-input
+                      v-model="item.icon"
                       placeholder="图标"
                       style="width: 90px"
                     />
-                    <a-input v-model:value="item.name" placeholder="场景名称" />
-                    <a-input
-                      v-model:value="item.recommended"
+                    <t-input v-model="item.name" placeholder="场景名称" />
+                    <t-input
+                      v-model="item.recommended"
                       placeholder="推荐配置"
                     />
-                    <a-input-number
-                      v-model:value="item.plan"
+                    <t-input-number
+                      v-model="item.plan"
                       :min="0"
                       style="width: 80px"
                     />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(
                           formContent.productsCalculator.scenarios,
                           index,
                         )
                       "
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.productsCalculator.scenarios, {
                         icon: '',
@@ -801,15 +801,15 @@
                         plan: 0,
                       })
                     "
-                    >新增场景</a-button
+                    >新增场景</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template
               v-if="form.page === 'products' && form.type === 'pricing'"
             >
-              <a-form-item label="产品卡片">
+              <t-form-item label="产品卡片">
                 <div class="form-list">
                   <div
                     class="form-list-item column-group"
@@ -817,50 +817,50 @@
                       .products"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="item.icon"
+                    <t-input
+                      v-model="item.icon"
                       placeholder="icon"
                       style="width: 120px"
                     />
-                    <a-input v-model:value="item.name" placeholder="名称" />
-                    <a-input
-                      v-model:value="item.description"
+                    <t-input v-model="item.name" placeholder="名称" />
+                    <t-input
+                      v-model="item.description"
                       placeholder="描述"
                     />
-                    <a-input
-                      v-model:value="item.price"
+                    <t-input
+                      v-model="item.price"
                       placeholder="价格"
                       style="width: 120px"
                     />
-                    <a-input v-model:value="item.cta" placeholder="按钮文案" />
-                    <a-switch v-model:checked="item.recommended" />
+                    <t-input v-model="item.cta" placeholder="按钮文案" />
+                    <t-switch v-model="item.recommended" />
                     <div class="nested-list">
                       <div
                         class="form-list-item"
                         v-for="(res, resIndex) in item.resources"
                         :key="resIndex"
                       >
-                        <a-input
-                          v-model:value="res.label"
+                        <t-input
+                          v-model="res.label"
                           placeholder="资源名"
                           style="width: 90px"
                         />
-                        <a-input v-model:value="res.value" placeholder="值" />
-                        <a-input-number
-                          v-model:value="res.percent"
+                        <t-input v-model="res.value" placeholder="值" />
+                        <t-input-number
+                          v-model="res.percent"
                           :min="0"
                           :max="100"
                           style="width: 80px"
                         />
-                        <a-button
-                          type="link"
-                          danger
+                        <t-button theme="danger" variant="text"
+
+
                           @click="removeListItem(item.resources, resIndex)"
-                          >删除</a-button
+                          >删除</t-button
                         >
                       </div>
-                      <a-button
-                        type="dashed"
+                      <t-button theme="default" variant="dashed"
+
                         @click="
                           addListItem(item.resources, {
                             label: '',
@@ -868,7 +868,7 @@
                             percent: 0,
                           })
                         "
-                        >新增资源</a-button
+                        >新增资源</t-button
                       >
                     </div>
                     <div class="nested-list">
@@ -877,34 +877,34 @@
                         v-for="(feature, fIndex) in item.features"
                         :key="fIndex"
                       >
-                        <a-input v-model:value="item.features[fIndex]" />
-                        <a-button
-                          type="link"
-                          danger
+                        <t-input v-model="item.features[fIndex]" />
+                        <t-button theme="danger" variant="text"
+
+
                           @click="removeListItem(item.features, fIndex)"
-                          >删除</a-button
+                          >删除</t-button
                         >
                       </div>
-                      <a-button
-                        type="dashed"
+                      <t-button theme="default" variant="dashed"
+
                         @click="addListItem(item.features, '')"
-                        >新增特性</a-button
+                        >新增特性</t-button
                       >
                     </div>
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(
                           formContent.productsPricing.products,
                           index,
                         )
                       "
-                      >删除产品</a-button
+                      >删除产品</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.productsPricing.products, {
                         icon: 'cloud',
@@ -917,150 +917,150 @@
                         features: [],
                       })
                     "
-                    >新增产品</a-button
+                    >新增产品</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template
               v-if="form.page === 'products' && form.type === 'comparison'"
             >
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.productsComparison.title" />
-              </a-form-item>
-              <a-form-item label="对比表">
+              <t-form-item label="标题">
+                <t-input v-model="formContent.productsComparison.title" />
+              </t-form-item>
+              <t-form-item label="对比表">
                 <div class="form-list">
                   <div
                     class="form-list-item column-group"
                     v-for="(row, index) in formContent.productsComparison.rows"
                     :key="index"
                   >
-                    <a-input v-model:value="row.feature" placeholder="配置项" />
+                    <t-input v-model="row.feature" placeholder="配置项" />
                     <div class="nested-list">
                       <div
                         class="form-list-item"
                         v-for="(val, vIndex) in row.values"
                         :key="vIndex"
                       >
-                        <a-input v-model:value="row.values[vIndex]" />
-                        <a-button
-                          type="link"
-                          danger
+                        <t-input v-model="row.values[vIndex]" />
+                        <t-button theme="danger" variant="text"
+
+
                           @click="removeListItem(row.values, vIndex)"
-                          >删除</a-button
+                          >删除</t-button
                         >
                       </div>
-                      <a-button
-                        type="dashed"
+                      <t-button theme="default" variant="dashed"
+
                         @click="addListItem(row.values, '')"
-                        >新增值</a-button
+                        >新增值</t-button
                       >
                     </div>
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(
                           formContent.productsComparison.rows,
                           index,
                         )
                       "
-                      >删除行</a-button
+                      >删除行</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.productsComparison.rows, {
                         feature: '',
                         values: [],
                       })
                     "
-                    >新增行</a-button
+                    >新增行</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
             <template v-if="form.page === 'products' && form.type === 'cta'">
-              <a-form-item label="标题">
-                <a-input v-model:value="formContent.productsCta.title" />
-              </a-form-item>
-              <a-form-item label="描述">
-                <a-textarea
-                  v-model:value="formContent.productsCta.desc"
-                  :rows="2"
+              <t-form-item label="标题">
+                <t-input v-model="formContent.productsCta.title" />
+              </t-form-item>
+              <t-form-item label="描述">
+                <t-textarea
+                  v-model="formContent.productsCta.desc"
+                  :autosize="{minRows:2,maxRows:Math.max(12,2)}"
                 />
-              </a-form-item>
-              <a-row :gutter="16">
-                <a-col :span="12">
-                  <a-form-item label="按钮文案">
-                    <a-input
-                      v-model:value="formContent.productsCta.contact_text"
+              </t-form-item>
+              <t-row :gutter="16">
+                <t-col :span="6">
+                  <t-form-item label="按钮文案">
+                    <t-input
+                      v-model="formContent.productsCta.contact_text"
                     />
-                  </a-form-item>
-                </a-col>
-                <a-col :span="12">
-                  <a-form-item label="按钮链接">
-                    <a-input
-                      v-model:value="formContent.productsCta.contact_link"
+                  </t-form-item>
+                </t-col>
+                <t-col :span="6">
+                  <t-form-item label="按钮链接">
+                    <t-input
+                      v-model="formContent.productsCta.contact_link"
                     />
-                  </a-form-item>
-                </a-col>
-              </a-row>
-              <a-form-item label="邮箱">
-                <a-input v-model:value="formContent.productsCta.email" />
-              </a-form-item>
+                  </t-form-item>
+                </t-col>
+              </t-row>
+              <t-form-item label="邮箱">
+                <t-input v-model="formContent.productsCta.email" />
+              </t-form-item>
             </template>
             <template v-if="form.type === 'footer'">
-              <a-form-item label="Footer 描述">
-                <a-textarea
-                  v-model:value="formContent.footer.description"
-                  :rows="2"
+              <t-form-item label="Footer 描述">
+                <t-textarea
+                  v-model="formContent.footer.description"
+                  :autosize="{minRows:2,maxRows:Math.max(12,2)}"
                 />
-              </a-form-item>
-              <a-form-item label="社交链接">
+              </t-form-item>
+              <t-form-item label="社交链接">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(item, index) in formContent.footer.social_links"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="item.key"
+                    <t-input
+                      v-model="item.key"
                       placeholder="key"
                       style="width: 120px"
                     />
-                    <a-input v-model:value="item.url" placeholder="URL" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-input v-model="item.url" placeholder="URL" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(formContent.footer.social_links, index)
                       "
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.footer.social_links, {
                         key: '',
                         url: '',
                       })
                     "
-                    >新增社交链接</a-button
+                    >新增社交链接</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="栏目与链接">
+              </t-form-item>
+              <t-form-item label="栏目与链接">
                 <div class="form-list">
                   <div
                     class="form-list-item column-group"
                     v-for="(section, index) in formContent.footer.sections"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="section.title"
+                    <t-input
+                      v-model="section.title"
                       placeholder="栏目标题"
                     />
                     <div class="nested-list">
@@ -1069,148 +1069,148 @@
                         v-for="(link, linkIndex) in section.links"
                         :key="linkIndex"
                       >
-                        <a-input
-                          v-model:value="link.label"
+                        <t-input
+                          v-model="link.label"
                           placeholder="链接文案"
                         />
-                        <a-input
-                          v-model:value="link.url"
+                        <t-input
+                          v-model="link.url"
                           placeholder="链接地址"
                         />
-                        <a-button
-                          type="link"
-                          danger
+                        <t-button theme="danger" variant="text"
+
+
                           @click="removeListItem(section.links, linkIndex)"
-                          >删除</a-button
+                          >删除</t-button
                         >
                       </div>
-                      <a-button
-                        type="dashed"
+                      <t-button theme="default" variant="dashed"
+
                         @click="
                           addListItem(section.links, { label: '', url: '' })
                         "
-                        >新增链接</a-button
+                        >新增链接</t-button
                       >
                     </div>
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="
                         removeListItem(formContent.footer.sections, index)
                       "
-                      >删除栏目</a-button
+                      >删除栏目</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="
                       addListItem(formContent.footer.sections, {
                         title: '',
                         links: [],
                       })
                     "
-                    >新增栏目</a-button
+                    >新增栏目</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="底部徽标">
+              </t-form-item>
+              <t-form-item label="底部徽标">
                 <div class="form-list">
                   <div
                     class="form-list-item"
                     v-for="(badge, index) in formContent.footer.badges"
                     :key="index"
                   >
-                    <a-input v-model:value="formContent.footer.badges[index]" />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-input v-model="formContent.footer.badges[index]" />
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.footer.badges, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.footer.badges, '')"
-                    >新增徽标</a-button
+                    >新增徽标</t-button
                   >
                 </div>
-              </a-form-item>
-              <a-form-item label="备案信息">
+              </t-form-item>
+              <t-form-item label="备案信息">
                 <div class="form-list">
                   <div
                     class="form-list-item column-group"
                     v-for="(beian, index) in formContent.footer.beian_info"
                     :key="index"
                   >
-                    <a-input
-                      v-model:value="beian.number"
+                    <t-input
+                      v-model="beian.number"
                       placeholder="备案号"
                     />
-                    <a-input
-                      v-model:value="beian.link_url"
+                    <t-input
+                      v-model="beian.link_url"
                       placeholder="备案链接"
                     />
-                    <a-input
-                      v-model:value="beian.icon_url"
+                    <t-input
+                      v-model="beian.icon_url"
                       placeholder="图标URL（可选）"
                     />
-                    <a-button
-                      type="link"
-                      danger
+                    <t-button theme="danger" variant="text"
+
+
                       @click="removeListItem(formContent.footer.beian_info, index)"
-                      >删除</a-button
+                      >删除</t-button
                     >
                   </div>
-                  <a-button
-                    type="dashed"
+                  <t-button theme="default" variant="dashed"
+
                     @click="addListItem(formContent.footer.beian_info, { number: '', link_url: '', icon_url: '' })"
-                    >新增备案信息</a-button
+                    >新增备案信息</t-button
                   >
                 </div>
-              </a-form-item>
+              </t-form-item>
             </template>
-            <a-form-item label="自定义HTML" v-if="form.type === 'custom_html'">
-              <a-textarea v-model:value="form.custom_html" :rows="6" />
-            </a-form-item>
-            <a-row :gutter="16">
-              <a-col :span="8">
-                <a-form-item label="语言">
-                  <a-select v-model:value="form.lang">
-                    <a-select-option value="zh-CN">简体中文</a-select-option>
-                    <a-select-option value="en-US">English</a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item label="排序">
-                  <a-input-number
-                    v-model:value="form.sort_order"
+            <t-form-item label="自定义HTML" v-if="form.type === 'custom_html'">
+              <t-textarea v-model="form.custom_html" :autosize="{minRows:6,maxRows:Math.max(12,6)}" />
+            </t-form-item>
+            <t-row :gutter="16">
+              <t-col :span="4">
+                <t-form-item label="语言">
+                  <t-select v-model="form.lang">
+                    <t-option label="简体中文" value="zh-CN">简体中文</t-option>
+                    <t-option label="English" value="en-US">English</t-option>
+                  </t-select>
+                </t-form-item>
+              </t-col>
+              <t-col :span="4">
+                <t-form-item label="排序">
+                  <t-input-number
+                    v-model="form.sort_order"
                     :min="0"
                     style="width: 100%"
                   />
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item label="可见">
-                  <a-switch v-model:checked="form.visible" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-form>
-        </a-col>
-        <a-col :xs="24" :lg="15" class="editor-preview">
+                </t-form-item>
+              </t-col>
+              <t-col :span="4">
+                <t-form-item label="可见">
+                  <t-switch v-model="form.visible" />
+                </t-form-item>
+              </t-col>
+            </t-row>
+          </t-form>
+        </t-col>
+        <t-col :xs="12" :lg="8" class="editor-preview">
           <div class="preview-panel">
             <div class="preview-header">
               <span>实时预览</span>
               <div class="preview-controls">
-                <a-switch
-                  v-model:checked="previewZoomEnabled"
-                  checked-children="720p"
-                  un-checked-children="适应"
+                <t-switch :label="[' 720p',' 适应']"
+                  v-model="previewZoomEnabled"
+
+
                   size="small"
                 />
-                <a-slider
-                  v-model:value="previewScalePercent"
+                <t-slider
+                  v-model="previewScalePercent"
                   :min="30"
                   :max="100"
                   :step="5"
@@ -1328,9 +1328,9 @@
               </div>
             </div>
           </div>
-        </a-col>
-      </a-row>
-    </a-modal>
+        </t-col>
+      </t-row>
+    </t-dialog>
   </div>
 </template>
 <script setup lang="ts">
@@ -1343,8 +1343,8 @@ import {
   watch,
   nextTick,
 } from "vue";
-import { message } from "ant-design-vue";
-import { PlusOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { PlusIcon as PlusOutlined } from "tdesign-icons-vue-next";
 import ProTable from "@/components/ProTable.vue";
 import { defineAsyncComponent } from "vue";
 import DOMPurify from "dompurify";
@@ -2174,13 +2174,13 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: #fff;
 }
-.form-list-item :deep(.ant-input),
-.form-list-item :deep(.ant-input-number),
-.form-list-item :deep(.ant-select) {
+.form-list-item :deep(.t-input),
+.form-list-item :deep(.t-input-number),
+.form-list-item :deep(.t-select) {
   min-width: 120px;
   flex: 1 1 160px;
 }
-.form-list-item :deep(.ant-btn) {
+.form-list-item :deep(.t-button) {
   margin-left: auto;
 }
 .form-list-item.column-group {
@@ -2205,10 +2205,10 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   margin-bottom: 12px;
 }
-.editor-form :deep(.ant-form-item) {
+.editor-form :deep(.t-form__item) {
   margin-bottom: 12px;
 }
-.editor-form :deep(.ant-form-item-label > label) {
+.editor-form :deep(.t-form__label > label) {
   height: 24px;
 }
 .editor-form .form-list {
@@ -2222,7 +2222,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   padding-right: 6px;
 }
-.editor-form :deep(.ant-form) {
+.editor-form :deep(.t-form) {
   padding-bottom: 24px;
 }
 .editor-preview {
@@ -2360,5 +2360,5 @@ onBeforeUnmount(() => {
  .preview-controls {max-width:100%}
 }
 .form-list-item {flex-wrap:wrap}
-.form-list-item :deep(.ant-input) {flex:1 1 130px;min-width:0}
+.form-list-item :deep(.t-input) {flex:1 1 130px;min-width:0}
 </style>

@@ -17,10 +17,10 @@
       @export="exportCsv"
     >
       <template #advanced>
-        <a-space direction="vertical" style="width: 260px">
-          <a-input v-model:value="filters.user_id" placeholder="用户 ID" />
-          <a-input v-model:value="filters.order_no" placeholder="订单号" />
-        </a-space>
+        <t-space direction="vertical" style="width: 260px">
+          <t-input v-model="filters.user_id" placeholder="用户 ID" />
+          <t-input v-model="filters.order_no" placeholder="订单号" />
+        </t-space>
       </template>
     </FilterBar>
 
@@ -37,64 +37,64 @@
           <OrderStatusBadge :status="record.status" />
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button type="link" @click="openDetail(record)">详情</a-button>
-            <a-button type="link" :disabled="isReviewLocked(record)" @click="approve(record)">通过</a-button>
-            <a-button type="link" danger :disabled="isReviewLocked(record)" @click="reject(record)">驳回</a-button>
-            <a-button v-if="canDelete" type="link" danger @click="removeOrder(record)">删除</a-button>
-          </a-space>
+          <t-space>
+            <t-button theme="primary" variant="text"  @click="openDetail(record)">详情</t-button>
+            <t-button theme="primary" variant="text"  :disabled="isReviewLocked(record)" @click="approve(record)">通过</t-button>
+            <t-button theme="danger" variant="text"   :disabled="isReviewLocked(record)" @click="reject(record)">驳回</t-button>
+            <t-button theme="danger" variant="text" v-if="canDelete"   @click="removeOrder(record)">删除</t-button>
+          </t-space>
         </template>
       </template>
 
       <template #mobile>
-        <a-space direction="vertical" style="width: 100%" :size="12">
-          <a-card v-for="item in dataSource" :key="item.id" class="card">
+        <t-space direction="vertical" style="width: 100%" :size="12">
+          <t-card v-for="item in dataSource" :key="item.id" class="card">
             <div class="flex space-between" style="margin-bottom: 8px">
               <strong>#{{ item.order_no || item.id }}</strong>
               <OrderStatusBadge :status="item.status" />
             </div>
             <div class="subtle">用户: {{ item.user_id }}</div>
             <div class="subtle">金额: {{ item.total_amount }}</div>
-            <a-space style="margin-top: 8px">
-              <a-button size="small" @click="openDetail(item)">详情</a-button>
-              <a-button size="small" type="primary" :disabled="isReviewLocked(item)" @click="approve(item)">通过</a-button>
-              <a-button v-if="canDelete" size="small" danger @click="removeOrder(item)">删除</a-button>
-            </a-space>
-          </a-card>
-        </a-space>
+            <t-space style="margin-top: 8px">
+              <t-button theme="default" variant="outline" size="small" @click="openDetail(item)">详情</t-button>
+              <t-button theme="primary" variant="base" size="small"  :disabled="isReviewLocked(item)" @click="approve(item)">通过</t-button>
+              <t-button theme="danger" variant="outline" v-if="canDelete" size="small"  @click="removeOrder(item)">删除</t-button>
+            </t-space>
+          </t-card>
+        </t-space>
       </template>
     </ProTable>
 
-    <a-drawer v-model:open="detailOpen" width="600" title="订单详情" @close="stopPolling">
-      <a-descriptions :column="2" bordered size="small">
-        <a-descriptions-item label="订单 ID">{{ detail?.order?.id || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="订单号">{{ detail?.order?.order_no || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="用户">
+    <t-drawer v-model:visible="detailOpen" size="600px" header="订单详情" @close="stopPolling">
+      <t-descriptions :column="2" bordered size="small">
+        <t-descriptions-item label="订单 ID">{{ detail?.order?.id || '-' }}</t-descriptions-item>
+        <t-descriptions-item label="订单号">{{ detail?.order?.order_no || '-' }}</t-descriptions-item>
+        <t-descriptions-item label="用户">
           {{ detail?.order?.user_id || '-' }}
           <span v-if="userInfo?.username" class="user-name">（{{ userInfo.username }}）</span>
-        </a-descriptions-item>
-        <a-descriptions-item label="状态">
+        </t-descriptions-item>
+        <t-descriptions-item label="状态">
           <OrderStatusBadge :status="detail?.order?.status || ''" />
-        </a-descriptions-item>
-        <a-descriptions-item label="金额">
+        </t-descriptions-item>
+        <t-descriptions-item label="金额">
           {{ detail?.order?.total_amount || '-' }} {{ detail?.order?.currency || 'CNY' }}
-        </a-descriptions-item>
-        <a-descriptions-item label="创建时间">
+        </t-descriptions-item>
+        <t-descriptions-item label="创建时间">
           {{ formatDateTime(detail?.order?.created_at) }}
-        </a-descriptions-item>
-        <a-descriptions-item v-if="detail?.order?.approved_by" label="审核人">
+        </t-descriptions-item>
+        <t-descriptions-item v-if="detail?.order?.approved_by" label="审核人">
           {{ detail?.order?.approved_by }}
-        </a-descriptions-item>
-        <a-descriptions-item v-if="detail?.order?.approved_at" label="审核时间">
+        </t-descriptions-item>
+        <t-descriptions-item v-if="detail?.order?.approved_at" label="审核时间">
           {{ formatDateTime(detail?.order?.approved_at) }}
-        </a-descriptions-item>
-        <a-descriptions-item v-if="detail?.order?.rejected_reason" label="驳回原因" :span="2">
+        </t-descriptions-item>
+        <t-descriptions-item v-if="detail?.order?.rejected_reason" label="驳回原因" :span="2">
           {{ detail?.order?.rejected_reason }}
-        </a-descriptions-item>
-      </a-descriptions>
+        </t-descriptions-item>
+      </t-descriptions>
 
-      <a-divider orientation="left">付款信息</a-divider>
-      <a-table
+      <t-divider align="left">付款信息</t-divider>
+      <RecordTable
         :columns="paymentColumns"
         :data-source="detailPayments"
         :pagination="false"
@@ -103,18 +103,18 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'status'">
-            <a-tag :color="getPaymentStatusColor(record.status)">
+            <StatusLabel :color="getPaymentStatusColor(record.status)">
               {{ getPaymentStatusText(record.status) }}
-            </a-tag>
+            </StatusLabel>
           </template>
           <template v-else-if="column.key === 'note'">
             <span>{{ record.note || '-' }}</span>
           </template>
         </template>
-      </a-table>
+      </RecordTable>
 
-      <a-divider orientation="left">订单项</a-divider>
-      <a-table
+      <t-divider align="left">订单项</t-divider>
+      <RecordTable
         :columns="itemColumns"
         :data-source="detailItems"
         :pagination="false"
@@ -122,9 +122,9 @@
         size="small"
       />
 
-      <a-divider orientation="left">事件流</a-divider>
-      <a-timeline v-if="detailEvents.length" mode="left">
-        <a-timeline-item v-for="ev in detailEvents" :key="ev.id">
+      <t-divider align="left">事件流</t-divider>
+      <t-timeline v-if="detailEvents.length" mode="left">
+        <t-timeline-item v-for="ev in detailEvents" :key="ev.id">
           <template #dot>
             <span :class="['event-dot', `event-${ev.type}`]">
               <component :is="getEventIcon(ev.type)" />
@@ -137,13 +137,13 @@
             </div>
             <div v-if="ev.data" class="event-details">
               <div v-if="ev.data.admin_id" class="event-operator">
-                <a-tag color="blue">管理员 {{ ev.data.admin_id }}</a-tag>
+                <StatusLabel color="blue">管理员 {{ ev.data.admin_id }}</StatusLabel>
               </div>
               <div v-if="ev.data.user_id && !ev.data.admin_id" class="event-operator">
-                <a-tag>
+                <StatusLabel>
                   用户 {{ ev.data.user_id }}
                   <span v-if="ev.data.user_id === detail?.order?.user_id && userInfo?.username" class="user-name-inline">（{{ userInfo.username }}）</span>
-                </a-tag>
+                </StatusLabel>
               </div>
               <div v-if="ev.data.reason" class="event-reason">
                 <span class="label">原因：</span>{{ ev.data.reason }}
@@ -151,30 +151,30 @@
               <div v-if="ev.data.message" class="event-message">
                 <span class="label">消息：</span>{{ ev.data.message }}
               </div>
-              <a-collapse v-if="hasMoreData(ev.data)" ghost size="small" style="margin-top: 4px">
-                <a-collapse-panel header="详细信息">
+              <t-collapse v-if="hasMoreData(ev.data)" :borderless="true" size="small" style="margin-top: 4px">
+                <t-collapse-panel header="详细信息">
                   <pre class="event-data-pre">{{ formatEventData(ev.data) }}</pre>
-                </a-collapse-panel>
-              </a-collapse>
+                </t-collapse-panel>
+              </t-collapse>
             </div>
           </div>
-        </a-timeline-item>
-      </a-timeline>
-      <a-empty v-else description="暂无事件" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+        </t-timeline-item>
+      </t-timeline>
+      <t-empty v-else description="暂无事件"  />
 
       <template #footer>
-        <a-space style="margin-top: 12px">
-          <a-button type="primary" :disabled="isReviewLocked(detail?.order)" @click="approve(detail?.order)">通过</a-button>
-          <a-button danger :disabled="isReviewLocked(detail?.order)" @click="reject(detail?.order)">驳回</a-button>
-          <a-button :disabled="!canRetry(detail?.order)" @click="retry(detail?.order)">重试开通</a-button>
-          <a-button v-if="canDelete" danger @click="removeOrder(detail?.order)">删除订单</a-button>
-        </a-space>
+        <t-space style="margin-top: 12px">
+          <t-button theme="primary" variant="base"  :disabled="isReviewLocked(detail?.order)" @click="approve(detail?.order)">通过</t-button>
+          <t-button theme="danger" variant="outline"  :disabled="isReviewLocked(detail?.order)" @click="reject(detail?.order)">驳回</t-button>
+          <t-button theme="default" variant="outline" :disabled="!canRetry(detail?.order)" @click="retry(detail?.order)">重试开通</t-button>
+          <t-button theme="danger" variant="outline" v-if="canDelete"  @click="removeOrder(detail?.order)">删除订单</t-button>
+        </t-space>
       </template>
-    </a-drawer>
+    </t-drawer>
 
-    <a-modal v-model:open="rejectOpen" title="驳回订单" @ok="submitReject">
-      <a-textarea v-model:value="rejectReason" rows="3" placeholder="请输入驳回原因" :maxlength="INPUT_LIMITS.REVIEW_REASON" show-count />
-    </a-modal>
+    <t-dialog v-model:visible="rejectOpen" header="驳回订单" @confirm="submitReject">
+      <t-textarea v-model="rejectReason" :autosize="{minRows:3,maxRows:Math.max(12,3)}" placeholder="请输入驳回原因" :maxlength="INPUT_LIMITS.REVIEW_REASON" show-limit-number />
+    </t-dialog>
   </div>
 </template>
 
@@ -184,17 +184,8 @@ import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
 import { listAdminOrders, approveAdminOrder, rejectAdminOrder, retryAdminOrder, deleteAdminOrder, getAdminOrderDetail, getAdminUserDetail } from "@/services/admin";
-import { Modal, message, Empty } from "ant-design-vue";
-import {
-  ClockCircleOutlined,
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  LoadingOutlined,
-  ExclamationCircleOutlined,
-  DollarOutlined,
-  SyncOutlined,
-  RocketOutlined
-} from "@ant-design/icons-vue";
+import { message, Modal } from "@/ui/feedback";
+import { TimeIcon as ClockCircleOutlined, CheckCircleIcon as CheckCircleOutlined, CloseCircleIcon as CloseCircleOutlined, LoadingIcon as LoadingOutlined, ErrorCircleIcon as ExclamationCircleOutlined, MoneyIcon as DollarOutlined, RefreshIcon as SyncOutlined, RocketIcon as RocketOutlined } from "tdesign-icons-vue-next";
 import dayjs from "dayjs";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
@@ -604,7 +595,7 @@ fetchData();
   margin-bottom: 6px;
 }
 
-.event-operator .ant-tag {
+.event-operator .t-tag {
   margin: 0;
 }
 
@@ -633,12 +624,12 @@ fetchData();
   color: #666;
 }
 
-:deep(.ant-collapse-header) {
+:deep(.t-collapse-header) {
   padding: 4px 0 !important;
   font-size: 12px;
 }
 
-:deep(.ant-collapse-content-box) {
+:deep(.t-collapse-content-box) {
   padding: 8px 0 !important;
 }
 </style>

@@ -1,10 +1,10 @@
 <template>
-  <a-form layout="vertical" class="schema-form">
-    <a-alert
+  <t-form :data="localModel" reset-type="initial" label-align="top" class="schema-form">
+    <NoticeBox
       v-if="!isObjectRoot"
-      type="warning"
-      show-icon
-      message="该插件未提供可渲染的 JSON Schema（仅支持 object/properties）"
+      theme="warning"
+
+      title="该插件未提供可渲染的 JSON Schema（仅支持 object/properties）"
       style="margin-bottom: 12px"
     />
     <template v-else>
@@ -18,7 +18,7 @@
         :ui="uiSchema?.[key]"
       />
     </template>
-  </a-form>
+  </t-form>
 </template>
 
 <script setup lang="ts">
@@ -103,7 +103,7 @@ const orderedKeys = computed(() => {
 </script>
 
 <style scoped>
-.schema-form :deep(.ant-form-item) {
+.schema-form :deep(.t-form__item) {
   margin-bottom: 12px;
 }
 </style>

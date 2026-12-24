@@ -2,20 +2,20 @@
   <div class="payment-plugins-page">
     <div class="page-header">
       <h1 class="page-title">支付插件管理</h1>
-      <a-upload
-        :custom-request="handleUpload"
-        :show-upload-list="false"
+      <FilePicker
+        :upload-file="handleUpload"
+
         accept=".zip"
       >
-        <a-button type="primary">
+        <t-button theme="primary" variant="base" >
           <template #icon><UploadOutlined /></template>
           上传插件
-        </a-button>
-      </a-upload>
+        </t-button>
+      </FilePicker>
     </div>
 
-    <a-card :bordered="false">
-      <a-table
+    <t-card :bordered="false">
+      <RecordTable
         :columns="columns"
         :data-source="plugins"
         :loading="loading"
@@ -24,52 +24,52 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'enabled'">
-            <a-switch
-              :checked="record.enabled"
+            <t-switch
+              :value="record.enabled"
               @change="(checked: boolean) => handleToggle(record, checked)"
             />
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" size="small" @click="openConfigModal(record)">
+            <t-space>
+              <t-button theme="primary" variant="text"  size="small" @click="openConfigModal(record)">
                 配置
-              </a-button>
-              <a-popconfirm
-                title="确定要删除此插件吗？"
+              </t-button>
+              <t-popconfirm
+                content="确定要删除此插件吗？"
                 @confirm="handleDelete(record)"
               >
-                <a-button type="link" danger size="small">
+                <t-button theme="danger" variant="text"   size="small">
                   删除
-                </a-button>
-              </a-popconfirm>
-            </a-space>
+                </t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
     <!-- Config Modal -->
-    <a-modal
-      v-model:open="configModalVisible"
-      :title="`配置 ${currentPlugin?.name}`"
-      @ok="saveConfig"
+    <t-dialog
+      v-model:visible="configModalVisible"
+      :header="`配置 ${currentPlugin?.name}`"
+      @confirm="saveConfig"
       :confirm-loading="configSaving"
       width="600px"
     >
-      <a-form layout="vertical">
-        <a-form-item label="插件密码（如果加密）">
-          <a-input v-model:value="pluginPassword" placeholder="请输入插件密码" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <t-form :data="{ pluginPassword }" reset-type="initial" label-align="top">
+        <t-form-item label="插件密码（如果加密）">
+          <t-input v-model="pluginPassword" placeholder="请输入插件密码" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { message } from "ant-design-vue";
-import { UploadOutlined } from "@ant-design/icons-vue";
-import type { UploadRequestOption } from "ant-design-vue";
+import { message } from "@/ui/feedback";
+import { UploadIcon as UploadOutlined } from "tdesign-icons-vue-next";
+import type { UploadRequestOption } from "@/ui/contracts";
 import { listAdminPaymentProviders, updateAdminPaymentProvider, uploadPaymentPlugin } from "@/services/admin";
 
 const loading = ref(false);

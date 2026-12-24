@@ -4,8 +4,8 @@
       <h1 class="page-title">支付设置</h1>
     </div>
 
-    <a-card :bordered="false">
-      <a-table
+    <t-card :bordered="false">
+      <RecordTable
         :columns="columns"
         :data-source="rows"
         :loading="loading"
@@ -17,28 +17,28 @@
             <span>{{ record.type === "plugin" ? "插件" : "内置" }}</span>
           </template>
           <template v-if="column.key === 'order_enabled'">
-            <a-switch
-              :checked="record.order_enabled"
+            <t-switch
+              :value="record.order_enabled"
               :loading="record.busy_order"
               @change="(checked: boolean) => handleToggle(record, 'order', checked)"
             />
           </template>
           <template v-if="column.key === 'wallet_enabled'">
-            <a-switch
-              :checked="record.wallet_enabled"
+            <t-switch
+              :value="record.wallet_enabled"
               :loading="record.busy_wallet"
               @change="(checked: boolean) => handleToggle(record, 'wallet', checked)"
             />
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import {
   listAdminPaymentProviders,
   listAdminPlugins,

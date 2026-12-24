@@ -6,21 +6,21 @@
         <div class="hero-subtle">管理支付、短信、实名认证及自动化插件的配置与运行状态</div>
       </div>
       <div class="hero-actions">
-        <a-button @click="fetchData" :loading="loading">刷新</a-button>
-        <a-button @click="openDiscover" :loading="discoverLoading">发现磁盘插件</a-button>
-        <a-upload :custom-request="onInstallUpload" :show-upload-list="false" accept=".zip,.tar.gz,.tgz">
-          <a-button type="primary">安装插件</a-button>
-        </a-upload>
+        <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">刷新</t-button>
+        <t-button theme="default" variant="outline" @click="openDiscover" :loading="discoverLoading">发现磁盘插件</t-button>
+        <FilePicker :upload-file="onInstallUpload"  accept=".zip,.tar.gz,.tgz">
+          <t-button theme="primary" variant="base" >安装插件</t-button>
+        </FilePicker>
       </div>
     </div>
 
-    <a-card :bordered="false" class="card">
+    <t-card :bordered="false" class="card">
       <div class="filters">
-        <a-segmented v-model:value="category" :options="categoryOptions" />
-        <a-input-search v-model:value="keyword" placeholder="搜索插件名 / plugin_id" style="width: min(260px, 100%)" allow-clear />
+        <ChoiceBar v-model="category" :options="categoryOptions" />
+        <SearchField v-model="keyword" placeholder="搜索插件名 / plugin_id" style="width: min(260px, 100%)" clearable />
       </div>
 
-      <a-table
+      <RecordTable
         :scroll="{ x: 1430 }"
         :columns="columns"
         :data-source="filtered"
@@ -34,15 +34,15 @@
               <div class="plugin-name">{{ record.name || record.plugin_id }}</div>
               <div class="plugin-meta">
                 <span class="mono" :title="rowKey(record)">{{ record.category }}/{{ record.plugin_id }}/{{ record.instance_id || "default" }}</span>
-                <a-tag color="default" class="mono">v{{ record.version || "-" }}</a-tag>
+                <StatusLabel color="default" class="mono">v{{ record.version || "-" }}</StatusLabel>
               </div>
             </div>
           </template>
 
           <template v-else-if="column.key === 'signature'">
-            <a-tag :color="signatureColor(record.signature_status)">
+            <StatusLabel :color="signatureColor(record.signature_status)">
               {{ signatureLabel(record.signature_status) }}
-            </a-tag>
+            </StatusLabel>
           </template>
 
           <template v-else-if="column.key === 'instance_id'">
@@ -50,8 +50,8 @@
           </template>
 
           <template v-else-if="column.key === 'enabled'">
-            <a-switch
-              :checked="!!record.enabled"
+            <t-switch
+              :value="!!record.enabled"
               :loading="busyKey === `${record.category}/${record.plugin_id}/${record.instance_id || 'default'}`"
               @change="(checked:boolean)=>toggleEnabled(record, checked)"
             />
@@ -59,9 +59,9 @@
 
           <template v-else-if="column.key === 'health'">
             <div class="health-cell">
-              <a-tag :color="healthColor(record.health_status)">
+              <StatusLabel :color="healthColor(record.health_status)">
                 {{ record.health_status || "-" }}
-              </a-tag>
+              </StatusLabel>
               <div class="health-subtle">
                 <span v-if="record.last_health_at">最后：{{ formatTime(record.last_health_at) }}</span>
                 <span v-else>暂无心跳</span>
@@ -72,174 +72,174 @@
 
           <template v-else-if="column.key === 'capabilities'">
             <div class="caps">
-              <a-tag v-if="record.manifest?.capabilities?.payment" color="blue">
+              <StatusLabel v-if="record.manifest?.capabilities?.payment" color="blue">
                 payment: {{ (record.manifest.capabilities.payment.methods || []).length }} methods
-              </a-tag>
-              <a-tag v-if="record.manifest?.capabilities?.sms" color="cyan">sms</a-tag>
-              <a-tag v-if="record.manifest?.capabilities?.kyc" color="purple">kyc</a-tag>
-              <a-tag v-if="record.manifest?.capabilities?.automation" color="gold">
+              </StatusLabel>
+              <StatusLabel v-if="record.manifest?.capabilities?.sms" color="cyan">sms</StatusLabel>
+              <StatusLabel v-if="record.manifest?.capabilities?.kyc" color="purple">kyc</StatusLabel>
+              <StatusLabel v-if="record.manifest?.capabilities?.automation" color="gold">
                 automation: {{ (record.manifest.capabilities.automation.features || []).length }} features
-              </a-tag>
-              <a-button type="link" size="small" @click="openManifest(record)">详情</a-button>
+              </StatusLabel>
+              <t-button theme="primary" variant="text"  size="small" @click="openManifest(record)">详情</t-button>
             </div>
           </template>
 
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" size="small" @click="openCreateInstance(record)">Add instance</a-button>
-              <a-button
+            <t-space>
+              <t-button theme="primary" variant="text"  size="small" @click="openCreateInstance(record)">Add instance</t-button>
+              <t-button theme="primary" variant="text"
                 v-if="String(record.category || '') === 'payment'"
-                type="link"
+
                 size="small"
                 @click="openPaymentMethods(record)"
               >
                 Methods
-              </a-button>
-              <a-button type="link" size="small" @click="openConfig(record)">
+              </t-button>
+              <t-button theme="primary" variant="text"  size="small" @click="openConfig(record)">
                 {{ String(record.category || "") === "automation" ? "商品配置" : "配置" }}
-              </a-button>
-              <a-popconfirm title="确定要卸载该插件吗？" @confirm="uninstall(record)">
-                <a-button type="link" danger size="small">卸载</a-button>
-              </a-popconfirm>
-            </a-space>
+              </t-button>
+              <t-popconfirm content="确定要卸载该插件吗？" @confirm="uninstall(record)">
+                <t-button theme="danger" variant="text"   size="small">卸载</t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
     <!-- Install: admin password (for untrusted/unsigned) -->
-    <a-modal v-model:open="adminPwdOpen" title="安装确认（非官方签名）" :confirm-loading="installing" @ok="confirmInstall">
-      <a-alert
-        type="warning"
-        show-icon
-        message="该插件未通过官方签名校验，继续安装存在风险。"
+    <t-dialog v-model:visible="adminPwdOpen" header="安装确认（非官方签名）" :confirm-loading="installing" @confirm="confirmInstall">
+      <NoticeBox
+        theme="warning"
+
+        title="该插件未通过官方签名校验，继续安装存在风险。"
         style="margin-bottom: 12px"
       />
-      <a-form layout="vertical">
-        <a-form-item label="管理员密码">
-          <a-input-password v-model:value="adminPassword" placeholder="请输入管理员密码确认安装" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <t-form :data="{ adminPassword }" reset-type="initial" label-align="top">
+        <t-form-item label="管理员密码">
+          <t-input type="password" v-model="adminPassword" placeholder="请输入管理员密码确认安装" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Discover modal -->
-    <a-modal v-model:open="discoverOpen" title="发现磁盘插件（未导入）" width="860px" @ok="discoverOpen=false">
-      <a-alert
-        type="info"
-        show-icon
-        message="这些插件目录已存在于服务端 ./plugins 下，但尚未导入数据库。"
+    <t-dialog v-model:visible="discoverOpen" header="发现磁盘插件（未导入）" width="860px" @confirm="discoverOpen=false">
+      <NoticeBox
+        theme="info"
+
+        title="这些插件目录已存在于服务端 ./plugins 下，但尚未导入数据库。"
         style="margin-bottom: 12px"
       />
-      <a-table :scroll="{ x: 980 }" :columns="discoverColumns" :data-source="discovered" :loading="discoverLoading" :pagination="false" :row-key="rowKey">
+      <RecordTable :scroll="{ x: 980 }" :columns="discoverColumns" :data-source="discovered" :loading="discoverLoading" :pagination="false" :row-key="rowKey">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'plugin'">
             <div class="plugin-cell">
               <div class="plugin-name">{{ record.name || record.plugin_id }}</div>
               <div class="plugin-meta">
                 <span class="mono" :title="rowKey(record)">{{ record.category }}/{{ record.plugin_id }}</span>
-                <a-tag color="default" class="mono">v{{ record.version || "-" }}</a-tag>
+                <StatusLabel color="default" class="mono">v{{ record.version || "-" }}</StatusLabel>
               </div>
             </div>
           </template>
           <template v-else-if="column.key === 'signature'">
-            <a-tag :color="signatureColor(record.signature_status)">{{ signatureLabel(record.signature_status) }}</a-tag>
+            <StatusLabel :color="signatureColor(record.signature_status)">{{ signatureLabel(record.signature_status) }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'platform'">
-            <a-tag :color="record.entry?.entry_supported ? 'green' : 'red'">
+            <StatusLabel :color="record.entry?.entry_supported ? 'green' : 'red'">
               {{ record.entry?.platform || "-" }}
-            </a-tag>
+            </StatusLabel>
             <div class="health-subtle" v-if="!record.entry?.entry_supported">
               支持：{{ (record.entry?.supported_platforms || []).join(", ") || "-" }}
             </div>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-button
-              type="link"
+            <t-button theme="primary" variant="text"
+
               size="small"
               :loading="importBusyKey === `${record.category}/${record.plugin_id}`"
               @click="startImport(record)"
             >
               导入
-            </a-button>
+            </t-button>
           </template>
         </template>
-      </a-table>
-    </a-modal>
+      </RecordTable>
+    </t-dialog>
 
     <!-- Import: admin password (for untrusted/unsigned) -->
-    <a-modal v-model:open="importPwdOpen" title="导入确认（非官方签名）" :confirm-loading="importing" @ok="confirmImport">
-      <a-alert
-        type="warning"
-        show-icon
-        message="该插件未通过官方签名校验，继续导入存在风险。"
+    <t-dialog v-model:visible="importPwdOpen" header="导入确认（非官方签名）" :confirm-loading="importing" @confirm="confirmImport">
+      <NoticeBox
+        theme="warning"
+
+        title="该插件未通过官方签名校验，继续导入存在风险。"
         style="margin-bottom: 12px"
       />
-      <a-form layout="vertical">
-        <a-form-item label="管理员密码">
-          <a-input-password v-model:value="importAdminPassword" placeholder="请输入管理员密码确认导入" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <t-form :data="{ importAdminPassword }" reset-type="initial" label-align="top">
+        <t-form-item label="管理员密码">
+          <t-input type="password" v-model="importAdminPassword" placeholder="请输入管理员密码确认导入" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Create instance -->
-    <a-modal v-model:open="instanceOpen" title="Add instance" :confirm-loading="instanceCreating" @ok="confirmCreateInstance">
-      <a-form layout="vertical">
-        <a-form-item label="instance_id (optional)">
-          <a-input v-model:value="instanceId" placeholder="Leave empty to auto-generate" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="instanceOpen" header="Add instance" :confirm-loading="instanceCreating" @confirm="confirmCreateInstance">
+      <t-form :data="{ instanceId }" reset-type="initial" label-align="top">
+        <t-form-item label="instance_id (optional)">
+          <t-input v-model="instanceId" placeholder="Leave empty to auto-generate" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Config modal -->
-    <a-modal v-model:open="configOpen" :title="`配置：${current?.name || current?.plugin_id || ''}`" width="760px" @ok="saveConfig" :confirm-loading="saving">
-      <a-alert v-if="schemaError" type="error" show-icon :message="schemaError" style="margin-bottom: 12px" />
-      <a-spin :spinning="schemaLoading">
+    <t-dialog v-model:visible="configOpen" :header="`配置：${current?.name || current?.plugin_id || ''}`" width="760px" @confirm="saveConfig" :confirm-loading="saving">
+      <NoticeBox v-if="schemaError" theme="error"  :title="schemaError" style="margin-bottom: 12px" />
+      <t-loading :loading="schemaLoading">
         <JsonSchemaForm v-if="schemaObj" v-model:modelValue="configModel" :schema="schemaObj" :uiSchema="uiObj" />
-        <a-divider />
-        <a-collapse>
-          <a-collapse-panel key="raw" header="查看原始 JSON（调试用）">
-            <a-textarea :value="prettyConfig" :rows="10" readonly />
-          </a-collapse-panel>
-        </a-collapse>
-      </a-spin>
-    </a-modal>
+        <t-divider />
+        <t-collapse>
+          <t-collapse-panel key="raw" value="raw" header="查看原始 JSON（调试用）">
+            <t-textarea :value="prettyConfig" :autosize="{minRows:10,maxRows:Math.max(12,10)}" readonly />
+          </t-collapse-panel>
+        </t-collapse>
+      </t-loading>
+    </t-dialog>
 
     <!-- Manifest drawer -->
-    <a-drawer v-model:open="manifestOpen" title="插件能力" width="520">
-      <a-descriptions bordered size="small" :column="1">
-        <a-descriptions-item label="plugin_id">{{ current?.plugin_id }}</a-descriptions-item>
-        <a-descriptions-item label="category">{{ current?.category }}</a-descriptions-item>
-        <a-descriptions-item label="name">{{ current?.name }}</a-descriptions-item>
-        <a-descriptions-item label="version">{{ current?.version }}</a-descriptions-item>
-        <a-descriptions-item label="signature">{{ signatureLabel(current?.signature_status) }}</a-descriptions-item>
-      </a-descriptions>
-      <a-divider />
-      <a-typography-title :level="5">Manifest JSON</a-typography-title>
-      <a-textarea :value="prettyManifest" :rows="14" readonly />
-    </a-drawer>
+    <t-drawer :footer="false" v-model:visible="manifestOpen" header="插件能力" size="520px">
+      <t-descriptions bordered size="small" :column="1">
+        <t-descriptions-item label="plugin_id">{{ current?.plugin_id }}</t-descriptions-item>
+        <t-descriptions-item label="category">{{ current?.category }}</t-descriptions-item>
+        <t-descriptions-item label="name">{{ current?.name }}</t-descriptions-item>
+        <t-descriptions-item label="version">{{ current?.version }}</t-descriptions-item>
+        <t-descriptions-item label="signature">{{ signatureLabel(current?.signature_status) }}</t-descriptions-item>
+      </t-descriptions>
+      <t-divider />
+      <t-typography-title :level="5">Manifest JSON</t-typography-title>
+      <t-textarea :value="prettyManifest" :autosize="{minRows:14,maxRows:Math.max(12,14)}" readonly />
+    </t-drawer>
 
     <!-- Payment methods -->
-    <a-modal v-model:open="methodsOpen" title="Payment methods" width="560px" :footer="null">
-      <a-alert
-        type="info"
-        show-icon
-        message="ListMethods 由插件声明；启用/停用开关由宿主管理。未显式配置时 method 默认启用。"
+    <t-dialog v-model:visible="methodsOpen" header="Payment methods" width="560px" :footer="false">
+      <NoticeBox
+        theme="info"
+
+        title="ListMethods 由插件声明；启用/停用开关由宿主管理。未显式配置时 method 默认启用。"
         style="margin-bottom: 12px"
       />
-      <a-spin :spinning="methodsLoading">
-        <a-table :scroll="{ x: 680 }" :columns="methodsColumns" :data-source="methodItems" :pagination="false" row-key="method">
+      <t-loading :loading="methodsLoading">
+        <RecordTable :scroll="{ x: 680 }" :columns="methodsColumns" :data-source="methodItems" :pagination="false" row-key="method">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'enabled'">
-              <a-switch
-                :checked="!!record.enabled"
+              <t-switch
+                :value="!!record.enabled"
                 :loading="methodBusyKey === record.method"
                 @change="(checked:boolean)=>toggleMethod(record.method, checked)"
               />
             </template>
           </template>
-        </a-table>
-      </a-spin>
-    </a-modal>
+        </RecordTable>
+      </t-loading>
+    </t-dialog>
   </div>
 </template>
 
@@ -247,8 +247,8 @@
 import { buildAdminUrl } from "@/services/adminPath";
 import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
-import { message } from "ant-design-vue";
-import type { UploadRequestOption } from "ant-design-vue";
+import { message } from "@/ui/feedback";
+import type { UploadRequestOption } from "@/ui/contracts";
 import JsonSchemaForm from "@/components/forms/JsonSchemaForm.vue";
 import {
   createAdminPluginInstance,
@@ -696,7 +696,7 @@ const toggleMethod = async (method: string, enabled: boolean) => {
 }
 .hero,.filters { justify-content:space-between; margin-bottom:16px }
 .hero-subtle { color:#526582 }
-.filters :deep(.ant-segmented) { max-width:100%; overflow-x:auto }
+.filters :deep(.t-radio-group) { max-width:100%; overflow-x:auto }
 .plugin-meta span:first-child {
   flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
@@ -738,5 +738,3 @@ const toggleMethod = async (method: string, enabled: boolean) => {
   flex-wrap: wrap;
 }
 </style>
-
-

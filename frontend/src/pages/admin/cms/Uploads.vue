@@ -2,18 +2,18 @@
   <div class="cms-uploads-page">
     <div class="page-header">
       <h1 class="page-title">文件管理</h1>
-      <a-upload
-        :custom-request="handleUpload"
-        :show-upload-list="false"
+      <FilePicker
+        :upload-file="handleUpload"
+
       >
-        <a-button type="primary">
+        <t-button theme="primary" variant="base" >
           <template #icon><UploadOutlined /></template>
           上传文件
-        </a-button>
-      </a-upload>
+        </t-button>
+      </FilePicker>
     </div>
 
-    <a-card :bordered="false">
+    <t-card :bordered="false">
       <ProTable
         :columns="columns"
         :data-source="uploads"
@@ -26,14 +26,11 @@
           <template v-if="column.key === 'preview'">
             <div class="file-preview-cell">
               <template v-if="isImage(record.mime)">
-                <a-image
+                <t-image
                   :src="record.url"
                   :width="50"
                   :height="50"
-                  :preview="{
-                    visible: previewVisible && previewImage === record.url,
-                    onVisibleChange: (vis) => { if (!vis) closePreview(); }
-                  }"
+
                   class="file-thumbnail"
                   @click="showPreview(record.url)"
                 />
@@ -55,59 +52,47 @@
             {{ formatSize(record.size) }}
           </template>
           <template v-else-if="column.key === 'mime'">
-            <a-tag>{{ record.mime }}</a-tag>
+            <StatusLabel>{{ record.mime }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'created_at'">
             {{ formatDate(record.created_at) }}
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space>
-              <a-button type="link" size="small" :href="record.url" target="_blank">
+            <t-space>
+              <t-button theme="primary" variant="text" tag="a"  size="small" :href="record.url" target="_blank">
                 查看
-              </a-button>
-              <a-button
-                type="link"
+              </t-button>
+              <t-button theme="primary" variant="text"
+
                 size="small"
                 @click="copyUrl(record.url)"
               >
                 复制链接
-              </a-button>
-            </a-space>
+              </t-button>
+            </t-space>
           </template>
         </template>
       </ProTable>
-    </a-card>
+    </t-card>
 
     <!-- 图片预览模态框 -->
-    <a-modal
-      :open="previewVisible"
-      :footer="null"
-      :centered="true"
+    <t-dialog
+      :visible="previewVisible"
+      :footer="false"
+      placement="center"
       :width="'80%'"
-      @cancel="closePreview"
+      @close="closePreview"
     >
       <img :src="previewImage" alt="预览" class="preview-image" />
-    </a-modal>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { message } from "ant-design-vue";
-import {
-  UploadOutlined,
-  FileOutlined,
-  FileImageOutlined,
-  FilePdfOutlined,
-  FileWordOutlined,
-  FileExcelOutlined,
-  FilePptOutlined,
-  FileTextOutlined,
-  FileZipOutlined,
-  VideoCameraOutlined,
-  AudioOutlined,
-} from "@ant-design/icons-vue";
-import type { UploadRequestOption } from "ant-design-vue";
+import { message } from "@/ui/feedback";
+import { UploadIcon as UploadOutlined, FileIcon as FileOutlined, FileImageIcon as FileImageOutlined, FilePdfIcon as FilePdfOutlined, FileWordIcon as FileWordOutlined, FileExcelIcon as FileExcelOutlined, FilePowerpointIcon as FilePptOutlined, File1Icon as FileTextOutlined, FileZipIcon as FileZipOutlined, VideoCameraIcon as VideoCameraOutlined, AudioIcon as AudioOutlined } from "tdesign-icons-vue-next";
+import type { UploadRequestOption } from "@/ui/contracts";
 import ProTable from "@/components/ProTable.vue";
 import { listUploads, uploadFile } from "@/services/admin";
 
@@ -295,7 +280,7 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.file-thumbnail :deep(.ant-image-img) {
+.file-thumbnail :deep(.t-image) {
   object-fit: cover;
   width: 50px;
   height: 50px;

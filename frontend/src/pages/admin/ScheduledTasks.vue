@@ -2,14 +2,14 @@
   <div class="scheduled-tasks-page">
     <div class="page-header">
       <h1 class="page-title">定时任务</h1>
-      <a-button @click="fetchData" :loading="loading">
+      <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">
         <template #icon><ReloadOutlined /></template>
         刷新
-      </a-button>
+      </t-button>
     </div>
 
-    <a-card :bordered="false">
-      <a-table
+    <t-card :bordered="false">
+      <RecordTable
         :columns="columns"
         :data-source="tasks"
         :loading="loading"
@@ -18,13 +18,13 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'enabled'">
-            <a-switch
-              :checked="record.enabled"
+            <t-switch
+              :value="record.enabled"
               @change="(checked: boolean) => handleToggle(record, checked)"
             />
           </template>
           <template v-else-if="column.key === 'strategy'">
-            <a-tag>{{ record.strategy }}</a-tag>
+            <StatusLabel>{{ record.strategy }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'last_run_at'">
             {{ formatDate(record.last_run_at) }}
@@ -33,50 +33,50 @@
             {{ formatDate(record.next_run_at) }}
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-button type="link" @click="openConfigModal(record)">
+            <t-button theme="primary" variant="text"  @click="openConfigModal(record)">
               配置
-            </a-button>
+            </t-button>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
     <!-- Config Modal -->
-    <a-modal
-      v-model:open="configModalVisible"
-      :title="`配置 ${currentTask?.name}`"
-      @ok="saveConfig"
+    <t-dialog
+      v-model:visible="configModalVisible"
+      :header="`配置 ${currentTask?.name}`"
+      @confirm="saveConfig"
       :confirm-loading="configSaving"
       width="500px"
     >
-      <a-form layout="vertical">
-        <a-form-item label="启用状态">
-          <a-switch v-model:checked="configForm.enabled" />
-        </a-form-item>
+      <t-form :data="configForm" reset-type="initial" label-align="top">
+        <t-form-item name="enabled" label="启用状态">
+          <t-switch v-model="configForm.enabled" />
+        </t-form-item>
 
-        <a-form-item label="执行策略">
-          <a-select v-model:value="configForm.strategy">
-            <a-select-option value="interval">间隔执行</a-select-option>
-            <a-select-option value="daily">每日执行</a-select-option>
-          </a-select>
-        </a-form-item>
+        <t-form-item name="strategy" label="执行策略">
+          <t-select v-model="configForm.strategy">
+            <t-option label="间隔执行" value="interval">间隔执行</t-option>
+            <t-option label="每日执行" value="daily">每日执行</t-option>
+          </t-select>
+        </t-form-item>
 
-        <a-form-item v-if="configForm.strategy === 'interval'" label="执行间隔（秒）">
-          <a-input-number v-model:value="configForm.interval_sec" :min="1" style="width: 100%" />
-        </a-form-item>
+        <t-form-item name="interval_sec" v-if="configForm.strategy === 'interval'" label="执行间隔（秒）">
+          <t-input-number v-model="configForm.interval_sec" :min="1" style="width: 100%" />
+        </t-form-item>
 
-        <a-form-item v-if="configForm.strategy === 'daily'" label="执行时间">
-          <a-time-picker v-model:value="dailyAtTime" format="HH:mm" style="width: 100%" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        <t-form-item v-if="configForm.strategy === 'daily'" label="执行时间">
+          <CalendarField kind="time" v-model="dailyAtTime" format="HH:mm" style="width: 100%" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { message } from "ant-design-vue";
-import { ReloadOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { RefreshIcon as ReloadOutlined } from "tdesign-icons-vue-next";
 import { listAdminScheduledTasks, updateAdminScheduledTask } from "@/services/admin";
 import dayjs, { Dayjs } from "dayjs";
 
