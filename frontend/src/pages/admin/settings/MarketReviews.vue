@@ -4,11 +4,12 @@ import type { Item, Review } from './market';
 import { findThread, publish } from './githubDiscussion';
 import { displayedStars, rating } from './market';
 import { http } from '@/services/http';
-import { uploadFile } from '@/services/admin';
+import { defaultImageRepo, imageRepository, checkRepository, imageUrl, uploadImage } from './reviewImages';
 import { useAdminAuthStore } from '@/stores/adminAuth';
 import { credentialOwner, unlockCredential, forgetCredential, saveCredential } from './reviewVault';
 import ReviewAuthor from './ReviewAuthor.vue';
 import ReviewBody from './ReviewBody.vue';
+import { attachmentUrl } from './reviewMedia';
 import { ImageIcon, RefreshIcon } from 'tdesign-icons-vue-next';
 const props = defineProps<{ item: Item; rows: Review[]; version: string }>();
 const star = ref(-1),
@@ -34,7 +35,18 @@ const saved = ref(''),
 const loading = ref(false),
   syncNote = ref(''),
   storing = ref(false);
-const files = ref<{ file: File; preview: string; url?: string }[]>([]);
+type ReviewImage =
+  | { preview: string; url: string; file?: undefined }
+  | { preview: string; file: File; path: string; repo?: string; url?: string };
+const files = ref<ReviewImage[]>([]);
+const showImages = ref(false);
+const hasUploads = computed(() => files.value.some(f => f.file));
+const imageRepo = ref(defaultImageRepo);
+const imageToken = ref('');
+const repoPreference = 'xhfs-review-repo-' + identity;
+try {
+  if (identity) imageRepo.value = localStorage.getItem(repoPreference) || defaultImageRepo;
+} catch { /* Browser storage is optional. */ }
 let stopped = false,
   timer: number | undefined,
   revision = 0;
@@ -90,12 +102,14 @@ onBeforeUnmount(() => {
   clearInterval(timer);
   document.removeEventListener('visibilitychange', reload);
   token.value = '';
-  files.value.forEach((f) => URL.revokeObjectURL(f.preview));
+  imageToken.value = '';
+  files.value.forEach((f) => { if (f.file) URL.revokeObjectURL(f.preview); });
 });
 async function forget() {
   try {
     await forgetCredential(identity);
     saved.value = '';
+    imageToken.value = '';
     token.value = '';
     note.value = '已清除此浏览器保存的令牌';
   } catch {
@@ -141,15 +155,30 @@ function addFiles(list: FileList | null) {
       note.value = '请选择 5 MB 以内的 PNG、JPEG、WebP 或 GIF 图片';
       continue;
     }
-    files.value.push({ file, preview: URL.createObjectURL(file) });
+    showImages.value = true;
+    const path = 'reviews/' + crypto.randomUUID() + '.' + file.type.slice(6);
+    files.value.push({ file, path, preview: URL.createObjectURL(file) });
   }
   if (picker.value) picker.value.value = '';
 }
 function removeFile(index: number) {
   const [file] = files.value.splice(index, 1);
-  URL.revokeObjectURL(file.preview);
+  if (file.file) URL.revokeObjectURL(file.preview);
+  if (!hasUploads.value) imageToken.value = '';
 }
 function paste(event: ClipboardEvent) {
+  if (busy.value) return;
+  const url = attachmentUrl(event.clipboardData?.getData('text/plain') || '');
+  if (url) {
+    event.preventDefault();
+    if (files.value.length >= 4) note.value = '每条最多 4 张图片';
+    else if (files.value.some(f => f.url === url)) note.value = '这张图片已经添加';
+    else {
+      files.value.push({ preview: url, url });
+      note.value = '';
+    }
+    return;
+  }
   const list = event.clipboardData?.files;
   if (list?.length) {
     event.preventDefault();
@@ -207,6 +236,13 @@ async function post() {
     const thread = await findThread(key, props.item.Discussion, reply.value?.url || '', rating);
     if (stopped) return;
     if (saved.value && thread.viewer !== saved.value) throw Error('账号发生变化，请忘记令牌后重新验证');
+    const repo = hasUploads.value ? imageRepository(thread.viewer, imageRepo.value) : '';
+    const prefix = rating ? '/rate ' + my.value + '\nversion: ' + targetVersion + '\n' : '';
+    const compose = () => (text + files.value.map(f =>
+      '\n\n![图片](' + (!f.file || (f.repo === repo && f.url) ? f.url : imageUrl(repo, f.path, '0'.repeat(40))) + ')',
+    ).join('')).trim();
+    if ((prefix + compose()).length > (target ? 1200 : 3500))
+      throw Error('图片链接和正文过长，请减少图片或缩短正文');
     const action = reply.value ? '回复' : rating && thread.parent ? '更新已有评分' : '发布';
     if (
       !window.confirm(
@@ -217,26 +253,29 @@ async function post() {
           '到「' +
           props.item.Title +
           '」？' +
-          (files.value.length ? '图片将上传本站并公开图片地址。' : '') +
+          (repo ? '图片将公开保存到 GitHub 仓库 ' + repo + '/reviews，删除评论不会删除图片。' : '') +
           '请确保没有包含任何敏感信息。',
       )
     )
       return;
     const warning = await store(key, thread.viewer);
     if (saved.value) token.value = '';
-    for (const f of files.value) {
-      if (stopped) return;
-      if (!f.url) {
-        const { data } = await uploadFile(f.file);
-        if (!data.url?.startsWith('/uploads/')) throw Error('图片上传未完成');
-        f.url = new URL(data.url, window.location.origin).href;
+    if (repo && files.value.some(f => f.file && (!f.url || f.repo !== repo))) {
+      const uploadKey = imageToken.value.trim() || key;
+      await checkRepository(uploadKey, repo);
+      for (const f of files.value) {
+        if (stopped) return;
+        if (!f.file || (f.url && f.repo === repo)) continue;
+        f.url = await uploadImage(uploadKey, repo, f.path, f.file);
+        f.repo = repo;
       }
-      text += '\n\n![图片](' + f.url + ')';
+      try {
+        if (identity) localStorage.setItem(repoPreference, imageRepo.value.trim());
+      } catch { /* Publish even when storage is unavailable. */ }
     }
     if (stopped) return;
-    text = text.trim();
-    if (text.length > (target ? 1200 : 3500)) throw Error('图片链接和正文过长，请减少图片或缩短正文');
-    const message = rating ? '/rate ' + my.value + '\nversion: ' + targetVersion + '\n' + text : text;
+    text = compose();
+    const message = prefix + text;
     const result = await publish(key, thread, message, !!reply.value);
     const user = result.author.login;
     const rows = props.rows.slice();
@@ -265,6 +304,7 @@ async function post() {
     token.value = '';
     while (files.value.length) removeFile(0);
     preview.value = false;
+    showImages.value = false;
     body.value = '';
     reply.value = undefined;
     my.value = 0;
@@ -398,21 +438,31 @@ async function post() {
               size="small"
               theme="primary"
               :disabled="busy || files.length >= 4"
-              @click="picker?.click()"
+              :aria-expanded="showImages" @click="showImages = !showImages"
               ><template #icon><ImageIcon /></template>添加图片</t-button
             >
           </div>
-          <div v-if="preview" class="preview">{{ body || (!files.length ? '还没有内容' : '') }}</div>
+          <div v-if="showImages" class="attachment-help">
+            <a :href="discussion" target="_blank" rel="noreferrer">在 GitHub 原帖添加附件 ↗</a>
+            <small>在原帖点 Add files，选图后复制生成的整段代码，回到这里粘贴到正文。无需先发布。</small>
+            <t-link theme="primary" :disabled="busy || files.length >= 4" @click="picker?.click()">
+              从设备选图，直传个人 GitHub 仓库
+            </t-link>
+          </div>
+          <div v-if="preview" class="preview">
+            <ReviewBody v-if="body" :body="body" />
+            <span v-else-if="!files.length">还没有内容</span>
+          </div>
           <t-textarea
             v-else
             v-model="body"
             :disabled="busy"
             :maxlength="reply ? 1200 : 1500"
-            placeholder="写下你的使用体验，也可以粘贴图片。请勿包含密钥或客户信息。"
+            placeholder="写下使用体验，也可粘贴 GitHub 附件链接或图片代码。请勿包含密钥或客户信息。"
           />
           <div v-if="files.length" class="pictures" :class="{ preview }">
             <div v-for="(f, i) in files" :key="f.preview">
-              <img :src="f.preview" alt="待发布的图片" /><button
+              <img :src="f.preview" alt="待发布的图片" referrerpolicy="no-referrer" /><button
                 v-if="!preview"
                 :disabled="busy"
                 @click="removeFile(i)"
@@ -423,7 +473,20 @@ async function post() {
             </div>
           </div>
         </div>
-        <small>最多 4 张，每张不超过 5 MB。确认发布后图片存放在本站，GitHub 评论将公开图片链接。</small>
+        <small>默认使用 GitHub 附件，最多 4 张。设备选图每张不超过 5 MB。</small>
+        <div v-if="hasUploads" class="gallery">
+          <div class="line">
+            <b>个人 GitHub 图床</b>
+            <a :href="'https://github.com/new?name=' + encodeURIComponent(imageRepo.trim() || defaultImageRepo)"
+              target="_blank" rel="noreferrer">新建仓库 ↗</a>
+          </div>
+          <t-input v-model="imageRepo" :disabled="busy" :maxlength="100"
+            :placeholder="defaultImageRepo" :label="(saved || '个人账号') + ' / '" />
+          <t-input v-model="imageToken" type="password" autocomplete="off" :disabled="busy"
+            placeholder="图床专用令牌（可选，留空使用讨论令牌）" />
+          <small>请使用自己账号下的公开仓库，图床令牌需有该仓库的 Contents 读写权限。
+            只有讨论权限时，可在 GitHub 原帖上传后把图片标记粘贴到正文。</small>
+        </div>
         <div class="line" v-if="saved">
           <b>GitHub · {{ saved }}</b
           ><t-link theme="primary" :disabled="busy" @click="forget">忘记令牌</t-link>
@@ -435,7 +498,7 @@ async function post() {
               v-model="token"
               :disabled="busy || storing"
               autocomplete="off"
-              placeholder="GitHub 个人令牌，仅限讨论权限"
+              placeholder="GitHub 讨论令牌"
             />
             <t-checkbox v-model="remember" :disabled="busy || storing || !identity">在此浏览器记住令牌</t-checkbox>
             <t-link
@@ -461,6 +524,24 @@ async function post() {
   </div>
 </template>
 <style scoped>
+.attachment-help {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-bottom: 1px solid var(--td-component-stroke);
+}
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--td-component-stroke);
+}
+.gallery .line {
+  margin: 0;
+  justify-content: space-between;
+}
 .distribution {
   max-width: 380px;
   margin: 12px 0;
