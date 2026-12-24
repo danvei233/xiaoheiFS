@@ -18,6 +18,12 @@
 
 首次移交离线备份时运行 `python3 script/market/restore_keys.py ../market-owner`。输入旧系统发布 seed 和单独交付的加密恢复文本。工具不联网，校验全部公钥后仅向仓库外新目录写入三个文件。请在可信离线机执行，勿上传恢复文本或密钥。既有系统密钥只用于解开交接备份，日常更新不依赖它。
 
+## 主控构建时复用插件签名
+
+主控内置的轻舟 0.1.1、魔方财务 0.2.1 和小黑代理 0.2.1 会引用财务公共代码。打包时仅这三个版本用 Go 的 `-overlay` 读取发布时的 `internal/domain` 和 `internal/app/shared`，主控用当前分支的代码。这样改动财务错误提示或数据库字段时不会改变已签名插件的二进制。每个插件仍须通过原有的作者签名校验。
+
+请用完整 Git 工作副本构建。浅克隆可先运行 `git fetch origin 0c7f1c512643c8910ba020e85323e93f7b29b895`。缺少固定提交或签名不一致时构建会中止。插件需要使用新版公共代码时，先升插件版本，再重新生成并核对五个平台的签名。
+
 ## 可重复验证
 
 - `cd backend`，运行 `go test ./internal/app/market ./internal/pkg/plugintrust ./internal/adapter/plugins/core ./internal/adapter/http ./cmd/server`。

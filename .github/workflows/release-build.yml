@@ -92,6 +92,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
+          # Signed plugin versions use the SDK snapshot from their original commit.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
