@@ -81,7 +81,7 @@ function openSearch() {
   nextTick(() => searchBar.value?.focus());
   if (indexed) return;
   indexed = true;
-  getCmsPosts({ category_key: 'docs', lang: 'zh-CN', limit: 100, offset: 0 })
+  getCmsPosts({ category_key: 'docs', lang: site.cmsLang, limit: 100, offset: 0 })
     .then(({ data }) => {
       docs.value = (data.items || [])
         .filter((p) => p.slug && p.title)
@@ -144,7 +144,7 @@ onMounted(() => {
   document.addEventListener('keydown', escape);
   document.addEventListener('pointerdown', outside);
   onScroll();
-  getCmsBlocks({ page: 'footer', lang: 'zh-CN' })
+  getCmsBlocks({ page: 'footer', lang: site.cmsLang })
     .then(({ data }) => {
       footer.value = published(data.items || [], []).find((b) => b.type === 'footer')?.content;
     })

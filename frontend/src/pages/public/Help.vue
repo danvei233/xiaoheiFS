@@ -83,7 +83,7 @@ const resolvedBlocks = computed(() => {
 
 const fetchBlocks = async () => {
   try {
-    const lang = site.currentLang || "zh-CN";
+    const lang = site.cmsLang;
     const res = await getCmsBlocks({ page: "help", lang });
     blocks.value = res.data?.items || [];
   } catch {

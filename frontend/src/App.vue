@@ -18,8 +18,8 @@ import defaultFaviconUrl from "@/assets/brand/default-favicon.svg";
 
 const site = useSiteStore();
 
+site.setLang();
 onMounted(async () => {
-  site.setLang();
   await site.fetchSettings();
 });
 

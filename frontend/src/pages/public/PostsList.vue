@@ -243,6 +243,8 @@
 </template>
 
 <script setup lang="ts">
+import { useSiteStore } from '@/stores/site';
+const site = useSiteStore();
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { h, defineComponent } from 'vue'
@@ -465,7 +467,7 @@ const clearSearch = () => {
 
 const fetchBlocks = async () => {
   try {
-    const lang = 'zh-CN'
+    const lang = site.cmsLang
     const res = await getCmsBlocks({ page: currentCategory.value, lang })
     blocksFailed.value = false
     blocks.value = res.data?.items || []
@@ -481,7 +483,7 @@ const fetchPosts = async (opts?: { append?: boolean }) => {
   loadingMore.value = append
 
   try {
-    const lang = 'zh-CN'
+    const lang = site.cmsLang
     const limit = 20
     const offset = append ? posts.value.length : 0
     const res = await getCmsPosts({ category_key: currentCategory.value, lang, limit, offset })
@@ -499,7 +501,7 @@ const fetchPosts = async (opts?: { append?: boolean }) => {
 
 const refreshCategoryCounts = async () => {
   try {
-    const lang = 'zh-CN'
+    const lang = site.cmsLang
     const keys = categories.value.map((c) => c.key)
     const results = await Promise.all(
       keys.map(async (key) => {
