@@ -1,14 +1,20 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { Modal } from "ant-design-vue";
-import PublicLayout from "@/layouts/PublicLayout.vue";
-import UserLayout from "@/layouts/UserLayout.vue";
-import AdminLayout from "@/layouts/AdminLayout.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { useInstallStore } from "@/stores/install";
 
+const PublicLayout = () => import("@/layouts/PublicLayout.vue");
+const UserLayout = () => import("@/layouts/UserLayout.vue");
+
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved;
+    if (to.hash && /^#[a-zA-Z][\w-]*$/.test(to.hash)) return { el: to.hash, top: 72 };
+    if (to.path !== from.path) return { top: 0 };
+    return false;
+  },
   routes: [
     {
       path: "/",

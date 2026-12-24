@@ -153,7 +153,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Work+Sans:wght@400;500;600&display=swap');
 
 .not-found-page {
   min-height: 100vh;

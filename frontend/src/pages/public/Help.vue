@@ -13,7 +13,7 @@
       <HelpActionsBlock
         v-else-if="block.type === 'help_actions'"
         :content="block.content"
-        :is-authenticated="authStore.isAuthenticated"
+        :is-authenticated="!!authStore.token"
       />
       <HelpFaqBlock
         v-else-if="block.type === 'help_faq'"
@@ -73,10 +73,7 @@ const resolvedBlocks = computed(() => {
     .slice()
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
-  const present = new Set(items.map((b) => b.type));
-  const merged = items.concat(defaultBlocks.filter((d) => !present.has(d.type)));
-
-  return merged.map((b) => ({
+  return items.map((b) => ({
     type: b.type,
     sort_order: b.sort_order,
     visible: b.visible,
@@ -90,7 +87,7 @@ const fetchBlocks = async () => {
     const res = await getCmsBlocks({ page: "help", lang });
     blocks.value = res.data?.items || [];
   } catch {
-    blocks.value = [];
+    blocks.value = defaultBlocks;
   }
 };
 
@@ -171,7 +168,7 @@ const initCanvas = () => {
 }
 
 onMounted(() => {
-  initCanvas()
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) initCanvas()
   fetchBlocks()
 })
 

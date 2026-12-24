@@ -16,6 +16,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
 
+          if (id.includes("/three/")) return "vendor-three";
           if (id.includes("/echarts/")) return "vendor-echarts";
           if (id.includes("/ant-design-vue/") || id.includes("/@ant-design/")) return "vendor-antd";
           if (id.includes("/vue/") || id.includes("/vue-router/") || id.includes("/pinia/")) return "vendor-vue";
