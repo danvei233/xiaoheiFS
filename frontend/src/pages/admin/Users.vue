@@ -2,20 +2,21 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">用户管理</div>
-        <div class="subtle">管理用户账号与状态</div>
+        <div class="page-title">用户管理<InfoHint label="页面说明" text="管理用户账号与状态" /></div>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="openCreate">创建用户</a-button>
+        <t-button theme="primary" variant="base"  @click="openCreate">创建用户</t-button>
       </div>
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="statusOptions"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       @export="exportCsv"
     />
     <ProTable
@@ -28,143 +29,141 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'avatar'">
-          <a-avatar :src="record.avatar" :size="32">
-            <template #icon><UserOutlined /></template>
-          </a-avatar>
+          <AccountAvatar :account="record" />
         </template>
         <template v-else-if="column.key === 'status'">
           <StatusTag :status="record.status" />
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button type="link" @click="openDetail(record)">详情</a-button>
-            <a-button type="link" @click="openEdit(record)">编辑</a-button>
-            <a-button type="link" @click="loginAsUser(record)">以此用户登录</a-button>
-            <a-button type="link" @click="toggle(record)">禁用/启用</a-button>
-            <a-button type="link" danger @click="openReset(record)">重置密码</a-button>
-          </a-space>
+          <t-space>
+            <t-button theme="primary" variant="text"  @click="openDetail(record)">详情</t-button>
+            <t-button theme="primary" variant="text"  @click="openEdit(record)">编辑</t-button>
+            <t-button theme="primary" variant="text"  @click="loginAsUser(record)">以此用户登录</t-button>
+            <t-button theme="primary" variant="text"  @click="toggle(record)">禁用/启用</t-button>
+            <t-button theme="danger" variant="text"   @click="openReset(record)">重置密码</t-button>
+          </t-space>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="createOpen" title="创建用户" @ok="create">
-      <a-form layout="vertical">
-        <a-form-item label="用户名">
-          <a-input v-model:value="createForm.username" :maxlength="INPUT_LIMITS.USERNAME" />
-        </a-form-item>
-        <a-form-item label="邮箱">
-          <a-input v-model:value="createForm.email" :maxlength="INPUT_LIMITS.EMAIL" />
-        </a-form-item>
-        <a-form-item label="密码">
-          <a-input-password v-model:value="createForm.password" :maxlength="INPUT_LIMITS.PASSWORD" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="createOpen" header="创建用户" @confirm="create">
+      <t-form :data="createForm" reset-type="initial" label-align="top">
+        <t-form-item name="username" label="用户名">
+          <t-input v-model="createForm.username" :maxlength="INPUT_LIMITS.USERNAME" />
+        </t-form-item>
+        <t-form-item name="email" label="邮箱">
+          <t-input v-model="createForm.email" :maxlength="INPUT_LIMITS.EMAIL" />
+        </t-form-item>
+        <t-form-item name="password" label="密码">
+          <t-input type="password" v-model="createForm.password" :maxlength="INPUT_LIMITS.PASSWORD" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="resetOpen" title="重置密码" @ok="submitReset">
-      <a-input-password v-model:value="resetPassword" placeholder="输入新密码" :maxlength="INPUT_LIMITS.PASSWORD" />
-    </a-modal>
+    <t-dialog v-model:visible="resetOpen" header="重置密码" @confirm="submitReset">
+      <t-input type="password" v-model="resetPassword" placeholder="输入新密码" :maxlength="INPUT_LIMITS.PASSWORD" />
+    </t-dialog>
 
-    <a-modal v-model:open="editOpen" title="编辑用户" @ok="submitEdit">
-      <a-form layout="vertical">
-        <a-form-item label="用户名">
-          <a-input v-model:value="editForm.username" :maxlength="INPUT_LIMITS.USERNAME" />
-        </a-form-item>
-        <a-form-item label="邮箱">
-          <a-input v-model:value="editForm.email" :maxlength="INPUT_LIMITS.EMAIL" />
-        </a-form-item>
-        <a-form-item label="QQ">
-          <a-input v-model:value="editForm.qq" :maxlength="INPUT_LIMITS.QQ" />
-        </a-form-item>
-        <a-form-item label="头像 URL">
-          <a-input v-model:value="editForm.avatar" placeholder="可选" :maxlength="INPUT_LIMITS.URL" />
-        </a-form-item>
-        <a-form-item label="状态">
-          <a-select v-model:value="editForm.status">
-            <a-select-option value="active">active</a-select-option>
-            <a-select-option value="blocked">blocked</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="用户组">
-          <a-select v-model:value="editForm.user_tier_group_id" allow-clear placeholder="请选择用户组">
-            <a-select-option v-for="g in tierGroups" :key="g.id" :value="g.id">
+    <t-dialog v-model:visible="editOpen" header="编辑用户" @confirm="submitEdit">
+      <t-form :data="editForm" reset-type="initial" label-align="top">
+        <t-form-item name="username" label="用户名">
+          <t-input v-model="editForm.username" :maxlength="INPUT_LIMITS.USERNAME" />
+        </t-form-item>
+        <t-form-item name="email" label="邮箱">
+          <t-input v-model="editForm.email" :maxlength="INPUT_LIMITS.EMAIL" />
+        </t-form-item>
+        <t-form-item name="qq" label="QQ">
+          <t-input v-model="editForm.qq" :maxlength="INPUT_LIMITS.QQ" />
+        </t-form-item>
+        <t-form-item name="avatar" label="头像 URL">
+          <t-input v-model="editForm.avatar" placeholder="可选" :maxlength="INPUT_LIMITS.URL" />
+        </t-form-item>
+        <t-form-item name="status" label="状态">
+          <t-select v-model="editForm.status">
+            <t-option label="active" value="active">active</t-option>
+            <t-option label="blocked" value="blocked">blocked</t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item label="用户组">
+          <t-select v-model="editForm.user_tier_group_id" clearable placeholder="请选择用户组">
+            <t-option :label="String(g.name)" v-for="g in tierGroups" :key="g.id" :value="g.id">
               {{ g.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="用户组到期时间">
-          <a-date-picker
-            v-model:value="editForm.user_tier_expire_at"
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="user_tier_expire_at" label="用户组到期时间">
+          <CalendarField
+            v-model="editForm.user_tier_expire_at"
             show-time
             style="width: 100%"
             placeholder="为空表示无限"
           />
-        </a-form-item>
-        <a-divider />
-        <a-form-item label="实名认证状态">
-          <a-space align="start" :size="12">
-            <a-select v-model:value="realnameStatus" placeholder="选择实名状态" style="width: 160px">
-              <a-select-option value="pending">待审核</a-select-option>
-              <a-select-option value="verified">已通过</a-select-option>
-              <a-select-option value="failed">未通过</a-select-option>
-            </a-select>
-            <a-input v-model:value="realnameReason" placeholder="审核备注（可选）" style="width: 220px" :maxlength="INPUT_LIMITS.REVIEW_REASON" />
-            <a-button
-              type="primary"
+        </t-form-item>
+        <t-divider />
+        <t-form-item label="实名认证状态">
+          <t-space align="start" :size="12">
+            <t-select v-model="realnameStatus" placeholder="选择实名状态" style="width: 160px">
+              <t-option label="待审核" value="pending">待审核</t-option>
+              <t-option label="已通过" value="verified">已通过</t-option>
+              <t-option label="未通过" value="failed">未通过</t-option>
+            </t-select>
+            <t-input v-model="realnameReason" placeholder="审核备注（可选）" style="width: 220px" :maxlength="INPUT_LIMITS.REVIEW_REASON" />
+            <t-button theme="primary" variant="base"
+
               :loading="realnameUpdating"
               :disabled="!realnameRecord"
               @click="submitRealnameStatus(editForm.id)"
             >
               更新实名状态
-            </a-button>
-          </a-space>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            </t-button>
+          </t-space>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-drawer v-model:open="detailOpen" width="720" title="用户详情">
-      <a-space style="margin-bottom: 12px">
-        <a-button type="primary" @click="loginAsUser(detail)" :disabled="detail?.status !== 'active'">以此用户登录</a-button>
-      </a-space>
-      <a-descriptions :column="2" bordered>
-        <a-descriptions-item label="用户 ID">{{ detail?.id || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="用户名">{{ detail?.username || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="邮箱">{{ detail?.email || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="状态">{{ detail?.status || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="用户组">{{ groupNameById(detail?.user_tier_group_id) }}</a-descriptions-item>
-        <a-descriptions-item label="到期时间">{{ formatDate(detail?.user_tier_expire_at) }}</a-descriptions-item>
-      </a-descriptions>
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="detailOpen" size="720px" header="用户详情">
+      <t-space style="margin-bottom: 12px">
+        <t-button theme="primary" variant="base"  @click="loginAsUser(detail)" :disabled="detail?.status !== 'active'">以此用户登录</t-button>
+      </t-space>
+      <t-descriptions :column="viewport.md ? 2 : 1" bordered>
+        <t-descriptions-item label="用户 ID">{{ detail?.id || '-' }}</t-descriptions-item>
+        <t-descriptions-item label="用户名">{{ detail?.username || '-' }}</t-descriptions-item>
+        <t-descriptions-item label="邮箱">{{ detail?.email || '-' }}</t-descriptions-item>
+        <t-descriptions-item label="状态">{{ detail?.status || '-' }}</t-descriptions-item>
+        <t-descriptions-item label="用户组">{{ groupNameById(detail?.user_tier_group_id) }}</t-descriptions-item>
+        <t-descriptions-item label="到期时间">{{ formatDate(detail?.user_tier_expire_at) }}</t-descriptions-item>
+      </t-descriptions>
 
-      <a-divider />
+      <t-divider />
 
       <div class="section-title">实名认证</div>
-      <a-space align="start" :size="12" style="margin-bottom: 12px">
-        <a-select v-model:value="realnameStatus" placeholder="选择实名状态" style="width: 160px">
-          <a-select-option value="pending">待审核</a-select-option>
-          <a-select-option value="verified">已通过</a-select-option>
-          <a-select-option value="failed">未通过</a-select-option>
-        </a-select>
-        <a-input
-          v-model:value="realnameReason"
+      <t-space align="start" :size="12" style="margin-bottom: 12px">
+        <t-select v-model="realnameStatus" placeholder="选择实名状态" style="width: 160px">
+          <t-option label="待审核" value="pending">待审核</t-option>
+          <t-option label="已通过" value="verified">已通过</t-option>
+          <t-option label="未通过" value="failed">未通过</t-option>
+        </t-select>
+        <t-input
+          v-model="realnameReason"
           placeholder="审核备注（可选）"
           style="width: 260px"
           :maxlength="INPUT_LIMITS.REVIEW_REASON"
         />
-        <a-button type="primary" :loading="realnameUpdating" :disabled="!realnameRecord" @click="submitRealnameStatus(detail?.id)">
+        <t-button theme="primary" variant="base"  :loading="realnameUpdating" :disabled="!realnameRecord" @click="submitRealnameStatus(detail?.id)">
           更新实名状态
-        </a-button>
-      </a-space>
+        </t-button>
+      </t-space>
       <div class="subtle" v-if="!realnameRecord">暂无实名认证记录，无法修改状态</div>
 
-      <a-divider />
+      <t-divider />
 
       <div class="section-title">钱包余额</div>
       <div class="subtle">￥{{ formatAmount(walletInfo?.balance) }}</div>
 
-      <a-divider />
+      <t-divider />
 
       <div class="section-title">订单记录</div>
-      <a-table
+      <RecordTable
         :columns="orderColumns"
         :data-source="orderRecords"
         :pagination="false"
@@ -173,10 +172,10 @@
         :loading="detailLoading"
       />
 
-      <a-divider />
+      <t-divider />
 
       <div class="section-title">钱包记录</div>
-      <a-table
+      <RecordTable
         :columns="walletTxColumns"
         :data-source="walletTransactions"
         :pagination="false"
@@ -184,13 +183,16 @@
         row-key="id"
         :loading="detailLoading"
       />
-    </a-drawer>
+    </t-drawer>
   </div>
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
+import InfoHint from '@/components/InfoHint.vue';
+import { matchesRecord } from "@/components/admin/filters";
 import { reactive, ref } from "vue";
-import { UserOutlined } from "@ant-design/icons-vue";
+
 import dayjs from "dayjs";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -213,9 +215,10 @@ import {
   getAdminWalletInfo,
   listAdminWalletTransactions
 } from "@/services/admin";
-import { message } from "ant-design-vue";
+import { message, useBreakpoints } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
+const viewport = useBreakpoints();
 const router = useRouter();
 const auth = useAuthStore();
 
@@ -272,7 +275,9 @@ const normalize = (row) => ({
   id: row.id ?? row.ID,
   username: row.username ?? row.Username,
   email: row.email ?? row.Email,
-  avatar: row.avatar ?? row.avatar_url ?? row.AvatarURL,
+  qq: row.qq ?? row.QQ,
+  avatar_url: row.avatar_url ?? row.AvatarURL,
+  avatar: row.avatar ?? row.Avatar ?? row.avatar_url ?? row.AvatarURL ?? "",
   status: row.status ?? row.Status,
   role: row.role ?? row.Role,
   created_at: row.created_at ?? row.CreatedAt,
@@ -351,7 +356,8 @@ const fetchData = async () => {
       offset: (pagination.current - 1) * pagination.pageSize
     });
     const payload = res.data || {};
-    dataSource.value = attachTierName((payload.items || []).map(normalize).filter((item) => item.role !== "admin"));
+    dataSource.value = attachTierName((payload.items || []).map(normalize).filter((item) => item.role !== "admin"
+      && matchesRecord(filters, [item.id,item.username,item.email,item.qq,item.phone], item.created_at)));
     if (filters.status) {
       dataSource.value = dataSource.value.filter((item) => item.status === filters.status);
     }
@@ -552,7 +558,8 @@ const submitEdit = async () => {
     username: editForm.username,
     email: editForm.email,
     qq: editForm.qq,
-    avatar: editForm.avatar,
+    // The API may return a generated QQ URL. Only persist an explicit edit.
+    avatar: editForm.avatar === activeRecord.value?.avatar ? undefined : editForm.avatar,
     status: editForm.status
   });
   await setAdminUserTier(editForm.id, {
@@ -576,4 +583,3 @@ const init = async () => {
 
 init();
 </script>
-

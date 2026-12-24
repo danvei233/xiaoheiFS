@@ -36,7 +36,7 @@ func (r *GormRepo) GetSetting(ctx context.Context, key string) (domain.Setting, 
 	}
 
 	var m settingModel
-	if err := r.gdb.WithContext(ctx).Where("`key` = ?", key).First(&m).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Where(clause.Eq{Column: "key", Value: key}).First(&m).Error; err != nil {
 		return domain.Setting{}, r.ensure(err)
 	}
 	return domain.Setting{Key: m.Key, ValueJSON: m.ValueJSON, UpdatedAt: m.UpdatedAt}, nil
@@ -59,7 +59,7 @@ func (r *GormRepo) UpsertSetting(ctx context.Context, setting domain.Setting) er
 func (r *GormRepo) ListSettings(ctx context.Context) ([]domain.Setting, error) {
 
 	var models []settingModel
-	if err := r.gdb.WithContext(ctx).Order("`key` ASC").Find(&models).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Order(clause.OrderByColumn{Column: clause.Column{Name: "key"}}).Find(&models).Error; err != nil {
 		return nil, err
 	}
 	out := make([]domain.Setting, 0, len(models))
@@ -326,7 +326,7 @@ func (r *GormRepo) upsertSMSTemplatesSetting(ctx context.Context, raw string) er
 				return err
 			}
 		}
-		return tx.Where("`key` = ?", settingKeySMSTemplates).Delete(&settingModel{}).Error
+		return tx.Where(clause.Eq{Column: "key", Value: settingKeySMSTemplates}).Delete(&settingModel{}).Error
 	})
 }
 
@@ -363,7 +363,7 @@ func (r *GormRepo) upsertRobotWebhooksSetting(ctx context.Context, raw string) e
 				return err
 			}
 		}
-		return tx.Where("`key` = ?", settingKeyRobotWebhooks).Delete(&settingModel{}).Error
+		return tx.Where(clause.Eq{Column: "key", Value: settingKeyRobotWebhooks}).Delete(&settingModel{}).Error
 	})
 }
 
@@ -407,7 +407,7 @@ func (r *GormRepo) upsertPackageCapabilitiesSetting(ctx context.Context, raw str
 				return err
 			}
 		}
-		return tx.Where("`key` = ?", settingKeyPackageCapabilities).Delete(&settingModel{}).Error
+		return tx.Where(clause.Eq{Column: "key", Value: settingKeyPackageCapabilities}).Delete(&settingModel{}).Error
 	})
 }
 
@@ -445,7 +445,7 @@ func (r *GormRepo) upsertListSetting(ctx context.Context, key string, raw string
 			if err := tx.Create(&rows).Error; err != nil {
 				return err
 			}
-			return tx.Where("`key` = ?", key).Delete(&settingModel{}).Error
+			return tx.Where(clause.Eq{Column: "key", Value: key}).Delete(&settingModel{}).Error
 		}
 		return tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "key"}},
@@ -490,7 +490,7 @@ func (r *GormRepo) upsertTaskSetting(ctx context.Context, taskKey string, raw st
 		}).Create(&row).Error; err != nil {
 			return err
 		}
-		return tx.Where("`key` = ?", "task."+taskKey).Delete(&settingModel{}).Error
+		return tx.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Delete(&settingModel{}).Error
 	})
 }
 
@@ -570,6 +570,14 @@ func marshalTaskSettingRow(row scheduledTaskConfigRow) (string, error) {
 		return "", err
 	}
 	return string(raw), nil
+}
+
+// UpdatePluginSignatureStatus refreshes only the on-disk signature cache.
+// All instances share one plugin tree. Never rewrite credentials or enablement.
+func (r *GormRepo) UpdatePluginSignatureStatus(ctx context.Context, category, pluginID string, status domain.PluginSignatureStatus) error {
+	return r.gdb.WithContext(ctx).Model(&pluginInstallationRow{}).
+		Where("category = ? AND plugin_id = ? AND (signature_status IS NULL OR signature_status <> ?)", category, pluginID, string(status)).
+		UpdateColumn("signature_status", string(status)).Error
 }
 
 func (r *GormRepo) UpsertPluginInstallation(ctx context.Context, inst *domain.PluginInstallation) error {
@@ -782,8 +790,8 @@ func (r *GormRepo) DeleteEmailTemplate(ctx context.Context, id int64) error {
 
 func (r *GormRepo) CreateSyncLog(ctx context.Context, log *domain.IntegrationSyncLog) error {
 
-	row := integrationSyncLogRow{Target: log.Target, Mode: log.Mode, Status: log.Status, Message: log.Message}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	row := integrationSyncLogRow{Target: log.Target, Mode: log.Mode, Status: log.Status, Message: logText(log.Message, 2048)}
+	if err := insertLog(&syncBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	log.ID = row.ID

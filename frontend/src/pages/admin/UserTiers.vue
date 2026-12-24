@@ -2,57 +2,56 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">用户等级</div>
-        <div class="subtle">管理用户组、优惠策略与自动审批条件</div>
+        <div class="page-title">用户等级<InfoHint label="页面说明" text="管理用户组、优惠策略与自动审批条件" /></div>
       </div>
-      <a-space>
-        <a-button @click="rebuildAll">重建全部缓存</a-button>
-        <a-button type="primary" @click="openCreateGroup">创建用户组</a-button>
-      </a-space>
+      <t-space>
+        <t-button theme="default" variant="outline" @click="rebuildAll">重建全部缓存</t-button>
+        <t-button theme="primary" variant="base"  @click="openCreateGroup">创建用户组</t-button>
+      </t-space>
     </div>
 
-    <a-card title="用户组">
-      <a-table :columns="groupColumns" :data-source="groups" :pagination="false" row-key="id" :loading="loading.groups">
+    <t-card title="用户组">
+      <RecordTable :columns="groupColumns" :data-source="groups" :pagination="false" row-key="id" :loading="loading.groups">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'name'">
-            <a-space>
+            <t-space>
               <span class="dot" :style="{ backgroundColor: record.color || '#1677ff' }"></span>
               <span>{{ record.name }}</span>
-            </a-space>
+            </t-space>
           </template>
           <template v-else-if="column.key === 'icon'">
-            <a-space class="tier-icon-row">
+            <t-space class="tier-icon-row">
               <component :is="getIconComponent(record.icon)" class="tier-icon" />
               <span>{{ iconLabelByValue(record.icon) }}</span>
-            </a-space>
+            </t-space>
           </template>
           <template v-else-if="column.key === 'auto_approve_enabled'">
-            <a-tag :color="record.auto_approve_enabled ? 'green' : 'default'">{{ record.auto_approve_enabled ? "开启" : "关闭" }}</a-tag>
+            <StatusLabel :color="record.auto_approve_enabled ? 'green' : 'default'">{{ record.auto_approve_enabled ? "开启" : "关闭" }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'is_default'">
-            <a-tag :color="record.is_default ? 'blue' : 'default'">{{ record.is_default ? "默认组" : "-" }}</a-tag>
+            <StatusLabel :color="record.is_default ? 'blue' : 'default'">{{ record.is_default ? "默认组" : "-" }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button type="link" @click="selectGroup(record)">管理规则</a-button>
-              <a-button type="link" @click="openEditGroup(record)">编辑</a-button>
-              <a-button type="link" @click="rebuildGroup(record)">重建缓存</a-button>
-              <a-button type="link" danger :disabled="record.is_default" @click="removeGroup(record)">删除</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="primary" variant="text"  @click="selectGroup(record)">管理规则</t-button>
+              <t-button theme="primary" variant="text"  @click="openEditGroup(record)">编辑</t-button>
+              <t-button theme="primary" variant="text"  @click="rebuildGroup(record)">重建缓存</t-button>
+              <t-button theme="danger" variant="text"   :disabled="record.is_default" @click="removeGroup(record)">删除</t-button>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
-    <a-card class="rule-card" :title="`规则配置${selectedGroup ? ` - ${selectedGroup.name}` : ''}`">
-      <a-empty v-if="!selectedGroup" description="请选择一个用户组管理规则" />
+    <t-card class="rule-card" :title="`规则配置${selectedGroup ? ` - ${selectedGroup.name}` : ''}`">
+      <t-empty v-if="!selectedGroup" description="请选择一个用户组管理规则" />
       <template v-else>
-        <a-tabs v-model:activeKey="activeTab">
-          <a-tab-pane key="discount" tab="优惠策略">
+        <t-tabs v-model="activeTab">
+          <t-tab-panel key="discount" value="discount" label="优惠策略">
             <div class="toolbar">
-              <a-button type="primary" :disabled="selectedGroup?.is_default" @click="openCreateDiscount">新增优惠规则</a-button>
+              <t-button theme="primary" variant="base"  :disabled="selectedGroup?.is_default" @click="openCreateDiscount">新增优惠规则</t-button>
             </div>
-            <a-table
+            <RecordTable
               :columns="discountColumns"
               :data-source="discountRules"
               :pagination="false"
@@ -64,207 +63,198 @@
                   {{ renderPermille(record.discount_permille) }}
                 </template>
                 <template v-else-if="column.key === 'action'">
-                  <a-space>
-                    <a-button type="link" :disabled="selectedGroup?.is_default" @click="openEditDiscount(record)">编辑</a-button>
-                    <a-button type="link" danger :disabled="selectedGroup?.is_default" @click="removeDiscount(record)">删除</a-button>
-                  </a-space>
+                  <t-space>
+                    <t-button theme="primary" variant="text"  :disabled="selectedGroup?.is_default" @click="openEditDiscount(record)">编辑</t-button>
+                    <t-button theme="danger" variant="text"   :disabled="selectedGroup?.is_default" @click="removeDiscount(record)">删除</t-button>
+                  </t-space>
                 </template>
               </template>
-            </a-table>
-          </a-tab-pane>
-          <a-tab-pane key="auto" tab="自动审批条件">
+            </RecordTable>
+          </t-tab-panel>
+          <t-tab-panel key="auto" value="auto" label="自动审批条件">
             <div class="toolbar">
-              <a-button type="primary" :disabled="selectedGroup?.is_default" @click="openCreateAuto">新增审批条件</a-button>
+              <t-button theme="primary" variant="base"  :disabled="selectedGroup?.is_default" @click="openCreateAuto">新增审批条件</t-button>
             </div>
-            <a-table :columns="autoColumns" :data-source="autoRules" :pagination="false" row-key="id" :loading="loading.autoRules">
+            <RecordTable :columns="autoColumns" :data-source="autoRules" :pagination="false" row-key="id" :loading="loading.autoRules">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'conditions_json'">
                   {{ renderAutoConditions(record.conditions_json) }}
                 </template>
                 <template v-else-if="column.key === 'action'">
-                  <a-space>
-                    <a-button type="link" :disabled="selectedGroup?.is_default" @click="openEditAuto(record)">编辑</a-button>
-                    <a-button type="link" danger :disabled="selectedGroup?.is_default" @click="removeAuto(record)">删除</a-button>
-                  </a-space>
+                  <t-space>
+                    <t-button theme="primary" variant="text"  :disabled="selectedGroup?.is_default" @click="openEditAuto(record)">编辑</t-button>
+                    <t-button theme="danger" variant="text"   :disabled="selectedGroup?.is_default" @click="removeAuto(record)">删除</t-button>
+                  </t-space>
                 </template>
               </template>
-            </a-table>
-          </a-tab-pane>
-        </a-tabs>
+            </RecordTable>
+          </t-tab-panel>
+        </t-tabs>
       </template>
-    </a-card>
+    </t-card>
 
-    <a-modal v-model:open="groupModal.open" :title="groupModal.editing ? '编辑用户组' : '创建用户组'" @ok="saveGroup">
-      <a-form layout="vertical">
-        <a-form-item label="名称">
-          <a-input v-model:value="groupForm.name" />
-        </a-form-item>
-        <a-form-item label="颜色">
+    <t-dialog v-model:visible="groupModal.open" :header="groupModal.editing ? '编辑用户组' : '创建用户组'" @confirm="saveGroup">
+      <t-form :data="groupForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称">
+          <t-input v-model="groupForm.name" />
+        </t-form-item>
+        <t-form-item name="color" label="颜色">
           <div class="color-picker-row">
             <input v-model="groupForm.color" class="color-picker-input" type="color" />
-            <a-tag>{{ groupForm.color || "#1677ff" }}</a-tag>
+            <StatusLabel>{{ groupForm.color || "#1677ff" }}</StatusLabel>
           </div>
-        </a-form-item>
-        <a-form-item label="图标">
-          <a-select v-model:value="groupForm.icon" option-filter-prop="label" show-search>
-            <a-select-option v-for="it in iconOptions" :key="it.value" :value="it.value" :label="it.label">
-              <a-space class="tier-icon-row">
+        </t-form-item>
+        <t-form-item label="图标">
+          <t-select v-model="groupForm.icon"  filterable>
+            <t-option v-for="it in iconOptions" :key="it.value" :value="it.value" :label="it.label">
+              <t-space class="tier-icon-row">
                 <component :is="it.component" class="tier-icon" />
                 <span>{{ it.label }}</span>
-              </a-space>
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="优先级">
-          <a-input-number v-model:value="groupForm.priority" style="width: 100%" :min="1" />
-        </a-form-item>
-        <a-form-item label="自动审批开关">
-          <a-switch v-model:checked="groupForm.auto_approve_enabled" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+              </t-space>
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="priority" label="优先级">
+          <t-input-number v-model="groupForm.priority" style="width: 100%" :min="1" />
+        </t-form-item>
+        <t-form-item name="auto_approve_enabled" label="自动审批开关">
+          <t-switch v-model="groupForm.auto_approve_enabled" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="discountModal.open" :title="discountModal.editing ? '编辑优惠规则' : '新增优惠规则'" width="720px" @ok="saveDiscount">
-      <a-form layout="vertical">
-        <a-form-item label="对象范围">
-          <a-select v-model:value="discountForm.scope" @change="onDiscountScopeChange">
-            <a-select-option value="all">全部(不含附加项)</a-select-option>
-            <a-select-option value="all_addons">全部附加项</a-select-option>
-            <a-select-option value="goods_type">类型</a-select-option>
-            <a-select-option value="goods_type_region">类型-地区</a-select-option>
-            <a-select-option value="plan_group">类型-地区-线路</a-select-option>
-            <a-select-option value="package">套餐</a-select-option>
-            <a-select-option value="addon_config">附加项配置</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-alert
-          type="info"
-          show-icon
+    <t-dialog v-model:visible="discountModal.open" :header="discountModal.editing ? '编辑优惠规则' : '新增优惠规则'" width="720px" @confirm="saveDiscount">
+      <t-form :data="discountForm" reset-type="initial" label-align="top">
+        <t-form-item name="scope" label="对象范围">
+          <t-select v-model="discountForm.scope" @change="onDiscountScopeChange">
+            <t-option label="全部(不含附加项)" value="all">全部(不含附加项)</t-option>
+            <t-option label="全部附加项" value="all_addons">全部附加项</t-option>
+            <t-option label="类型" value="goods_type">类型</t-option>
+            <t-option label="类型-地区" value="goods_type_region">类型-地区</t-option>
+            <t-option label="类型-地区-线路" value="plan_group">类型-地区-线路</t-option>
+            <t-option label="套餐" value="package">套餐</t-option>
+            <t-option label="附加项配置" value="addon_config">附加项配置</t-option>
+          </t-select>
+        </t-form-item>
+        <NoticeBox
+          theme="info"
+
           class="discount-help"
-          message="折扣说明"
-          description="折扣字段是减免值(‰)。计算公式：最终价 = 原价 × (1 - 折扣/10000)。示例：原价10元，填0=10元，填1000=9元，填2000=8元。"
+          title="折扣说明"
+          description="减免按万分比填写。填 1000 减免 10%，原价 10 元实付 9 元。填 0 不减免。"
         />
-        <a-row v-if="needsTargetSelection" :gutter="12">
-          <a-col :span="6" v-if="needGoodsType">
-            <a-form-item label="类型">
-              <a-select
-                v-model:value="discountForm.goods_type_id"
+        <t-row v-if="needsTargetSelection" :gutter="12">
+          <t-col :span="3" v-if="needGoodsType">
+            <t-form-item name="goods_type_id" label="类型">
+              <t-select
+                v-model="discountForm.goods_type_id"
                 placeholder="请选择类型"
                 :options="goodsTypeOptions"
-                allow-clear
-                show-search
-                option-filter-prop="label"
+                clearable
+                filterable
+
                 @change="onDiscountGoodsTypeChange"
               />
-            </a-form-item>
-          </a-col>
-          <a-col :span="6" v-if="needRegion">
-            <a-form-item label="地区">
-              <a-select
-                v-model:value="discountForm.region_id"
+            </t-form-item>
+          </t-col>
+          <t-col :span="3" v-if="needRegion">
+            <t-form-item name="region_id" label="地区">
+              <t-select
+                v-model="discountForm.region_id"
                 placeholder="请选择地区"
                 :options="regionOptions"
-                allow-clear
-                show-search
-                option-filter-prop="label"
+                clearable
+                filterable
+
                 :disabled="!discountForm.goods_type_id"
                 @change="onDiscountRegionChange"
               />
-            </a-form-item>
-          </a-col>
-          <a-col :span="6" v-if="needPlanGroup">
-            <a-form-item label="线路">
-              <a-select
-                v-model:value="discountForm.plan_group_id"
+            </t-form-item>
+          </t-col>
+          <t-col :span="3" v-if="needPlanGroup">
+            <t-form-item name="plan_group_id" label="线路">
+              <t-select
+                v-model="discountForm.plan_group_id"
                 placeholder="请选择线路"
                 :options="planGroupOptions"
-                allow-clear
-                show-search
-                option-filter-prop="label"
+                clearable
+                filterable
+
                 :disabled="!discountForm.goods_type_id"
                 @change="onDiscountPlanGroupChange"
               />
-            </a-form-item>
-          </a-col>
-          <a-col :span="6" v-if="needPackage">
-            <a-form-item label="套餐">
-              <a-select
-                v-model:value="discountForm.package_id"
+            </t-form-item>
+          </t-col>
+          <t-col :span="3" v-if="needPackage">
+            <t-form-item name="package_id" label="套餐">
+              <t-select
+                v-model="discountForm.package_id"
                 placeholder="请选择套餐"
                 :options="packageOptions"
-                allow-clear
-                show-search
-                option-filter-prop="label"
+                clearable
+                filterable
+
                 :disabled="!discountForm.plan_group_id"
               />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="折扣(‰)"><a-input-number v-model:value="discountForm.discount_permille" style="width: 100%" :min="0" :max="10000" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="固定价格(分,套餐)"><a-input-number v-model:value="discountForm.fixed_price" style="width: 100%" :min="0" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="核心附加折扣(‰)"><a-input-number v-model:value="discountForm.add_core_permille" style="width: 100%" :min="0" :max="10000" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8"><a-form-item label="内存附加折扣(‰)"><a-input-number v-model:value="discountForm.add_mem_permille" style="width: 100%" :min="0" :max="10000" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="磁盘附加折扣(‰)"><a-input-number v-model:value="discountForm.add_disk_permille" style="width: 100%" :min="0" :max="10000" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="带宽附加折扣(‰)"><a-input-number v-model:value="discountForm.add_bw_permille" style="width: 100%" :min="0" :max="10000" /></a-form-item></a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="discount_permille" label="减免（万分之）"><t-input-number v-model="discountForm.discount_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="fixed_price" label="固定价格(分,套餐)"><t-input-number v-model="discountForm.fixed_price" style="width: 100%" :min="0" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_core_permille" label="核心附加减免（万分之）"><t-input-number v-model="discountForm.add_core_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4"><t-form-item name="add_mem_permille" label="内存附加减免（万分之）"><t-input-number v-model="discountForm.add_mem_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_disk_permille" label="磁盘附加减免（万分之）"><t-input-number v-model="discountForm.add_disk_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_bw_permille" label="带宽附加减免（万分之）"><t-input-number v-model="discountForm.add_bw_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+        </t-row>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="autoModal.open" :title="autoModal.editing ? '编辑自动审批条件' : '新增自动审批条件'" width="680px" @ok="saveAuto">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="时长(天,-1无限)"><a-input-number v-model:value="autoForm.duration_days" style="width: 100%" :min="-1" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="排序"><a-input-number v-model:value="autoForm.sort_order" style="width: 100%" :min="0" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="审批条件">
+    <t-dialog v-model:visible="autoModal.open" :header="autoModal.editing ? '编辑自动审批条件' : '新增自动审批条件'" width="680px" @confirm="saveAuto">
+      <t-form :data="autoForm" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="duration_days" label="时长(天,-1无限)"><t-input-number v-model="autoForm.duration_days" style="width: 100%" :min="-1" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="sort_order" label="排序"><t-input-number v-model="autoForm.sort_order" style="width: 100%" :min="0" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item label="审批条件">
           <div class="auto-hint">同一条规则内为 AND；不同规则记录之间为 OR。</div>
           <div class="auto-condition-list">
             <div v-for="(item, idx) in autoFormConditions" :key="idx" class="auto-condition-row">
-              <a-select
-                v-model:value="item.metric"
+              <t-select
+                v-model="item.metric"
                 class="auto-select"
                 :options="metricOptions"
                 placeholder="条件数"
               />
-              <a-select
-                v-model:value="item.operator"
+              <t-select
+                v-model="item.operator"
                 class="auto-select auto-operator"
                 :options="operatorOptions"
                 placeholder="算符"
               />
-              <a-input-number
-                v-model:value="item.value"
+              <t-input-number
+                v-model="item.value"
                 class="auto-input"
                 placeholder="目标数"
                 style="width: 100%"
               />
-              <a-button danger @click="removeAutoCondition(idx)">删除</a-button>
+              <t-button theme="danger" variant="outline"  @click="removeAutoCondition(idx)">删除</t-button>
             </div>
-            <a-button @click="addAutoCondition">添加条件</a-button>
+            <t-button theme="default" variant="outline" @click="addAutoCondition">添加条件</t-button>
           </div>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, reactive, ref } from "vue";
-import { Modal, message } from "ant-design-vue";
-import {
-  CrownOutlined,
-  FireOutlined,
-  GiftOutlined,
-  HeartOutlined,
-  RocketOutlined,
-  SafetyCertificateOutlined,
-  StarOutlined,
-  ThunderboltOutlined,
-  TrophyOutlined
-} from "@ant-design/icons-vue";
+import { message, Modal } from "@/ui/feedback";
+import { MemberIcon as CrownOutlined, ActivityIcon as FireOutlined, GiftIcon as GiftOutlined, HeartIcon as HeartOutlined, RocketIcon as RocketOutlined, SecuredIcon as SafetyCertificateOutlined, StarIcon as StarOutlined, ActivityIcon as ThunderboltOutlined, CertificateIcon as TrophyOutlined } from "tdesign-icons-vue-next";
 import {
   createUserTierAutoRule,
   createUserTierDiscountRule,
@@ -311,7 +301,7 @@ const groupColumns = [
 
 const discountColumns = [
   { title: "范围", dataIndex: "scope", key: "scope" },
-  { title: "折扣", dataIndex: "discount_permille", key: "discount_permille", width: 110 },
+  { title: "减免比例", dataIndex: "discount_permille", key: "discount_permille", width: 110 },
   { title: "固定价(分)", dataIndex: "fixed_price", key: "fixed_price", width: 120 },
   { title: "类型/地区/线路/套餐", key: "obj", customRender: ({ record }) => renderRuleTarget(record) },
   { title: "操作", key: "action", width: 140 }
@@ -356,7 +346,7 @@ const iconOptions = [
   { value: "heart", label: "爱心", component: HeartOutlined }
 ];
 
-const renderPermille = (permille) => `${Number(permille || 0) / 10}%`;
+const renderPermille = (permille) => `${Number(permille || 0) / 100}%`;
 const readItems = (res) => res?.data?.items || res?.items || [];
 const metricOptions = [
   { label: "注册时长(月)", value: "register_months" },

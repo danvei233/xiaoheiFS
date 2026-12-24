@@ -2,6 +2,8 @@ package repo
 
 import (
 	"time"
+
+	"xiaoheiplay/internal/domain"
 )
 
 type userRow struct {
@@ -55,16 +57,17 @@ type verificationCodeRow struct {
 func (verificationCodeRow) TableName() string { return "verification_codes" }
 
 type goodsTypeRow struct {
-	ID                   int64     `gorm:"primaryKey;autoIncrement;column:id"`
-	Code                 string    `gorm:"size:191;column:code;uniqueIndex:idx_goods_types_code_unique,where:code <> ''"`
-	Name                 string    `gorm:"column:name;not null"`
-	Active               int       `gorm:"column:active;not null;default:1"`
-	SortOrder            int       `gorm:"column:sort_order;not null;default:0"`
-	AutomationCategory   string    `gorm:"size:191;column:automation_category;not null;default:automation;uniqueIndex:idx_goods_types_automation_unique"`
-	AutomationPluginID   string    `gorm:"size:191;column:automation_plugin_id;not null;default:'';uniqueIndex:idx_goods_types_automation_unique"`
-	AutomationInstanceID string    `gorm:"size:191;column:automation_instance_id;not null;default:'';uniqueIndex:idx_goods_types_automation_unique"`
-	CreatedAt            time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt            time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	AutomationConfigCipher string    `gorm:"column:automation_config_cipher;type:text"`
+	ID                     int64     `gorm:"primaryKey;autoIncrement;column:id"`
+	Code                   string    `gorm:"size:191;column:code;uniqueIndex:idx_goods_types_code_unique,where:code <> ''"`
+	Name                   string    `gorm:"column:name;not null"`
+	Active                 int       `gorm:"column:active;not null;default:1"`
+	SortOrder              int       `gorm:"column:sort_order;not null;default:0"`
+	AutomationCategory     string    `gorm:"size:191;column:automation_category;not null;default:automation"`
+	AutomationPluginID     string    `gorm:"size:191;column:automation_plugin_id;not null;default:''"`
+	AutomationInstanceID   string    `gorm:"size:191;column:automation_instance_id;not null;default:''"`
+	CreatedAt              time.Time `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt              time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
 func (goodsTypeRow) TableName() string { return "goods_types" }
@@ -82,6 +85,7 @@ type regionRow struct {
 func (regionRow) TableName() string { return "regions" }
 
 type planGroupRow struct {
+	UpstreamPaused    int       `gorm:"column:upstream_paused;not null;default:0"`
 	ID                int64     `gorm:"primaryKey;autoIncrement;column:id"`
 	GoodsTypeID       int64     `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_plan_groups_gt_line_unique,where:line_id > 0"`
 	RegionID          int64     `gorm:"column:region_id;not null;index"`
@@ -114,25 +118,28 @@ type planGroupRow struct {
 func (planGroupRow) TableName() string { return "plan_groups" }
 
 type packageRow struct {
-	ID                   int64     `gorm:"primaryKey;autoIncrement;column:id"`
-	GoodsTypeID          int64     `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
-	PlanGroupID          int64     `gorm:"column:plan_group_id;not null;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
-	ProductID            int64     `gorm:"column:product_id;not null;default:0;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
-	IntegrationPackageID int64     `gorm:"column:integration_package_id;not null;default:0;index:idx_packages_integration"`
-	Name                 string    `gorm:"column:name;not null"`
-	Cores                int       `gorm:"column:cores;not null"`
-	MemoryGB             int       `gorm:"column:memory_gb;not null"`
-	DiskGB               int       `gorm:"column:disk_gb;not null"`
-	BandwidthMbps        int       `gorm:"column:bandwidth_mbps;not null"`
-	CPUModel             string    `gorm:"column:cpu_model;not null"`
-	MonthlyPrice         int64     `gorm:"column:monthly_price;not null"`
-	PortNum              int       `gorm:"column:port_num;not null;default:30"`
-	SortOrder            int       `gorm:"column:sort_order;not null;default:0"`
-	Active               int       `gorm:"column:active;not null;default:1"`
-	Visible              int       `gorm:"column:visible;not null;default:1"`
-	CapacityRemaining    int       `gorm:"column:capacity_remaining;not null;default:-1"`
-	CreatedAt            time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt            time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	Quotas               *domain.PackageQuotas `gorm:"column:upstream_quotas;type:text;serializer:json"`
+	ID                   int64                 `gorm:"primaryKey;autoIncrement;column:id"`
+	GoodsTypeID          int64                 `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	PlanGroupID          int64                 `gorm:"column:plan_group_id;not null;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	ProductID            int64                 `gorm:"column:product_id;not null;default:0;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`
+	PriceSync            string                `gorm:"column:price_sync;size:16;not null;default:inherit"`
+	PricePercent         int                   `gorm:"column:price_percent;not null;default:100"`
+	IntegrationPackageID int64                 `gorm:"column:integration_package_id;not null;default:0;index:idx_packages_integration"`
+	Name                 string                `gorm:"column:name;not null"`
+	Cores                int                   `gorm:"column:cores;not null"`
+	MemoryGB             int                   `gorm:"column:memory_gb;not null"`
+	DiskGB               int                   `gorm:"column:disk_gb;not null"`
+	BandwidthMbps        int                   `gorm:"column:bandwidth_mbps;not null"`
+	CPUModel             string                `gorm:"column:cpu_model;not null"`
+	MonthlyPrice         int64                 `gorm:"column:monthly_price;not null"`
+	PortNum              int                   `gorm:"column:port_num;not null;default:30"`
+	SortOrder            int                   `gorm:"column:sort_order;not null;default:0"`
+	Active               int                   `gorm:"column:active;not null;default:1"`
+	Visible              int                   `gorm:"column:visible;not null;default:1"`
+	CapacityRemaining    int                   `gorm:"column:capacity_remaining;not null;default:-1"`
+	CreatedAt            time.Time             `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt            time.Time             `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
 func (packageRow) TableName() string { return "packages" }
@@ -174,10 +181,10 @@ func (cartItemRow) TableName() string { return "cart_items" }
 
 type orderRow struct {
 	ID             int64      `gorm:"primaryKey;autoIncrement;column:id"`
-	UserID         int64      `gorm:"column:user_id;not null;index;uniqueIndex:idx_orders_idem"`
+	UserID         int64      `gorm:"column:user_id;index:idx_order_user_pending,priority:1;not null;index;uniqueIndex:idx_orders_idem"`
 	OrderNo        string     `gorm:"size:191;column:order_no;not null;uniqueIndex"`
 	Source         string     `gorm:"size:64;column:source;not null;default:user_ui;index"`
-	Status         string     `gorm:"column:status;not null"`
+	Status         string     `gorm:"size:64;column:status;index:idx_order_user_pending,priority:2;index:idx_order_expiry,priority:1;not null"`
 	TotalAmount    int64      `gorm:"column:total_amount;not null"`
 	Currency       string     `gorm:"column:currency;not null"`
 	CouponID       *int64     `gorm:"column:coupon_id;index"`
@@ -188,7 +195,7 @@ type orderRow struct {
 	ApprovedBy     *int64     `gorm:"column:approved_by"`
 	ApprovedAt     *time.Time `gorm:"column:approved_at"`
 	RejectedReason string     `gorm:"size:1000;column:rejected_reason"`
-	CreatedAt      time.Time  `gorm:"column:created_at;not null;autoCreateTime"`
+	CreatedAt      time.Time  `gorm:"column:created_at;index:idx_order_user_pending,priority:3;index:idx_order_expiry,priority:2;not null;autoCreateTime"`
 	UpdatedAt      time.Time  `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
@@ -239,6 +246,7 @@ type vpsInstanceRow struct {
 	ExpireAt             *time.Time `gorm:"column:expire_at"`
 	PanelURLCache        string     `gorm:"column:panel_url_cache"`
 	AccessInfoJSON       string     `gorm:"column:access_info_json"`
+	ReminderFor          *time.Time `gorm:"column:reminder_for"`
 	LastEmergencyRenewAt *time.Time `gorm:"column:last_emergency_renew_at"`
 	CreatedAt            time.Time  `gorm:"column:created_at;not null;autoCreateTime"`
 	UpdatedAt            time.Time  `gorm:"column:updated_at;not null;autoUpdateTime"`
@@ -368,22 +376,33 @@ type automationLogRow struct {
 func (automationLogRow) TableName() string { return "automation_logs" }
 
 type provisionJobRow struct {
-	ID          int64     `gorm:"primaryKey;autoIncrement;column:id"`
-	OrderID     int64     `gorm:"column:order_id;not null"`
-	OrderItemID int64     `gorm:"column:order_item_id;not null;uniqueIndex:idx_provision_jobs_item"`
-	HostID      int64     `gorm:"column:host_id;not null"`
-	HostName    string    `gorm:"column:host_name;not null"`
-	Status      string    `gorm:"column:status;not null"`
-	Attempts    int       `gorm:"column:attempts;not null;default:0"`
-	NextRunAt   time.Time `gorm:"column:next_run_at;not null"`
-	LastError   string    `gorm:"column:last_error;not null;default:''"`
-	CreatedAt   time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt   time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	RequestID      string    `gorm:"size:128"`
+	Controller     string    `gorm:"size:400"`
+	UpstreamTaskID string    `gorm:"size:191"`
+	ID             int64     `gorm:"primaryKey;autoIncrement;column:id"`
+	OrderID        int64     `gorm:"column:order_id;not null"`
+	OrderItemID    int64     `gorm:"column:order_item_id;not null;uniqueIndex:idx_provision_jobs_item"`
+	HostID         int64     `gorm:"column:host_id;not null"`
+	HostName       string    `gorm:"column:host_name;not null"`
+	Status         string    `gorm:"column:status;not null"`
+	Attempts       int       `gorm:"column:attempts;not null;default:0"`
+	NextRunAt      time.Time `gorm:"column:next_run_at;not null"`
+	LastError      string    `gorm:"column:last_error;not null;default:''"`
+	CreatedAt      time.Time `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt      time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
 func (provisionJobRow) TableName() string { return "provision_jobs" }
 
 type resizeTaskRow struct {
+	HostID         int64
+	RequestID      string `gorm:"size:128"`
+	Controller     string `gorm:"size:400"`
+	UpstreamTaskID string `gorm:"size:191"`
+	Attempts       int    `gorm:"default:0;not null"`
+	LastError      string
+	NextCheckAt    *time.Time
+
 	ID          int64      `gorm:"primaryKey;autoIncrement;column:id"`
 	VPSID       int64      `gorm:"column:vps_id;not null;index"`
 	OrderID     int64      `gorm:"column:order_id;not null"`

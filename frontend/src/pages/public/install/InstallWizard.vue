@@ -1,245 +1,73 @@
 <template>
-  <NotFound v-if="showNotFound" />
-  <div v-else class="install-wizard">
-    <div class="wizard-container">
-      <!-- 步骤指示器 -->
-      <div class="steps-indicator">
-        <div 
-          v-for="(step, index) in steps" 
-          :key="index"
-          class="step-item"
-          :class="{ active: currentStep === index, completed: currentStep > index }"
-        >
-          <div class="step-number">
-            <span v-if="currentStep > index">✓</span>
-            <span v-else>{{ index + 1 }}</span>
-          </div>
-          <div class="step-label">{{ step.label }}</div>
-        </div>
-      </div>
-
-      <!-- 步骤内容 -->
-      <div class="step-content">
-        <!-- 步骤 1: 数据库配置 -->
-        <DbStep v-if="currentStep === 0" @next="handleDbNext" />
-        
-        <!-- 步骤 2: 站点信息 -->
-        <SiteStep v-if="currentStep === 1" @next="handleSiteNext" @back="currentStep = 0" />
-        
-        <!-- 步骤 3: 管理员设置 -->
-        <AdminStep v-if="currentStep === 2" @next="handleAdminNext" @back="currentStep = 1" />
-        
-        <!-- 步骤 4: 完成 -->
-        <DoneStep 
-          v-if="currentStep === 3" 
-          :admin-path="doneData.adminPath"
-          :restart="doneData.restart"
-          :config-file="doneData.configFile"
-        />
-      </div>
+  <NotFound v-if="locked" />
+  <main v-else class="installer">
+    <header><img :src="brand" alt="" />小黑财务<span>安装向导</span></header>
+    <div class="workspace">
+      <t-steps :current="step" readonly layout="horizontal" theme="default">
+        <t-step-item v-for="title in steps" :key="title" :title="title" />
+      </t-steps>
+      <section>
+        <DbStep v-if="step === 0" @next="step++" />
+        <SiteStep v-else-if="step === 1" @next="step++" @back="step--" />
+        <AdminStep v-else-if="step === 2" @next="finish" @back="step--" />
+        <DoneStep v-else :admin-path="path" />
+      </section>
     </div>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from "vue";
-import { useInstallStore } from "@/stores/install";
-import NotFound from "@/pages/public/NotFound.vue";
-import DbStep from "./DbStep.vue";
-import SiteStep from "./SiteStep.vue";
-import AdminStep from "./AdminStep.vue";
-import DoneStep from "./DoneStep.vue";
+import { ref, onBeforeUnmount } from 'vue';
+import { useInstallStore } from '@/stores/install';
+import { useInstallWizardStore } from '@/stores/installWizard';
+import brand from '@/assets/brand/default-favicon.svg';
+import NotFound from '@/pages/public/NotFound.vue';
+import DbStep from './DbStep.vue';
+import SiteStep from './SiteStep.vue';
+import AdminStep from './AdminStep.vue';
+import DoneStep from './DoneStep.vue';
 
-const install = useInstallStore();
-const currentStep = ref(0);
-const showNotFound = ref(false);
-
-const steps = [
-  { label: "数据库配置" },
-  { label: "站点信息" },
-  { label: "管理员设置" },
-  { label: "完成" }
-];
-
-const doneData = reactive({
-  adminPath: "admin",
-  restart: false,
-  configFile: ""
-});
-
-const handleDbNext = () => {
-  currentStep.value = 1;
-};
-
-const handleSiteNext = () => {
-  currentStep.value = 2;
-};
-
-const handleAdminNext = (adminPath: string, restart: boolean, configFile: string) => {
-  doneData.adminPath = adminPath;
-  doneData.restart = restart;
-  doneData.configFile = configFile;
-  currentStep.value = 3;
-};
-
-onMounted(async () => {
-  // 检查是否已安装
-  if (!install.loaded) {
-    await install.fetchStatus();
-  }
-  
-  // 如果已安装，显示 404
-  if (install.installed) {
-    showNotFound.value = true;
-  }
-});
+const wizard = useInstallWizardStore();
+const locked = useInstallStore().installed;
+const steps = ['数据库', '站点信息', '管理员', '完成'];
+const step = ref(0);
+const path = ref('');
+try { sessionStorage.removeItem('install_wizard_v1'); } catch { /* storage disabled */ }
+function finish() {
+  path.value = wizard.adminPath;
+  wizard.$reset();
+  step.value = 3;
+}
+onBeforeUnmount(() => wizard.$reset());
 </script>
 
 <style scoped>
-.install-wizard {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  padding: 40px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.wizard-container {
-  width: 100%;
-  max-width: 900px;
-}
-
-/* 步骤指示器 */
-.steps-indicator {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 40px;
-  position: relative;
-}
-
-.steps-indicator::before {
-  content: "";
-  position: absolute;
-  top: 20px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: rgba(71, 85, 105, 0.3);
-  z-index: 0;
-}
-
-.step-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  position: relative;
-  z-index: 1;
-  flex: 1;
-}
-
-.step-number {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(30, 41, 59, 0.8);
-  border: 2px solid rgba(71, 85, 105, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.5);
-  transition: all 0.3s ease;
-}
-
-.step-item.active .step-number {
-  background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
-  border-color: #22d3ee;
-  color: #0f172a;
-  box-shadow: 0 4px 20px rgba(34, 211, 238, 0.4);
-}
-
-.step-item.completed .step-number {
-  background: rgba(34, 211, 238, 0.2);
-  border-color: #22d3ee;
-  color: #22d3ee;
-}
-
-.step-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.5);
-  text-align: center;
-  transition: color 0.3s ease;
-}
-
-.step-item.active .step-label {
-  color: #22d3ee;
-}
-
-.step-item.completed .step-label {
-  color: rgba(34, 211, 238, 0.8);
-}
-
-/* 步骤内容 */
-.step-content {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 12px;
-  border: 1px solid rgba(71, 85, 105, 0.3);
-  padding: 32px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-}
-
-/* 确保子组件的表单样式正确 */
-:deep(.ant-form) {
-  color: #ffffff;
-}
-
-:deep(.ant-form-item-label > label) {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-:deep(.ant-input),
-:deep(.ant-input-password),
-:deep(.ant-input-number) {
-  background: rgba(15, 23, 42, 0.6);
-  border-color: rgba(71, 85, 105, 0.5);
-  color: #ffffff;
-}
-
-:deep(.ant-input::placeholder) {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-:deep(.ant-btn) {
-  font-weight: 600;
-}
-
-/* 响应式 */
-@media (max-width: 768px) {
-  .install-wizard {
-    padding: 20px 12px;
-  }
-
-  .steps-indicator {
-    margin-bottom: 24px;
-  }
-
-  .step-number {
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-  }
-
-  .step-label {
-    font-size: 11px;
-  }
-
-  .step-content {
-    padding: 20px;
-  }
+.installer{min-height:100vh;background:#f3f5f8;color:#16243b;--td-radius-default:0;--td-radius-medium:0;--td-brand-color:#006eff}
+.installer header{height:64px;display:flex;align-items:center;gap:10px;padding:0 5vw;background:white;border-bottom:1px solid #e1e6ee;font-size:21px;font-weight:600}
+.installer header img{width:36px}
+.installer header span{font-weight:400;margin-left:10px;padding-left:20px;border-left:1px solid #dce1ea;font-size:16px}
+.workspace{width:min(840px,94vw);margin:auto;padding:48px 0 64px}
+.workspace>.t-steps{width:92%;margin:0 auto 32px}
+.workspace section{background:white;border:1px solid #e7ebf1;box-shadow:0 6px 24px #233e6507;padding:36px 52px}
+.workspace :deep(h1){font-size:22px;font-weight:600;line-height:32px;margin:0 0 26px}
+.workspace :deep(.fields){display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.workspace :deep(label){display:grid;min-width:0;gap:8px;font-size:14px;text-align:left}
+.workspace :deep(.wide){grid-column:1/-1}
+.workspace :deep(.row){display:flex;align-items:center;gap:10px;min-width:0}
+.workspace :deep(.row .t-input__wrap){flex:1;min-width:0}
+.workspace :deep(.actions){margin-top:32px;padding-top:24px;border-top:1px solid #e7ebf1;display:flex;gap:12px;justify-content:flex-end}
+.workspace :deep(.t-button){min-width:96px;border-radius:0}
+.workspace :deep(.t-input){height:40px;border-radius:0}
+.workspace :deep(.hint){font-size:13px;color:#637187;line-height:1.7;overflow-wrap:anywhere}
+.workspace :deep(.error){color:#bc2e24;font-size:14px;margin:16px 0 0}
+@media(max-width:640px){
+  .installer header{height:54px;font-size:18px}
+  .workspace{padding-top:24px}
+  .workspace section{padding:22px 16px}
+  .workspace>.t-steps{width:100%;margin-bottom:20px}
+  .workspace :deep(.t-steps-item__title){font-size:12px;white-space:nowrap}
+  .workspace :deep(.t-steps-item__inner){flex-direction:column;align-items:center}
+  .workspace :deep(.fields){grid-template-columns:minmax(0,1fr);gap:16px}
+  .workspace :deep(h1){font-size:19px;margin-bottom:18px}
 }
 </style>
-

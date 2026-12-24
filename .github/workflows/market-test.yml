@@ -1,0 +1,61 @@
+name: Plugin center regression
+on:
+  pull_request:
+    paths: &market
+      - '.github/workflows/market-*.yml'
+      - 'script/market/**'
+      - 'backend/internal/app/market/**'
+      - 'backend/internal/pkg/plugintrust/**'
+      - 'backend/internal/adapter/plugins/**'
+      - 'backend/internal/adapter/http/*market*'
+      - 'backend/plugin-demo/**'
+      - 'backend/plugins/**'
+      - 'frontend/src/pages/admin/settings/PluginCenter.vue'
+      - 'frontend/src/pages/admin/settings/market.ts'
+  push:
+    branches: [main, feat/058-tdesign-workflows]
+    paths: *market
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plugin-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.14'
+          cache: false
+      - run: |
+          python3 -m pip install cryptography
+          python3 -m unittest discover -s script/market -p test_renew.py
+      - name: Plugin trust, HTTP, release signing and persisted state
+        working-directory: backend
+        run: |
+          go test -timeout 12m ./internal/app/market ./internal/pkg/plugintrust ./internal/adapter/plugins/core ./internal/adapter/http ./cmd/server ./plugin-demo/pluginv1/... ./cmd/release-sign ./internal/pkg/release ./internal/app/sysupdate
+      - name: Exercise pinned sample with throwaway signing key and two instances
+        run: |
+          git clone --single-branch -b main https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template.git "$RUNNER_TEMP/sample"
+          git -C "$RUNNER_TEMP/sample" checkout --detach 3e22efe1cb85b12787f3348d1cd54a426467ff87
+          bash script/market/rehearse.sh "$RUNNER_TEMP/sample"
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/*.test.mjs
+      - run: node_modules/.bin/tsc --strict --noEmit --skipLibCheck --module ESNext --moduleResolution Bundler --target ES2020 src/pages/admin/settings/market.ts
+      - run: npm run build

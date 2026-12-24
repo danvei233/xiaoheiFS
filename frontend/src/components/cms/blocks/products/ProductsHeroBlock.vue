@@ -39,7 +39,7 @@
         {{
           content.subtitle ||
           $t('products.subtitle') ||
-          '从入门到企业级，我们提供全面的云服务器解决方案。所有套餐均包含99.99% SLA保障。'
+          '按使用场景比较参考配置，可选套餐、实时价格和库存以选购页为准。'
         }}
       </p>
 
@@ -73,7 +73,7 @@
             />
           </div>
           <div v-if="editableFeatures.length === 0" class="empty-features">
-            <a-button type="dashed" @click="addFeatureItem">+ 添加特性</a-button>
+            <t-button theme="default" variant="dashed"  @click="addFeatureItem">+ 添加特性</t-button>
           </div>
         </template>
         <template v-else>
@@ -97,7 +97,7 @@
 
 <script setup lang="ts">
 import { inject, computed } from 'vue'
-import { Button as AButton } from 'ant-design-vue'
+
 import InlineEdit from '@/components/InlineEdit.vue'
 
 const props = defineProps<{

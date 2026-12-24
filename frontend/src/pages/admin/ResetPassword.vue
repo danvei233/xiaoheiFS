@@ -1,43 +1,57 @@
 <template>
-  <div class="auth-page">
-    <div class="auth-container">
-      <div class="auth-header">
-        <h1 class="auth-title">重置密码</h1>
-        <p class="auth-subtitle">请输入您的新密码</p>
-      </div>
-
-      <a-form layout="vertical" @finish="handleSubmit">
-        <a-form-item label="新密码" name="new_password" :rules="[{ required: true, min: 6, message: '密码至少6位' }]">
-          <a-input-password v-model:value="form.new_password" placeholder="请输入新密码" size="large" />
-        </a-form-item>
-        <a-form-item
-          label="确认密码"
-          name="confirm_password"
-          :rules="[
-            { required: true, message: '请确认新密码' },
-            { validator: validateConfirmPassword }
-          ]"
+  <AccessLayout title="重置密码" admin>
+    <t-form
+      reset-type="initial"
+      :data="form"
+      :label-width="0"
+      @submit="({ validateResult }) => validateResult === true && handleSubmit()"
+    >
+      <t-form-item label="新密码" name="new_password" :rules="[{ required: true, min: 6, message: '密码至少6位' }]">
+        <t-input
+          type="password"
+          v-model="form.new_password"
+          placeholder="请输入新密码"
+          size="large"
+          name="new_password"
+          autocomplete="new-password"
         >
-          <a-input-password v-model:value="form.confirm_password" placeholder="请再次输入新密码" size="large" />
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" html-type="submit" size="large" :loading="loading" block>
-            重置密码
-          </a-button>
-        </a-form-item>
-      </a-form>
+          <template #prefix-icon><LockOnIcon /></template>
+        </t-input>
+      </t-form-item>
+      <t-form-item
+        label="确认密码"
+        name="confirm_password"
+        :rules="[
+          { required: true, message: '请确认新密码' },
+          { validator: validationRule(validateConfirmPassword) }
+        ]"
+      >
+        <t-input
+          type="password"
+          v-model="form.confirm_password"
+          placeholder="请再次输入新密码"
+          size="large"
+          name="confirm_password"
+          autocomplete="new-password"
+        >
+          <template #prefix-icon><LockOnIcon /></template>
+        </t-input>
+      </t-form-item>
+      <TButton theme="primary" type="submit" size="large" :loading="loading" block>重置密码</TButton>
+    </t-form>
 
-      <div class="auth-footer">
-        <a href="#" @click.prevent="goToLogin">返回登录</a>
-      </div>
-    </div>
-  </div>
+    <router-link class="access-direct" :to="buildAdminUrl('login')">返回登录</router-link>
+  </AccessLayout>
 </template>
 
 <script setup>
+import { validationRule } from "@/ui/contracts";
+import { LockOnIcon } from "tdesign-icons-vue-next";
+import AccessLayout from "@/components/AccessLayout.vue";
+import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, onMounted } from "vue";
 import { resetPassword } from "@/services/user";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useRouter, useRoute } from "vue-router";
 import { buildAdminUrl } from "@/services/adminPath";
 
@@ -76,10 +90,6 @@ const handleSubmit = async () => {
   }
 };
 
-const goToLogin = () => {
-  router.push(buildAdminUrl("login"));
-};
-
 onMounted(() => {
   token.value = route.query.token || "";
   if (!token.value) {
@@ -87,53 +97,3 @@ onMounted(() => {
   }
 });
 </script>
-
-<style scoped>
-.auth-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.auth-container {
-  width: 400px;
-  background: white;
-  border-radius: 12px;
-  padding: 40px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
-}
-
-.auth-header {
-  text-align: center;
-  margin-bottom: 32px;
-}
-
-.auth-title {
-  font-size: 28px;
-  font-weight: 600;
-  color: #1f2329;
-  margin: 0 0 8px;
-}
-
-.auth-subtitle {
-  font-size: 14px;
-  color: #6b7280;
-  margin: 0;
-}
-
-.auth-footer {
-  text-align: center;
-  margin-top: 24px;
-}
-
-.auth-footer a {
-  color: #1890ff;
-  text-decoration: none;
-}
-
-.auth-footer a:hover {
-  text-decoration: underline;
-}
-</style>

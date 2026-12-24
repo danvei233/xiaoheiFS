@@ -95,6 +95,8 @@ type OrderService interface {
 }
 
 type VPSService interface {
+	ListAutomationTasks(context.Context, domain.TaskFilter) ([]domain.AutomationTask, int, error)
+	RecheckAutomationTask(context.Context, string, int64) error
 	ListByUser(ctx context.Context, userID int64) ([]domain.VPSInstance, error)
 	Get(ctx context.Context, id int64, userID int64) (domain.VPSInstance, error)
 	RefreshStatus(ctx context.Context, inst domain.VPSInstance) (domain.VPSInstance, error)
@@ -137,8 +139,8 @@ type ReportService interface {
 }
 
 type IntegrationService interface {
-	SyncAutomation(ctx context.Context, mode string) (appintegration.SyncResult, error)
-	SyncAutomationForGoodsType(ctx context.Context, goodsTypeID int64, mode string) (appintegration.SyncResult, error)
+	SyncAutomation(ctx context.Context, mode string, scopes ...string) (appintegration.SyncResult, error)
+	SyncAutomationForGoodsType(ctx context.Context, goodsTypeID int64, mode string, scopes ...string) (appintegration.SyncResult, error)
 	SyncAutomationImagesForLine(ctx context.Context, lineID int64, mode string) (int, error)
 	ListSyncLogs(ctx context.Context, target string, limit, offset int) ([]domain.IntegrationSyncLog, int, error)
 }

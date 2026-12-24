@@ -3,7 +3,7 @@ package plugins
 import (
 	"context"
 	"fmt"
-	"os/exec"
+
 	"path/filepath"
 	"slices"
 	"sort"
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-plugin"
 
 	"xiaoheiplay/pkg/pluginsdk"
@@ -19,6 +20,8 @@ import (
 )
 
 type Runtime struct {
+	policy  LaunchPolicy
+	launch  sync.RWMutex
 	baseDir string
 
 	mu      sync.Mutex
@@ -28,9 +31,11 @@ type Runtime struct {
 type runningPlugin struct {
 	mu sync.Mutex
 
-	category   string
-	pluginID   string
-	instanceID string
+	category     string
+	pluginID     string
+	instanceID   string
+	owner        string
+	configCipher string
 
 	client     *plugin.Client
 	core       pluginv1.CoreServiceClient
@@ -130,7 +135,11 @@ func validateManifestConsistency(jsonM Manifest, grpcM *pluginv1.Manifest) error
 		return fmt.Errorf("manifest mismatch: payment capability presence")
 	}
 	if jsonM.Capabilities.Payment != nil && grpcM.Payment != nil {
-		jm := append([]string{}, jsonM.Capabilities.Payment.Methods...)
+		cap := jsonM.Capabilities.Payment
+		if cap.Query != grpcM.Payment.GetQuery() || cap.Close != grpcM.Payment.GetClose() || cap.Refund != grpcM.Payment.GetRefund() {
+			return fmt.Errorf("manifest mismatch: payment operations")
+		}
+		jm := append([]string{}, cap.Methods...)
 		gm := append([]string{}, grpcM.Payment.GetMethods()...)
 		sort.Strings(jm)
 		sort.Strings(gm)
@@ -196,10 +205,17 @@ func (r *Runtime) key(category, pluginID, instanceID string) string {
 }
 
 func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, configJSON string) (*pluginv1.Manifest, error) {
+	r.launch.RLock()
+	defer r.launch.RUnlock()
+	return r.start(ctx, category, pluginID, instanceID, configJSON)
+}
+func (r *Runtime) start(ctx context.Context, category, pluginID, instanceID, configJSON string) (*pluginv1.Manifest, error) {
+	return r.startAt(ctx, r.key(category, pluginID, instanceID), category, pluginID, instanceID, instanceID, configJSON)
+}
+func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID, owner, configJSON string) (*pluginv1.Manifest, error) {
 	if category == "" || pluginID == "" || instanceID == "" {
 		return nil, fmt.Errorf("invalid input")
 	}
-	k := r.key(category, pluginID, instanceID)
 
 	r.mu.Lock()
 	if existing := r.running[k]; existing != nil {
@@ -221,11 +237,14 @@ func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, con
 		return nil, err
 	}
 
-	cmd := exec.Command(entry.EntryPath)
-	cmd.Dir = pluginDir
+	cmd, err := r.command(pluginDir, entry)
+	if err != nil {
+		return nil, err
+	}
 
 	client := plugin.NewClient(&plugin.ClientConfig{
-		HandshakeConfig: pluginsdk.Handshake,
+		Logger:      hclog.New(&hclog.LoggerOptions{Level: hclog.Warn}),
+		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,
 		},
@@ -348,7 +367,7 @@ func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, con
 	rp := &runningPlugin{
 		category:   category,
 		pluginID:   pluginID,
-		instanceID: instanceID,
+		instanceID: instanceID, owner: owner,
 		client:     client,
 		core:       core,
 		sms:        sms,
@@ -370,7 +389,9 @@ func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, con
 }
 
 func (r *Runtime) Stop(category, pluginID, instanceID string) {
-	k := r.key(category, pluginID, instanceID)
+	r.stopAt(r.key(category, pluginID, instanceID))
+}
+func (r *Runtime) stopAt(k string) {
 	r.mu.Lock()
 	rp := r.running[k]
 	delete(r.running, k)

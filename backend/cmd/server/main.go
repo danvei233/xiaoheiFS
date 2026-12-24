@@ -3,10 +3,21 @@ package main
 import (
 	"context"
 	"log"
+	"net"
+	nethttp "net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"xiaoheiplay/internal/app/market"
+	"xiaoheiplay/internal/app/sysupdate"
+	"xiaoheiplay/internal/pkg/upgrader"
 
 	"xiaoheiplay/internal/adapter/email"
 	"xiaoheiplay/internal/adapter/event"
@@ -63,17 +74,71 @@ import (
 	"xiaoheiplay/internal/pkg/permissions"
 )
 
+var stopServer = make(chan struct{}, 1)
+
+func stop() {
+	select {
+	case stopServer <- struct{}{}:
+	default:
+	}
+}
 func main() {
-	cfg := config.Load()
-	if strings.TrimSpace(cfg.DBType) == "" {
-		log.Printf("db config missing; entering install bootstrap mode on %s", cfg.Addr)
-		server := http.NewInstallBootstrapServer(cfg.JWTSecret)
-		if err := server.Engine.Run(cfg.Addr); err != nil {
-			log.Fatalf("server: %v", err)
+	if len(os.Args) > 1 && os.Args[1] == upgrader.Flag {
+		if err := upgrader.RunWatch(); err != nil {
+			log.Fatal(err)
 		}
 		return
 	}
+	if runService() {
+		return
+	}
+	serve()
+}
+func serve() {
+	cfg := config.Load()
+	var active atomic.Pointer[http.Server]
+	_, lockErr := os.Stat(filepath.Join(cfg.ConfigDir, "install.lock"))
+	if os.IsNotExist(lockErr) {
+		installed := make(chan struct{})
+		active.Store(http.NewInstallBootstrapServer(cfg.JWTSecret, func() { close(installed) }))
+		go func() {
+			<-installed
+			next := config.Load()
+			active.Store(application(next))
+			log.Print("installation complete, application ready")
+		}()
+	} else {
+		if lockErr != nil {
+			log.Fatalf("install lock: %v", lockErr)
+		}
+		active.Store(application(cfg))
+	}
+	log.Printf("listening on %s", cfg.Addr)
+	server := &nethttp.Server{Addr: cfg.Addr, Handler: nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		active.Load().Engine.ServeHTTP(w, r)
+	})}
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
+	select {
+	case e := <-done:
+		if e != nil && e != nethttp.ErrServerClosed {
+			log.Fatal(e)
+		}
+		return
+	case <-signals:
+	case <-stopServer:
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		log.Print(err)
+	}
+}
 
+func application(cfg config.Config) *http.Server {
 	conn, err := db.Open(cfg)
 	if err != nil {
 		log.Fatalf("db open: %v", err)
@@ -124,13 +189,22 @@ func main() {
 		log.Fatalf("plugins_dir is empty in config")
 	}
 	pluginMgr := plugins.NewManager(cfg.PluginsDir, repoSQLite, pluginCipher, plugins.ParseEd25519PublicKeys(cfg.PluginOfficialKeys))
+	var marketAPI http.MarketService
+	marketSvc, marketErr := market.New(pluginMgr, repoSQLite, sysupdate.Version)
+	if marketErr != nil {
+		log.Printf("market offline, refusing new plugin launches: %v", marketErr)
+		pluginMgr.SetLaunchPolicy(func(string) error { return marketErr })
+	} else {
+		pluginMgr.SetLaunchPolicy(marketSvc.Launch)
+		marketAPI = marketSvc
+	}
 	pluginSMSSender := plugins.NewSMSSender(pluginMgr)
 	pluginAdminSvc := apppluginadmin.NewService(plugins.NewAdminManager(pluginMgr), repoSQLite, repoSQLite)
 	_ = pluginMgr.BootstrapFromDisk(context.Background(), repoSQLite)
 	pluginMgr.StartEnabled(context.Background())
 
 	catalogSvc := appcatalog.NewService(repoSQLite, repoSQLite, repoSQLite)
-	goodsTypeSvc := appgoodstype.NewService(repoSQLite, repoSQLite)
+	goodsTypeSvc := appgoodstype.NewService(repoSQLite, repoSQLite).WithConnections(pluginMgr)
 	cartSvc := appcart.NewService(repoSQLite, repoSQLite, repoSQLite)
 	broker := sse.NewBroker(repoSQLite)
 	automationResolver := automation.NewResolver(repoSQLite, pluginMgr, repoSQLite, repoSQLite)
@@ -182,6 +256,7 @@ func main() {
 	orderSvc.SetUserTierAutoApprover(userTierSvc)
 	orderSvc.SetCouponService(couponSvc)
 	walletOrderSvc.SetUserTierAutoApprover(userTierSvc)
+	vpsSvc.SetAdminDeleteRefunder(walletOrderSvc)
 	uploadSvc := appupload.NewService(repoSQLite)
 	autoLogSvc := appautomationlog.NewService(repoSQLite)
 	orderEventSvc := apporderevent.NewService(repoSQLite)
@@ -192,6 +267,8 @@ func main() {
 	paymentRegistry.SetPluginManager(pluginMgr)
 	paymentRegistry.SetPluginPaymentMethodRepo(repoSQLite)
 	paymentSvc := apppayment.NewService(repoSQLite, repoSQLite, repoSQLite, paymentRegistry, repoSQLite, orderSvc, eventBus)
+	paymentSvc.SetRechargeApprover(walletOrderSvc)
+	go paymentSvc.StartReconciliation(context.Background())
 	openAPISvc := appopenapi.NewService(orderSvc, paymentSvc, repoSQLite)
 	statusSvc := appsystemstatus.NewService(system.NewProvider())
 	taskSvc := appscheduledtask.NewService(repoSQLite, vpsSvc, orderSvc, notifySvc, repoSQLite, realnameSvc)
@@ -208,7 +285,10 @@ func main() {
 	_ = os.MkdirAll(pluginDir, 0o755)
 	_ = paymentRegistry.StartWatcher(context.Background(), pluginDir)
 
+	updates := sysupdate.New(cfg.Addr, stop)
 	handler := http.NewHandler(http.HandlerDeps{
+		Market:            marketAPI,
+		Updates:           updates,
 		AuthSvc:           authSvc,
 		CatalogSvc:        catalogSvc,
 		GoodsTypes:        goodsTypeSvc,
@@ -258,8 +338,20 @@ func main() {
 		log.Printf("permission register failed: %v", err)
 	}
 
-	log.Printf("listening on %s", cfg.Addr)
-	if err := server.Engine.Run(cfg.Addr); err != nil {
-		log.Fatalf("server: %v", err)
+	server.Engine.GET(upgrader.HealthPath, func(c *gin.Context) {
+		host, _, _ := net.SplitHostPort(c.Request.RemoteAddr)
+		if !net.ParseIP(host).IsLoopback() {
+			c.AbortWithStatus(404)
+			return
+		}
+		sqlDB, e := conn.Gorm.DB()
+		ready := e == nil && sqlDB.PingContext(c.Request.Context()) == nil
+		c.Header("Cache-Control", "no-store")
+		c.JSON(200, gin.H{"PID": os.Getpid(), "Version": sysupdate.Version, "Ready": ready})
+	})
+	if marketSvc != nil {
+		marketSvc.Start(context.Background())
 	}
+	go updates.Start(context.Background())
+	return server
 }

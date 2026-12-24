@@ -10,16 +10,20 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
+
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	appports "xiaoheiplay/internal/app/ports"
+	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/cryptox"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-plugin"
 
 	"fmt"
@@ -28,6 +32,8 @@ import (
 )
 
 type Manager struct {
+	adminGate    sync.RWMutex
+	goodsMu      sync.Mutex
 	baseDir      string
 	officialKeys []ed25519.PublicKey
 	cipher       *cryptox.AESGCM
@@ -55,6 +61,87 @@ const (
 
 func isAutomationCategory(category string) bool {
 	return strings.EqualFold(strings.TrimSpace(category), automationCategory)
+}
+
+// Bundled upstream connectors use their own credential forms. Keep the
+// original built-in schema for Lightboat and other existing integrations.
+func upstreamConnector(category, id string) bool {
+	return isAutomationCategory(category) && (id == "xiaohei_proxy" || id == "mofang_openapi" || id == "mofang_cloud")
+}
+
+func restrictFinanceRefund(manifest *Manifest, raw string) {
+	cap := manifest.Capabilities.Automation
+	if cap == nil {
+		return
+	}
+	cap.Features = slices.DeleteFunc(cap.Features, func(f string) bool { return f == "refund" || f == "refund_request" })
+	if appshared.FinanceRefundAllowed(raw) {
+		cap.Features = append(cap.Features, "refund")
+		delete(cap.NotSupportedReason, "refund")
+		return
+	}
+	if cap.NotSupportedReason == nil {
+		cap.NotSupportedReason = map[string]string{}
+	}
+	cap.NotSupportedReason["refund"] = appshared.FinanceRefundDisabled
+}
+
+// FinanceRefundAllowed checks the current installation, never an instance's cached tags.
+func (m *Manager) FinanceRefundAllowed(ctx context.Context, instanceID string) bool {
+	if m.repo == nil {
+		return false
+	}
+	inst, err := m.repo.GetPluginInstallation(ctx, automationCategory, "mofang_openapi", instanceID)
+	if err != nil || !inst.Enabled {
+		return false
+	}
+	cfg, err := m.decryptConfig(inst.ConfigCipher)
+	return err == nil && appshared.FinanceRefundAllowed(cfg)
+}
+
+func restrictFinanceNAT(manifest *Manifest, configJSON string) {
+	cap := manifest.Capabilities.Automation
+	if cap == nil {
+		return
+	}
+	var cfg struct {
+		Mode    string `json:"api_mode"`
+		Profile string `json:"zjmf_profile"`
+		NAT     bool   `json:"enable_dcimcloud_nat"`
+	}
+	if json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Mode == "zjmf" && cfg.NAT && (cfg.Profile == "module" || cfg.Profile == "module_v1") {
+		return
+	}
+	cap.Features = slices.DeleteFunc(cap.Features, func(f string) bool { return f == "port_mapping" })
+	if cap.NotSupportedReason == nil {
+		cap.NotSupportedReason = map[string]string{}
+	}
+	cap.NotSupportedReason["port_mapping"] = "需要选择魔方财务 module 或 module_v1，并启用魔方云 NAT 转发"
+}
+
+func restrictFinanceResize(manifest *Manifest, configJSON string) {
+	cap := manifest.Capabilities.Automation
+	if cap == nil {
+		return
+	}
+	var cfg struct {
+		Mode    string         `json:"api_mode"`
+		Profile string         `json:"zjmf_profile"`
+		Options map[string]any `json:"configoption_template"`
+	}
+	if json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Mode == "zjmf" && (cfg.Profile == "" || cfg.Profile == "dcim" || cfg.Profile == "module_v1") {
+		for _, v := range cfg.Options {
+			switch v {
+			case "{{cpu}}", "{{memory_gb}}", "{{disk_gb}}", "{{bandwidth}}":
+				return
+			}
+		}
+	}
+	cap.Features = slices.DeleteFunc(cap.Features, func(f string) bool { return f == "resize" })
+	if cap.NotSupportedReason == nil {
+		cap.NotSupportedReason = map[string]string{}
+	}
+	cap.NotSupportedReason["resize"] = "需要上游支持 dcim 或 module_v1 升级接口，并配置可调资源模板"
 }
 
 func (m *Manager) PluginDir(category, pluginID string) string {
@@ -150,6 +237,14 @@ func AsConfigValidationError(err error) (*ConfigValidationError, bool) {
 	return nil, false
 }
 
+// EZPay requires opt-in at both the gateway and the merchant installation.
+func restrictEZPayRefund(cap *appshared.PluginPaymentCapability, configJSON string) {
+	var cfg struct {
+		Enabled bool `json:"refund_enabled"`
+	}
+	cap.Refund = cap.Refund && json.Unmarshal([]byte(configJSON), &cfg) == nil && cfg.Enabled
+}
+
 func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 	if m.repo == nil {
 		return nil, fmt.Errorf("plugin repo missing")
@@ -164,6 +259,19 @@ func (m *Manager) List(ctx context.Context) ([]ListItem, error) {
 		manifest, err := ReadManifest(dir)
 		if err != nil {
 			continue
+		}
+		if inst.Category == "payment" && inst.PluginID == "ezpay" && manifest.Capabilities.Payment != nil {
+			cfg, _ := m.decryptConfig(inst.ConfigCipher)
+			restrictEZPayRefund(manifest.Capabilities.Payment, cfg)
+		}
+		if inst.Category == automationCategory && inst.PluginID == "mofang_openapi" {
+			cfg, _ := m.decryptConfig(inst.ConfigCipher)
+			restrictFinanceResize(&manifest, cfg)
+			restrictFinanceNAT(&manifest, cfg)
+			if !inst.Enabled {
+				cfg = ""
+			}
+			restrictFinanceRefund(&manifest, cfg)
 		}
 		entry, _ := ResolveEntry(dir, manifest)
 		var lastHealthAt *time.Time
@@ -267,6 +375,25 @@ func (m *Manager) GetConfigSchema(ctx context.Context, category, pluginID string
 }
 
 func (m *Manager) GetConfigSchemaInstance(ctx context.Context, category, pluginID, _ string) (jsonSchema, uiSchema string, err error) {
+	if upstreamConnector(category, pluginID) || isAutomationCategory(category) && pluginID == "openidc_default" {
+		dir := filepath.Join(m.PluginDir(automationCategory, pluginID), "schemas")
+		read := func(name string) (string, error) {
+			b, e := os.ReadFile(filepath.Join(dir, name+".json"))
+			if e != nil {
+				return "", e
+			}
+			if !json.Valid(b) {
+				return "", fmt.Errorf("invalid %s for %s", name, pluginID)
+			}
+			return string(b), nil
+		}
+		schema, e := read("config.schema")
+		if e != nil {
+			return "", "", e
+		}
+		ui, e := read("config.ui")
+		return schema, ui, e
+	}
 	if isAutomationCategory(category) {
 		return automationConfigJSONSchema, automationConfigUISchema, nil
 	}
@@ -289,24 +416,15 @@ func (m *Manager) GetConfig(ctx context.Context, category, pluginID string) (str
 }
 
 func (m *Manager) redactSecretFields(ctx context.Context, category, pluginID string, configJSON string) (string, error) {
-	if isAutomationCategory(category) {
-		return configJSON, nil
-	}
-	client, core, _, err := m.dialCore(ctx, category, pluginID)
+
+	schema, _, err := m.GetConfigSchema(ctx, category, pluginID)
 	if err != nil {
 		return "", err
 	}
-	defer client.Kill()
-
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	schema, err := core.GetConfigSchema(cctx, &pluginv1.Empty{})
-	if err != nil {
-		return "", err
-	}
-
 	var schemaObj any
-	_ = json.Unmarshal([]byte(schema.GetJsonSchema()), &schemaObj)
+	if err = json.Unmarshal([]byte(schema), &schemaObj); err != nil {
+		return "", err
+	}
 	secretPaths := collectSecretPaths(schemaObj, nil)
 	if len(secretPaths) == 0 {
 		return configJSON, nil
@@ -317,7 +435,9 @@ func (m *Manager) redactSecretFields(ctx context.Context, category, pluginID str
 		obj = map[string]any{}
 	}
 	for _, path := range secretPaths {
-		obj = setPath(obj, path, "")
+		if _, exists := getPath(obj, path); exists {
+			obj = setPath(obj, path, "")
+		}
 	}
 	b, err := json.Marshal(obj)
 	if err != nil {
@@ -367,13 +487,16 @@ func (m *Manager) DisableInstance(ctx context.Context, category, pluginID, insta
 	if m.repo == nil {
 		return fmt.Errorf("plugin repo missing")
 	}
-	m.runtime.Stop(category, pluginID, instanceID)
 	inst, err := m.repo.GetPluginInstallation(ctx, category, pluginID, instanceID)
 	if err != nil {
 		return err
 	}
 	inst.Enabled = false
-	return m.repo.UpsertPluginInstallation(ctx, &inst)
+	if err := m.repo.UpsertPluginInstallation(ctx, &inst); err != nil {
+		return err
+	}
+	m.stopInstallation(category, pluginID, instanceID)
+	return nil
 }
 
 func (m *Manager) GetConfigInstance(ctx context.Context, category, pluginID, instanceID string) (string, error) {
@@ -417,8 +540,14 @@ func (m *Manager) UpdateConfigInstance(ctx context.Context, category, pluginID, 
 		return err
 	}
 
+	if isAutomationCategory(category) && pluginID == "mofang_openapi" {
+		var consent appshared.FinanceRefundConsent
+		if err := json.Unmarshal([]byte(configJSON), &consent); err != nil || (consent.ForceEnableRefund && !consent.Confirmed()) {
+			return &ConfigValidationError{Code: "invalid_plugin_config", Message: "请逐字输入完整的魔方退款风险确认声明"}
+		}
+	}
 	merged := configJSON
-	if !isAutomationCategory(category) {
+	if !isAutomationCategory(category) || upstreamConnector(category, pluginID) {
 		oldCfg, err := m.decryptConfig(inst.ConfigCipher)
 		if err != nil {
 			if isPluginCipherAuthFailed(err) {
@@ -558,10 +687,10 @@ func (m *Manager) DeleteInstance(ctx context.Context, category, pluginID, instan
 	if category == "" || pluginID == "" || instanceID == "" {
 		return fmt.Errorf("invalid input")
 	}
-	m.runtime.Stop(category, pluginID, instanceID)
 	if err := m.repo.DeletePluginInstallation(ctx, category, pluginID, instanceID); err != nil {
 		return err
 	}
+	m.stopInstallation(category, pluginID, instanceID)
 	// Delete physical files only when no instances remain.
 	remain, err := m.repo.ListPluginInstallations(ctx)
 	if err != nil {
@@ -599,21 +728,14 @@ func (m *Manager) DeletePluginFiles(ctx context.Context, category, pluginID stri
 }
 
 func (m *Manager) mergeSecretFields(ctx context.Context, category, pluginID string, oldConfigJSON string, newConfigJSON string) (string, error) {
-	client, core, _, err := m.dialCore(ctx, category, pluginID)
+	schema, _, err := m.GetConfigSchema(ctx, category, pluginID)
 	if err != nil {
 		return "", err
 	}
-	defer client.Kill()
-
-	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	schema, err := core.GetConfigSchema(cctx, &pluginv1.Empty{})
-	if err != nil {
-		return "", err
-	}
-
 	var schemaObj any
-	_ = json.Unmarshal([]byte(schema.GetJsonSchema()), &schemaObj)
+	if err = json.Unmarshal([]byte(schema), &schemaObj); err != nil {
+		return "", err
+	}
 	secretPaths := collectSecretPaths(schemaObj, nil)
 	if len(secretPaths) == 0 {
 		return newConfigJSON, nil
@@ -628,9 +750,21 @@ func (m *Manager) mergeSecretFields(ctx context.Context, category, pluginID stri
 		return "", fmt.Errorf("invalid config json")
 	}
 
+	// A blank password only means "unchanged" for the same upstream.
+	if isAutomationCategory(category) {
+		oldURL, _ := getPath(oldObj, []string{"base_url"})
+		newURL, _ := getPath(newObj, []string{"base_url"})
+		if fmt.Sprint(oldURL) != fmt.Sprint(newURL) {
+			return newConfigJSON, nil
+		}
+	}
 	for _, path := range secretPaths {
 		ov, okO := getPath(oldObj, path)
 		nv, okN := getPath(newObj, path)
+		if isAutomationCategory(category) && okO && !okN {
+			newObj = setPath(newObj, path, ov)
+			continue
+		}
 		if !okO || !okN {
 			continue
 		}
@@ -799,6 +933,8 @@ func newInstanceID(category, pluginID string) string {
 }
 
 func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plugin.Client, pluginv1.CoreServiceClient, *pluginv1.Manifest, error) {
+	m.runtime.launch.RLock()
+	defer m.runtime.launch.RUnlock()
 	pluginDir := filepath.Join(m.baseDir, category, pluginID)
 	manifestJSON, err := ReadManifest(pluginDir)
 	if err != nil {
@@ -811,10 +947,13 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 		}
 		return nil, nil, nil, err
 	}
-	cmd := exec.Command(entry.EntryPath)
-	cmd.Dir = pluginDir
+	cmd, err := m.runtime.command(pluginDir, entry)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	client := plugin.NewClient(&plugin.ClientConfig{
-		HandshakeConfig: pluginsdk.Handshake,
+		Logger:      hclog.New(&hclog.LoggerOptions{Level: hclog.Warn}),
+		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,
 		},
@@ -848,6 +987,10 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 	if manifest.GetPluginId() == "" {
 		client.Kill()
 		return nil, nil, nil, fmt.Errorf("invalid manifest")
+	}
+	if e := validateManifestConsistency(manifestJSON, manifest); e != nil {
+		client.Kill()
+		return nil, nil, nil, e
 	}
 	return client, core, manifest, nil
 }

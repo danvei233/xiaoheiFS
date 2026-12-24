@@ -7,8 +7,8 @@ import (
 	appshared "xiaoheiplay/internal/app/shared"
 )
 
-const approvalSchemaJSON = `{"title":"Approval Payment","type":"object","properties":{}}`
-const balanceSchemaJSON = `{"title":"Balance Payment","type":"object","properties":{}}`
+const approvalSchemaJSON = `{"title":"人工审核","type":"object","properties":{}}`
+const balanceSchemaJSON = `{"title":"余额支付","type":"object","properties":{}}`
 
 type simpleProvider struct {
 	key        string
@@ -17,11 +17,11 @@ type simpleProvider struct {
 }
 
 func newApprovalProvider() *simpleProvider {
-	return &simpleProvider{key: "approval", name: "Approval", schemaJSON: approvalSchemaJSON}
+	return &simpleProvider{key: "approval", name: "人工审核", schemaJSON: approvalSchemaJSON}
 }
 
 func newBalanceProvider() *simpleProvider {
-	return &simpleProvider{key: "balance", name: "Balance", schemaJSON: balanceSchemaJSON}
+	return &simpleProvider{key: "balance", name: "余额支付", schemaJSON: balanceSchemaJSON}
 }
 
 func (p *simpleProvider) Key() string {

@@ -83,7 +83,7 @@ func InstallPackage(baseDir string, filename string, r io.Reader, officialKeys [
 	}
 
 	finalDir := filepath.Join(baseDir, category, pluginID)
-	if fileExists(finalDir) {
+	if _, err := os.Lstat(finalDir); !os.IsNotExist(err) {
 		return InstallResult{}, fmt.Errorf("plugin already installed")
 	}
 	if err := os.MkdirAll(filepath.Dir(finalDir), 0o755); err != nil {
@@ -115,7 +115,7 @@ func parsePluginDirFromRel(rel string) (category, pluginID string, err error) {
 		category = strings.TrimSpace(parts[0])
 		pluginID = strings.TrimSpace(parts[1])
 	}
-	if category == "" || pluginID == "" {
+	if !safeID.MatchString(category) || !safeID.MatchString(pluginID) || !(len(parts) == 2 || len(parts) == 3 && parts[0] == "plugins") {
 		return "", "", fmt.Errorf("invalid plugin directory")
 	}
 	if strings.Contains(category, "..") || strings.Contains(pluginID, "..") {
@@ -127,38 +127,38 @@ func parsePluginDirFromRel(rel string) (category, pluginID string, err error) {
 	return category, pluginID, nil
 }
 
+const MaxArchive = 64 << 20
+
 func extractZip(dst string, r io.Reader) error {
-	b, err := io.ReadAll(r)
-	if err != nil {
-		return err
+	b, e := io.ReadAll(io.LimitReader(r, MaxArchive+1))
+	if e != nil {
+		return e
 	}
-	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
-	if err != nil {
-		// Fallback: write to tmp file then OpenReader (more robust for binary data).
-		tmp := filepath.Join(dst, "__upload.zip")
-		if werr := os.WriteFile(tmp, b, 0o600); werr != nil {
-			return err
-		}
-		zf, oerr := zip.OpenReader(tmp)
-		if oerr != nil {
-			return err
-		}
-		defer zf.Close()
-		for _, f := range zf.File {
-			if err := extractZipFile(dst, f); err != nil {
-				return err
-			}
-		}
-		return nil
+	if len(b) > MaxArchive {
+		return fmt.Errorf("压缩包过大")
 	}
+	zr, e := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if e != nil {
+		return e
+	}
+	if len(zr.File) > 512 {
+		return fmt.Errorf("文件过多")
+	}
+	seen := map[string]bool{}
+	var total uint64
 	for _, f := range zr.File {
-		if err := extractZipFile(dst, f); err != nil {
-			return err
+		key := strings.ToLower(f.Name)
+		if seen[key] || strings.Contains(f.Name, "\\") || !filepath.IsLocal(f.Name) || filepath.ToSlash(filepath.Clean(f.Name)) != strings.TrimSuffix(f.Name, "/") || (!f.Mode().IsRegular() && !f.Mode().IsDir()) || f.UncompressedSize64 > 128<<20-total {
+			return fmt.Errorf("压缩包路径、类型或大小不合法")
+		}
+		total += f.UncompressedSize64
+		seen[key] = true
+		if e := extractZipFile(dst, f); e != nil {
+			return e
 		}
 	}
 	return nil
 }
-
 func extractZipFile(dst string, f *zip.File) error {
 	name := filepath.ToSlash(f.Name)
 	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "..") || strings.Contains(name, ":") {
@@ -176,7 +176,7 @@ func extractZipFile(dst string, f *zip.File) error {
 		return err
 	}
 	defer rc.Close()
-	w, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+	w, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
 	if err != nil {
 		return err
 	}
@@ -186,12 +186,13 @@ func extractZipFile(dst string, f *zip.File) error {
 }
 
 func extractTarGz(dst string, r io.Reader) error {
-	gr, err := gzip.NewReader(r)
+	gr, err := gzip.NewReader(io.LimitReader(r, MaxArchive))
 	if err != nil {
 		return err
 	}
 	defer gr.Close()
-	tr := tar.NewReader(gr)
+	tr := tar.NewReader(io.LimitReader(gr, 130<<20))
+	count := 0
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -199,6 +200,10 @@ func extractTarGz(dst string, r io.Reader) error {
 		}
 		if err != nil {
 			return err
+		}
+		count++
+		if count > 512 || !filepath.IsLocal(h.Name) || strings.Contains(h.Name, "\\") {
+			return fmt.Errorf("invalid tar entry")
 		}
 		name := filepath.ToSlash(h.Name)
 		if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "..") || strings.Contains(name, ":") {
@@ -214,7 +219,7 @@ func extractTarGz(dst string, r io.Reader) error {
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return err
 			}
-			w, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+			w, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
 			if err != nil {
 				return err
 			}
@@ -224,7 +229,7 @@ func extractTarGz(dst string, r io.Reader) error {
 			}
 			_ = w.Close()
 		default:
-			// ignore other types
+			return fmt.Errorf("unsupported tar entry")
 		}
 	}
 }
@@ -267,7 +272,7 @@ func copyDir(src, dst string) error {
 			return err
 		}
 		defer in.Close()
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
 		if err != nil {
 			return err
 		}

@@ -3,75 +3,75 @@
     <div class="page-header">
       <div>
         <div class="page-kicker">SECURITY</div>
-        <h1 class="page-title">验证码设置</h1>
-        <p class="page-subtitle">独立管理登录/注册验证码与极验方案。</p>
+        <h1 class="page-title">验证码设置<InfoHint label="页面说明" text="独立管理登录/注册验证码与极验方案。" /></h1>
       </div>
-      <a-button type="primary" :loading="saving" @click="handleSave">保存设置</a-button>
+      <t-button theme="primary" variant="base"  :loading="saving" @click="handleSave">保存设置</t-button>
     </div>
 
-    <a-row :gutter="[18, 18]">
-      <a-col :xs="24" :lg="12">
-        <a-card :bordered="false" class="section-card">
+    <t-row :gutter="[18, 18]">
+      <t-col :xs="12" :lg="6">
+        <t-card :bordered="false" class="section-card">
           <div class="section-title">基础开关</div>
-          <a-form layout="vertical">
-            <a-form-item label="注册启用验证码">
-              <a-switch v-model:checked="form.register_captcha_enabled" />
-            </a-form-item>
-            <a-form-item label="登录启用验证码">
-              <a-switch v-model:checked="form.login_captcha_enabled" />
-            </a-form-item>
-            <a-form-item label="验证码方案">
-              <a-radio-group v-model:value="form.auth_captcha_provider">
-                <a-radio value="image">图形验证码</a-radio>
-                <a-radio value="geetest">极验（GeeTest）</a-radio>
-              </a-radio-group>
-            </a-form-item>
-            <a-alert type="info" show-icon message="切换到极验后，登录/注册会改为极验行为验证。" />
-          </a-form>
-        </a-card>
-      </a-col>
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-form-item name="register_captcha_enabled" label="注册启用验证码">
+              <t-switch v-model="form.register_captcha_enabled" />
+            </t-form-item>
+            <t-form-item name="login_captcha_enabled" label="登录启用验证码">
+              <t-switch v-model="form.login_captcha_enabled" />
+            </t-form-item>
+            <t-form-item name="auth_captcha_provider" label="验证码方案">
+              <t-radio-group v-model="form.auth_captcha_provider">
+                <t-radio value="image">图形验证码</t-radio>
+                <t-radio value="geetest">极验（GeeTest）</t-radio>
+              </t-radio-group>
+            </t-form-item>
+            <NoticeBox theme="info"  title="切换到极验后，登录/注册会改为极验行为验证。" />
+          </t-form>
+        </t-card>
+      </t-col>
 
-      <a-col :xs="24" :lg="12">
-        <a-card :bordered="false" class="section-card">
+      <t-col :xs="12" :lg="6">
+        <t-card :bordered="false" class="section-card">
           <div class="section-title">图形验证码参数</div>
-          <a-form layout="vertical">
-            <a-row :gutter="12">
-              <a-col :span="12">
-                <a-form-item label="长度">
-                  <a-input-number v-model:value="form.auth_captcha_code_len" :min="4" :max="12" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="复杂度">
-                  <a-select v-model:value="form.auth_captcha_code_complexity" :options="codeComplexityOptions" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-form>
-        </a-card>
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-row :gutter="12">
+              <t-col :span="6">
+                <t-form-item name="auth_captcha_code_len" label="长度">
+                  <t-input-number v-model="form.auth_captcha_code_len" :min="4" :max="12" style="width: 100%" />
+                </t-form-item>
+              </t-col>
+              <t-col :span="6">
+                <t-form-item name="auth_captcha_code_complexity" label="复杂度">
+                  <t-select v-model="form.auth_captcha_code_complexity" :options="codeComplexityOptions" />
+                </t-form-item>
+              </t-col>
+            </t-row>
+          </t-form>
+        </t-card>
 
-        <a-card :bordered="false" class="section-card">
+        <t-card :bordered="false" class="section-card">
           <div class="section-title">极验参数</div>
-          <a-form layout="vertical">
-            <a-form-item label="Captcha ID">
-              <a-input v-model:value="form.auth_geetest_captcha_id" placeholder="请输入极验 captcha_id" />
-            </a-form-item>
-            <a-form-item label="Captcha Key">
-              <a-input-password v-model:value="form.auth_geetest_captcha_key" placeholder="请输入极验 captcha_key" />
-            </a-form-item>
-            <a-form-item label="API Server">
-              <a-input v-model:value="form.auth_geetest_api_server" placeholder="https://gcaptcha4.geetest.com" />
-            </a-form-item>
-          </a-form>
-        </a-card>
-      </a-col>
-    </a-row>
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-form-item name="auth_geetest_captcha_id" label="Captcha ID">
+              <t-input v-model="form.auth_geetest_captcha_id" placeholder="请输入极验 captcha_id" />
+            </t-form-item>
+            <t-form-item name="auth_geetest_captcha_key" label="Captcha Key">
+              <t-input type="password" v-model="form.auth_geetest_captcha_key" placeholder="请输入极验 captcha_key" />
+            </t-form-item>
+            <t-form-item name="auth_geetest_api_server" label="API Server">
+              <t-input v-model="form.auth_geetest_api_server" placeholder="https://gcaptcha4.geetest.com" />
+            </t-form-item>
+          </t-form>
+        </t-card>
+      </t-col>
+    </t-row>
   </div>
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
 import { onMounted, reactive, ref } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { listSettings, updateSetting } from "@/services/admin";
 
 const saving = ref(false);
@@ -194,7 +194,7 @@ onMounted(fetchData);
 }
 
 .section-card {
-  border-radius: 16px;
+  border-radius: 0;
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
   padding: 6px 6px 10px;
 }

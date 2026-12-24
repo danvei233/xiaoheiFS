@@ -6,15 +6,19 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 
 	"xiaoheiplay/internal/adapter/plugins/core"
 	appports "xiaoheiplay/internal/app/ports"
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
 type PluginInstanceClient struct {
+	goods      appports.GoodsTypeRepository
+	binding    domain.GoodsType
 	mgr        *plugins.Manager
 	pluginID   string
 	instanceID string
@@ -34,16 +38,37 @@ func NewPluginInstanceClient(mgr *plugins.Manager, pluginID, instanceID string, 
 	}
 }
 
-func (c *PluginInstanceClient) withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
-	if c.timeout <= 0 {
+func (c *PluginInstanceClient) withTimeout(ctx context.Context, action string) (context.Context, context.CancelFunc) {
+	budget := c.timeout
+	if c.pluginID == "mofang_openapi" || c.pluginID == "xiaohei_proxy" || c.pluginID == "mofang_cloud" {
+		switch action {
+		case "automation.CreateInstance", "automation.ListPackages", "automation.ListImages", "automation.ElasticUpdate", "automation.Renew":
+			budget = 90 * time.Second
+		}
+	}
+	// A finance control request can include authentication, header validation
+	// and a slow upstream module call. Preserve any shorter caller deadline.
+	if c.pluginID == "mofang_openapi" {
+		switch action {
+		case "automation.QueryTask", "automation.ListInstancesSimple", "automation.ListAreas", "automation.ListLines",
+			"automation.GetInstance", "automation.Start", "automation.Shutdown", "automation.Reboot",
+			"automation.ResetPassword", "automation.Rebuild", "automation.Destroy", "automation.GetVNCURL",
+			"automation.GetPanelURL", "automation.ListPortMappings", "automation.AddPortMapping", "automation.DeletePortMapping":
+			budget = 90 * time.Second
+		}
+	}
+	if budget <= 0 {
 		return context.WithCancel(ctx)
 	}
-	return context.WithTimeout(ctx, c.timeout)
+	return context.WithTimeout(ctx, budget)
 }
 
 func (c *PluginInstanceClient) client(ctx context.Context) (pluginv1.AutomationServiceClient, error) {
 	if c.mgr == nil {
 		return nil, fmt.Errorf("plugin manager missing")
+	}
+	if c.goods != nil {
+		return c.mgr.GoodsClient(ctx, c.goods, c.binding)
 	}
 	cli, _, err := c.mgr.GetAutomationClient(ctx, c.pluginID, c.instanceID)
 	return cli, err
@@ -55,10 +80,19 @@ func (c *PluginInstanceClient) call(ctx context.Context, action string, req prot
 		c.logRPC(ctx, action, req, nil, 0, err)
 		return nil, err
 	}
-	cctx, cancel := c.withTimeout(ctx)
+	cctx, cancel := c.withTimeout(ctx, action)
 	defer cancel()
+	if id := appshared.RequestID(ctx); id != "" && action != "automation.QueryTask" {
+		cctx = metadata.AppendToOutgoingContext(cctx, "xh-request-id", id)
+	}
 	start := time.Now()
 	resp, err := fn(cctx, cli)
+	if r, ok := resp.(interface {
+		GetTaskId() string
+		GetTaskStatus() string
+	}); ok && action != "automation.QueryTask" && err == nil {
+		appshared.RecordReceipt(ctx, r.GetTaskId(), r.GetTaskStatus())
+	}
 	err = mapUnimplemented(err)
 	err = mapRPCBusinessError(err)
 	c.logRPC(ctx, action, req, resp, time.Since(start), err)
@@ -106,6 +140,8 @@ func ensureOpOK(resp proto.Message) error {
 func (c *PluginInstanceClient) CreateHost(ctx context.Context, req appshared.AutomationCreateHostRequest) (appshared.AutomationCreateHostResult, error) {
 	pb := &pluginv1.CreateInstanceRequest{
 		LineId:        req.LineID,
+		PackageId:     req.PackageID,
+		ImageId:       req.ImageID,
 		Os:            req.OS,
 		Name:          req.HostName,
 		Password:      req.SysPwd,
@@ -116,6 +152,9 @@ func (c *PluginInstanceClient) CreateHost(ctx context.Context, req appshared.Aut
 		MemoryGb:      int32(req.MemoryGB),
 		DiskGb:        int32(req.DiskGB),
 		BandwidthMbps: int32(req.Bandwidth),
+	}
+	if q := req.Quotas; q != nil {
+		pb.Snapshot, pb.Backups, pb.PortSpecified = q.Snapshot, q.Backups, q.PortSpecified
 	}
 	respAny, err := c.call(ctx, "automation.CreateInstance", pb, func(cctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.CreateInstance(cctx, pb)
@@ -133,6 +172,9 @@ func (c *PluginInstanceClient) GetHostInfo(ctx context.Context, hostID int64) (a
 		return cli.GetInstance(cctx, pb)
 	})
 	if err != nil {
+		if confirmedMissingHost(c.pluginID, err, "/hostinfo") {
+			return appshared.AutomationHostInfo{}, domain.ErrUpstreamHostMissing
+		}
 		return appshared.AutomationHostInfo{}, err
 	}
 	resp := respAny.(*pluginv1.GetInstanceResponse)
@@ -143,18 +185,19 @@ func (c *PluginInstanceClient) GetHostInfo(ctx context.Context, hostID int64) (a
 		expire = &t
 	}
 	return appshared.AutomationHostInfo{
-		HostID:        inst.GetId(),
-		HostName:      inst.GetName(),
-		State:         int(inst.GetState()),
-		CPU:           int(inst.GetCpu()),
-		MemoryGB:      int(inst.GetMemoryGb()),
-		DiskGB:        int(inst.GetDiskGb()),
-		Bandwidth:     int(inst.GetBandwidthMbps()),
-		PanelPassword: inst.GetPanelPassword(),
-		VNCPassword:   inst.GetVncPassword(),
-		OSPassword:    inst.GetOsPassword(),
-		RemoteIP:      inst.GetRemoteIp(),
-		ExpireAt:      expire,
+		HostID:                 inst.GetId(),
+		UpstreamPanelAvailable: inst.GetUpstreamPanelAvailable(),
+		HostName:               inst.GetName(),
+		State:                  int(inst.GetState()),
+		CPU:                    int(inst.GetCpu()),
+		MemoryGB:               int(inst.GetMemoryGb()),
+		DiskGB:                 int(inst.GetDiskGb()),
+		Bandwidth:              int(inst.GetBandwidthMbps()),
+		PanelPassword:          inst.GetPanelPassword(),
+		VNCPassword:            inst.GetVncPassword(),
+		OSPassword:             inst.GetOsPassword(),
+		RemoteIP:               inst.GetRemoteIp(),
+		ExpireAt:               expire,
 	}, nil
 }
 
@@ -201,3 +244,36 @@ func (c *PluginInstanceClient) ElasticUpdate(ctx context.Context, req appshared.
 }
 
 func ptrInt32(v int32) *int32 { return &v }
+
+// QueryTask is an optional extension. Old servers return codes.Unimplemented.
+func (c *PluginInstanceClient) QueryTask(ctx context.Context, hostID int64, taskID string) (appshared.TaskReceipt, error) {
+	return c.LookupTask(ctx, hostID, taskID, "")
+}
+func (c *PluginInstanceClient) ControllerID() string { return c.pluginID + "/" + c.instanceID }
+
+func (c *PluginInstanceClient) LookupTask(ctx context.Context, hostID int64, taskID, requestID string) (appshared.TaskReceipt, error) {
+	req := &pluginv1.QueryTaskRequest{InstanceId: hostID, TaskId: taskID, RequestId: requestID}
+	r, err := c.call(ctx, "automation.QueryTask", req, func(ctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
+		return cli.QueryTask(ctx, req)
+	})
+	if err != nil {
+		return appshared.TaskReceipt{}, err
+	}
+	op, ok := r.(*pluginv1.OperationResult)
+	if !ok || op.GetTaskId() == "" || taskID != "" && op.GetTaskId() != taskID || hostID != 0 && op.HostId != 0 && op.HostId != hostID {
+		return appshared.TaskReceipt{}, appshared.ErrInvalidInput
+	}
+	result := appshared.TaskReceipt{ID: op.TaskId, Status: strings.ToLower(strings.TrimSpace(op.TaskStatus)), HostID: op.HostId, RequestID: requestID, Action: op.Action, Deleted: op.Deleted, FailureReason: op.FailureReason, Controller: c.ControllerID(), RecoveryPointID: op.RecoveryPointId, SubmittedAt: op.SubmittedAt, StartedAt: op.StartedAt, FinishedAt: op.FinishedAt}
+	if err := result.DecodeActual(op.ActualConfigJson); err != nil {
+		return appshared.TaskReceipt{}, err
+	}
+	return result, ensureOpOK(op)
+}
+
+// VPSRefundAllowed uses the current encrypted configuration, including for old orders.
+func (c *PluginInstanceClient) VPSRefundAllowed(ctx context.Context) bool {
+	if c.goods != nil && c.pluginID == "mofang_openapi" {
+		return c.mgr.GoodsRefundAllowed(ctx, c.goods, c.binding)
+	}
+	return c.pluginID != "mofang_openapi" || c.mgr != nil && c.mgr.FinanceRefundAllowed(ctx, c.instanceID)
+}

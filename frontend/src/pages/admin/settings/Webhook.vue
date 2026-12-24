@@ -2,74 +2,74 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">Webhook</div>
-        <div class="subtle">机器人通知与测试（支持多条配置）</div>
+        <div class="page-title">Webhook<InfoHint label="页面说明" text="机器人通知与测试（支持多条配置）" /></div>
       </div>
       <div class="page-header-actions">
-        <a-space>
-          <a-button @click="addWebhook">
+        <t-space>
+          <t-button theme="default" variant="outline" @click="addWebhook">
             <template #icon>
               <PlusOutlined />
             </template>
             新增 Webhook
-          </a-button>
-          <a-button @click="testWebhook">发送测试</a-button>
-          <a-button type="primary" :loading="saving" @click="save">保存</a-button>
-        </a-space>
+          </t-button>
+          <t-button theme="default" variant="outline" @click="testWebhook">发送测试</t-button>
+          <t-button theme="primary" variant="base"  :loading="saving" @click="save">保存</t-button>
+        </t-space>
       </div>
     </div>
 
-    <a-alert
+    <NoticeBox
       class="hint"
-      type="info"
-      show-icon
-      message="事件说明"
+      theme="info"
+
+      title="事件说明"
       description="events 为空代表全事件。你可以留空或填写特定事件。"
     />
 
-    <a-card class="card">
-      <a-table :columns="columns" :data-source="webhooks" :pagination="false" row-key="_key" size="middle">
+    <t-card class="card">
+      <RecordTable :columns="columns" :data-source="webhooks" :pagination="false" row-key="_key" size="middle">
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'name'">
-            <a-input v-model:value="record.name" placeholder="Webhook 名称" />
+            <t-input v-model="record.name" placeholder="Webhook 名称" />
           </template>
           <template v-else-if="column.key === 'url'">
-            <a-input v-model:value="record.url" placeholder="https://..." />
+            <t-input v-model="record.url" placeholder="https://..." />
           </template>
           <template v-else-if="column.key === 'secret'">
-            <a-input v-model:value="record.secret" placeholder="签名密钥（可选）" />
+            <t-input v-model="record.secret" placeholder="签名密钥（可选）" />
           </template>
           <template v-else-if="column.key === 'events'">
-            <a-select
-              v-model:value="record.events"
-              mode="tags"
+            <t-select
+              v-model="record.events"
+              multiple creatable filterable
               placeholder="空表示全事件"
               style="min-width: 180px"
               :options="eventOptions"
             />
           </template>
           <template v-else-if="column.key === 'enabled'">
-            <a-switch v-model:checked="record.enabled" />
+            <t-switch v-model="record.enabled" />
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button type="text" size="small" danger @click="removeWebhook(index)">移除</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="danger" variant="text"  size="small"  @click="removeWebhook(index)">移除</t-button>
+            </t-space>
           </template>
         </template>
-      </a-table>
+      </RecordTable>
       <div v-if="!webhooks.length" class="empty">
-        <a-empty description="暂无配置" />
+        <t-empty description="暂无配置" />
       </div>
-    </a-card>
+    </t-card>
   </div>
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { onMounted, ref } from "vue";
 import { getRobotConfig, updateRobotConfig, testRobotWebhook } from "@/services/admin";
-import { message } from "ant-design-vue";
-import { PlusOutlined } from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { PlusIcon as PlusOutlined } from "tdesign-icons-vue-next";
 
 const saving = ref(false);
 const webhooks = ref([]);

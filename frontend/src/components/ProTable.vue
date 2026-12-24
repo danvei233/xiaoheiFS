@@ -1,78 +1,119 @@
-﻿<template>
-  <a-card class="card">
-    <div class="table-toolbar flex space-between">
-      <div class="subtle">共 {{ pagination.total }} 条</div>
-      <div class="flex gap-8">
-        <a-dropdown>
-          <a-button>列设置</a-button>
-          <template #overlay>
-            <a-menu>
-              <a-menu-item v-for="col in columns" :key="col.key" @click="toggleColumn(col.key)">
-                <a-checkbox :checked="visibleKeys.includes(col.key)">{{ col.title }}</a-checkbox>
-              </a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
+<script setup>
+import { computed, ref } from 'vue';
+import { SettingIcon } from 'tdesign-icons-vue-next';
+import { useBreakpoints } from '@/ui/feedback';
+const props = defineProps({
+  columns: Array,
+  dataSource: Array,
+  loading: Boolean,
+  pagination: [Object, Boolean],
+  cards: Boolean,
+  rowKey: { type: [String, Function], default: 'id' },
+  selectable: Boolean,
+  rowSelection: Object,
+});
+const emit = defineEmits(['change', 'selectionChange']);
+const screens = useBreakpoints(),
+  mobile = computed(() => !screens.value.md),
+  selected = ref([]),
+  hidden = ref([]);
+const key = (c) => c.key || c.dataIndex;
+const visible = computed(() => props.columns.filter((c) => !hidden.value.includes(key(c))));
+const width = computed(() =>
+  visible.value.reduce((sum, column) => sum + (Number(column.width) || 120), selection.value ? 48 : 0),
+);
+const selection = computed(
+  () =>
+    props.rowSelection ||
+    (props.selectable && !mobile.value
+      ? {
+          selectedRowKeys: selected.value,
+          onChange(keys, rows) {
+            selected.value = keys;
+            emit('selectionChange', { keys, rows });
+          },
+        }
+      : null),
+);
+function toggle(col, on) {
+  if (on) hidden.value = hidden.value.filter((k) => k !== key(col));
+  else if (visible.value.length > 1) hidden.value.push(key(col));
+}
+</script>
+<template>
+  <t-card class="records-panel" :bordered="false">
+    <slot name="before" />
+    <div class="table-toolbar">
+      <slot name="summary"><span class="subtle">共 {{ pagination?.total ?? dataSource.length }} 条</span></slot>
+      <t-space align="center">
         <slot name="toolbar" />
-      </div>
+        <t-popup v-if="!(mobile || cards) || !$slots.mobile" trigger="click" placement="bottom-right">
+          <t-button variant="outline" theme="default"
+            ><template #icon><SettingIcon /></template>列设置</t-button
+          >
+          <template #content
+            ><div class="column-chooser">
+              <t-checkbox
+                v-for="col in columns"
+                :key="key(col)"
+                :checked="!hidden.includes(key(col))"
+                @change="(v) => toggle(col, v)"
+                >{{ col.title }}</t-checkbox
+              >
+            </div></template
+          >
+        </t-popup>
+      </t-space>
     </div>
-    <template v-if="isMobile && $slots.mobile">
-      <slot name="mobile" />
+    <template v-if="(mobile || cards) && $slots.mobile">
+      <t-loading :loading="loading"><slot name="mobile" /></t-loading
+      ><t-empty v-if="!loading && !dataSource.length" description="暂无记录" />
+      <t-pagination
+        v-if="pagination?.total > pagination?.pageSize"
+        theme="simple"
+        :total="pagination.total"
+        :current="pagination.current"
+        :page-size="pagination.pageSize"
+        :show-page-size="false"
+        @change="(p) => emit('change', p)"
+      />
     </template>
-    <a-table
+    <RecordTable
       v-else
-      :columns="visibleColumns"
+      :scroll="{ x: width }"
       :data-source="dataSource"
+      :columns="visible"
       :loading="loading"
-      :row-selection="computedRowSelection"
+      :row-selection="selection"
       :pagination="pagination"
       :row-key="rowKey"
-      @change="$emit('change', $event)"
+      @change="(p) => emit('change', p)"
     >
-      <template #bodyCell="slotProps">
-        <slot name="bodyCell" v-bind="slotProps" />
-      </template>
-    </a-table>
-  </a-card>
+      <template #bodyCell="cell"><slot name="bodyCell" v-bind="cell" /></template>
+    </RecordTable>
+  </t-card>
 </template>
 
-<script setup>
-import { computed, ref } from "vue";
-import { Grid } from "ant-design-vue";
-
-const props = defineProps({
-  columns: { type: Array, required: true },
-  dataSource: { type: Array, default: () => [] },
-  loading: { type: Boolean, default: false },
-  pagination: { type: Object, required: true },
-  rowKey: { type: [String, Function], default: "id" },
-  selectable: { type: Boolean, default: false },
-  rowSelection: { type: Object, default: null }
-});
-
-const emit = defineEmits(["change", "selectionChange"]);
-
-const visibleKeys = ref(props.columns.map((col) => col.key));
-const screens = Grid.useBreakpoint();
-
-const isMobile = computed(() => !screens.value?.md);
-
-const visibleColumns = computed(() => props.columns.filter((col) => visibleKeys.value.includes(col.key)));
-
-const computedRowSelection = computed(() => {
-  if (props.rowSelection) return props.rowSelection;
-  if (!props.selectable) return null;
-  return {
-    selectedRowKeys: [],
-    onChange: (keys, rows) => emit("selectionChange", { keys, rows })
-  };
-});
-
-const toggleColumn = (key) => {
-  if (visibleKeys.value.includes(key)) {
-    visibleKeys.value = visibleKeys.value.filter((k) => k !== key);
-  } else {
-    visibleKeys.value.push(key);
-  }
-};
-</script>
+<style scoped>
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0;
+  margin-bottom: 16px;
+}
+.table-toolbar :deep(.t-space) {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.column-chooser {
+  display: grid;
+  min-width: 112px;
+  gap: 7px;
+  padding: 8px;
+  max-height: 65vh;
+  overflow: auto;
+}
+</style>

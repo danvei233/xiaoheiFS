@@ -2,28 +2,29 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">系统镜像</div>
-        <div class="subtle">镜像库维护与同步</div>
+        <div class="page-title">系统镜像<InfoHint label="页面说明" text="镜像库维护与同步" /></div>
       </div>
       <div class="page-header-actions">
-        <a-space>
-          <a-button danger :disabled="!selectedKeys.length" @click="bulkRemove">批量删除</a-button>
-          <a-button @click="openSync">同步镜像</a-button>
-          <a-button @click="openLineConfig">线路镜像配置</a-button>
-          <a-button type="primary" @click="openCreate">新增镜像</a-button>
-        </a-space>
+        <t-space>
+          <t-button theme="danger" variant="outline"  :disabled="!selectedKeys.length" @click="bulkRemove">批量删除</t-button>
+          <t-button theme="default" variant="outline" @click="openSync">同步镜像</t-button>
+          <t-button theme="default" variant="outline" @click="openLineConfig">线路镜像配置</t-button>
+          <t-button theme="primary" variant="base"  @click="openCreate">新增镜像</t-button>
+        </t-space>
       </div>
     </div>
     <div class="subtle" style="margin-bottom: 12px">
-      同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系
+      先预览线路镜像差异，再勾选需要应用的变更。
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      :show-range="false"
       :status-options="statusOptions"
-      @search="fetchData"
+      @search="pagination.current = 1; fetchData()"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       :show-export="false"
     />
     <ProTable
@@ -32,83 +33,87 @@
       :loading="loading"
       :pagination="pagination"
       :row-selection="rowSelection"
+      @change="pager => Object.assign(pagination, pager)"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'type'">
-          <a-tag :color="typeTagColor(record.type)">
+          <StatusLabel :color="typeTagColor(record.type)">
             <WindowsOutlined v-if="isWindowsType(record.type)" />
             <CodeOutlined v-else-if="isLinuxType(record.type)" />
             <span style="margin-left: 6px">{{ formatImageType(record.type) }}</span>
-          </a-tag>
+          </StatusLabel>
         </template>
         <template v-else-if="column.key === 'enabled'">
-          <a-tag :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</a-tag>
+          <StatusLabel :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</StatusLabel>
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button size="small" @click="openEdit(record)">编辑</a-button>
-            <a-button size="small" danger @click="remove(record)">删除</a-button>
-          </a-space>
+          <t-space>
+            <t-button theme="default" variant="outline" size="small" @click="openEdit(record)">编辑</t-button>
+            <t-button theme="danger" variant="outline" size="small"  @click="remove(record)">删除</t-button>
+          </t-space>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="formOpen" title="系统镜像" @ok="submit">
-      <a-form layout="vertical">
-        <a-form-item label="镜像 ID">
-          <a-input-number v-model:value="form.image_id" :min="1" :precision="0" style="width: 100%" />
-        </a-form-item>
-        <a-form-item label="名称"><a-input v-model:value="form.name" /></a-form-item>
-        <a-form-item label="类型">
-          <a-select v-model:value="form.type" :options="imageTypeOptions" placeholder="请选择镜像类型" />
-        </a-form-item>
-        <a-form-item label="启用"><a-switch v-model:checked="form.enabled" /></a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="formOpen" header="系统镜像" @confirm="submit">
+      <t-form :data="form" reset-type="initial" label-align="top">
+        <t-form-item name="image_id" label="镜像 ID">
+          <t-input-number v-model="form.image_id" :min="1" :decimal-places="0" style="width: 100%" />
+        </t-form-item>
+        <t-form-item name="name" label="名称"><t-input v-model="form.name" /></t-form-item>
+        <t-form-item name="type" label="类型">
+          <t-select v-model="form.type" :options="imageTypeOptions" placeholder="请选择镜像类型" />
+        </t-form-item>
+        <t-form-item name="enabled" label="启用"><t-switch v-model="form.enabled" /></t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="configOpen" title="线路镜像配置" @ok="submitLineConfig">
-      <a-form layout="vertical">
-        <a-form-item label="线路">
-          <a-select v-model:value="configLineId" placeholder="选择线路">
-            <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+    <t-dialog v-model:visible="configOpen" header="线路镜像配置" @confirm="submitLineConfig">
+      <t-form :data="{ configLineId, configImageIds }" reset-type="initial" label-align="top">
+        <t-form-item label="线路">
+          <t-select v-model="configLineId" placeholder="选择线路">
+            <t-option :label="String(`${line.name} (${lineImageCountByLineId(line.id)})`)" v-for="line in lines" :key="line.id" :value="line.id">
               {{ `${line.name} (${lineImageCountByLineId(line.id)})` }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="启用镜像">
-          <a-select
-            v-model:value="configImageIds"
-            mode="multiple"
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item label="启用镜像">
+          <t-select
+            v-model="configImageIds"
+            multiple
             placeholder="选择启用的镜像"
             :options="imageOptions"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="syncOpen" title="同步镜像" @ok="submitSync">
-      <a-form layout="vertical">
-        <a-form-item label="线路">
-          <a-select v-model:value="syncLineId" placeholder="选择线路">
-            <a-select-option v-for="line in lines" :key="line.id" :value="line.id">
+    <CatalogSync ref="review" @completed="reloadCatalog" />
+    <t-dialog v-model:visible="syncOpen" header="同步镜像" :confirm-btn="{ loading: syncing }" @confirm="submitSync">
+      <t-form :data="{ syncLineId }" reset-type="initial" label-align="top">
+        <t-form-item label="线路">
+          <t-select v-model="syncLineId" placeholder="选择线路">
+            <t-option :label="String(`${line.name} (${lineImageCountByLineId(line.id)})`)" v-for="line in lines" :key="line.id" :value="line.id">
               {{ `${line.name} (${lineImageCountByLineId(line.id)})` }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <div class="subtle">同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系</div>
-      </a-form>
-    </a-modal>
+            </t-option>
+          </t-select>
+        </t-form-item>
+        <div class="subtle">先预览线路镜像差异，再勾选需要应用的变更。</div>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import CatalogSync from './CatalogSync.vue';
+import InfoHint from '@/components/InfoHint.vue';
+import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref, watch } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
-import { CodeOutlined, WindowsOutlined } from "@ant-design/icons-vue";
+import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import {
   listSystemImages,
-  syncSystemImages,
   createSystemImage,
   updateSystemImage,
   deleteSystemImage,
@@ -116,7 +121,7 @@ import {
   setLineSystemImages,
   listLines
 } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const filters = reactive({ keyword: "", status: undefined, range: [] });
 const statusOptions = [
@@ -194,7 +199,9 @@ const fetchData = async () => {
   try {
     const res = await listSystemImages();
     const payload = res.data || {};
-    dataSource.value = (payload.items || []).map(normalize);
+    dataSource.value = (payload.items || []).map(normalize).filter(item =>
+      matchesRecord(filters, [item.id, item.image_id, item.name, item.type])
+    );
     if (filters.status) {
       dataSource.value = dataSource.value.filter((item) => (filters.status === "enabled" ? item.enabled : !item.enabled));
     }
@@ -208,7 +215,9 @@ const openSync = () => {
   syncOpen.value = true;
 };
 
+const syncing = ref(false);
 const submitSync = async () => {
+  if (syncing.value) return;
   if (!syncLineId.value) {
     message.error("请先选择线路再同步镜像");
     return;
@@ -218,11 +227,13 @@ const submitSync = async () => {
     message.error("无法解析线路 ID");
     return;
   }
-  await syncSystemImages({ line_id: cloudLineId });
-  message.success("已触发同步");
-  syncOpen.value = false;
-  fetchData();
+  const line=lines.value.find(v=>Number(v.id)===Number(syncLineId.value));
+  if (!line?.goods_type_id) return message.error("请先绑定商品类型");
+  syncOpen.value=false;
+  review.value?.open(Number(line.goods_type_id),line.name,Number(cloudLineId));
 };
+const review=ref();
+const reloadCatalog=()=>Promise.all([fetchData(),loadLineImageCounts()]);
 
 const openCreate = () => {
   Object.assign(form, { id: null, image_id: null, name: "", type: "linux", enabled: true });
@@ -365,6 +376,7 @@ const loadLines = async () => {
   lines.value = (res.data?.items || []).map((row) => ({
     id: row.id ?? row.ID,
     name: row.name ?? row.Name ?? row.line_name ?? row.LineName,
+    goods_type_id: row.goods_type_id ?? row.GoodsTypeID,
     line_id: row.line_id ?? row.LineID
   }));
   await loadLineImageCounts();

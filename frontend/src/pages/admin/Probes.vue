@@ -1,39 +1,37 @@
 <template>
   <div class="probes-page">
-    <div class="page-head">
+    <div class="page-header">
       <div>
-        <div class="title">探针监控</div>
-        <div class="subtle">查看探针在线状态、SLA 与基础信息</div>
-        <div class="subtle">上次刷新：{{ formatDate(lastRefreshAt) }}<span v-if="refreshError">，刷新失败：{{ refreshError }}</span></div>
+        <div class="page-title">探针监控<InfoHint label="刷新状态" :warning="!!refreshError" :text="refreshError ? '探针列表刷新失败，请稍后重试' : '上次刷新 ' + formatDate(lastRefreshAt)" /></div>
       </div>
-      <a-space>
-        <a-button @click="fetchList" :loading="loading">刷新</a-button>
-        <a-button type="primary" @click="openCreate">新增探针</a-button>
-      </a-space>
+      <t-space>
+        <t-button theme="default" variant="outline" @click="fetchList" :loading="loading">刷新</t-button>
+        <t-button theme="primary" variant="base"  @click="openCreate">新增探针</t-button>
+      </t-space>
     </div>
 
-    <a-card :bordered="false">
-      <a-form layout="inline" style="margin-bottom: 12px">
-        <a-form-item label="心跳间隔(秒)">
-          <a-input-number v-model:value="probeSettings.heartbeat_interval_sec" :min="5" :max="300" />
-        </a-form-item>
-        <a-form-item label="离线宽限(秒)">
-          <a-input-number v-model:value="probeSettings.offline_grace_sec" :min="15" :max="1800" />
-        </a-form-item>
-        <a-form-item>
-          <a-button @click="fetchProbeSettings" :loading="settingsLoading">刷新探针设置</a-button>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="saveProbeSettings" :loading="settingsSaving">保存探针设置</a-button>
-        </a-form-item>
-      </a-form>
+    <t-card :bordered="false">
+      <t-form :data="probeSettings" reset-type="initial" layout="inline" style="margin-bottom: 12px">
+        <t-form-item name="heartbeat_interval_sec" label="心跳间隔(秒)">
+          <t-input-number v-model="probeSettings.heartbeat_interval_sec" :min="5" :max="300" />
+        </t-form-item>
+        <t-form-item name="offline_grace_sec" label="离线宽限(秒)">
+          <t-input-number v-model="probeSettings.offline_grace_sec" :min="15" :max="1800" />
+        </t-form-item>
+        <t-form-item>
+          <t-button theme="default" variant="outline" @click="fetchProbeSettings" :loading="settingsLoading">刷新探针设置</t-button>
+        </t-form-item>
+        <t-form-item>
+          <t-button theme="primary" variant="base"  @click="saveProbeSettings" :loading="settingsSaving">保存探针设置</t-button>
+        </t-form-item>
+      </t-form>
 
-      <a-space style="margin-bottom: 12px">
-        <a-input v-model:value="filters.keyword" allow-clear placeholder="按名称/AgentID 搜索" style="width: 240px" />
-        <a-select v-model:value="filters.status" style="width: 140px" :options="statusOptions" allow-clear placeholder="状态" />
-        <a-button type="primary" @click="onSearch">查询</a-button>
-      </a-space>
-      <a-table
+      <t-space style="margin-bottom: 12px">
+        <t-input v-model="filters.keyword" clearable placeholder="按名称/AgentID 搜索" style="width: 240px" />
+        <t-select v-model="filters.status" style="width: 140px" :options="statusOptions" clearable placeholder="状态" />
+        <t-button theme="primary" variant="base"  @click="onSearch">查询</t-button>
+      </t-space>
+      <RecordTable
         row-key="id"
         :columns="columns"
         :data-source="rows"
@@ -43,12 +41,12 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'status'">
-            <a-tag :color="record.status === 'online' ? 'success' : 'default'">
+            <StatusLabel :color="record.status === 'online' ? 'success' : 'default'">
               {{ record.status === "online" ? "在线" : "离线" }}
-            </a-tag>
+            </StatusLabel>
           </template>
           <template v-else-if="column.key === 'tags'">
-            <a-tag v-for="tag in record.tags || []" :key="tag">{{ tag }}</a-tag>
+            <StatusLabel v-for="tag in record.tags || []" :key="tag">{{ tag }}</StatusLabel>
             <span v-if="!(record.tags || []).length" class="subtle">-</span>
           </template>
           <template v-else-if="column.key === 'last_heartbeat_at'">
@@ -59,83 +57,85 @@
           </template>
           <template v-else-if="column.key === 'cpu_usage'">
             <div class="usage-cell">
-              <a-progress
+              <t-progress
                 v-if="readUsage(record, 'cpu') != null"
-                :percent="readUsage(record, 'cpu') || 0"
+                :percentage="readUsage(record, 'cpu') || 0"
                 size="small"
-                :stroke-color="usageColor(readUsage(record, 'cpu'))"
+                :color="usageColor(readUsage(record, 'cpu'))"
               />
               <span v-else class="subtle">-</span>
             </div>
           </template>
           <template v-else-if="column.key === 'mem_usage'">
             <div class="usage-cell">
-              <a-progress
+              <t-progress
                 v-if="readUsage(record, 'mem') != null"
-                :percent="readUsage(record, 'mem') || 0"
+                :percentage="readUsage(record, 'mem') || 0"
                 size="small"
-                :stroke-color="usageColor(readUsage(record, 'mem'))"
+                :color="usageColor(readUsage(record, 'mem'))"
               />
               <span v-else class="subtle">-</span>
             </div>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button type="link" @click="goDetail(record)">详情</a-button>
-              <a-button type="link" @click="openEdit(record)">编辑</a-button>
-              <a-button type="link" @click="resetEnroll(record)">重置注册码</a-button>
-              <a-popconfirm title="确认删除这个探针？" ok-text="删除" cancel-text="取消" @confirm="removeProbe(record)">
-                <a-button type="link" danger>删除</a-button>
-              </a-popconfirm>
-            </a-space>
+            <t-space>
+              <t-button theme="primary" variant="text"  @click="goDetail(record)">详情</t-button>
+              <t-button theme="primary" variant="text"  @click="openEdit(record)">编辑</t-button>
+              <t-button theme="primary" variant="text"  @click="resetEnroll(record)">重置注册码</t-button>
+              <t-popconfirm content="确认删除这个探针？" confirm-btn="删除" cancel-btn="取消" @confirm="removeProbe(record)">
+                <t-button theme="danger" variant="text"  >删除</t-button>
+              </t-popconfirm>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
-    <a-modal v-model:open="createOpen" title="新增探针" @ok="submitCreate" :confirm-loading="creating">
-      <a-form layout="vertical">
-        <a-form-item label="探针名称">
-          <a-input v-model:value="createForm.name" placeholder="例如：香港节点-A" />
-        </a-form-item>
-        <a-form-item label="Agent ID">
-          <a-input v-model:value="createForm.agent_id" placeholder="唯一标识，例如 hk-node-a" />
-        </a-form-item>
-        <a-form-item label="OS 类型">
-          <a-select v-model:value="createForm.os_type" :options="osOptions" />
-        </a-form-item>
-        <a-form-item label="标签">
-          <a-select v-model:value="createForm.tags" mode="tags" :token-separators="[',']" placeholder="region:hkg,role:edge" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="createOpen" header="新增探针" @confirm="submitCreate" :confirm-loading="creating">
+      <t-form :data="createForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="探针名称">
+          <t-input v-model="createForm.name" placeholder="例如：香港节点-A" />
+        </t-form-item>
+        <t-form-item name="agent_id" label="Agent ID">
+          <t-input v-model="createForm.agent_id" placeholder="唯一标识，例如 hk-node-a" />
+        </t-form-item>
+        <t-form-item name="os_type" label="OS 类型">
+          <t-select v-model="createForm.os_type" :options="osOptions" />
+        </t-form-item>
+        <t-form-item name="tags" label="标签">
+          <t-tag-input v-model="createForm.tags"  delimiter="," placeholder="region:hkg,role:edge" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="editOpen" title="编辑探针" @ok="submitEdit" :confirm-loading="editing">
-      <a-form layout="vertical">
-        <a-form-item label="探针名称">
-          <a-input v-model:value="editForm.name" />
-        </a-form-item>
-        <a-form-item label="OS 类型">
-          <a-select v-model:value="editForm.os_type" :options="osOptions" />
-        </a-form-item>
-        <a-form-item label="标签">
-          <a-select v-model:value="editForm.tags" mode="tags" :token-separators="[',']" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="editOpen" header="编辑探针" @confirm="submitEdit" :confirm-loading="editing">
+      <t-form :data="editForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="探针名称">
+          <t-input v-model="editForm.name" />
+        </t-form-item>
+        <t-form-item name="os_type" label="OS 类型">
+          <t-select v-model="editForm.os_type" :options="osOptions" />
+        </t-form-item>
+        <t-form-item name="tags" label="标签">
+          <t-tag-input v-model="editForm.tags"  delimiter="," />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="tokenOpen" title="一次性注册码" :footer="null">
-      <a-alert type="warning" show-icon message="仅展示一次，请尽快配置到探针端。" />
-      <a-typography-paragraph copyable style="margin-top: 12px; word-break: break-all;">
+    <t-dialog v-model:visible="tokenOpen" header="一次性注册码" :footer="false">
+      <NoticeBox theme="warning"  title="仅展示一次，请尽快配置到探针端。" />
+      <t-typography-text copyable style="margin-top: 12px; word-break: break-all;">
         {{ latestToken }}
-      </a-typography-paragraph>
-    </a-modal>
+      </t-typography-text>
+    </t-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import InfoHint from '@/components/InfoHint.vue';
+import { buildAdminUrl } from "@/services/adminPath";
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useRouter } from "vue-router";
 import {
   createAdminProbe,
@@ -421,7 +421,7 @@ const removeProbe = async (record: any) => {
 };
 
 const goDetail = (record: any) => {
-  router.push(`/admin/probes/${record.id}`);
+  router.push(buildAdminUrl(`probes/${record.id}`));
 };
 
 onMounted(() => {

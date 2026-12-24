@@ -44,7 +44,7 @@
                 />
               </template>
               <div v-if="editableSocialLinks.length === 0" class="empty-social">
-                <a-button type="dashed" @click="addSocialItem">+ 添加社交链接</a-button>
+                <t-button theme="default" variant="dashed"  @click="addSocialItem">+ 添加社交链接</t-button>
               </div>
             </template>
             <template v-else>
@@ -98,7 +98,7 @@
               </template>
             </div>
             <div v-if="editableSections.length === 0" class="empty-sections">
-              <a-button type="dashed" @click="addSectionItem">+ 添加栏目</a-button>
+              <t-button theme="default" variant="dashed"  @click="addSectionItem">+ 添加栏目</t-button>
             </div>
           </template>
           <template v-else>
@@ -154,7 +154,7 @@
                 />
               </div>
               <div v-if="editableBeianInfo.length === 0" class="empty-beian">
-                <a-button type="dashed" @click="addBeianItem">+ 添加备案信息</a-button>
+                <t-button theme="default" variant="dashed"  @click="addBeianItem">+ 添加备案信息</t-button>
               </div>
             </template>
             <template v-else>
@@ -222,7 +222,7 @@
               />
             </template>
             <div v-if="editableBadges.length === 0" class="empty-badges">
-              <a-button type="dashed" @click="addBadgeItem">+ 添加徽章</a-button>
+              <t-button theme="default" variant="dashed"  @click="addBadgeItem">+ 添加徽章</t-button>
             </div>
           </template>
           <template v-else>
@@ -237,7 +237,7 @@
 
 <script setup lang="ts">
 import { inject, computed } from 'vue'
-import { Button as AButton } from 'ant-design-vue'
+
 import InlineEdit from '@/components/InlineEdit.vue'
 import SiteLogoMedia from '@/components/brand/SiteLogoMedia.vue'
 

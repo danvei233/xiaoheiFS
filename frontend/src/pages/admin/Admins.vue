@@ -2,11 +2,10 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">管理员管理</div>
-        <div class="subtle">管理系统管理员账号与权限</div>
+        <div class="page-title">管理员管理<InfoHint label="页面说明" text="管理系统管理员账号与权限" /></div>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="openCreate">创建管理员</a-button>
+        <t-button theme="primary" variant="base"  @click="openCreate">创建管理员</t-button>
       </div>
     </div>
 
@@ -19,65 +18,66 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'avatar'">
-          <a-avatar :src="getAvatarUrl(record.qq)" :size="40">
-            {{ record.username?.charAt(0)?.toUpperCase() }}
-          </a-avatar>
+          <AccountAvatar :account="record" size="40px" />
         </template>
         <template v-else-if="column.key === 'permission_group'">
-          <a-tag color="blue">{{ record.permission_group_name || '-' }}</a-tag>
+          <StatusLabel color="blue">{{ record.permission_group_name || '-' }}</StatusLabel>
         </template>
         <template v-else-if="column.key === 'status'">
-          <a-tag :color="record.status === 'active' ? 'success' : 'default'">
+          <StatusLabel :color="record.status === 'active' ? 'success' : 'default'">
             {{ record.status === 'active' ? '启用' : '禁用' }}
-          </a-tag>
+          </StatusLabel>
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a-button type="link" @click="openEdit(record)">编辑</a-button>
-            <a-button
+          <t-space>
+            <t-button theme="primary" variant="text"  @click="openEdit(record)">编辑</t-button>
+            <t-button theme="primary" variant="text"
               v-if="record.id !== currentAdminId"
-              type="link"
+
               @click="toggleAdminStatus(record)"
             >
               {{ record.status === 'active' ? '禁用' : '启用' }}
-            </a-button>
-          </a-space>
+            </t-button>
+          </t-space>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="formOpen" :title="isEdit ? '编辑管理员' : '创建管理员'" @ok="handleSubmit">
-      <a-form ref="formRef" :model="form" :rules="formRules" layout="vertical">
-        <a-form-item label="用户名" name="username">
-          <a-input v-model:value="form.username" placeholder="请输入用户名" :maxlength="INPUT_LIMITS.USERNAME" />
-        </a-form-item>
-        <a-form-item label="邮箱" name="email">
-          <a-input v-model:value="form.email" placeholder="请输入邮箱" :maxlength="INPUT_LIMITS.EMAIL" />
-        </a-form-item>
-        <a-form-item label="QQ" name="qq">
-          <a-input v-model:value="form.qq" placeholder="请输入QQ号" :maxlength="INPUT_LIMITS.QQ" />
-        </a-form-item>
-        <a-form-item v-if="!isEdit" label="密码" name="password">
-          <a-input-password v-model:value="form.password" placeholder="请输入密码" :maxlength="INPUT_LIMITS.PASSWORD" />
-        </a-form-item>
-        <a-form-item label="权限组" name="permission_group_id">
-          <a-select v-model:value="form.permission_group_id" placeholder="请选择权限组">
-            <a-select-option v-for="group in permissionGroups" :key="group.id" :value="group.id">
+    <t-dialog v-model:visible="formOpen" :header="isEdit ? '编辑管理员' : '创建管理员'" @confirm="handleSubmit">
+      <t-form reset-type="initial" ref="formRef" :data="form" :rules="formRules" label-align="top">
+        <t-form-item label="用户名" name="username">
+          <t-input v-model="form.username" placeholder="请输入用户名" :maxlength="INPUT_LIMITS.USERNAME" />
+        </t-form-item>
+        <t-form-item label="邮箱" name="email">
+          <t-input v-model="form.email" placeholder="请输入邮箱" :maxlength="INPUT_LIMITS.EMAIL" />
+        </t-form-item>
+        <t-form-item label="QQ" name="qq">
+          <t-input v-model="form.qq" placeholder="请输入QQ号" :maxlength="INPUT_LIMITS.QQ" />
+        </t-form-item>
+        <t-form-item v-if="!isEdit" label="密码" name="password">
+          <t-input type="password" v-model="form.password" placeholder="请输入密码" :maxlength="INPUT_LIMITS.PASSWORD" />
+        </t-form-item>
+        <t-form-item label="权限组" name="permission_group_id">
+          <t-select v-model="form.permission_group_id" placeholder="请选择权限组">
+            <t-option :label="String(group.name)" v-for="group in permissionGroups" :key="group.id" :value="group.id">
               {{ group.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            </t-option>
+          </t-select>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
+import InfoHint from '@/components/InfoHint.vue';
+import { validationRule } from "@/ui/contracts";
 import { reactive, ref, onMounted, computed, watch } from "vue";
 import ProTable from "@/components/ProTable.vue";
 import { listAdmins, createAdmin, updateAdmin, updateAdminStatus, listPermissionGroups } from "@/services/admin";
 import { useAdminAuthStore } from "@/stores/adminAuth";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
 const adminAuth = useAdminAuthStore();
@@ -113,11 +113,11 @@ const formRules = {
   username: [{ required: true, message: "请输入用户名", trigger: "blur" }],
   email: [
     { required: true, message: "请输入邮箱", trigger: "blur" },
-    { type: "email", message: "请输入有效的邮箱地址", trigger: "blur" }
+    { email: true, message: "请输入有效的邮箱地址", trigger: "blur" }
   ],
   qq: [
     {
-      validator: (rule, value) => {
+      validator: validationRule((rule, value) => {
         if (value && value.trim() !== "") {
           const qqNum = Number(value);
           if (!Number.isInteger(qqNum) || qqNum <= 0) {
@@ -125,7 +125,7 @@ const formRules = {
           }
         }
         return Promise.resolve();
-      },
+      }),
       trigger: "blur"
     }
   ],
@@ -163,17 +163,12 @@ const normalize = (row) => {
     username: row.username ?? row.Username,
     email: row.email ?? row.Email,
     qq: row.qq ?? row.QQ,
-    avatar: row.avatar ?? row.Avatar,
+    avatar: row.avatar_url || row.avatar || row.AvatarURL || row.Avatar,
     status: row.status ?? row.Status,
     permission_group_id: permissionGroupId,
     permission_group_name: permissionGroupName,
     created_at: row.created_at ?? row.CreatedAt
   };
-};
-
-const getAvatarUrl = (qq) => {
-  if (!qq) return "";
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
 };
 
 const fetchData = async () => {
@@ -241,7 +236,7 @@ const openEdit = (record) => {
 
 const handleSubmit = async () => {
   try {
-    await formRef.value?.validate();
+    if (await formRef.value?.validate() !== true) return;
   } catch (e) {
     return;
   }

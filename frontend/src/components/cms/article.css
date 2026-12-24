@@ -1,0 +1,86 @@
+.story-text {
+  font:
+    15px/1.85 system-ui,
+    sans-serif;
+  white-space: normal;
+  color: #27354b;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.story-text :is(h1, h2, h3, h4) {
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 1em 0 0.5em;
+  color: #13233c;
+}
+.story-text h1 {
+  font-size: 26px;
+}
+.story-text h2 {
+  font-size: 22px;
+}
+.story-text h3 {
+  font-size: 18px;
+}
+.story-text p {
+  margin: 0.65em 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.story-text img,
+.story-cover {
+  display: block;
+  margin: 12px auto;
+  max-width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+}
+.story-text img.ProseMirror-selectednode {
+  outline: 2px solid #0052d9;
+}
+.story-text blockquote {
+  margin: 1em 0;
+  padding: 4px 16px;
+  background: #f2f6fc;
+  border-left: 3px solid #3982ef;
+  color: #485a70;
+}
+.story-text a {
+  color: #0052d9;
+  text-decoration: underline;
+}
+.story-text :is(ol, ul) {
+  padding-left: 24px;
+  margin: 10px 0;
+}
+.story-text ul {
+  list-style: disc;
+}
+.story-text ol {
+  list-style: decimal;
+}
+.story-text pre {
+  background: #162238;
+  color: #eff5ff;
+  white-space: pre-wrap;
+  padding: 12px;
+  border-radius: 5px;
+}
+.story-text :not(pre) > code {
+  background: #eff4fb;
+  padding: 2px 5px;
+}
+.story-text hr {
+  border: none;
+  border-top: 1px solid #dfe6ef;
+  margin: 20px 0;
+}
+.story-text table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.story-text :is(td, th) {
+  border: 1px solid #e1e7ef;
+  padding: 6px;
+}

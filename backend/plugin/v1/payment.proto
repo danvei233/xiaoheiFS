@@ -20,6 +20,7 @@ service PaymentService {
   rpc ListMethods(Empty) returns (ListMethodsResponse);
   rpc CreatePayment(CreatePaymentRpcRequest) returns (PaymentCreateResponse);
   rpc QueryPayment(QueryPaymentRpcRequest) returns (PaymentQueryResponse);
+  rpc ClosePayment(QueryPaymentRpcRequest) returns (PaymentQueryResponse);
   rpc Refund(RefundRpcRequest) returns (RefundResponse);
   rpc VerifyNotify(VerifyNotifyRequest) returns (NotifyVerifyResult);
 }
@@ -78,6 +79,8 @@ message RefundRpcRequest {
   string refund_no = 3;
   int64 amount = 4;
   string reason = 5;
+  string order_no = 6;
+  int64 total_amount = 7;
 }
 
 message RefundResponse {

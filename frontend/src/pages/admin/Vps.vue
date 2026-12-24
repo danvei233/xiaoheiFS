@@ -2,19 +2,20 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">VPS 管理</div>
-        <div class="subtle">管理实例状态与生命周期</div>
+        <div class="page-title">VPS 管理<InfoHint label="页面说明" text="管理实例状态与生命周期" /></div>
       </div>
-      <a-button type="primary" @click="openCreateRecord">一键添加记录</a-button>
+      <t-button theme="primary" variant="base"  @click="openCreateRecord">一键添加记录</t-button>
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
       :status-options="statusOptions"
       :status-tabs="statusTabs"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       @export="exportCsv"
     />
     <ProTable
@@ -26,7 +27,8 @@
       @change="onTableChange"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'status'">
+        <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+        <template v-else-if="column.key === 'status'">
           <VpsStatusTag :status="record.status" />
         </template>
         <template v-else-if="column.key === 'admin_status'">
@@ -36,289 +38,311 @@
           <span>{{ formatLocalDateTime(record.expire_at) }}</span>
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-dropdown>
-            <a class="subtle">操作</a>
-            <template #overlay>
-              <a-menu>
-                <a-menu-item @click="openEdit(record)">编辑</a-menu-item>
-                <a-menu-item @click="openStatus(record)">设置状态</a-menu-item>
-                <a-menu-item @click="openExpire(record)">修改到期</a-menu-item>
-                <a-menu-item @click="refresh(record)">刷新</a-menu-item>
-                <a-menu-item @click="emergencyRenew(record)">紧急续费</a-menu-item>
-                <a-menu-item @click="confirmAction('锁定该实例?', () => lock(record))">锁定</a-menu-item>
-                <a-menu-item @click="confirmAction('解锁该实例?', () => unlock(record))">解锁</a-menu-item>
-                <a-menu-item @click="openResize(record)">改配</a-menu-item>
-                <a-menu-item danger @click="openDelete(record)">删除</a-menu-item>
-              </a-menu>
+          <t-button theme="primary" variant="text" @click="showInstance(record.id)">详情</t-button>
+          <ActionMenu>
+            <t-button theme="primary" variant="text">操作</t-button>
+            <template #content>
+              <div>
+                <t-button variant="text" theme="default" @click="openEdit(record)">编辑</t-button>
+                <t-button variant="text" theme="default" @click="openStatus(record)">设置状态</t-button>
+                <t-button variant="text" theme="default" @click="openExpire(record)">修改到期</t-button>
+                <t-button variant="text" theme="default" @click="refresh(record)">刷新</t-button>
+                <t-button variant="text" theme="default" @click="emergencyRenew(record)">紧急续费</t-button>
+                <t-button variant="text" theme="default" @click="confirmAction('锁定该实例?', () => lock(record))">锁定</t-button>
+                <t-button variant="text" theme="default" @click="confirmAction('解锁该实例?', () => unlock(record))">解锁</t-button>
+                <t-button variant="text" theme="default" @click="openResize(record)">改配</t-button>
+                <t-button variant="text" theme="danger"  @click="openDelete(record)">删除</t-button>
+              </div>
             </template>
-          </a-dropdown>
+          </ActionMenu>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="createOpen" title="一键添加记录" width="720px" @ok="submitCreateRecord" :confirm-loading="createLoading">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="用户" required>
-              <a-select
-                v-model:value="createForm.user_id"
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="instanceOpen" header="实例详情" size="520px">
+      <template v-if="instance">
+        <t-descriptions :column="1" bordered size="small">
+          <t-descriptions-item label="实例名称">{{ instance.name }} (#{{ instance.id }})</t-descriptions-item>
+          <t-descriptions-item label="用户"><AdminUserIdentity :id="instance.user_id" /></t-descriptions-item>
+          <t-descriptions-item label="运行状态"><VpsStatusTag :status="instance.status" /></t-descriptions-item>
+          <t-descriptions-item label="管理状态"><StatusTag :status="instance.admin_status" /></t-descriptions-item>
+          <t-descriptions-item label="地域">{{ instance.region || '—' }}</t-descriptions-item>
+          <t-descriptions-item label="套餐">{{ instance.package_name || '—' }}</t-descriptions-item>
+          <t-descriptions-item label="配置">{{ instance.cpu }} 核 · {{ instance.memory_gb }} GB 内存 · {{ instance.disk_gb }} GB 磁盘</t-descriptions-item>
+          <t-descriptions-item label="带宽">{{ instance.bandwidth_mbps }} Mbps</t-descriptions-item>
+          <t-descriptions-item label="月费">¥{{ Number(instance.monthly_price).toFixed(2) }}</t-descriptions-item>
+          <t-descriptions-item label="到期时间">{{ formatLocalDateTime(instance.expire_at) }}</t-descriptions-item>
+        </t-descriptions>
+        <t-space style="margin-top:16px">
+          <t-button @click="instanceOpen=false; openEdit(instance)">编辑实例</t-button>
+          <t-button variant="outline" @click="instanceOpen=false; openExpire(instance)">修改到期</t-button>
+        </t-space>
+      </template>
+    </t-drawer>
+    <t-dialog v-model:visible="createOpen" header="一键添加记录" destroy-on-close width="720px" @confirm="submitCreateRecord" :confirm-loading="createLoading">
+      <t-form ref="createFormRef" :rules="createRules" :data="createForm" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="user_id" label="用户" required-mark>
+              <t-select
+                v-model="createForm.user_id"
                 placeholder="选择用户"
-                show-search
-                option-filter-prop="label"
+                filterable
+
               >
-                <a-select-option
+                <t-option
                   v-for="item in createUsers"
                   :key="item.id"
                   :value="item.id"
                   :label="`${item.username || '用户'} (#${item.id}) ${item.email || ''}`"
                 >
                   {{ item.username || `用户#${item.id}` }} (ID: {{ item.id }}) <span v-if="item.email">- {{ item.email }}</span>
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="机器名" required>
-              <a-input v-model:value="createForm.name" placeholder="必须与自动化系统机器名一致" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="商品类型" required>
-              <a-select v-model:value="createForm.goods_type_id" placeholder="选择商品类型" @change="onCreateGoodsTypeChange">
-                <a-select-option v-for="item in createGoodsTypes" :key="item.id" :value="item.id">
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="name" label="机器名" required-mark>
+              <t-input v-model="createForm.name" placeholder="必须与自动化系统机器名一致" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="goods_type_id" label="商品类型" required-mark>
+              <t-select v-model="createForm.goods_type_id" placeholder="选择商品类型" @change="onCreateGoodsTypeChange">
+                <t-option :label="String(item.name || item.code || item.id)" v-for="item in createGoodsTypes" :key="item.id" :value="item.id">
                   {{ item.name || item.code || item.id }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="地区" required>
-              <a-select v-model:value="createForm.region_id" placeholder="选择地区" @change="onCreateRegionChange">
-                <a-select-option v-for="item in createRegions" :key="item.id" :value="item.id">
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="region_id" label="地区" required-mark>
+              <t-select v-model="createForm.region_id" placeholder="选择地区" @change="onCreateRegionChange">
+                <t-option :label="String(item.name || item.code || item.id)" v-for="item in createRegions" :key="item.id" :value="item.id">
                   {{ item.name || item.code || item.id }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="线路" required>
-              <a-select v-model:value="createForm.line_id" placeholder="选择线路" @change="onCreateLineChange">
-                <a-select-option v-for="item in createLines" :key="item.id" :value="item.id">
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="line_id" label="线路" required-mark>
+              <t-select v-model="createForm.line_id" placeholder="选择线路" @change="onCreateLineChange">
+                <t-option :label="String(item.name || item.id)" v-for="item in createLines" :key="item.id" :value="item.id">
                   {{ item.name || item.id }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="套餐" required>
-              <a-select v-model:value="createForm.package_id" placeholder="选择套餐" @change="onCreatePackageChange">
-                <a-select-option v-for="item in createPackages" :key="item.id" :value="item.id">
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="package_id" label="套餐" required-mark>
+              <t-select v-model="createForm.package_id" placeholder="选择套餐" @change="onCreatePackageChange">
+                <t-option :label="String(item.name || item.id)" v-for="item in createPackages" :key="item.id" :value="item.id">
                   {{ item.name || item.id }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="价格(月费)" required>
-              <a-input-number v-model:value="createForm.monthly_price" :min="0" :precision="2" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="到期时间">
-              <a-date-picker v-model:value="createForm.expire_at" show-time style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+                </t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="monthly_price" label="价格(月费)" required-mark>
+              <t-input-number v-model="createForm.monthly_price" :min="0" :decimal-places="2" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="expire_at" label="到期时间">
+              <CalendarField v-model="createForm.expire_at" show-time style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="statusOpen" title="设置实例状态" @ok="submitStatus">
-      <a-form layout="vertical">
-        <a-form-item label="状态">
-          <a-select v-model:value="statusForm.status">
-            <a-select-option value="normal">normal</a-select-option>
-            <a-select-option value="abuse">abuse</a-select-option>
-            <a-select-option value="fraud">fraud</a-select-option>
-            <a-select-option value="locked">locked</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="原因">
-          <a-textarea v-model:value="statusForm.reason" rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="statusOpen" header="设置实例状态" @confirm="submitStatus">
+      <t-form :data="statusForm" reset-type="initial" label-align="top">
+        <t-form-item name="status" label="状态">
+          <t-select v-model="statusForm.status">
+            <t-option label="normal" value="normal">normal</t-option>
+            <t-option label="abuse" value="abuse">abuse</t-option>
+            <t-option label="fraud" value="fraud">fraud</t-option>
+            <t-option label="locked" value="locked">locked</t-option>
+          </t-select>
+        </t-form-item>
+        <t-form-item name="reason" label="原因">
+          <t-textarea v-model="statusForm.reason" :autosize="{minRows:3,maxRows:Math.max(12,3)}" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="renewOpen" title="紧急续费" @ok="submitRenew">
-      <a-form layout="vertical">
-        <a-form-item label="执行策略">
-          <div class="subtle">Use lifecycle settings for days, window, and cooldown.</div>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="renewOpen" header="紧急续费" @confirm="submitRenew">
+      <NoticeBox theme="info" title="紧急续费将按生命周期设置的天数、时间窗口和冷却期执行。" />
+    </t-dialog>
 
-    <a-modal v-model:open="resizeOpen" title="改配" @ok="submitResize">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="CPU">
-              <a-input-number v-model:value="resizeForm.cpu" :min="0" style="width: 100%" />
-            </a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="内存(GB)">
-              <a-input-number v-model:value="resizeForm.memory_gb" :min="0" style="width: 100%" />
-            </a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="磁盘(GB)">
-              <a-input-number v-model:value="resizeForm.disk_gb" :min="0" style="width: 100%" />
-            </a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="带宽(Mbps)">
-              <a-input-number v-model:value="resizeForm.bandwidth_mbps" :min="0" style="width: 100%" />
-            </a-form-item></a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="resizeOpen" header="改配" @confirm="submitResize">
+      <t-form :data="resizeForm" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="cpu" label="CPU">
+              <t-input-number v-model="resizeForm.cpu" :min="0" style="width: 100%" />
+            </t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="memory_gb" label="内存(GB)">
+              <t-input-number v-model="resizeForm.memory_gb" :min="0" style="width: 100%" />
+            </t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="disk_gb" label="磁盘(GB)">
+              <t-input-number v-model="resizeForm.disk_gb" :min="0" style="width: 100%" />
+            </t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="bandwidth_mbps" label="带宽(Mbps)">
+              <t-input-number v-model="resizeForm.bandwidth_mbps" :min="0" style="width: 100%" />
+            </t-form-item></t-col>
+        </t-row>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="expireOpen" title="修改到期时间" @ok="submitExpire">
-      <a-form layout="vertical">
-        <a-form-item label="到期时间">
-          <a-date-picker v-model:value="expireForm.expire_at" show-time style="width: 100%" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="expireOpen" header="修改到期时间" @confirm="submitExpire">
+      <t-form :data="expireForm" reset-type="initial" label-align="top">
+        <t-form-item name="expire_at" label="到期时间">
+          <CalendarField v-model="expireForm.expire_at" show-time style="width: 100%" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="deleteOpen" title="删除实例" @ok="submitDelete">
-      <a-form layout="vertical">
-        <a-form-item label="删除原因">
-          <a-textarea v-model:value="deleteReason" rows="3" placeholder="可选，便于审计与自动退款" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="deleteOpen" header="删除实例" @confirm="submitDelete">
+      <t-form :data="{ deleteReason }" reset-type="initial" label-align="top">
+        <t-form-item label="删除原因">
+          <t-textarea v-model="deleteReason" :autosize="{minRows:3,maxRows:Math.max(12,3)}" placeholder="可选，便于审计与自动退款" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="editOpen" title="编辑 VPS" width="640px" @ok="submitEdit">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="同步模式">
-              <a-select v-model:value="editForm.sync_mode">
-                <a-select-option value="local">只修改本地</a-select-option>
-                <a-select-option value="automation">同步到自动化</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="套餐 ID">
-              <a-input-number v-model:value="editForm.package_id" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="月费">
-              <a-input-number v-model:value="editForm.monthly_price" :min="0" :precision="2" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="套餐名称">
-              <a-input v-model:value="editForm.package_name" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="8">
-            <a-form-item label="CPU (核)">
-              <a-input-number v-model:value="editForm.cpu" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="8">
-            <a-form-item label="内存 (GB)">
-              <a-input-number v-model:value="editForm.memory_gb" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="8">
-            <a-form-item label="磁盘 (GB)">
-              <a-input-number v-model:value="editForm.disk_gb" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="带宽 (Mbps)">
-              <a-input-number v-model:value="editForm.bandwidth_mbps" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="端口数">
-              <a-input-number v-model:value="editForm.port_num" :min="0" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="地区">
-              <a-input v-model:value="editForm.region" disabled />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="线路 ID">
-              <a-input-number v-model:value="editForm.line_id" disabled style="width: 100%" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="实例名称">
-              <a-input v-model:value="editForm.name" disabled />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="自动化实例 ID">
-              <a-input v-model:value="editForm.automation_instance_id" disabled />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12">
-            <a-form-item label="状态">
-              <a-select v-model:value="editForm.status">
-                <a-select-option value="running">运行中</a-select-option>
-                <a-select-option value="stopped">已关机</a-select-option>
-                <a-select-option value="provisioning">开通中</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="管理状态">
-              <a-select v-model:value="editForm.admin_status">
-                <a-select-option value="normal">normal</a-select-option>
-                <a-select-option value="abuse">abuse</a-select-option>
-                <a-select-option value="fraud">fraud</a-select-option>
-                <a-select-option value="locked">locked</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-form-item label="系统镜像 ID">
-          <a-input-number v-model:value="editForm.system_id" :min="0" style="width: 100%" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <t-dialog v-model:visible="editOpen" header="编辑 VPS" width="640px" @confirm="submitEdit">
+      <t-form :data="editForm" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="sync_mode" label="同步模式">
+              <t-select v-model="editForm.sync_mode">
+                <t-option label="只修改本地" value="local">只修改本地</t-option>
+                <t-option label="同步到自动化" value="automation">同步到自动化</t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="package_id" label="套餐 ID">
+              <t-input-number v-model="editForm.package_id" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="monthly_price" label="月费">
+              <t-input-number v-model="editForm.monthly_price" :min="0" :decimal-places="2" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="package_name" label="套餐名称">
+              <t-input v-model="editForm.package_name" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="4">
+            <t-form-item name="cpu" label="CPU (核)">
+              <t-input-number v-model="editForm.cpu" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="4">
+            <t-form-item name="memory_gb" label="内存 (GB)">
+              <t-input-number v-model="editForm.memory_gb" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="4">
+            <t-form-item name="disk_gb" label="磁盘 (GB)">
+              <t-input-number v-model="editForm.disk_gb" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="bandwidth_mbps" label="带宽 (Mbps)">
+              <t-input-number v-model="editForm.bandwidth_mbps" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="port_num" label="端口数">
+              <t-input-number v-model="editForm.port_num" :min="0" style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="region" label="地区">
+              <t-input v-model="editForm.region" disabled />
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="line_id" label="线路 ID">
+              <t-input-number v-model="editForm.line_id" disabled style="width: 100%" />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="name" label="实例名称">
+              <t-input v-model="editForm.name" disabled />
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="automation_instance_id" label="自动化实例 ID">
+              <t-input v-model="editForm.automation_instance_id" disabled />
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6">
+            <t-form-item name="status" label="状态">
+              <t-select v-model="editForm.status">
+                <t-option label="运行中" value="running">运行中</t-option>
+                <t-option label="已关机" value="stopped">已关机</t-option>
+                <t-option label="开通中" value="provisioning">开通中</t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="admin_status" label="管理状态">
+              <t-select v-model="editForm.admin_status">
+                <t-option label="normal" value="normal">normal</t-option>
+                <t-option label="abuse" value="abuse">abuse</t-option>
+                <t-option label="fraud" value="fraud">fraud</t-option>
+                <t-option label="locked" value="locked">locked</t-option>
+              </t-select>
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-form-item name="system_id" label="系统镜像 ID">
+          <t-input-number v-model="editForm.system_id" :min="0" style="width: 100%" />
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
+import InfoHint from '@/components/InfoHint.vue';
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
+import { matchesRecord } from "@/components/admin/filters";
+import { reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import StatusTag from "@/components/StatusTag.vue";
 import VpsStatusTag from "@/components/VpsStatusTag.vue";
 import {
   listAdminVps,
+  getAdminVpsDetail,
   createAdminVps,
   listAdminUsers,
   listGoodsTypes,
@@ -335,7 +359,7 @@ import {
   emergencyRenewAdminVps,
   updateAdminVpsExpire
 } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const filters = reactive({ keyword: "", status: undefined, range: [] });
 const statusOptions = [
@@ -405,7 +429,7 @@ const editForm = reactive({
 
 const columns = [
   { title: "实例 ID", dataIndex: "id", key: "id" },
-  { title: "用户", dataIndex: "user_id", key: "user_id" },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "地区", dataIndex: "region", key: "region" },
   { title: "套餐", dataIndex: "package_name", key: "package_name" },
   { title: "月费", dataIndex: "monthly_price", key: "monthly_price" },
@@ -509,6 +533,7 @@ const normalize = (row) => {
     package_id: row.package_id ?? row.PackageID ?? 0,
     status: resolvedStatus,
     admin_status: row.admin_status ?? row.AdminStatus,
+    created_at: row.created_at ?? row.CreatedAt,
     expire_at: row.expire_at ?? row.ExpireAt,
     monthly_price: row.monthly_price ?? row.MonthlyPrice ?? 0,
     package_name: row.package_name ?? row.PackageName ?? "",
@@ -522,6 +547,26 @@ const normalize = (row) => {
     automation_instance_id: row.automation_instance_id ?? row.AutomationInstanceID ?? ""
   };
 };
+
+const instance = ref(null);
+const instanceOpen = ref(false);
+const route = useRoute();
+let latestRequest = 0;
+
+async function showInstance(id) {
+  const request = ++latestRequest;
+  try {
+    const {data} = await getAdminVpsDetail(id);
+    if (request !== latestRequest) return;
+    instance.value = normalize(data);
+    instanceOpen.value = true;
+  } catch {
+    message.error("无法加载实例详情");
+  }
+}
+watch(() => route.query.id, id => {
+  if (typeof id === "string" && /^[1-9]\d*$/.test(id)) showInstance(id);
+}, {immediate:true});
 
 const formatLocalDateTime = (value) => {
   if (!value) return "-";
@@ -576,7 +621,9 @@ const fetchData = async () => {
       offset: (pagination.current - 1) * pagination.pageSize
     });
     const payload = res.data || {};
-    let items = (payload.items || []).map(normalize);
+    let items = (payload.items || []).map(normalize).filter(item =>
+      matchesRecord(filters, [item.id,item.name,item.region,item.user_id,item.package_name], item.created_at)
+    );
     if (filters.status) {
       items = items.filter((item) => item.admin_status === filters.status);
     }
@@ -635,11 +682,17 @@ const onCreatePackageChange = () => {
   }
 };
 
+const createFormRef = ref();
+const createRules = {
+  user_id: [{ required: true, message: "请选择用户" }],
+  name: [{ required: true, message: "请输入机器名" }],
+  goods_type_id: [{ required: true, message: "请选择商品类型" }],
+  region_id: [{ required: true, message: "请选择地区" }],
+  line_id: [{ required: true, message: "请选择线路" }],
+  package_id: [{ required: true, message: "请选择套餐" }]
+};
 const submitCreateRecord = async () => {
-  if (!createForm.user_id || !createForm.name || !createForm.goods_type_id || !createForm.region_id || !createForm.line_id || !createForm.package_id) {
-    message.error("请完整填写必填项");
-    return;
-  }
+  if (createLoading.value || await createFormRef.value?.validate() !== true) return;
   const expireAt = createForm.expire_at?.toISOString ? createForm.expire_at.toISOString() : createForm.expire_at;
   createLoading.value = true;
   try {

@@ -46,7 +46,7 @@ func (h *Handler) AdminGoodsTypes(c *gin.Context) {
 	for _, gt := range items {
 		it := goodsTypeItem{GoodsType: gt}
 		if gt.AutomationPluginID != "" && gt.AutomationInstanceID != "" {
-			if cfgJSON, err := h.pluginAdmin.GetConfigInstance(c, "automation", gt.AutomationPluginID, gt.AutomationInstanceID); err == nil {
+			if cfgJSON, err := h.goodsTypes.Config(c, gt); err == nil {
 				var cfg struct {
 					BaseURL string `json:"base_url"`
 				}
@@ -60,35 +60,57 @@ func (h *Handler) AdminGoodsTypes(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": out})
 }
 
+func (h *Handler) AdminGoodsConfig(c *gin.Context) {
+	var uri adminIDURI
+	if err := c.ShouldBindUri(&uri); err != nil || h.goodsTypes == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidId.Error()})
+		return
+	}
+	gt, err := h.goodsTypes.Get(c, uri.ID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+	raw, err := h.goodsTypes.Config(c, gt)
+	if err != nil {
+		writePluginHandlerError(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"plugin_id": gt.AutomationPluginID, "config_json": raw})
+}
+
 func (h *Handler) AdminGoodsTypeCreate(c *gin.Context) {
 	if h.goodsTypes == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrNotSupported.Error()})
 		return
 	}
 	var payload struct {
-		Code               string `json:"code"`
-		Name               string `json:"name"`
-		Active             bool   `json:"active"`
-		SortOrder          int    `json:"sort_order"`
-		AutomationPluginID string `json:"automation_plugin_id"`
-		AutomationInstance string `json:"automation_instance_id"`
+		Code               string  `json:"code"`
+		Name               string  `json:"name"`
+		Active             bool    `json:"active"`
+		SortOrder          int     `json:"sort_order"`
+		AutomationPluginID string  `json:"automation_plugin_id"`
+		Config             *string `json:"automation_config_json" binding:"omitempty,max=262144"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
 	gt := &domain.GoodsType{
-		Code:                 strings.TrimSpace(payload.Code),
-		Name:                 strings.TrimSpace(payload.Name),
-		Active:               payload.Active,
-		SortOrder:            payload.SortOrder,
-		AutomationCategory:   "automation",
-		AutomationPluginID:   strings.TrimSpace(payload.AutomationPluginID),
-		AutomationInstanceID: strings.TrimSpace(payload.AutomationInstance),
+		Code:               strings.TrimSpace(payload.Code),
+		Name:               strings.TrimSpace(payload.Name),
+		Active:             payload.Active,
+		SortOrder:          payload.SortOrder,
+		AutomationCategory: "automation",
+		AutomationPluginID: strings.TrimSpace(payload.AutomationPluginID),
 	}
-	if err := h.goodsTypes.Create(c, gt); err != nil {
+	if err := h.goodsTypes.Save(c, gt, payload.Config); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	if payload.Config != nil && h.adminSvc != nil {
+		h.adminSvc.Audit(c, getUserID(c), "goods_type.config_update", "goods_type", strconv.FormatInt(gt.ID, 10), gin.H{"plugin_id": gt.AutomationPluginID})
 	}
 	c.JSON(http.StatusOK, gt)
 }
@@ -104,30 +126,32 @@ func (h *Handler) AdminGoodsTypeUpdate(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		Code               string `json:"code"`
-		Name               string `json:"name"`
-		Active             bool   `json:"active"`
-		SortOrder          int    `json:"sort_order"`
-		AutomationPluginID string `json:"automation_plugin_id"`
-		AutomationInstance string `json:"automation_instance_id"`
+		Code               string  `json:"code"`
+		Name               string  `json:"name"`
+		Active             bool    `json:"active"`
+		SortOrder          int     `json:"sort_order"`
+		AutomationPluginID string  `json:"automation_plugin_id"`
+		Config             *string `json:"automation_config_json" binding:"omitempty,max=262144"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
 	gt := domain.GoodsType{
-		ID:                   uri.ID,
-		Code:                 strings.TrimSpace(payload.Code),
-		Name:                 strings.TrimSpace(payload.Name),
-		Active:               payload.Active,
-		SortOrder:            payload.SortOrder,
-		AutomationCategory:   "automation",
-		AutomationPluginID:   strings.TrimSpace(payload.AutomationPluginID),
-		AutomationInstanceID: strings.TrimSpace(payload.AutomationInstance),
+		ID:                 uri.ID,
+		Code:               strings.TrimSpace(payload.Code),
+		Name:               strings.TrimSpace(payload.Name),
+		Active:             payload.Active,
+		SortOrder:          payload.SortOrder,
+		AutomationCategory: "automation",
+		AutomationPluginID: strings.TrimSpace(payload.AutomationPluginID),
 	}
-	if err := h.goodsTypes.Update(c, gt); err != nil {
+	if err := h.goodsTypes.Save(c, &gt, payload.Config); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	if payload.Config != nil && h.adminSvc != nil {
+		h.adminSvc.Audit(c, getUserID(c), "goods_type.config_update", "goods_type", strconv.FormatInt(gt.ID, 10), gin.H{"plugin_id": gt.AutomationPluginID})
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
@@ -159,14 +183,41 @@ func (h *Handler) AdminGoodsTypeSyncAutomation(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidId.Error()})
 		return
 	}
+	if c.Query("review") == "1" {
+		var req appintegration.ReviewRequest
+		if err := bindJSON(c, &req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
+			return
+		}
+		provider, ok := h.integration.(interface {
+			ReviewCatalog(context.Context, int64, appintegration.ReviewRequest) (appintegration.ReviewResult, error)
+		})
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrNotSupported.Error()})
+			return
+		}
+		res, err := provider.ReviewCatalog(c.Request.Context(), uri.ID, req)
+		if err != nil {
+			switch err {
+			case domain.ErrCatalogUnavailable, domain.ErrCatalogSelection, domain.ErrCatalogStale, domain.ErrCatalogSource:
+				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			default:
+				c.JSON(http.StatusBadRequest, gin.H{"error": "读取上游或保存目录失败，请检查插件连接和同步范围"})
+			}
+			return
+		}
+		c.JSON(http.StatusOK, res)
+		return
+	}
 	var query struct {
-		Mode string `form:"mode" binding:"omitempty,oneof=merge replace"`
+		Mode  string   `form:"mode" binding:"omitempty,oneof=merge replace"`
+		Scope []string `form:"scope" binding:"omitempty,min=1,max=4,dive,oneof=regions lines products images"`
 	}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidInput.Error()})
 		return
 	}
-	result, err := h.integration.SyncAutomationForGoodsType(c, uri.ID, query.Mode)
+	result, err := h.integration.SyncAutomationForGoodsType(c, uri.ID, query.Mode, query.Scope...)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -636,7 +687,7 @@ func filterVisiblePlanGroups(items []domain.PlanGroup) []domain.PlanGroup {
 	}
 	out := make([]domain.PlanGroup, 0, len(items))
 	for _, item := range items {
-		if item.Active && item.Visible {
+		if item.Active && item.Visible && !item.UpstreamPaused {
 			out = append(out, item)
 		}
 	}

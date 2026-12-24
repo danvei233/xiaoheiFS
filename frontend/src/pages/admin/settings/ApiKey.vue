@@ -2,20 +2,22 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">API Keys</div>
-        <div class="subtle">创建与管理 API Key</div>
+        <div class="page-title">API Keys<InfoHint label="页面说明" text="创建与管理 API Key" /></div>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="openCreate">创建 API Key</a-button>
+        <t-button theme="primary" variant="base"  @click="openCreate">创建 API Key</t-button>
       </div>
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      placeholder="本页关键词搜索"
+      :show-range="false"
       :status-options="statusOptions"
       @search="fetchData"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       :show-export="false"
     />
     <ProTable
@@ -23,42 +25,45 @@
       :data-source="dataSource"
       :loading="loading"
       :pagination="pagination"
+      @change="pager => { Object.assign(pagination, pager); fetchData() }"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'action'">
-          <a-space>
-            <a-button size="small" @click="copy(record)">复制</a-button>
+          <t-space>
+            <t-button theme="default" variant="outline" size="small" @click="copy(record)">复制</t-button>
             <ConfirmAction title="确认切换状态?" @confirm="toggle(record)">
-              <a-button size="small">切换状态</a-button>
+              <t-button theme="default" variant="outline" size="small">切换状态</t-button>
             </ConfirmAction>
-          </a-space>
+          </t-space>
         </template>
       </template>
     </ProTable>
 
-    <a-modal v-model:open="createOpen" title="创建 API Key" @ok="create">
-      <a-form layout="vertical">
-        <a-form-item label="名称"><a-input v-model:value="createForm.name" /></a-form-item>
-        <a-form-item label="权限组">
-          <a-select
-            v-model:value="createForm.permission_group_id"
+    <t-dialog v-model:visible="createOpen" header="创建 API Key" @confirm="create">
+      <t-form :data="createForm" reset-type="initial" label-align="top">
+        <t-form-item name="name" label="名称"><t-input v-model="createForm.name" /></t-form-item>
+        <t-form-item name="permission_group_id" label="权限组">
+          <t-select
+            v-model="createForm.permission_group_id"
             placeholder="请选择权限组"
             :options="permissionGroupOptions"
             style="width: 100%"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
+import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import ConfirmAction from "@/components/ConfirmAction.vue";
 import { listApiKeys, updateApiKeyStatus, createApiKey, listPermissionGroups } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const filters = reactive({ keyword: "", status: undefined, range: [] });
 const statusOptions = [
@@ -125,7 +130,7 @@ const fetchData = async () => {
       return item;
     });
     if (filters.keyword) {
-      items = items.filter((item) => item.key_hash?.includes(filters.keyword));
+      items = items.filter((item) => matchesRecord(filters, [item.name, item.key_hash]));
     }
     if (filters.status) {
       items = items.filter((item) => item.status === filters.status);

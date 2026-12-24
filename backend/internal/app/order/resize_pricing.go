@@ -159,7 +159,7 @@ func (s *OrderService) quoteResize(ctx context.Context, inst domain.VPSInstance,
 		}
 		quote.RefundAmount = refund
 		if refund > 0 {
-			quote.RefundToWallet = true
+			quote.RefundToWallet = policy.RefundToWallet
 		}
 	}
 	return quote, targetSpec, nil

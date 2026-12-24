@@ -1,15 +1,15 @@
 <template>
-  <a-form layout="vertical" class="schema-form">
-    <a-alert
+  <t-form :data="localModel" reset-type="initial" label-align="top" class="schema-form">
+    <NoticeBox
       v-if="!isObjectRoot"
-      type="warning"
-      show-icon
-      message="该插件未提供可渲染的 JSON Schema（仅支持 object/properties）"
+      theme="warning"
+
+      title="该插件未提供可渲染的 JSON Schema（仅支持 object/properties）"
       style="margin-bottom: 12px"
     />
     <template v-else>
       <JsonSchemaField
-        v-for="key in orderedKeys"
+        v-for="key in visibleKeys"
         :key="key"
         :schema="schema.properties[key]"
         :path="[key]"
@@ -18,7 +18,7 @@
         :ui="uiSchema?.[key]"
       />
     </template>
-  </a-form>
+  </t-form>
 </template>
 
 <script setup lang="ts">
@@ -73,6 +73,10 @@ watch(
   localModel,
   () => {
     if (syncingFromParent) return;
+    for (const [key, field] of Object.entries<any>(props.schema?.properties || {})) {
+      const toggle = field["x-confirm-for"];
+      if (toggle && localModel[toggle] !== true) delete localModel[key];
+    }
     const next = safeParse(localModel);
     const nextSnapshot = snapshotOf(next);
     if (nextSnapshot === lastSnapshot) return;
@@ -100,10 +104,14 @@ const orderedKeys = computed(() => {
   for (const k of keys) if (!out.includes(k)) out.push(k);
   return out;
 });
+const visibleKeys = computed(() => orderedKeys.value.filter((key: string) => {
+  const toggle = props.schema.properties[key]["x-confirm-for"];
+  return !toggle || localModel[toggle] === true;
+}));
 </script>
 
 <style scoped>
-.schema-form :deep(.ant-form-item) {
+.schema-form :deep(.t-form__item) {
   margin-bottom: 12px;
 }
 </style>

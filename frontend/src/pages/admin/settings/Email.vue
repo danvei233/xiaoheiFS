@@ -2,102 +2,100 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">邮件与模板</div>
-        <div class="subtle">SMTP 配置与模板管理</div>
+        <div class="page-title">邮件与模板<InfoHint label="页面说明" text="SMTP 配置与模板管理" /></div>
       </div>
       <div class="page-header-actions">
-        <a-button type="primary" @click="save">保存配置</a-button>
+        <t-button theme="primary" variant="base"  @click="save">保存配置</t-button>
       </div>
     </div>
 
-    <a-card class="card">
-      <a-form layout="vertical">
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="SMTP Host"><a-input v-model:value="form.smtp_host" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="SMTP Port"><a-input v-model:value="form.smtp_port" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="SMTP User"><a-input v-model:value="form.smtp_user" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="SMTP Pass"><a-input v-model:value="form.smtp_pass" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="SMTP From"><a-input v-model:value="form.smtp_from" /></a-form-item>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="启用 SMTP"><a-switch v-model:checked="form.smtp_enabled" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="启用邮件"><a-switch v-model:checked="form.email_enabled" /></a-form-item></a-col>
-        </a-row>
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item label="到期提醒邮件"><a-switch v-model:checked="form.email_expire_enabled" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="到期提醒天数"><a-input-number v-model:value="form.expire_reminder_days" :min="1" /></a-form-item></a-col>
-        </a-row>
-        <a-divider />
-        <a-form-item label="SMTP 测试">
+    <t-card class="card">
+      <t-form :data="form" reset-type="initial" label-align="top">
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="smtp_host" label="SMTP Host"><t-input v-model="form.smtp_host" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="smtp_port" label="SMTP Port"><t-input v-model="form.smtp_port" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="smtp_user" label="SMTP User"><t-input v-model="form.smtp_user" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="smtp_pass" label="SMTP Pass"><t-input type="password" v-model="form.smtp_pass" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="smtp_from" label="SMTP From"><t-input v-model="form.smtp_from" /></t-form-item>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="smtp_enabled" label="启用 SMTP"><t-switch v-model="form.smtp_enabled" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="email_enabled" label="启用邮件"><t-switch v-model="form.email_enabled" /></t-form-item></t-col>
+        </t-row>
+        <t-row :gutter="12">
+          <t-col :span="6"><t-form-item name="email_expire_enabled" label="到期提醒邮件"><t-switch v-model="form.email_expire_enabled" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="expire_reminder_days" label="到期提醒天数"><t-input-number v-model="form.expire_reminder_days" :min="0" :decimal-places="0" /></t-form-item></t-col>
+        </t-row>
+        <t-divider />
+        <t-form-item label="SMTP 测试">
           <div class="test-row">
-            <a-input v-model:value="smtpTestTo" placeholder="接收人邮箱" />
-            <a-button type="primary" @click="sendSmtpTest">测试发送</a-button>
+            <t-input v-model="smtpTestTo" placeholder="接收人邮箱" />
+            <t-button theme="primary" variant="base"  @click="sendSmtpTest">测试发送</t-button>
           </div>
           <div class="subtle" style="margin-top: 6px">
             未启用模板时将发送默认文案；如有启用模板，将优先发送列表中的第一个启用模板。
           </div>
-        </a-form-item>
-      </a-form>
-    </a-card>
+        </t-form-item>
+      </t-form>
+    </t-card>
 
-    <a-card class="card" style="margin-top: 16px">
+    <t-card class="card" style="margin-top: 16px">
       <div class="page-header" style="margin-bottom: 12px">
         <div class="section-title">邮件模板</div>
-        <a-button type="primary" @click="openTemplate">新增模板</a-button>
+        <t-button theme="primary" variant="base"  @click="openTemplate">新增模板</t-button>
       </div>
-      <a-table :columns="columns" :data-source="templates" row-key="id" :pagination="false">
+      <RecordTable :columns="columns" :data-source="templates" row-key="id" :pagination="false">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'enabled'">
-            <a-tag :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</a-tag>
+            <StatusLabel :color="record.enabled ? 'green' : 'red'">{{ record.enabled ? '启用' : '停用' }}</StatusLabel>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button size="small" @click="openTemplate(record)">编辑</a-button>
-              <a-button size="small" danger @click="removeTemplate(record)">删除</a-button>
-            </a-space>
+            <t-space>
+              <t-button theme="default" variant="outline" size="small" @click="openTemplate(record)">编辑</t-button>
+              <t-button theme="danger" variant="outline" size="small"  @click="removeTemplate(record)">删除</t-button>
+            </t-space>
           </template>
         </template>
-      </a-table>
-    </a-card>
+      </RecordTable>
+    </t-card>
 
-    <a-modal v-model:open="templateOpen" title="邮件模板" width="80vw" :style="{ maxWidth: '1000px' }" @ok="saveTemplate">
-      <a-form layout="vertical">
+    <t-dialog v-model:visible="templateOpen" header="邮件模板" width="80vw" :style="{ maxWidth: '1000px' }" @confirm="saveTemplate">
+      <t-form :data="templateForm" reset-type="initial" label-align="top">
         <div class="template-toolbar">
-          <a-space>
-            <a-select v-model:value="defaultTemplateKey" allow-clear placeholder="默认模板" style="width: 220px">
-              <a-select-option v-for="item in defaultTemplateOptions" :key="item.key" :value="item.key">
+          <t-space>
+            <t-select v-model="defaultTemplateKey" clearable placeholder="默认模板" style="width: 220px">
+              <t-option :label="String(item.label)" v-for="item in defaultTemplateOptions" :key="item.key" :value="item.key">
                 {{ item.label }}
-              </a-select-option>
-            </a-select>
-            <a-button @click="applyDefaultTemplate">填充默认</a-button>
-          </a-space>
-          <a-space>
-            <a-button @click="openPreview">预览</a-button>
-            <a-button type="link" size="small" @click="openHelp">
+              </t-option>
+            </t-select>
+            <t-button theme="default" variant="outline" @click="applyDefaultTemplate">填充默认</t-button>
+          </t-space>
+          <t-space>
+            <t-button theme="default" variant="outline" @click="openPreview">预览</t-button>
+            <t-button theme="primary" variant="text"  size="small" @click="openHelp">
               <template #icon><span style="font-size: 14px;">?</span></template>
               帮助
-            </a-button>
-          </a-space>
+            </t-button>
+          </t-space>
         </div>
-        <a-row :gutter="12">
-          <a-col :span="16"><a-form-item label="名称"><a-input v-model:value="templateForm.name" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item label="启用"><a-switch v-model:checked="templateForm.enabled" /></a-form-item></a-col>
-        </a-row>
-        <a-form-item label="主题"><a-input v-model:value="templateForm.subject" /></a-form-item>
-        <a-form-item label="内容">
-          <div class="editor-hint">
-            <span>提示：点击工具栏的 <span style="font-family: monospace; background: #f0f0f0; padding: 2px 6px; border-radius: 3px;">&lt;/&gt;</span> 按钮切换可视化/HTML 模式</span>
-          </div>
+        <t-row :gutter="12">
+          <t-col :span="8"><t-form-item name="name" label="名称"><t-input v-model="templateForm.name" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="enabled" label="启用"><t-switch v-model="templateForm.enabled" /></t-form-item></t-col>
+        </t-row>
+        <t-form-item name="subject" label="主题"><t-input v-model="templateForm.subject" /></t-form-item>
+        <t-form-item name="body" label="内容">
           <RichTextEditor v-model="templateForm.body" :height="400" />
-        </a-form-item>
-        <a-collapse ghost>
-          <a-collapse-panel key="vars" header="模板变量与 Mock 数据">
-            <a-alert type="info" show-icon>
-              <template #message>变量示例</template>
+        </t-form-item>
+        <t-collapse :borderless="true">
+          <t-collapse-panel key="vars" value="vars" header="模板变量与 Mock 数据">
+            <NoticeBox theme="info" >
+              <template #title>变量示例</template>
               <template #description>
                 <div class="template-vars">
+                  <div><code v-pre>{{ .site_name }}</code>：{{ mockData.site_name }}</div>
+                  <div><code v-pre>{{ .code }}</code>：{{ mockData.code }}</div>
                   <div><code v-pre>{{ .user.id }}</code>：{{ mockData.user.id }}</div>
                   <div><code v-pre>{{ .user.username }}</code>：{{ mockData.user.username }}</div>
                   <div><code v-pre>{{ .user.email }}</code>：{{ mockData.user.email }}</div>
@@ -108,41 +106,41 @@
                   <div><code v-pre>{{ .message }}</code>：{{ mockData.message }}</div>
                 </div>
               </template>
-            </a-alert>
+            </NoticeBox>
             <div style="margin-top: 12px">
               <div class="subtle">渲染数据：</div>
               <pre class="mock-data">{{ mockDataJson }}</pre>
             </div>
-          </a-collapse-panel>
-          <a-collapse-panel key="test" header="模板测试">
+          </t-collapse-panel>
+          <t-collapse-panel key="test" value="test" header="模板测试">
             <div class="test-row">
-              <a-input v-model:value="templateTestTo" placeholder="test@example.com" />
-              <a-button type="primary" @click="sendTest">发送测试</a-button>
+              <t-input v-model="templateTestTo" placeholder="test@example.com" />
+              <t-button theme="primary" variant="base"  @click="sendTest">发送测试</t-button>
             </div>
             <div class="subtle" style="margin-top: 6px">测试会使用上方模板内容 + mock 数据渲染变量</div>
-          </a-collapse-panel>
-        </a-collapse>
-      </a-form>
-    </a-modal>
+          </t-collapse-panel>
+        </t-collapse>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="previewOpen" title="模板预览" width="80vw" :style="{ maxWidth: '760px' }" :footer="null">
+    <t-dialog v-model:visible="previewOpen" header="模板预览" width="80vw" :style="{ maxWidth: '760px' }" :footer="false">
       <div class="preview-block">
         <div class="preview-title">主题</div>
         <div class="preview-subject">{{ previewSubject }}</div>
       </div>
       <div class="preview-block">
         <div class="preview-title">正文</div>
-        <div v-if="previewIsHtml" class="preview-body" v-html="previewBody" />
+        <iframe v-if="previewIsHtml" class="preview-body" title="邮件正文预览" sandbox="" :srcdoc="previewBody" />
         <pre v-else class="preview-text">{{ previewBody }}</pre>
       </div>
-      <a-divider />
-      <div class="preview-title">Mock 数据</div>
-      <pre class="mock-data">{{ mockDataJson }}</pre>
-    </a-modal>
+      <t-divider />
+      <details><summary>示例数据</summary><pre class="mock-data">{{ mockDataJson }}</pre></details>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref } from "vue";
 import RichTextEditor from "@/components/RichTextEditor/RichTextEditor.vue";
 import {
@@ -156,7 +154,7 @@ import {
   updateSmtpConfig,
   testSmtpConfig
 } from "@/services/admin";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 
 const form = reactive({
   smtp_host: "",
@@ -191,114 +189,15 @@ const columns = [
 ];
 
 
-const DEFAULT_TEMPLATES = [
-  {
-    key: "provision_success",
-    label: "开通成功 (provision_success)",
-    subject: "VPS Provisioned: Order {{.order.no}}",
-    body: `<!DOCTYPE html>
-<html>
-<body style="margin:0; padding:24px; background:#f4f6fb; font-family: Arial, sans-serif; color:#1f2329;">
-  <div style="max-width:640px; margin:0 auto;">
-    <div style="font-size:12px; color:#6b7280;">Provision Notice</div>
-    <div style="font-size:20px; font-weight:700;">VPS Provisioned</div>
-    <div style="height:12px;"></div>
-    <div style="background:#ffffff; border-radius:12px; box-shadow:0 8px 20px rgba(15,23,42,0.08); padding:24px;">
-      <div style="display:inline-block; padding:6px 10px; background:#eef2ff; color:#4338ca; border-radius:999px; font-size:12px; font-weight:600;">Active</div>
-      <h2 style="margin:12px 0 8px; font-size:18px;">Hi {{.user.username}},</h2>
-      <p style="margin:0 0 12px;">Your VPS for order <strong>{{.order.no}}</strong> is now active.</p>
-      <div style="background:#f8fafc; border-radius:10px; padding:12px;">
-        <div style="font-size:12px; color:#6b7280;">Next step</div>
-        <div style="font-size:14px; font-weight:600; padding-top:4px;">Log in to the console to manage your instance.</div>
-      </div>
-      <p style="margin:16px 0 0; font-size:13px; color:#6b7280;">If you have any questions, reply to this email.</p>
-    </div>
-    <div style="padding-top:12px; font-size:12px; color:#94a3b8;">This is an automated message.</div>
-  </div>
-</body>
-</html>`
-  },
-  {
-    key: "expire_reminder",
-    label: "到期提醒 (expire_reminder)",
-    subject: "VPS Expiration Reminder: {{.vps.name}}",
-    body: `<!DOCTYPE html>
-<html>
-<body style="margin:0; padding:24px; background:#fff7ed; font-family: Arial, sans-serif; color:#1f2329;">
-  <div style="max-width:640px; margin:0 auto;">
-    <div style="font-size:12px; color:#9a3412;">Reminder</div>
-    <div style="font-size:20px; font-weight:700;">VPS Expiration Alert</div>
-    <div style="height:12px;"></div>
-    <div style="background:#ffffff; border-radius:12px; box-shadow:0 8px 20px rgba(180,83,9,0.08); padding:24px;">
-      <div style="display:inline-block; padding:6px 10px; background:#ffedd5; color:#9a3412; border-radius:999px; font-size:12px; font-weight:600;">Action Required</div>
-      <h2 style="margin:12px 0 8px; font-size:18px;">Hi {{.user.username}},</h2>
-      <p style="margin:0 0 12px;">Your VPS <strong>{{.vps.name}}</strong> will expire on <strong>{{.vps.expire_at}}</strong>.</p>
-      <div style="background:#fff7ed; border-radius:10px; padding:12px;">
-        <div style="font-size:12px; color:#9a3412;">Recommendation</div>
-        <div style="font-size:14px; font-weight:600; padding-top:4px;">Renew early to avoid service interruption.</div>
-      </div>
-      <p style="margin:16px 0 0; font-size:13px; color:#9a3412;">If you have questions, contact support.</p>
-    </div>
-    <div style="padding-top:12px; font-size:12px; color:#c2410c;">This is an automated message.</div>
-  </div>
-</body>
-</html>`
-  },
-  {
-    key: "order_approved",
-    label: "订单通过 (order_approved)",
-    subject: "Order Approved: {{.order.no}}",
-    body: `<!DOCTYPE html>
-<html>
-<body style="margin:0; padding:24px; background:#ecfeff; font-family: Arial, sans-serif; color:#1f2329;">
-  <div style="max-width:640px; margin:0 auto;">
-    <div style="font-size:12px; color:#0e7490;">Order Update</div>
-    <div style="font-size:20px; font-weight:700;">Order Approved</div>
-    <div style="height:12px;"></div>
-    <div style="background:#ffffff; border-radius:12px; box-shadow:0 8px 20px rgba(14,116,144,0.08); padding:24px;">
-      <div style="display:inline-block; padding:6px 10px; background:#cffafe; color:#0e7490; border-radius:999px; font-size:12px; font-weight:600;">Approved</div>
-      <h2 style="margin:12px 0 8px; font-size:18px;">Hi {{.user.username}},</h2>
-      <p style="margin:0 0 12px;">Your order <strong>{{.order.no}}</strong> has been approved.</p>
-      <div style="background:#f0fdfa; border-radius:10px; padding:12px; font-size:14px;">
-        {{.message}}
-      </div>
-      <p style="margin:16px 0 0; font-size:13px; color:#0e7490;">You will receive another email when provisioning is complete.</p>
-    </div>
-    <div style="padding-top:12px; font-size:12px; color:#0891b2;">This is an automated message.</div>
-  </div>
-</body>
-</html>`
-  },
-  {
-    key: "order_rejected",
-    label: "订单驳回 (order_rejected)",
-    subject: "Order Rejected: {{.order.no}}",
-    body: `<!DOCTYPE html>
-<html>
-<body style="margin:0; padding:24px; background:#fef2f2; font-family: Arial, sans-serif; color:#1f2329;">
-  <div style="max-width:640px; margin:0 auto;">
-    <div style="font-size:12px; color:#b91c1c;">Order Update</div>
-    <div style="font-size:20px; font-weight:700;">Order Rejected</div>
-    <div style="height:12px;"></div>
-    <div style="background:#ffffff; border-radius:12px; box-shadow:0 8px 20px rgba(185,28,28,0.08); padding:24px;">
-      <div style="display:inline-block; padding:6px 10px; background:#fee2e2; color:#b91c1c; border-radius:999px; font-size:12px; font-weight:600;">Rejected</div>
-      <h2 style="margin:12px 0 8px; font-size:18px;">Hi {{.user.username}},</h2>
-      <p style="margin:0 0 12px;">Your order <strong>{{.order.no}}</strong> has been rejected.</p>
-      <div style="background:#fef2f2; border-radius:10px; padding:12px; font-size:14px;">
-        Reason: {{.message}}
-      </div>
-      <p style="margin:16px 0 0; font-size:13px; color:#b91c1c;">You can reply to this email if you need help.</p>
-    </div>
-    <div style="padding-top:12px; font-size:12px; color:#ef4444;">This is an automated message.</div>
-  </div>
-</body>
-</html>`
-  }
-];
-
-const defaultTemplateOptions = DEFAULT_TEMPLATES.map((item) => ({ key: item.key, label: item.label }));
+const defaults = ref([]);
+const defaultTemplateOptions = computed(() => defaults.value.map(item => ({
+  key: item.name,
+  label: item.subject.replace(/^【.*?】/, "")
+})));
 
 const mockData = reactive({
+  site_name: "云控制台", code: "038216", token: "demo-reset-token",
+  time: "", city: "上海", ip: "192.0.2.1", old_email: "old@example.com", new_email: "new@example.com",
   user: { id: 1001, username: "demo_user", email: "demo@example.com", qq: "123456" },
   order: { no: "ORD-20240501-0001" },
   vps: { name: "vps-001", expire_at: "2024-12-31" },
@@ -310,6 +209,8 @@ const mockDataJson = computed(() => JSON.stringify(mockData, null, 2));
 
 const refreshMockData = () => {
   mockData.now = new Date().toISOString();
+  mockData.time = new Date().toLocaleString("zh-CN");
+  mockData.vps.expire_at = new Date(Date.now() + 7 * 86400000).toLocaleString("zh-CN");
 };
 
 const isHtmlContent = (value) => /<\/?[a-z][\s\S]*>/i.test(String(value || ""));
@@ -320,19 +221,19 @@ const resolvePath = (obj, path) =>
 const renderWithMock = (input) => {
   if (!input) return "";
   const text = String(input);
-  return text.replace(/{{\s*\.([a-zA-Z0-9_.]+)\s*}}/g, (_match, key) => {
+  return text.replace(/{{\s*\.?([a-zA-Z0-9_.]+)\s*}}/g, (_match, key) => {
     const val = resolvePath(mockData, key);
     return val === undefined || val === null ? "" : String(val);
   });
 };
 
 const applyDefaultTemplate = () => {
-  const match = DEFAULT_TEMPLATES.find((item) => item.key === defaultTemplateKey.value);
+  const match = defaults.value.find((item) => item.name === defaultTemplateKey.value);
   if (!match) {
     message.warning("请选择默认模板");
     return;
   }
-  if (!templateForm.name) templateForm.name = match.key;
+  if (!templateForm.name) templateForm.name = match.name;
   templateForm.subject = match.subject;
   templateForm.body = match.body;
 };
@@ -429,6 +330,7 @@ const loadSettings = async () => {
   const [settingsRes, smtpRes] = await Promise.all([listSettings(), getSmtpConfig()]);
   const items = settingsRes.data?.items || [];
   const map = new Map(items.map((i) => [i.key ?? i.Key, i.value ?? i.Value ?? i.ValueJSON]));
+  mockData.site_name = map.get("site_name") || "云控制台";
   const smtp = smtpRes.data || {};
   const smtpHost = smtp.host ?? map.get("smtp_host");
   const smtpPort = smtp.port ?? map.get("smtp_port");
@@ -465,11 +367,10 @@ const save = async () => {
 const loadTemplates = async () => {
   const res = await listEmailTemplates();
   templates.value = res.data?.items || [];
+  defaults.value = res.data?.defaults || [];
 };
 
 const openTemplate = (record) => {
-  console.log('[DEBUG] openTemplate 被调用', { record, timestamp: new Date().toISOString() });
-
   if (record) {
     templateForm.id = record.id ?? record.ID ?? null;
     templateForm.name = record.name ?? record.Name ?? "";
@@ -479,13 +380,8 @@ const openTemplate = (record) => {
   } else {
     Object.assign(templateForm, { id: null, name: "", subject: "", body: "", enabled: true });
   }
-  defaultTemplateKey.value = null;
+  defaultTemplateKey.value = defaults.value.find(t => t.name === templateForm.name)?.name || null;
   templateTestTo.value = "";
-
-  console.log('[DEBUG] 准备打开 Modal', {
-    templateOpen: templateOpen.value,
-    bodyLength: templateForm.body?.length
-  });
 
   templateOpen.value = true;
 };
@@ -534,16 +430,6 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.editor-hint {
-  padding: 8px 12px;
-  background: #e6f7ff;
-  border: 1px solid #91d5ff;
-  border-radius: 4px;
-  margin-bottom: 8px;
-  font-size: 13px;
-  color: #096dd9;
-}
-
 .template-vars {
   display: grid;
   gap: 4px;
@@ -554,7 +440,7 @@ onMounted(() => {
   gap: 12px;
 }
 
-.test-row :deep(.ant-input) {
+.test-row :deep(.t-input) {
   flex: 1;
 }
 
@@ -570,20 +456,22 @@ onMounted(() => {
 .preview-subject {
   padding: 8px 12px;
   background: #f5f6f8;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .preview-body {
-  padding: 12px;
-  background: #f5f6f8;
-  border-radius: 6px;
+  width: 100%;
+  height: min(540px, 56vh);
+  border: 0;
+  background: #fff;
 }
 
 .preview-text,
 .mock-data {
-  padding: 12px;
-  background: #f5f6f8;
-  border-radius: 6px;
+  width: 100%;
+  height: min(540px, 56vh);
+  border: 0;
+  background: #fff;
   white-space: pre-wrap;
 }
 </style>

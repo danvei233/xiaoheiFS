@@ -3,7 +3,7 @@
     <h3>{{ content.title || 'CTA 标题' }}</h3>
     <p>{{ content.desc || 'CTA 描述' }}</p>
     <div class="cta-actions">
-      <a-button type="primary">{{ content.button_text || '按钮文案' }}</a-button>
+      <t-button theme="primary" variant="base" >{{ content.button_text || '按钮文案' }}</t-button>
     </div>
     <ul class="cta-list">
       <li v-for="(item, index) in content.features || []" :key="index">{{ item }}</li>
@@ -31,4 +31,4 @@ defineProps<{ content: { title?: string; desc?: string; button_text?: string; fe
   padding-left: 18px;
   margin: 0;
 }
-</style>
+</style>

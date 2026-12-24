@@ -1,7 +1,7 @@
 {
   "plugin_id": "mockpay",
   "name": "MockPay Disk Plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local test-only payment plugin. click pass => paid.",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

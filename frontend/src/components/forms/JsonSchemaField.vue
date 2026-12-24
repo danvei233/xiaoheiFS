@@ -1,6 +1,6 @@
 <template>
   <template v-if="isObject">
-    <a-card size="small" class="object-card">
+    <t-card size="small" class="object-card">
       <template #title>
         <div class="object-title">
           <span>{{ title }}</span>
@@ -18,46 +18,68 @@
           :ui="ui?.[key]"
         />
       </div>
-    </a-card>
+    </t-card>
   </template>
 
   <template v-else>
-    <a-form-item :label="title" :required="required" :help="description" class="field-item">
-      <a-select
-        v-if="hasEnum"
+    <t-form-item :name="path.join('.')" :label="title" :required-mark="required" :help="description" class="field-item">
+      <div v-if="schema['x-confirm-for']" class="risk-confirm">
+        <div class="risk-statement">{{ schema['x-confirm-text'] }}</div>
+        <t-textarea
+          :aria-label="title"
+          :value="value || ''"
+          :autosize="{ minRows: 2, maxRows: 5 }"
+          placeholder="请逐字输入上方声明，包含标点"
+          :status="value && value !== schema['x-confirm-text'] ? 'error' : 'default'"
+          @change="(v: string) => setValue(v)"
+        />
+        <span aria-live="polite" :class="{ matched: value === schema['x-confirm-text'] }">
+          {{ value === schema['x-confirm-text'] ? '声明已匹配' : '完整匹配后才能保存，空格和换行也会影响校验。' }}
+        </span>
+      </div>
+      <t-select
+        v-else-if="hasEnum"
         :value="value"
-        @update:value="(v:any)=>setValue(v)"
-        allow-clear
+        @change="(v:any)=>setValue(v)"
+        clearable
         :placeholder="placeholder"
       >
-        <a-select-option v-for="(opt, idx) in schema.enum" :key="String(opt)" :value="opt">
+        <t-option :label="String(enumLabel(idx, opt))" v-for="(opt, idx) in schema.enum" :key="String(opt)" :value="opt">
           {{ enumLabel(idx, opt) }}
-        </a-select-option>
-      </a-select>
+        </t-option>
+      </t-select>
 
-      <a-switch
+      <t-switch
         v-else-if="isBoolean"
-        :checked="Boolean(value)"
-        @update:checked="(v:boolean)=>setValue(v)"
+        :value="Boolean(value)"
+        @change="(v:boolean)=>setValue(v)"
       />
 
-      <a-input-number
+      <t-input-number
         v-else-if="isNumber"
         :value="value"
-        @update:value="(v:any)=>setValue(v)"
+        @change="(v:any)=>setValue(v)"
         style="width: 100%"
         :placeholder="placeholder"
       />
 
-      <a-input
+      <t-textarea
+        v-else-if="schema.type === 'object' && !schema.properties"
+        :value="typeof value === 'string' ? value : JSON.stringify(value ?? {}, null, 2)"
+        :autosize="{ minRows: 2, maxRows: 8 }"
+        placeholder="请输入 JSON 对象"
+        @change="(text: string) => setValue(text)"
+      />
+
+      <t-input
         v-else
         :value="value"
-        @update:value="(v:string)=>setValue(v)"
+        @change="(v:string)=>setValue(v)"
         :type="isSecret ? 'password' : 'text'"
         :placeholder="placeholder"
         autocomplete="off"
       />
-    </a-form-item>
+    </t-form-item>
   </template>
 </template>
 
@@ -146,6 +168,9 @@ const enumLabel = (idx: number, opt: any) => {
 </script>
 
 <style scoped>
+.risk-confirm { width: 100%; display: grid; gap: 8px; font-size: 12px; color: var(--td-text-color-secondary); }
+.risk-statement { border-left: 3px solid var(--td-warning-color); background: var(--td-warning-color-1); padding: 10px 12px; font-size: 14px; line-height: 1.6; color: var(--td-text-color-primary); }
+.risk-confirm .matched { color: var(--td-success-color); }
 .object-card {
   border-radius: 10px;
   border: 1px solid rgba(0, 0, 0, 0.06);
@@ -165,7 +190,7 @@ const enumLabel = (idx: number, opt: any) => {
   grid-template-columns: 1fr;
   gap: 8px;
 }
-.field-item :deep(.ant-form-item-label > label) {
+.field-item :deep(.t-form__label > label) {
   font-weight: 600;
 }
 </style>

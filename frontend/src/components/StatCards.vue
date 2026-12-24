@@ -1,11 +1,11 @@
 ﻿<template>
-  <a-row :gutter="16">
-    <a-col v-for="item in items" :key="item.title" :xs="24" :md="6">
-      <a-card class="card" :bordered="false">
-        <a-statistic :title="item.title" :value="item.value" />
-      </a-card>
-    </a-col>
-  </a-row>
+  <t-row :gutter="16">
+    <t-col v-for="item in items" :key="item.title" :xs="12" :md="3">
+      <t-card class="card" :bordered="false">
+        <MetricValue :title="item.title" :value="item.value" />
+      </t-card>
+    </t-col>
+  </t-row>
 </template>
 
 <script setup>

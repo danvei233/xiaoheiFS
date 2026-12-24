@@ -5,7 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"strconv"
+
 	"strings"
 	"time"
 
@@ -17,8 +17,7 @@ import (
 )
 
 type automationLogConfig struct {
-	debugEnabled  bool
-	retentionDays int
+	debugEnabled bool
 }
 
 func (c *PluginInstanceClient) loadLogConfig(ctx context.Context) automationLogConfig {
@@ -28,11 +27,6 @@ func (c *PluginInstanceClient) loadLogConfig(ctx context.Context) automationLogC
 	}
 	if setting, err := c.settings.GetSetting(ctx, "debug_enabled"); err == nil && setting.ValueJSON != "" {
 		cfg.debugEnabled = strings.ToLower(setting.ValueJSON) == "true"
-	}
-	if setting, err := c.settings.GetSetting(ctx, "automation_log_retention_days"); err == nil && setting.ValueJSON != "" {
-		if v, err := strconv.Atoi(setting.ValueJSON); err == nil && v > 0 {
-			cfg.retentionDays = v
-		}
 	}
 	return cfg
 }
@@ -46,10 +40,6 @@ func (c *PluginInstanceClient) logRPC(ctx context.Context, action string, req an
 		return
 	}
 	trace, _ := appshared.GetAutomationLogContext(ctx)
-	if cfg.retentionDays > 0 {
-		before := time.Now().AddDate(0, 0, -cfg.retentionDays)
-		_ = c.autoLogs.PurgeAutomationLogs(ctx, before)
-	}
 	requestMeta := c.grpcRequestMeta(action)
 	reqPayload := map[string]any{
 		"method":  "GRPC",
@@ -62,7 +52,20 @@ func (c *PluginInstanceClient) logRPC(ctx context.Context, action string, req an
 		"headers":     map[string]string{},
 		"duration_ms": duration.Milliseconds(),
 	}
-	if err != nil {
+	// Console links are bearer credentials, even when an upstream returns a
+	// malformed URL or includes a login ticket in its error trace.
+	if action == "automation.GetPanelURL" || action == "automation.GetVNCURL" {
+		if err != nil {
+			err = fmt.Errorf("console link request failed")
+			respPayload["status"] = 500
+			respPayload["body"] = err.Error()
+			respPayload["format"] = "text"
+		} else {
+			respPayload["body"] = map[string]any{"url": "***"}
+			respPayload["format"] = "json"
+			respPayload["body_json"] = respPayload["body"]
+		}
+	} else if err != nil {
 		respPayload["status"] = 500
 		respPayload["body"] = err.Error()
 		respPayload["format"] = "text"

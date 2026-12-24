@@ -98,6 +98,8 @@ const (
 	VPSStatusRescue           VPSStatus = "rescue"
 	VPSStatusCrackingPassword VPSStatus = "cracking_password"
 	VPSStatusLocked           VPSStatus = "locked"
+	VPSStatusFailed           VPSStatus = "failed"
+	VPSStatusDeleting         VPSStatus = "deleting"
 	VPSStatusUnknown          VPSStatus = "unknown"
 )
 
@@ -113,10 +115,12 @@ const (
 type ResizeTaskStatus string
 
 const (
-	ResizeTaskStatusPending ResizeTaskStatus = "pending"
-	ResizeTaskStatusRunning ResizeTaskStatus = "running"
-	ResizeTaskStatusDone    ResizeTaskStatus = "done"
-	ResizeTaskStatusFailed  ResizeTaskStatus = "failed"
+	ResizeTaskStatusPending   ResizeTaskStatus = "pending"
+	ResizeTaskStatusRunning   ResizeTaskStatus = "running"
+	ResizeTaskStatusVerifying ResizeTaskStatus = "verifying"
+	ResizeTaskStatusUnknown   ResizeTaskStatus = "unknown"
+	ResizeTaskStatusDone      ResizeTaskStatus = "done"
+	ResizeTaskStatusFailed    ResizeTaskStatus = "failed"
 )
 
 type User struct {

@@ -3,7 +3,9 @@ package http_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 	"xiaoheiplay/internal/domain"
@@ -413,5 +415,26 @@ func TestHandlers_UserDTOListsAndDetail(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &realname)
 	if realname.Verification.Status != "verified" || realname.Verification.IDNumber != "1234****3456" {
 		t.Fatalf("realname verification mismatch")
+	}
+}
+
+func TestAdminUserIdentities(t *testing.T) {
+	env := testutilhttp.NewTestEnv(t, false)
+	admin := testutil.CreateAdmin(t, env.Repo, "operator", "operator@example.com", "pass", ensureAdminGroup(t, env))
+	token := testutil.IssueJWT(t, env.JWTSecret, admin.ID, "admin", time.Hour)
+	u := testutil.CreateUser(t, env.Repo, "customer", "customer@example.com", "pass")
+	testutil.CreateUser(t, env.Repo, "other", "other@example.com", "pass")
+	path := fmt.Sprintf("/admin/api/v1/users?identity_id=%d&identity_id=%d&identity_id=%d", u.ID, admin.ID, u.ID)
+	rec := testutil.DoJSON(t, env.Router, http.MethodGet, path, nil, token)
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &body) != nil || len(body.Items) != 1 || len(body.Items[0]) != 3 || body.Items[0]["username"] != u.Username || body.Items[0]["avatar_url"] == nil || body.Items[0]["id"] != float64(u.ID) {
+		t.Fatal("expected only requested customer id, username and avatar")
+	}
+	for _, query := range []string{"identity_id=0", "identity_id=x", "identity_id=", strings.Repeat("identity_id=1&", 101)} {
+		if rec := testutil.DoJSON(t, env.Router, http.MethodGet, "/admin/api/v1/users?"+query, nil, token); rec.Code != 400 {
+			t.Fatalf("invalid identity query returned %d", rec.Code)
+		}
 	}
 }

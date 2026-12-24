@@ -1,51 +1,32 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { Modal } from "ant-design-vue";
-import PublicLayout from "@/layouts/PublicLayout.vue";
-import UserLayout from "@/layouts/UserLayout.vue";
-import AdminLayout from "@/layouts/AdminLayout.vue";
+import { Modal } from "@/ui/feedback";
 import { useAuthStore } from "@/stores/auth";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { useInstallStore } from "@/stores/install";
 
+const PublicLayout = () => import("@/web/Home.vue");
+const UserLayout = () => import("@/layouts/UserLayout.vue");
+
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, from, saved) {
+    if (to.name === "console-dashboard") return { top: 0, left: 0 };
+    if (saved) return saved;
+    if (to.hash && /^#[a-zA-Z][\w-]*$/.test(to.hash)) return { el: to.hash, top: 72 };
+    if (to.path !== from.path) return { top: 0 };
+    return false;
+  },
   routes: [
     {
       path: "/",
       component: PublicLayout,
       children: [
-        { path: "", name: "public-home", component: () => import("@/pages/public/Home.vue") },
-        { path: "products", name: "public-products", component: () => import("@/pages/public/Products.vue") },
-        { path: "help", name: "public-help", component: () => import("@/pages/public/Help.vue") },
-        {
-          path: "docs",
-          name: "public-docs",
-          component: () => import("@/pages/public/PostsList.vue"),
-          meta: { categoryKey: "docs", title: "文档中心", subtitle: "官方文档与最佳实践" }
-        },
-        {
-          path: "announcements",
-          name: "public-announcements",
-          component: () => import("@/pages/public/PostsList.vue"),
-          meta: { categoryKey: "announcements", title: "最新公告", subtitle: "产品动态与重要通知" }
-        },
-        {
-          path: "activities",
-          name: "public-activities",
-          component: () => import("@/pages/public/PostsList.vue"),
-          meta: { categoryKey: "activities", title: "活动中心", subtitle: "限时活动与优惠计划" }
-        },
-        {
-          path: "tutorials",
-          name: "public-tutorials",
-          component: () => import("@/pages/public/PostsList.vue"),
-          meta: { categoryKey: "tutorials", title: "教程学院", subtitle: "从入门到进阶的学习路径" }
-        },
-        {
-          path: ":category(docs|announcements|activities|tutorials)/:slug",
-          name: "public-post-detail",
-          component: () => import("@/pages/public/PostDetail.vue")
-        }
+        { path: "", name: "public-home", component: { render: () => null } },
+        { path: "products/:item?", name: "public-products", component: () => import("@/web/Products.vue") },
+        { path: "solutions/:item?", name: "public-solutions", component: () => import("@/web/Solutions.vue") },
+        ...["docs", "tutorials", "activities", "announcements", "help"].map(page => ({
+          path: page + "/:item?", name: "public-" + page, meta: { page }, component: () => import("@/web/Library.vue")
+        }))
       ]
     },
     {
@@ -107,11 +88,11 @@ router.beforeEach(async (to) => {
 
   // Check installation status
   const install = useInstallStore();
-  
+
   if (!install.loaded) {
     await install.fetchStatus();
   }
-  
+
   // If not installed and trying to access homepage, redirect to install
   if ((to.path === "/" || to.name === "public-home") && !install.installed) {
     return { path: "/install", replace: true };
@@ -130,6 +111,10 @@ router.beforeEach(async (to) => {
     }
   }
   return true;
+});
+
+router.afterEach((to, _from, failure) => {
+  if (!failure) document.documentElement.classList.toggle("web-public", to.matched[0]?.path === "/");
 });
 
 let chunkErrorPrompted = false;

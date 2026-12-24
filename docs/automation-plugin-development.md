@@ -654,3 +654,36 @@ go run ./cmd/tools/pluginsign -dir ../tmp/my_automation_plugin -ed25519-priv "<B
    1. `backend/plugin-demo/pluginv1/automation_lightboat/main.go`
    2. `backend/plugins/automation/lightboat/manifest.json`
 
+
+## 异步操作回执与核对
+
+插件与财务后端之间使用 `backend/plugin/v1/automation.proto`。已经实现的同步插件可以继续使用原有响应。异步插件应在受理时保留主控返回的任务编号，在查询时检查任务属于对应实例。任务编号使用字符串，避免长整型精度损失。
+
+| 阶段 | 插件约定 | 财务端处理 |
+| --- | --- | --- |
+| 提交 | 在 `OperationResult` 或 `CreateInstanceResponse` 附带 `task_id`、`task_status` | 保存回执，受理后继续核对 |
+| 查询 | `QueryTask` 接收 `instance_id` 和 `task_id`，返回相同编号 | 只查询，拒绝串用其他任务的结果 |
+| 正在处理 | `pending`、`running` | 等待下次检查 |
+| 成功 | `succeeded` | 订单改配仍需核对主机编号、CPU、内存、磁盘和带宽，再完成订单及差额结算 |
+| 失败 | `failed` | 记录失败，不发放降配差额 |
+| 未能确认 | `unknown` 或网络中断 | 保持待核对，不重发改配指令 |
+| 不支持任务查询 | gRPC `Unimplemented` | 仅使用可独立验证的主机信息，快照或备份仍可用无法证明恢复成功 |
+
+### OpenQZ 轻舟兼容接口
+
+适用于 [OpenQZ ada9781](https://github.com/danvei233/OPENQZ/commit/ada9781)。开通订单、改配和实例任务在提交前记录插件实例和唯一请求号。财务后端通过 gRPC 元数据 `xh-request-id` 传递请求号，插件将其写入轻舟表单的 `request_id`。不要把已绑定的插件实例直接改指其他主控。切换主控时应新建插件实例，保留旧主控供核对。
+
+轻舟插件通过 POST 表单访问 `/index.php/api/cloud/task_info`，沿用已有 API 密钥。优先同时传 `task_id`、`request_id` 和 `host_id`。开通响应丢失时可以单独按请求号找回主机和任务。财务任务页的上游任务编号旁可查看主控和请求号。用户端隐藏这些标识及原始失败信息。
+
+- `code=1` 仅代表查询成功。插件同时核对操作、主机、终态及 `result.success`。异步销毁还要求 `result.deleted=true`。
+- 改配核对主机现状和被控回读。请求内存为 GiB，`actual_config.memory_mb` 为 MiB，带宽 0 表示不限速。失败时可能有部分变更生效，应人工核对后再处理差额。
+- 备份或快照可用无法证明恢复成功。恢复操作必须按本次任务查询。普通续费直接设置绝对到期日，附带任务只反映解锁结果。
+- 旧插件不支持任务查询时使用可独立核对的主机信息。查询异常时不重放操作。不得将管理后台凭据写入插件或任务记录。
+
+### 运维入口
+
+在管理后台的审计日志旁打开「自动化任务」。查看需要 `audit_log.view`，重新核对需要 `vps.update`。重新核对只调整检查时间，不会重新创建、改配或恢复实例。没有可靠主机编号的开通请求需先在主控人工核实，不能强行重新绑定。实例操作进入待核实后，同实例的同类操作仍有防重保护。
+
+在「定时任务」中可检查开通、升降配、实例操作核对任务的运行情况。线路镜像同步默认关闭。启用后只更新已启用线路的镜像关联，不更改套餐价格。空的镜像列表会保留已有配置。产品使用相同线路编号且无法区分归属时，应先核对线路配置。
+
+升级前备份数据库与插件目录。升级会新增 `automation_tasks` 表及开通、改配核对字段。使用匹配版本的财务后端和轻舟插件验证回执传递。不要对待核实记录直接重放请求或补发退款。

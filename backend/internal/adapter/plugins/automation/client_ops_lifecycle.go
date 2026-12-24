@@ -2,11 +2,13 @@ package automation
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -48,10 +50,27 @@ func (c *PluginInstanceClient) DeleteHost(ctx context.Context, hostID int64) err
 	respAny, err := c.call(ctx, "automation.Destroy", pb, func(cctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.Destroy(cctx, pb)
 	})
+	return destroyResult(c.pluginID, respAny, err)
+}
+
+// Preserve the distinction between an absent host and other destroy failures.
+// Refund callers must still see an error when no host was destroyed.
+func destroyResult(pluginID string, resp proto.Message, err error) error {
 	if err != nil {
+		// Lightboat reports an absent record as a business error in an HTTP 200 response.
+		// Never infer host absence from a transport error, a generic 404 or raw trace text.
+		if confirmedMissingHost(pluginID, err, "/delete") {
+			return domain.ErrUpstreamHostMissing
+		}
 		return err
 	}
-	return ensureOpOK(respAny)
+	if op, ok := resp.(*pluginv1.OperationResult); ok && !op.GetOk() {
+		switch strings.ToUpper(strings.TrimSpace(op.GetErrorCode())) {
+		case "HOST_NOT_FOUND", "VPS_NOT_FOUND":
+			return domain.ErrUpstreamHostMissing
+		}
+	}
+	return ensureOpOK(resp)
 }
 
 func (c *PluginInstanceClient) StartHost(ctx context.Context, hostID int64) error {
@@ -110,7 +129,15 @@ func (c *PluginInstanceClient) ResetOSPassword(ctx context.Context, hostID int64
 }
 
 func (c *PluginInstanceClient) GetPanelURL(ctx context.Context, hostName string, panelPassword string) (string, error) {
-	pb := &pluginv1.GetPanelURLRequest{InstanceName: hostName, PanelPassword: panelPassword}
+	return c.getPanelURL(ctx, &pluginv1.GetPanelURLRequest{InstanceName: hostName, PanelPassword: panelPassword})
+}
+
+// GetBoundPanelURL requests a one-time client link by the financial host ID.
+func (c *PluginInstanceClient) GetBoundPanelURL(ctx context.Context, id int64) (string, error) {
+	return c.getPanelURL(ctx, &pluginv1.GetPanelURLRequest{InstanceId: id})
+}
+
+func (c *PluginInstanceClient) getPanelURL(ctx context.Context, pb *pluginv1.GetPanelURLRequest) (string, error) {
 	respAny, err := c.call(ctx, "automation.GetPanelURL", pb, func(cctx context.Context, cli pluginv1.AutomationServiceClient) (proto.Message, error) {
 		return cli.GetPanelURL(cctx, pb)
 	})
@@ -134,3 +161,15 @@ func (c *PluginInstanceClient) GetVNCURL(ctx context.Context, hostID int64) (str
 }
 
 var _ appshared.AutomationClient = (*PluginInstanceClient)(nil)
+
+func confirmedMissingHost(pluginID string, err error, suffix string) bool {
+	if pluginID != "lightboat" || err == nil {
+		return false
+	}
+	_, response, action, _, ok := extractHTTPTrace(err)
+	if !ok || !strings.HasPrefix(action, "POST /") || !strings.HasSuffix(action, suffix) || response["status"] != float64(200) {
+		return false
+	}
+	body, _ := response["body_json"].(map[string]any)
+	return body["code"] == float64(0) && body["msg"] == "找不到对应的记录，请刷新后重试"
+}

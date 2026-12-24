@@ -128,16 +128,32 @@
   - 商品类型页加载插件 schema 后，若存在上述字段，则自动注入 `enum + enumNames` 下拉选项。
   - 拉取失败时保持手填，不阻断保存流程（兼容静态配置）。
 
-## 魔方 OpenAPI 插件（进行中）
-- 新增独立插件：`automation/mofang_openapi`（与轻舟/代理插件分离）。
-- 已实现：
-  - JWT 鉴权（`POST /v1/login_api`，自动处理 405 重新登录）。
-  - 基础生命周期：查询实例、开机/关机/重启、重置密码、重装系统、续费、提交停用。
-  - 面板能力：通过 `module/vnc` 获取访问 URL。
-  - 商品发现：通过 `GET /v1/products` 输出目录层级与套餐基础信息。
-  - 开通流程（基础版）：`cart/products + cart/checkout + hosts轮询` 自动发现新实例 ID。
-- 当前按能力禁用（前后端统一隐藏）：
-  - 端口映射、备份、快照、防火墙（魔方 OpenAPI 无统一标准接口）。
-- 待补强：
-  - 套餐规格字段精确映射（CPU/内存/磁盘/带宽）与多配置项产品的创建参数编排。
-  - `module/status/charts` 的监控指标标准化映射。
+## 上游自动化插件
+
+| 上游 | 插件 | 首次配置 |
+| --- | --- | --- |
+| 魔方云主控 | [mofang_cloud](../backend/plugins/automation/mofang_cloud/README.md) | DCIMS 服务器分组或旧版客户，零售套餐在本地配置 |
+| 魔方财务 | [mofang_openapi](../backend/plugins/automation/mofang_openapi/README.md) | 专用账号、API 密码和商品配置模板，兼容旧 v1 模式 |
+| 小黑财务 | [xiaohei_proxy](../backend/plugins/automation/xiaohei_proxy/README.md) | 上游普通用户 AKID、Key 和商品类型 ID |
+
+在后台插件管理中启用对应实例，在售卖目录编辑商品类型，绑定并保存上游配置后再同步。切换上游地址时需要重新填写密钥。旧配置默认保留原始编号。新建实例应使用互不相同的 `catalog_namespace`，商品类型页为三种连接默认提供 1、2、3，多实例时需另选未使用的值。该值只隔离地区、线路和镜像编号。商品编号已按线路区分，主机、订单和账单编号不做转换。
+
+[魔方接口对照报告与离线回放方法](../backend/plugin-demo/compat/README.md) 覆盖新旧主控、通用模块、下单和配置升级。已有魔方财务站点沿用原机房接口，切换前请按上游实际版本核对。
+
+### 构建与核对
+
+前后端及插件应从同一提交构建。先备份旧二进制、插件目录、配置、数据库和上传文件。仅替换本次编译的后端、前端静态文件和对应插件的程序、清单、配置表单，不覆盖数据库、密钥或自定义插件。小黑作为上游也要更新服务端才能提供用户签名目录和订单详情。
+
+从仓库根目录构建 Linux amd64 插件并验证真实 gRPC 进程可加载。
+
+```bash
+cd backend
+for id in mofang_cloud mofang_openapi xiaohei_proxy; do
+  path="plugins/automation/$id/bin/linux_amd64"
+  mkdir -p "$path"
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$path/plugin" "./plugin-demo/pluginv1/automation_$id"
+done
+go test ./plugin-demo/upstream ./plugin-demo/pluginv1/automation_* ./internal/adapter/plugins/core ./internal/app/integration
+```
+
+测试使用本地 HTTP 服务与测试数据库。第三方联调应从只读目录、镜像和库存开始，使用专属测试账号验证一笔最低规格订单的上游账单、主机 ID、实际资源和续费日期。不要对在用主机执行销毁、重装或重置密码测试。

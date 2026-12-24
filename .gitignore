@@ -31,21 +31,6 @@ vendor/
 /frontend/dist/
 
 # ============================================
-# Flutter App
-# ============================================
-/app/xiaoheifs_app/.dart_tool/
-/app/xiaoheifs_app/.claude/
-/app/xiaoheifs_app/.vscode
-/app/xiaoheifs_app/.idea/
-/app/xiaoheifs_app/build/
-/app/xiaoheifs_app/android/app/google-services.json
-
-/app/xiaoheifs_userapp/.dart_tool/
-/app/xiaoheifs_userapp/.claude/
-/app/xiaoheifs_userapp/.idea/
-/app/xiaoheifs_userapp/build/
-
-# ============================================
 # Build Output
 # ============================================
 /build/
@@ -114,3 +99,7 @@ Thumbs.db
 /mui2/
 /auroraboat-main/
 /CLAUDE.md
+/backend/internal/adapter/http/bundle/
+
+# Private release-sign seeds, including backup copies
+xh-signing-seed*

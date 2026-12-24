@@ -1,72 +1,129 @@
-﻿<template>
-  <a-config-provider :theme="{ algorithm: theme.darkAlgorithm }">
-    <div class="login-page">
-      <div class="login-card">
-        <h1 class="title">用户登录</h1>
-        <p class="subtitle">登录以访问控制台</p>
-
-        <a-form :model="form" layout="vertical" @finish="onSubmit">
-          <a-tabs v-model:activeKey="loginMode" size="small" style="margin-bottom: 8px">
-            <a-tab-pane key="account" tab="账号登录" />
-            <a-tab-pane key="phone" tab="手机号登录" />
-          </a-tabs>
-
-          <a-form-item v-if="loginMode === 'account'" label="账号" name="username" :rules="[{ required: true, message: '请输入账号' }]">
-            <a-input v-model:value="form.username" placeholder="请输入用户名/邮箱" size="large" :maxlength="INPUT_LIMITS.EMAIL" />
-          </a-form-item>
-
-          <a-form-item
-            v-else
-            label="手机号"
-            name="phone"
-            :rules="[{ required: true, message: '请输入手机号' }, { validator: validatePhoneLogin, trigger: 'blur' }]"
-          >
-            <a-input v-model:value="form.phone" placeholder="请输入手机号" size="large" :maxlength="INPUT_LIMITS.PHONE" />
-          </a-form-item>
-
-          <a-form-item label="密码" name="password" :rules="[{ required: true, message: '请输入密码' }]">
-            <a-input-password v-model:value="form.password" placeholder="请输入密码" size="large" :maxlength="INPUT_LIMITS.PASSWORD" />
-          </a-form-item>
-
-          <a-form-item
-            v-if="settings.login_captcha_enabled"
-            :label="settings.captcha_provider === 'geetest' ? '行为验证码' : '图形验证码'"
-            name="captcha_code"
-            :rules="settings.captcha_provider === 'geetest' ? [] : [{ required: true, message: '请输入验证码' }]"
-          >
-            <div v-if="settings.captcha_provider !== 'geetest'" class="captcha-row">
-              <a-input v-model:value="form.captcha_code" placeholder="验证码" />
-              <div class="captcha-img" @click="refreshCaptcha">
-                <img v-if="captchaImage" :src="captchaImage" alt="captcha" />
-                <span v-else>点击刷新</span>
-              </div>
-            </div>
-            <div v-else class="captcha-geetest">
-              <a-button @click="verifyGeeTest" :disabled="!geetest.ready" :loading="geetest.loading">
-                {{ geetest.passed ? "已通过验证，点击重试" : "点击完成极验验证" }}
-              </a-button>
-              <span class="captcha-geetest-status">{{ geetest.passed ? "验证通过" : "未验证" }}</span>
-            </div>
-          </a-form-item>
-
-          <div class="actions-row">
-            <router-link to="/forgot-password">忘记密码？</router-link>
-            <router-link to="/register">立即注册</router-link>
-          </div>
-
-          <a-button type="primary" html-type="submit" block size="large" :loading="auth.loading">
-            登录
-          </a-button>
-        </a-form>
+<template>
+  <AccessLayout :title="`欢迎登录${site.siteName}`" description="请使用本站账号登录，妥善保管登录凭证">
+    <t-form
+      reset-type="initial"
+      :data="form"
+      :label-width="0"
+      @submit="({ validateResult }) => validateResult === true && onSubmit()"
+    >
+      <div class="access-switch">
+        <button
+          v-for="(label, mode) in { account: '账号登录', phone: '手机号登录' }"
+          :key="mode"
+          type="button"
+          :class="{ chosen: loginMode === mode }"
+          :aria-pressed="loginMode === mode"
+          @click="loginMode = mode"
+        >
+          {{ label }}
+        </button>
       </div>
-    </div>
-  </a-config-provider>
+      <t-form-item
+        v-if="loginMode === 'account'"
+        label="账号"
+        name="username"
+        :rules="[{ required: true, message: '请输入账号' }]"
+      >
+        <t-input
+          v-model="form.username"
+          placeholder="请输入用户名或邮箱"
+          size="large"
+          clearable
+          name="username"
+          aria-label="用户名或邮箱"
+          autocomplete="username"
+          :maxlength="INPUT_LIMITS.EMAIL"
+        >
+          <template #prefix-icon><UserIcon /></template>
+        </t-input>
+      </t-form-item>
+
+      <t-form-item
+        v-else
+        label="手机号"
+        name="phone"
+        :rules="[
+          { required: true, message: '请输入手机号' },
+          { validator: validationRule(validatePhoneLogin), trigger: 'blur' }
+        ]"
+      >
+        <t-input
+          v-model="form.phone"
+          placeholder="请输入手机号"
+          type="tel"
+          size="large"
+          clearable
+          name="phone"
+          aria-label="手机号"
+          autocomplete="tel"
+          :maxlength="INPUT_LIMITS.PHONE"
+        >
+          <template #prefix-icon><MobileIcon /></template>
+        </t-input>
+      </t-form-item>
+
+      <t-form-item label="密码" name="password" :rules="[{ required: true, message: '请输入密码' }]">
+        <t-input
+          type="password"
+          v-model="form.password"
+          placeholder="请输入密码"
+          size="large"
+          name="password"
+          aria-label="密码"
+          autocomplete="current-password"
+          :maxlength="INPUT_LIMITS.PASSWORD"
+        >
+          <template #prefix-icon><LockOnIcon /></template>
+        </t-input>
+      </t-form-item>
+
+      <t-form-item
+        v-if="settings.login_captcha_enabled"
+        :label="settings.captcha_provider === 'geetest' ? '行为验证码' : '图形验证码'"
+        name="captcha_code"
+        :rules="settings.captcha_provider === 'geetest' ? [] : [{ required: true, message: '请输入验证码' }]"
+      >
+        <div v-if="settings.captcha_provider !== 'geetest'" class="access-code">
+          <t-input v-model="form.captcha_code" placeholder="请输入图形验证码" size="large" />
+          <button type="button" class="captcha-img" aria-label="刷新验证码" @click="refreshCaptcha">
+            <img v-if="captchaImage" :src="captchaImage" alt="图形验证码" />
+            <span v-else>点击刷新</span>
+          </button>
+        </div>
+        <div v-else class="access-code">
+          <t-button
+            theme="default"
+            variant="outline"
+            type="button"
+            @click="verifyGeeTest"
+            :disabled="!geetest.ready"
+            :loading="geetest.loading"
+            block
+          >
+            {{ geetest.passed ? "已通过验证，点击重试" : "点击完成极验验证" }}
+          </t-button>
+        </div>
+      </t-form-item>
+
+      <div class="access-links">
+        <router-link to="/forgot-password">忘记密码？</router-link>
+        <router-link v-if="settings.register_enabled !== false" to="/register">免费注册</router-link>
+      </div>
+
+      <TButton theme="primary" type="submit" block size="large" :loading="auth.loading">登录</TButton>
+    </t-form>
+  </AccessLayout>
 </template>
 
 <script setup>
+import { UserIcon, MobileIcon, LockOnIcon } from "tdesign-icons-vue-next";
+import { useSiteStore } from "@/stores/site";
+import { validationRule } from "@/ui/contracts";
+import AccessLayout from "@/components/AccessLayout.vue";
+import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { message, theme } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useAuthStore } from "@/stores/auth";
 import { getAuthSettings, getCaptcha } from "@/services/user";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
@@ -80,6 +137,7 @@ const form = reactive({
 const loginMode = ref("account");
 
 const auth = useAuthStore();
+const site = useSiteStore();
 const router = useRouter();
 const route = useRoute();
 
@@ -136,28 +194,25 @@ const initGeeTest = async (captchaID) => {
   if (!captchaID) return;
   await ensureGeeTestScript();
   await new Promise((resolve, reject) => {
-    window.initGeetest4(
-      { captchaId: captchaID, product: "bind", language: "zho" },
-      (captchaObj) => {
-        geetest.widget = captchaObj;
-        geetest.ready = true;
-        captchaObj.onSuccess(() => {
-          const result = captchaObj.getValidate ? captchaObj.getValidate() : null;
-          geetest.lot_number = String(result?.lot_number || "");
-          geetest.captcha_output = String(result?.captcha_output || "");
-          geetest.pass_token = String(result?.pass_token || "");
-          geetest.gen_time = String(result?.gen_time || "");
-          geetest.passed = Boolean(
-            geetest.lot_number && geetest.captcha_output && geetest.pass_token && geetest.gen_time
-          );
-        });
-        captchaObj.onError(() => {
-          resetGeeTestResult();
-          message.error("极验初始化失败");
-        });
-        resolve(true);
-      }
-    );
+    window.initGeetest4({ captchaId: captchaID, product: "bind", language: "zho" }, (captchaObj) => {
+      geetest.widget = captchaObj;
+      geetest.ready = true;
+      captchaObj.onSuccess(() => {
+        const result = captchaObj.getValidate ? captchaObj.getValidate() : null;
+        geetest.lot_number = String(result?.lot_number || "");
+        geetest.captcha_output = String(result?.captcha_output || "");
+        geetest.pass_token = String(result?.pass_token || "");
+        geetest.gen_time = String(result?.gen_time || "");
+        geetest.passed = Boolean(
+          geetest.lot_number && geetest.captcha_output && geetest.pass_token && geetest.gen_time
+        );
+      });
+      captchaObj.onError(() => {
+        resetGeeTestResult();
+        message.error("极验初始化失败");
+      });
+      resolve(true);
+    });
   }).catch(() => {
     message.error("极验脚本加载失败");
   });
@@ -179,6 +234,7 @@ const verifyGeeTest = async () => {
 
 const refreshCaptcha = async () => {
   if (!settings.login_captcha_enabled) return;
+  form.captcha_code = "";
   const res = await getCaptcha();
   const provider = String(res.data?.captcha_provider || settings.captcha_provider || "image").toLowerCase();
   settings.captcha_provider = provider === "geetest" ? "geetest" : "image";
@@ -213,7 +269,8 @@ const validatePhoneLogin = () => {
 
 const onSubmit = async () => {
   try {
-    const loginAccount = loginMode.value === "phone" ? String(form.phone || "").trim() : String(form.username || "").trim();
+    const loginAccount =
+      loginMode.value === "phone" ? String(form.phone || "").trim() : String(form.username || "").trim();
     if (loginMode.value === "phone") {
       if (loginAccount.length > INPUT_LIMITS.PHONE) {
         message.error(`手机号长度不能超过 ${INPUT_LIMITS.PHONE} 个字符`);
@@ -245,17 +302,15 @@ const onSubmit = async () => {
     });
     if (!token) {
       message.error("登录失败");
+      await refreshCaptcha();
       return;
     }
     await auth.fetchMe();
     message.success("登录成功");
-    router.replace(String(route.query.redirect || "/console"));
+    const target = String(route.query.redirect || "");
+    router.replace(/^\/console(?:[/?#]|$)/.test(target) && !target.includes("\\") ? target : "/console");
   } catch (error) {
-    const msg =
-      error?.response?.data?.error ||
-      error?.response?.data?.message ||
-      error?.message ||
-      "登录失败";
+    const msg = error?.response?.data?.error || error?.response?.data?.message || error?.message || "登录失败";
     message.error(msg);
     if (settings.login_captcha_enabled) {
       refreshCaptcha();
@@ -267,74 +322,3 @@ onMounted(() => {
   loadSettings();
 });
 </script>
-
-<style scoped>
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: #0f172a;
-}
-
-.login-card {
-  width: 100%;
-  max-width: 420px;
-  background: #111827;
-  border: 1px solid #1f2937;
-  border-radius: 14px;
-  padding: 24px;
-}
-
-.title {
-  color: #f8fafc;
-  margin: 0;
-}
-
-.subtitle {
-  color: #94a3b8;
-  margin: 8px 0 18px;
-}
-
-.captcha-row {
-  display: flex;
-  gap: 10px;
-}
-
-.captcha-img {
-  width: 120px;
-  height: 40px;
-  border: 1px dashed #334155;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  overflow: hidden;
-  color: #94a3b8;
-}
-
-.captcha-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.actions-row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-
-.captcha-geetest {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.captcha-geetest-status {
-  color: #94a3b8;
-  font-size: 12px;
-}
-</style>

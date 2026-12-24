@@ -123,32 +123,36 @@ type PaymentSelectInput struct {
 }
 
 type PaymentProviderInfo struct {
-	Key           string
-	Name          string
-	Enabled       bool
-	OrderEnabled  bool
-	WalletEnabled bool
-	SchemaJSON    string
-	ConfigJSON    string
+	ChannelEnabled bool
+	Key            string
+	Name           string
+	Enabled        bool
+	OrderEnabled   bool
+	WalletEnabled  bool
+	SchemaJSON     string
+	ConfigJSON     string
 }
 
 type PaymentMethodInfo struct {
-	Key        string
-	Name       string
-	SchemaJSON string
-	ConfigJSON string
-	Balance    int64
+	Capabilities PaymentCapabilities
+	Key          string
+	Name         string
+	SchemaJSON   string
+	ConfigJSON   string
+	Balance      int64
 }
 
 type PaymentSelectResult struct {
-	Method  string
-	Status  string
-	TradeNo string
-	PayURL  string
-	Extra   map[string]string
-	Paid    bool
-	Message string
-	Balance int64
+	MerchantNo string
+	ExpiresAt  int64
+	Method     string
+	Status     string
+	TradeNo    string
+	PayURL     string
+	Extra      map[string]string
+	Paid       bool
+	Message    string
+	Balance    int64
 }
 
 type PaymentCreateRequest struct {
@@ -170,6 +174,7 @@ type PaymentCreateResult struct {
 }
 
 type PaymentNotifyResult struct {
+	Status  string
 	OrderNo string
 	TradeNo string
 	Paid    bool
@@ -207,6 +212,9 @@ type PaymentProviderRegistry interface {
 }
 
 type AutomationCreateHostRequest struct {
+	Quotas     *domain.PackageQuotas
+	PackageID  int64
+	ImageID    int64
 	LineID     int64
 	OS         string
 	CPU        int
@@ -228,18 +236,19 @@ type AutomationCreateHostResult struct {
 }
 
 type AutomationHostInfo struct {
-	HostID        int64
-	HostName      string
-	State         int
-	CPU           int
-	MemoryGB      int
-	DiskGB        int
-	Bandwidth     int
-	PanelPassword string
-	VNCPassword   string
-	OSPassword    string
-	RemoteIP      string
-	ExpireAt      *time.Time
+	UpstreamPanelAvailable bool
+	HostID                 int64
+	HostName               string
+	State                  int
+	CPU                    int
+	MemoryGB               int
+	DiskGB                 int
+	Bandwidth              int
+	PanelPassword          string
+	VNCPassword            string
+	OSPassword             string
+	RemoteIP               string
+	ExpireAt               *time.Time
 }
 
 type AutomationHostSimple struct {
@@ -277,6 +286,7 @@ type AutomationArea struct {
 }
 
 type AutomationProduct struct {
+	Quotas            *domain.PackageQuotas
 	ID                int64
 	Name              string
 	CPU               int

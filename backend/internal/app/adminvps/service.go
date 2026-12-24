@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	appports "xiaoheiplay/internal/app/ports"
 	appshared "xiaoheiplay/internal/app/shared"
+	appvps "xiaoheiplay/internal/app/vps"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -59,6 +61,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 	if adminStatus == "" {
 		adminStatus = domain.VPSAdminStatusNormal
 	}
+	var receipt *appshared.TaskReceipt
 	if input.Provision {
 		if s.automation == nil {
 			return domain.VPSInstance{}, appshared.ErrInvalidInput
@@ -97,12 +100,27 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			SysPwd:     sysPwd,
 			VNCPwd:     vncPwd,
 		}
-		res, err := cli.CreateHost(ctx, req)
+		var call context.Context
+		requestID := appshared.NewRequestID()
+		call, receipt = appshared.CaptureReceipt(appshared.WithRequest(ctx, requestID))
+		receipt.RequestID = requestID
+		receipt.Controller = appshared.Controller(cli)
+		res, err := cli.CreateHost(call, req)
+		if receipt.Controller != "" && (appshared.UncertainDelivery(err) || err == nil && res.HostID == 0) {
+			receipt.Action = "create_host"
+			lookup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			found, e := appshared.ResolveTask(lookup, cli, 0, *receipt)
+			cancel()
+			if e == nil && found.Action == "create_host" && found.HostID > 0 {
+				receipt.ID, receipt.Status = found.ID, found.Status
+				res.HostID, err = found.HostID, nil
+			}
+		}
 		if err != nil {
 			return domain.VPSInstance{}, err
 		}
 		hostID := res.HostID
-		if hostID == 0 {
+		if hostID == 0 && receipt.Controller == "" {
 			if hosts, err := cli.ListHostSimple(ctx, input.Name); err == nil {
 				for _, host := range hosts {
 					if host.HostName == input.Name {
@@ -116,6 +134,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			return domain.VPSInstance{}, domain.ErrHostIDNotFound
 		}
 		input.AutomationInstanceID = fmt.Sprintf("%d", hostID)
+		input.ExpireAt = expireAt
 		input.Status = domain.VPSStatusUnknown
 		input.AutomationState = 0
 		if info, err := cli.GetHostInfo(ctx, hostID); err == nil {
@@ -124,7 +143,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			if info.HostName != "" {
 				input.Name = info.HostName
 			}
-			if info.ExpireAt != nil {
+			if info.ExpireAt != nil && info.ExpireAt.Unix()%86400 != 0 {
 				input.ExpireAt = info.ExpireAt
 			} else {
 				input.ExpireAt = expireAt
@@ -153,9 +172,7 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 						break
 					}
 				}
-				if hostID == 0 && len(hosts) > 0 {
-					hostID = hosts[0].ID
-				}
+
 				if hostID > 0 {
 					input.AutomationInstanceID = fmt.Sprintf("%d", hostID)
 					if info, infoErr := cli.GetHostInfo(ctx, hostID); infoErr == nil {
@@ -225,6 +242,11 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 	if err := s.vps.CreateInstance(ctx, &inst); err != nil {
 		return domain.VPSInstance{}, err
 	}
+	if receipt != nil {
+		if err := appvps.TrackCreation(ctx, s.vps, inst, *receipt); err != nil {
+			return inst, err
+		}
+	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.create", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: mustJSON(map[string]any{"user_id": input.UserID})})
 	}
@@ -248,8 +270,9 @@ func (s *Service) Refresh(ctx context.Context, adminID int64, vpsID int64) (doma
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
-	status := mapAutomationState(info.State)
-	_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State)
+	if err := appvps.ApplyHostInfo(ctx, s.vps, inst, info); err != nil {
+		return domain.VPSInstance{}, err
+	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.refresh", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: "{}"})
 	}
@@ -269,20 +292,24 @@ func (s *Service) SetAdminStatus(ctx context.Context, adminID int64, vpsID int64
 	if err != nil {
 		return err
 	}
+	applyStatus := true
 	switch status {
 	case domain.VPSAdminStatusNormal:
-		if err := cli.UnlockHost(ctx, hostID); err != nil {
+		applyStatus, err = appvps.SubmitOperation(ctx, s.vps, cli, inst, "unlock", nil, func(call context.Context) error { return cli.UnlockHost(call, hostID) })
+		if err != nil {
 			return err
 		}
 	case domain.VPSAdminStatusAbuse, domain.VPSAdminStatusFraud, domain.VPSAdminStatusLocked:
-		if err := cli.LockHost(ctx, hostID); err != nil {
+		if _, err := appvps.SubmitOperation(ctx, s.vps, cli, inst, "lock", nil, func(call context.Context) error { return cli.LockHost(call, hostID) }); err != nil {
 			return err
 		}
 	default:
 		return appshared.ErrInvalidInput
 	}
-	if err := s.vps.UpdateInstanceAdminStatus(ctx, inst.ID, status); err != nil {
-		return err
+	if applyStatus {
+		if err := s.vps.UpdateInstanceAdminStatus(ctx, inst.ID, status); err != nil {
+			return err
+		}
 	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.admin_status", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: mustJSON(map[string]any{"status": status, "reason": reason})})
@@ -317,13 +344,7 @@ func (s *Service) EmergencyRenew(ctx context.Context, adminID int64, vpsID int64
 	}
 	now := time.Now()
 	expire := now.Add(time.Duration(policy.RenewDays) * 24 * time.Hour)
-	if err := cli.UnlockHost(ctx, hostID); err != nil {
-		return domain.VPSInstance{}, err
-	}
-	if err := cli.RenewHost(ctx, hostID, expire); err != nil {
-		return domain.VPSInstance{}, err
-	}
-	if err := s.vps.UpdateInstanceExpireAt(ctx, inst.ID, expire); err != nil {
+	if err := appvps.Renew(ctx, s.vps, cli, inst, expire, true); err != nil {
 		return domain.VPSInstance{}, err
 	}
 	_ = s.vps.UpdateInstanceEmergencyRenewAt(ctx, inst.ID, now)
@@ -346,10 +367,11 @@ func (s *Service) Resize(ctx context.Context, adminID int64, vpsID int64, req Au
 	if err != nil {
 		return err
 	}
-	if err := cli.ElasticUpdate(ctx, req); err != nil {
+	done, err := appvps.SubmitOperation(ctx, s.vps, cli, inst, "resize", &req, func(call context.Context) error { return cli.ElasticUpdate(call, req) })
+	if err != nil {
 		return err
 	}
-	if specJSON != "" {
+	if done && specJSON != "" {
 		_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, specJSON)
 	}
 	if s.audit != nil {
@@ -359,6 +381,17 @@ func (s *Service) Resize(ctx context.Context, adminID int64, vpsID int64, req Au
 }
 
 func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error {
+	return s.DeleteWithRefund(ctx, adminID, vpsID, "", nil)
+}
+
+func (s *Service) DeleteWithRefund(ctx context.Context, adminID, vpsID int64, reason string, r appvps.AdminDeleteRefunder) error {
+	var admin *appvps.AdminDeletion
+	if r != nil {
+		if adminID <= 0 {
+			return appshared.ErrInvalidInput
+		}
+		admin = &appvps.AdminDeletion{AdminID: adminID, Reason: reason}
+	}
 	inst, err := s.vps.GetInstance(ctx, vpsID)
 	if err != nil {
 		return err
@@ -371,11 +404,18 @@ func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error 
 	if err != nil {
 		return err
 	}
-	if err := cli.DeleteHost(ctx, hostID); err != nil {
+	done, err := appvps.SubmitDelete(ctx, s.vps, cli, inst, admin, r, func(call context.Context) error {
+		e := cli.DeleteHost(call, hostID)
+		if errors.Is(e, domain.ErrUpstreamHostMissing) {
+			return nil
+		}
+		return e
+	})
+	if err != nil {
 		return err
 	}
-	if err := s.vps.DeleteInstance(ctx, inst.ID); err != nil {
-		return err
+	if !done {
+		return nil
 	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.delete", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: "{}"})
@@ -399,10 +439,7 @@ func (s *Service) UpdateExpireAt(ctx context.Context, adminID int64, vpsID int64
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
-	if err := cli.RenewHost(ctx, hostID, expireAt); err != nil {
-		return domain.VPSInstance{}, err
-	}
-	if err := s.vps.UpdateInstanceExpireAt(ctx, inst.ID, expireAt); err != nil {
+	if err := appvps.Renew(ctx, s.vps, cli, inst, expireAt, false); err != nil {
 		return domain.VPSInstance{}, err
 	}
 	if s.audit != nil {
@@ -416,6 +453,7 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
+	original := inst
 	if input.PackageID != nil {
 		inst.PackageID = *input.PackageID
 	}
@@ -487,8 +525,13 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 			req.PortNum = input.PortNum
 		}
 		if req.CPU != nil || req.MemoryGB != nil || req.DiskGB != nil || req.Bandwidth != nil || req.PortNum != nil {
-			if err := cli.ElasticUpdate(ctx, req); err != nil {
-				return domain.VPSInstance{}, err
+			done, e := appvps.SubmitOperation(ctx, s.vps, cli, original, "resize", &req, func(call context.Context) error { return cli.ElasticUpdate(call, req) })
+			if e != nil {
+				return domain.VPSInstance{}, e
+			}
+			if !done {
+				inst.CPU, inst.MemoryGB, inst.DiskGB, inst.BandwidthMB, inst.PortNum = original.CPU, original.MemoryGB, original.DiskGB, original.BandwidthMB, original.PortNum
+				inst.SpecJSON = original.SpecJSON
 			}
 		}
 		if input.AdminStatus != nil {
@@ -617,6 +660,10 @@ func mapAutomationState(state int) domain.VPSStatus {
 		return domain.VPSStatusReinstallFailed
 	case 10:
 		return domain.VPSStatusLocked
+	case 11:
+		return domain.VPSStatusFailed
+	case 12:
+		return domain.VPSStatusDeleting
 	default:
 		return domain.VPSStatusUnknown
 	}

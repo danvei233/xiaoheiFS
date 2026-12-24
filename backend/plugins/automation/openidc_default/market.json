@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.openidc_default",
+  "category": "automation",
+  "plugin_id": "openidc_default",
+  "title": "OpenIDCS",
+  "summary": "连接 OpenIDCS 客户端，同步镜像并执行实例操作。可限制到指定宿主机。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "ID",
+    "OpenIDCS Automation (Built-in)",
+    "openidc_default"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

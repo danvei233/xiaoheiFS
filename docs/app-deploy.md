@@ -6,6 +6,19 @@
 - `app/xiaoheifs_app`：管理端 App
 - `app/xiaoheifs_userapp`：用户端 App
 
+首次构建或更新主仓库后，在根目录运行以下命令。仅部署财务系统可以跳过。
+
+```bash
+git submodule sync --recursive
+git submodule update --init --recursive -- app
+git submodule status -- app
+```
+
+两个目录固定到经过审查的提交。开发时请先在对应客户端仓库切换到开发分支，提交改动并合并，随后在主仓库单独提交新的子模块指针。回滚时还原指针提交并重新运行上面的命令。已经修改过旧版 app 目录的开发者，请在拉取迁移前先保存本地改动。
+
+- [管理端源码与发布说明](https://github.com/XiaoheiCloud/xiaoheiFS-Admin-App)
+- [用户端源码与发布说明](https://github.com/XiaoheiCloud/xiaoheiFS-User-App)
+
 ## 2. 前置条件
 - Flutter SDK（建议与项目当前锁定版本一致）
 - Dart SDK（随 Flutter）
@@ -67,7 +80,7 @@ flutter build windows --release
 - `build/windows/x64/runner/Release/`
 
 ## 6. 发布建议
-- 为每次发布打 tag 并记录 commit hash。
+- 在对应 App 仓库内发版，按该仓库 README 配置独立的 Android 签名、Ed25519 清单签名和 CNB 分发权限。主程序发布不再触发客户端构建。
 - 提供 SHA256 校验文件。
 - 在发布说明中标注包名、接口地址与版本号。
 

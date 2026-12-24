@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"xiaoheiplay/internal/domain"
@@ -60,6 +62,13 @@ func TestAsConfigValidationError(t *testing.T) {
 
 type fakePluginInstallationRepo struct {
 	inst domain.PluginInstallation
+}
+
+func (f *fakePluginInstallationRepo) UpdatePluginSignatureStatus(_ context.Context, category, pluginID string, status domain.PluginSignatureStatus) error {
+	if f.inst.Category == category && f.inst.PluginID == pluginID {
+		f.inst.SignatureStatus = status
+	}
+	return nil
 }
 
 func (f *fakePluginInstallationRepo) UpsertPluginInstallation(_ context.Context, inst *domain.PluginInstallation) error {
@@ -142,7 +151,7 @@ func TestAutomationUpdateConfigBypassesPluginValidation(t *testing.T) {
 	if cfg["base_url"] != "https://api.example.com" {
 		t.Fatalf("unexpected base_url: %v", cfg["base_url"])
 	}
-	if cfg["api_key"] != "secret" {
+	if cfg["api_key"] != "" {
 		t.Fatalf("unexpected api_key: %v", cfg["api_key"])
 	}
 }
@@ -204,6 +213,134 @@ func TestValidatePluginConfigJSONStrict(t *testing.T) {
 		}
 		if !tc.wantErr && err != nil {
 			t.Fatalf("%s: unexpected error: %v", tc.name, err)
+		}
+	}
+}
+
+func TestUpstreamConfigSchemaAndSecrets(t *testing.T) {
+	key := base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	cipher, err := cryptox.NewAESGCM(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, field := range map[string]string{"mofang_cloud": "secret", "mofang_openapi": "api_password", "xiaohei_proxy": "open_key"} {
+		t.Run(id, func(t *testing.T) {
+			m := NewManager("../../../../plugins", nil, cipher, nil)
+			ctx := context.Background()
+			schema, _, e := m.GetConfigSchemaInstance(ctx, "automation", id, "default")
+			if e != nil || !strings.Contains(schema, field) {
+				t.Fatal("missing schema field", field, e)
+			}
+			old := `{"base_url":"https://example.test","` + field + `":"sensitive"}`
+			safe, e := m.redactSecretFields(ctx, "automation", id, old)
+			if e != nil || strings.Contains(safe, "sensitive") {
+				t.Fatal("credential was not redacted", e)
+			}
+			merged, e := m.mergeSecretFields(ctx, "automation", id, old, safe)
+			if e != nil || !strings.Contains(merged, "sensitive") {
+				t.Fatal("credential lost", e)
+			}
+			moved := strings.ReplaceAll(safe, "example.test", "other.test")
+			merged, e = m.mergeSecretFields(ctx, "automation", id, old, moved)
+			if e == nil && strings.Contains(merged, "sensitive") {
+				t.Fatal("credential reused at changed endpoint")
+			}
+		})
+	}
+}
+
+func TestFinanceResizeProfile(t *testing.T) {
+	for _, tc := range []struct {
+		profile string
+		enabled bool
+	}{{"module", false}, {"module_v1", true}, {"dcim", true}, {"", true}} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(`{"capabilities":{"automation":{"features":["resize"]}}}`), &m); err != nil {
+			t.Fatal(err)
+		}
+		restrictFinanceResize(&m, fmt.Sprintf(`{"api_mode":"zjmf","zjmf_profile":%q,"configoption_template":{"101":"{{cpu}}"}}`, tc.profile))
+		if (len(m.Capabilities.Automation.Features) > 0) != tc.enabled {
+			t.Error(tc.profile, "wrong capability")
+		}
+	}
+}
+
+func TestFinanceNATCapability(t *testing.T) {
+	for _, tc := range []struct {
+		config  string
+		enabled bool
+	}{
+		{`{"api_mode":"zjmf","zjmf_profile":"module","enable_dcimcloud_nat":true}`, true},
+		{`{"api_mode":"zjmf","zjmf_profile":"module_v1","enable_dcimcloud_nat":true}`, true},
+		{`{"api_mode":"zjmf","zjmf_profile":"module_v1"}`, false},
+		{`{"api_mode":"zjmf","enable_dcimcloud_nat":true}`, false},
+		{`{"api_mode":"v1","enable_dcimcloud_nat":true,"zjmf_profile":"module"}`, false},
+		{"invalid", false},
+	} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(`{"capabilities":{"automation":{"features":["lifecycle","port_mapping"]}}}`), &m); err != nil {
+			t.Fatal(err)
+		}
+		restrictFinanceNAT(&m, tc.config)
+		a := m.Capabilities.Automation
+		if (len(a.Features) == 2) != tc.enabled || (a.NotSupportedReason["port_mapping"] == "") != tc.enabled || a.Features[0] != "lifecycle" {
+			t.Errorf("unexpected NAT capability for %s", tc.config)
+		}
+	}
+}
+
+func TestFinanceRefundOptIn(t *testing.T) {
+	const statement = "我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"
+	for _, tc := range []struct {
+		cfg  string
+		want bool
+	}{
+		{"{}", false}, {"invalid", false}, {`{"force_enable_refund":true}`, false},
+		{fmt.Sprintf(`{"force_enable_refund":false,"refund_confirmation":%q}`, statement), false},
+		{fmt.Sprintf(`{"force_enable_refund":true,"refund_confirmation":%q}`, statement+" "), false},
+		{fmt.Sprintf(`{"force_enable_refund":true,"refund_confirmation":%q}`, statement), true},
+	} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(`{"capabilities":{"automation":{"features":["lifecycle","refund"],"not_supported_reasons":{"refund":"off"}}}}`), &m); err != nil {
+			t.Fatal(err)
+		}
+		restrictFinanceRefund(&m, tc.cfg)
+		cap := m.Capabilities.Automation
+		if (len(cap.Features) == 2) != tc.want || (cap.NotSupportedReason["refund"] == "") != tc.want {
+			t.Errorf("wrong refund capability %s", tc.cfg)
+		}
+	}
+}
+
+func TestRejectFinanceRefundWithoutConsentBeforeSave(t *testing.T) {
+	repo := &fakePluginInstallationRepo{inst: domain.PluginInstallation{Category: "automation", PluginID: "mofang_openapi", InstanceID: "demo", ConfigCipher: "unchanged"}}
+	m := NewManager(t.TempDir(), repo, nil, nil)
+	err := m.UpdateConfigInstance(t.Context(), "automation", "mofang_openapi", "demo", `{"force_enable_refund":true}`)
+	if _, ok := AsConfigValidationError(err); !ok || repo.inst.ConfigCipher != "unchanged" {
+		t.Fatal("unsafe save", err)
+	}
+}
+
+func TestGoodsFinanceRefundIsolatedAndRequiresEnabledPlugin(t *testing.T) {
+	cipher, err := cryptox.NewAESGCM(base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager("../../../../plugins", nil, cipher, nil)
+	raw, err := m.encryptConfig(`{"force_enable_refund":true,"refund_confirmation":"我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		config        string
+		enabled, want bool
+	}{{raw, true, true}, {"", true, false}, {raw, false, false}} {
+		cap, err := m.GoodsCapabilities(domain.GoodsType{AutomationPluginID: "mofang_openapi", AutomationConfigCipher: tc.config}, tc.enabled)
+		if err != nil || cap == nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(cap.Features, "refund") != tc.want {
+			t.Errorf("refund opt-in crossed binding or enabled state: %v", cap.Features)
 		}
 	}
 }

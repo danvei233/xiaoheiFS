@@ -1,25 +1,32 @@
 {
   "plugin_id": "mofang_openapi",
-  "name": "Mofang OpenAPI Automation",
-  "version": "0.1.0",
-  "description": "Built-in automation plugin for Mofang (ZJMF) OpenAPI with JWT auth.",
+  "name": "魔方财务 · ZJMF / OpenAPI",
+  "version": "0.2.1",
+  "description": "魔方财务商品和库存同步、余额下单、续费与实例控制",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
     "linux_amd64": "bin/linux_amd64/plugin",
     "darwin_amd64": "bin/darwin_amd64/plugin",
-    "darwin_arm64": "bin/darwin_arm64/plugin"
+    "darwin_arm64": "bin/darwin_arm64/plugin",
+    "freebsd_amd64": "bin/freebsd_amd64/plugin"
   },
   "capabilities": {
     "automation": {
       "features": [
         "catalog_sync",
-        "lifecycle"
+        "lifecycle",
+        "vnc",
+        "port_mapping",
+        "reinstall",
+        "reset_password",
+        "resize"
       ],
       "not_supported_reasons": {
-        "port_mapping": "mofang openapi has no unified NAT mapping interface",
+        "panel_login": "上游未声明可用的实例面板登录按钮",
         "backup": "mofang openapi has no unified backup interface",
         "snapshot": "mofang openapi has no unified snapshot interface",
-        "firewall": "mofang openapi has no unified firewall interface"
+        "firewall": "mofang openapi has no unified firewall interface",
+        "refund": "魔方财务默认禁用退款，请先在自动化实例中确认退款风险"
       }
     }
   }

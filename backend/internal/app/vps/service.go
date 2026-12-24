@@ -3,7 +3,9 @@ package vps
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +27,7 @@ type (
 )
 
 type Service struct {
+	refunder   AdminDeleteRefunder
 	vps        appports.VPSRepository
 	automation appports.AutomationClientResolver
 	settings   appports.SettingsRepository
@@ -105,18 +108,8 @@ func (s *Service) RefreshStatus(ctx context.Context, inst domain.VPSInstance) (d
 	if err != nil {
 		return domain.VPSInstance{}, err
 	}
-	status := MapAutomationState(info.State)
-	if err := s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State); err != nil {
+	if err := ApplyHostInfo(ctx, s.vps, inst, info); err != nil {
 		return domain.VPSInstance{}, err
-	}
-	if info.RemoteIP != "" || info.PanelPassword != "" || info.VNCPassword != "" {
-		_ = s.vps.UpdateInstanceAccessInfo(ctx, inst.ID, mergeAccessInfo(inst.AccessInfoJSON, info))
-	}
-	if info.CPU > 0 || info.MemoryGB > 0 || info.DiskGB > 0 || info.Bandwidth > 0 {
-		merged := mergeSpecInfo(inst.SpecJSON, info)
-		if merged != "" {
-			_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, merged)
-		}
 	}
 	return s.vps.GetInstance(ctx, inst.ID)
 }
@@ -126,24 +119,34 @@ func (s *Service) SetStatus(ctx context.Context, inst domain.VPSInstance, status
 }
 
 func (s *Service) GetPanelURL(ctx context.Context, inst domain.VPSInstance) (string, error) {
-	hostID := parseHostID(inst.AutomationInstanceID)
-	if hostID == 0 {
+	hostID, err := strconv.ParseInt(strings.TrimSpace(inst.AutomationInstanceID), 10, 64)
+	if err != nil || hostID <= 0 {
 		return "", appshared.ErrInvalidInput
 	}
 	cli, err := s.client(ctx, inst.GoodsTypeID)
 	if err != nil {
 		return "", err
 	}
+	// Finance nodes must resolve each hop using its own binding, never a name or password.
+	controller := appshared.Controller(cli)
+	if strings.HasPrefix(controller, "mofang_openapi/") || strings.HasPrefix(controller, "xiaohei_proxy/") {
+		panel, ok := cli.(interface {
+			GetBoundPanelURL(context.Context, int64) (string, error)
+		})
+		if !ok {
+			return "", appshared.ErrNotSupported
+		}
+		return panel.GetBoundPanelURL(ctx, hostID)
+	}
 	info, err := cli.GetHostInfo(ctx, hostID)
 	if err != nil {
 		return "", err
 	}
-	url, err := cli.GetPanelURL(ctx, info.HostName, info.PanelPassword)
-	if err != nil {
-		return "", err
+	if (info.HostID > 0 && info.HostID != hostID) || strings.TrimSpace(info.HostName) == "" {
+		return "", appshared.ErrInvalidInput
 	}
-	_ = s.vps.UpdateInstancePanelCache(ctx, inst.ID, url)
-	return url, nil
+	// A terminal provider can also issue a one-time bearer link.
+	return cli.GetPanelURL(ctx, info.HostName, info.PanelPassword)
 }
 
 func (s *Service) RenewNow(ctx context.Context, inst domain.VPSInstance, days int) error {
@@ -167,13 +170,10 @@ func (s *Service) RenewNow(ctx context.Context, inst domain.VPSInstance, days in
 	if inst.ExpireAt != nil && inst.ExpireAt.After(time.Now()) {
 		next = inst.ExpireAt.Add(time.Duration(days) * 24 * time.Hour)
 	}
-	if err := cli.RenewHost(ctx, hostID, next); err != nil {
+	if err := Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		return err
 	}
-	if inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked {
-		_ = cli.UnlockHost(ctx, hostID)
-	}
-	return s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
+	return nil
 }
 
 func (s *Service) Start(ctx context.Context, inst domain.VPSInstance) error {
@@ -185,7 +185,7 @@ func (s *Service) Start(ctx context.Context, inst domain.VPSInstance) error {
 	if err != nil {
 		return err
 	}
-	return cli.StartHost(ctx, hostID)
+	return s.submit(ctx, cli, inst, "start", func(call context.Context) error { return cli.StartHost(call, hostID) })
 }
 
 func (s *Service) Shutdown(ctx context.Context, inst domain.VPSInstance) error {
@@ -197,7 +197,7 @@ func (s *Service) Shutdown(ctx context.Context, inst domain.VPSInstance) error {
 	if err != nil {
 		return err
 	}
-	return cli.ShutdownHost(ctx, hostID)
+	return s.submit(ctx, cli, inst, "shutdown", func(call context.Context) error { return cli.ShutdownHost(call, hostID) })
 }
 
 func (s *Service) Reboot(ctx context.Context, inst domain.VPSInstance) error {
@@ -209,7 +209,7 @@ func (s *Service) Reboot(ctx context.Context, inst domain.VPSInstance) error {
 	if err != nil {
 		return err
 	}
-	return cli.RebootHost(ctx, hostID)
+	return s.submit(ctx, cli, inst, "reboot", func(call context.Context) error { return cli.RebootHost(call, hostID) })
 }
 
 func (s *Service) ResetOS(ctx context.Context, inst domain.VPSInstance, templateID int64, password string) error {
@@ -243,10 +243,14 @@ func (s *Service) ResetOS(ctx context.Context, inst domain.VPSInstance, template
 	if err != nil {
 		return err
 	}
-	if err := cli.ResetOS(ctx, hostID, templateID, password); err != nil {
+	done, err := SubmitOperation(ctx, s.vps, cli, inst, "reinstall", nil, func(call context.Context) error { return cli.ResetOS(call, hostID, templateID, password) })
+	if err != nil {
 		return err
 	}
 	_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, domain.VPSStatusReinstalling, 4)
+	if !done {
+		return nil
+	}
 	access := map[string]any{}
 	if inst.AccessInfoJSON != "" {
 		_ = json.Unmarshal([]byte(inst.AccessInfoJSON), &access)
@@ -277,7 +281,8 @@ func (s *Service) ResetOSPassword(ctx context.Context, inst domain.VPSInstance, 
 	if err != nil {
 		return err
 	}
-	if err := cli.ResetOSPassword(ctx, hostID, password); err != nil {
+	done, err := SubmitOperation(ctx, s.vps, cli, inst, "reset_password", nil, func(call context.Context) error { return cli.ResetOSPassword(call, hostID, password) })
+	if err != nil || !done {
 		return err
 	}
 	access := map[string]any{}
@@ -310,7 +315,7 @@ func (s *Service) CreateSnapshot(ctx context.Context, inst domain.VPSInstance) e
 	if err != nil {
 		return err
 	}
-	return cli.CreateSnapshot(ctx, hostID)
+	return s.submit(ctx, cli, inst, "create_snapshot", func(call context.Context) error { return cli.CreateSnapshot(call, hostID) })
 }
 
 func (s *Service) DeleteSnapshot(ctx context.Context, inst domain.VPSInstance, snapshotID int64) error {
@@ -322,7 +327,7 @@ func (s *Service) DeleteSnapshot(ctx context.Context, inst domain.VPSInstance, s
 	if err != nil {
 		return err
 	}
-	return cli.DeleteSnapshot(ctx, hostID, snapshotID)
+	return s.submit(ctx, cli, inst, "delete_snapshot", func(call context.Context) error { return cli.DeleteSnapshot(call, hostID, snapshotID) })
 }
 
 func (s *Service) RestoreSnapshot(ctx context.Context, inst domain.VPSInstance, snapshotID int64) error {
@@ -334,7 +339,7 @@ func (s *Service) RestoreSnapshot(ctx context.Context, inst domain.VPSInstance, 
 	if err != nil {
 		return err
 	}
-	return cli.RestoreSnapshot(ctx, hostID, snapshotID)
+	return s.submit(ctx, cli, inst, "restore_snapshot", func(call context.Context) error { return cli.RestoreSnapshot(call, hostID, snapshotID) })
 }
 
 func (s *Service) ListBackups(ctx context.Context, inst domain.VPSInstance) ([]AutomationBackup, error) {
@@ -358,7 +363,7 @@ func (s *Service) CreateBackup(ctx context.Context, inst domain.VPSInstance) err
 	if err != nil {
 		return err
 	}
-	return cli.CreateBackup(ctx, hostID)
+	return s.submit(ctx, cli, inst, "create_backup", func(call context.Context) error { return cli.CreateBackup(call, hostID) })
 }
 
 func (s *Service) DeleteBackup(ctx context.Context, inst domain.VPSInstance, backupID int64) error {
@@ -370,7 +375,7 @@ func (s *Service) DeleteBackup(ctx context.Context, inst domain.VPSInstance, bac
 	if err != nil {
 		return err
 	}
-	return cli.DeleteBackup(ctx, hostID, backupID)
+	return s.submit(ctx, cli, inst, "delete_backup", func(call context.Context) error { return cli.DeleteBackup(call, hostID, backupID) })
 }
 
 func (s *Service) RestoreBackup(ctx context.Context, inst domain.VPSInstance, backupID int64) error {
@@ -382,7 +387,7 @@ func (s *Service) RestoreBackup(ctx context.Context, inst domain.VPSInstance, ba
 	if err != nil {
 		return err
 	}
-	return cli.RestoreBackup(ctx, hostID, backupID)
+	return s.submit(ctx, cli, inst, "restore_backup", func(call context.Context) error { return cli.RestoreBackup(call, hostID, backupID) })
 }
 
 func (s *Service) ListFirewallRules(ctx context.Context, inst domain.VPSInstance) ([]AutomationFirewallRule, error) {
@@ -407,7 +412,7 @@ func (s *Service) AddFirewallRule(ctx context.Context, inst domain.VPSInstance, 
 	if err != nil {
 		return err
 	}
-	return cli.AddFirewallRule(ctx, req)
+	return s.submit(ctx, cli, inst, "add_rule", func(call context.Context) error { return cli.AddFirewallRule(call, req) })
 }
 
 func (s *Service) DeleteFirewallRule(ctx context.Context, inst domain.VPSInstance, ruleID int64) error {
@@ -419,7 +424,7 @@ func (s *Service) DeleteFirewallRule(ctx context.Context, inst domain.VPSInstanc
 	if err != nil {
 		return err
 	}
-	return cli.DeleteFirewallRule(ctx, hostID, ruleID)
+	return s.submit(ctx, cli, inst, "delete_rule", func(call context.Context) error { return cli.DeleteFirewallRule(call, hostID, ruleID) })
 }
 
 func (s *Service) ListPortMappings(ctx context.Context, inst domain.VPSInstance) ([]AutomationPortMapping, error) {
@@ -451,7 +456,7 @@ func (s *Service) AddPortMapping(ctx context.Context, inst domain.VPSInstance, r
 	if err != nil {
 		return err
 	}
-	return cli.AddPortMapping(ctx, req)
+	return s.submit(ctx, cli, inst, "add_port", func(call context.Context) error { return cli.AddPortMapping(call, req) })
 }
 
 func (s *Service) DeletePortMapping(ctx context.Context, inst domain.VPSInstance, mappingID int64) error {
@@ -463,7 +468,7 @@ func (s *Service) DeletePortMapping(ctx context.Context, inst domain.VPSInstance
 	if err != nil {
 		return err
 	}
-	return cli.DeletePortMapping(ctx, hostID, mappingID)
+	return s.submit(ctx, cli, inst, "delete_port", func(call context.Context) error { return cli.DeletePortMapping(call, hostID, mappingID) })
 }
 
 func (s *Service) FindPortCandidates(ctx context.Context, inst domain.VPSInstance, keywords string) ([]int64, error) {
@@ -496,6 +501,9 @@ func mergeSpecInfo(existing string, info AutomationHostInfo) string {
 		if err := json.Unmarshal([]byte(existing), &spec); err != nil {
 			spec = map[string]any{}
 		}
+	}
+	if spec == nil {
+		spec = map[string]any{}
 	}
 	if info.CPU > 0 {
 		spec["cpu"] = info.CPU
@@ -531,6 +539,14 @@ func (s *Service) EmergencyRenew(ctx context.Context, inst domain.VPSInstance) (
 	if s.settings == nil {
 		return domain.VPSInstance{}, appshared.ErrInvalidInput
 	}
+	fresh, err := s.vps.GetInstance(ctx, inst.ID)
+	if err != nil {
+		return domain.VPSInstance{}, err
+	}
+	if fresh.UserID != inst.UserID || fresh.AutomationInstanceID != inst.AutomationInstanceID || fresh.GoodsTypeID != inst.GoodsTypeID {
+		return domain.VPSInstance{}, appshared.ErrConflict
+	}
+	inst = fresh
 	policy := loadEmergencyRenewPolicy(ctx, s.settings)
 	if !policy.Enabled {
 		return domain.VPSInstance{}, appshared.ErrForbidden
@@ -555,14 +571,10 @@ func (s *Service) EmergencyRenew(ctx context.Context, inst domain.VPSInstance) (
 	if inst.ExpireAt != nil && inst.ExpireAt.After(time.Now()) {
 		next = inst.ExpireAt.Add(time.Duration(policy.RenewDays) * 24 * time.Hour)
 	}
-	if err := cli.RenewHost(ctx, hostID, next); err != nil {
+	if err := Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		return domain.VPSInstance{}, err
 	}
-	if inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked {
-		_ = cli.UnlockHost(ctx, hostID)
-	}
 	now := time.Now()
-	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceEmergencyRenewAt(ctx, inst.ID, now)
 	return s.vps.GetInstance(ctx, inst.ID)
 }
@@ -599,10 +611,13 @@ func (s *Service) AutoDeleteExpired(ctx context.Context) error {
 		if err != nil {
 			continue
 		}
-		if err := cli.DeleteHost(ctx, hostID); err != nil {
-			continue
-		}
-		_ = s.vps.DeleteInstance(ctx, inst.ID)
+		_, _ = SubmitDelete(ctx, s.vps, cli, inst, nil, nil, func(call context.Context) error {
+			e := cli.DeleteHost(call, hostID)
+			if errors.Is(e, domain.ErrUpstreamHostMissing) {
+				return nil
+			}
+			return e
+		})
 	}
 	return nil
 }
@@ -634,7 +649,7 @@ func (s *Service) AutoLockExpired(ctx context.Context) error {
 		if err != nil {
 			continue
 		}
-		if err := cli.LockHost(ctx, hostID); err != nil {
+		if _, err := SubmitOperation(ctx, s.vps, cli, inst, "lock", nil, func(call context.Context) error { return cli.LockHost(call, hostID) }); err != nil {
 			continue
 		}
 		_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, domain.VPSStatusExpiredLocked, 10)

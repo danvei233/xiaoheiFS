@@ -153,7 +153,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Work+Sans:wght@400;500;600&display=swap');
 
 .not-found-page {
   min-height: 100vh;
@@ -316,7 +315,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 8px;
   padding: 14px 28px;
-  border-radius: 12px;
+  border-radius: var(--xh-button-radius);
   font-family: 'Work Sans', sans-serif;
   font-size: 15px;
   font-weight: 600;

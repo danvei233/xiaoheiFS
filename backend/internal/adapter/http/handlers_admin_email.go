@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"strings"
+	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -13,14 +14,15 @@ func (h *Handler) AdminEmailTemplates(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrListError.Error()})
 		return
 	}
+	defaults := appshared.DefaultEmailTemplates()
 	if len(items) == 0 && h.adminSvc != nil {
-		for _, tmpl := range defaultEmailTemplates() {
+		for _, tmpl := range defaults {
 			cp := tmpl
 			_ = h.adminSvc.UpsertEmailTemplate(c, getUserID(c), &cp)
 		}
 		items, _ = h.adminSvc.ListEmailTemplates(c)
 	}
-	c.JSON(http.StatusOK, gin.H{"items": toEmailTemplateDTOs(items)})
+	c.JSON(http.StatusOK, gin.H{"items": toEmailTemplateDTOs(items), "defaults": toEmailTemplateDTOs(defaults)})
 }
 
 func (h *Handler) AdminEmailTemplateUpsert(c *gin.Context) {

@@ -24,5 +24,6 @@ demo-plugins:
 	go build -o plugins/sms/tencent_sms/plugin.exe ./plugin-demo/pluginv1/sms_tencent_mock
 	go build -o plugins/kyc/aliyun_kyc/plugin.exe ./plugin-demo/pluginv1/kyc_aliyun_mock
 	go build -o plugins/kyc/tencent_kyc/plugin.exe ./plugin-demo/pluginv1/kyc_tencent_mock
-	go build -o plugins/automation/xiaohei_proxy/plugin.exe ./plugin-demo/pluginv1/automation_xiaohei_proxy
-	go build -o plugins/automation/mofang_openapi/plugin.exe ./plugin-demo/pluginv1/automation_mofang_openapi
+	go build -o plugins/automation/xiaohei_proxy/bin/$(shell go env GOOS)_$(shell go env GOARCH)/plugin$(shell go env GOEXE) ./plugin-demo/pluginv1/automation_xiaohei_proxy
+	go build -o plugins/automation/mofang_cloud/bin/$(shell go env GOOS)_$(shell go env GOARCH)/plugin$(shell go env GOEXE) ./plugin-demo/pluginv1/automation_mofang_cloud
+	go build -o plugins/automation/mofang_openapi/bin/$(shell go env GOOS)_$(shell go env GOARCH)/plugin$(shell go env GOEXE) ./plugin-demo/pluginv1/automation_mofang_openapi

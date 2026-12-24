@@ -45,6 +45,12 @@ tests/
 
 npm test; npm run lint
 
+## System release builds
+
+- For deployable native server packages, use `script/build-linux.sh <tag>`, `script\build-win.bat <tag>` or `TARGET=<os>_<arch> python3 script/release/build.py <tag>`. Use the requested Release or Beta tag. Never deploy a raw development binary or an unsigned CI staging artifact.
+- Keep the signing seed out of Git, Docker contexts, logs and release packages. Use the existing publisher in `script/release/publisher.pub`. Never generate a replacement key to bypass a failed build.
+- Check that the ZIP, SHA256 sidecar and signature were produced together and verify the actual files before handing them off.
+
 ## Code Style
 
 Go 1.25.0 (backend), TypeScript + Vue 3 (frontend): Follow standard conventions

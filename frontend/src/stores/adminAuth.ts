@@ -18,19 +18,22 @@ export const useAdminAuthStore = defineStore("adminAuth", {
       this.loading = true;
       try {
         const res = await adminLogin(payload);
-        const token = res.data?.access_token || "";
-        this.setToken(token);
-        this.profile = res.data?.user || res.data?.admin || this.profile;
-        this.totpEnabled = !!res.data?.totp_enabled;
-        this.mfaRequired = !!res.data?.mfa_required;
-        this.mfaBindRequired = !!res.data?.mfa_bind_required;
-        this.mfaUnlocked = !!res.data?.mfa_unlocked;
-        return token;
+        return this.acceptLogin(res.data);
       } catch {
         return "";
       } finally {
         this.loading = false;
       }
+    },
+    acceptLogin(data) {
+      const token = data?.access_token || "";
+      this.setToken(token);
+      this.profile = data?.user || data?.admin || this.profile;
+      this.totpEnabled = !!data?.totp_enabled;
+      this.mfaRequired = !!data?.mfa_required;
+      this.mfaBindRequired = !!data?.mfa_bind_required;
+      this.mfaUnlocked = !!data?.mfa_unlocked;
+      return token;
     },
     async fetchProfile() {
       const res = await getAdminProfile();

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"time"
 	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
@@ -22,6 +23,19 @@ func (r *GormRepo) CreateOrder(ctx context.Context, order *domain.Order) error {
 
 func (r *GormRepo) CreateOrderFromCartAtomic(ctx context.Context, order domain.Order, items []domain.OrderItem) (created domain.Order, createdItems []domain.OrderItem, err error) {
 
+	return r.createCheckout(ctx, order, items, true, nil, nil)
+}
+
+// CreateCouponOrderAtomic commits the order, its items, coupon reservation and
+// optional cart clear together. Losing a quota race leaves the cart untouched.
+func (r *GormRepo) CreateCouponOrderAtomic(ctx context.Context, order domain.Order, items []domain.OrderItem, cart bool, coupon domain.Coupon, group domain.CouponProductGroup) (domain.Order, []domain.OrderItem, error) {
+	if order.CouponID == nil || *order.CouponID != coupon.ID || order.CouponDiscount <= 0 {
+		return domain.Order{}, nil, domain.ErrInvalidInput
+	}
+	return r.createCheckout(ctx, order, items, cart, &coupon, &group)
+}
+
+func (r *GormRepo) createCheckout(ctx context.Context, order domain.Order, items []domain.OrderItem, cart bool, coupon *domain.Coupon, group *domain.CouponProductGroup) (created domain.Order, createdItems []domain.OrderItem, err error) {
 	tx := r.gdb.WithContext(ctx).Begin()
 	if tx.Error != nil {
 		return domain.Order{}, nil, tx.Error
@@ -32,6 +46,9 @@ func (r *GormRepo) CreateOrderFromCartAtomic(ctx context.Context, order domain.O
 		}
 	}()
 
+	if err = checkPurchaseQuota(tx, order.UserID); err != nil {
+		return domain.Order{}, nil, err
+	}
 	or := toOrderRow(order)
 	if err = tx.Create(&or).Error; err != nil {
 		return domain.Order{}, nil, err
@@ -53,8 +70,16 @@ func (r *GormRepo) CreateOrderFromCartAtomic(ctx context.Context, order domain.O
 		}
 	}
 
-	if err = tx.Where("user_id = ?", order.UserID).Delete(&cartItemRow{}).Error; err != nil {
-		return domain.Order{}, nil, err
+	if coupon != nil {
+		claim := domain.CouponRedemption{CouponID: coupon.ID, OrderID: order.ID, UserID: order.UserID, Status: domain.CouponRedemptionStatusApplied, DiscountAmount: order.CouponDiscount}
+		if err = NewGormRepo(tx).reserveCoupon(ctx, &claim, coupon, group); err != nil {
+			return domain.Order{}, nil, err
+		}
+	}
+	if cart {
+		if err = tx.Where("user_id = ?", order.UserID).Delete(&cartItemRow{}).Error; err != nil {
+			return domain.Order{}, nil, err
+		}
 	}
 	if err = tx.Commit().Error; err != nil {
 		return domain.Order{}, nil, err
@@ -115,16 +140,20 @@ func (r *GormRepo) UpdateOrderMeta(ctx context.Context, order domain.Order) erro
 
 }
 
-func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask) error {
+func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask, expected domain.OrderStatus) error {
 
 	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, task := range tasks {
 			if task == nil {
 				continue
 			}
+			var vps vpsInstanceRow
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ? AND user_id = ?", task.VPSID, order.UserID).First(&vps).Error; err != nil {
+				return err
+			}
 			var total int64
 			if err := tx.Model(&resizeTaskRow{}).
-				Where("vps_id = ? AND status IN ?", task.VPSID, []string{string(domain.ResizeTaskStatusPending), string(domain.ResizeTaskStatusRunning)}).
+				Where("vps_id = ? AND status IN ?", task.VPSID, activeResizeStates).
 				Count(&total).Error; err != nil {
 				return err
 			}
@@ -133,14 +162,7 @@ func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain
 			}
 		}
 
-		if err := tx.Model(&orderRow{}).Where("id = ?", order.ID).Updates(map[string]any{
-			"status":          order.Status,
-			"pending_reason":  order.PendingReason,
-			"approved_by":     order.ApprovedBy,
-			"approved_at":     order.ApprovedAt,
-			"rejected_reason": order.RejectedReason,
-			"updated_at":      time.Now(),
-		}).Error; err != nil {
+		if err := NewGormRepo(tx).TransitionOrder(ctx, order, expected); err != nil {
 			return err
 		}
 
@@ -364,4 +386,16 @@ func (r *GormRepo) UpdateOrderItemAutomation(ctx context.Context, id int64, auto
 		"updated_at":             time.Now(),
 	}).Error
 
+}
+
+func (r *GormRepo) TransitionOrder(ctx context.Context, order domain.Order, expected domain.OrderStatus) error {
+	tx := r.gdb
+	return checkedUpdate(tx.WithContext(ctx).Model(&orderRow{}).Where("id = ? AND status = ?", order.ID, expected).Updates(map[string]any{
+		"status":          order.Status,
+		"pending_reason":  order.PendingReason,
+		"approved_by":     order.ApprovedBy,
+		"approved_at":     order.ApprovedAt,
+		"rejected_reason": order.RejectedReason,
+		"updated_at":      time.Now(),
+	}))
 }

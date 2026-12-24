@@ -50,11 +50,11 @@
           <router-link :to="content.contact_link || '/console/tickets'" class="btn btn-primary">
             <span>{{ content.contact_text || $t('products.cta.contact') || '联系销售' }}</span>
           </router-link>
-          <a :href="`mailto:${content.email || 'sales@example.com'}`" class="btn btn-secondary">
+          <a v-if="content.email" :href="`mailto:${content.email}`" class="btn btn-secondary">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M3 5L8 10L13 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span>{{ content.email || 'sales@example.com' }}</span>
+            <span>{{ content.email }}</span>
           </a>
         </div>
       </div>

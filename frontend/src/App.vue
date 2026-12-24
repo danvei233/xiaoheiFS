@@ -18,9 +18,10 @@ import defaultFaviconUrl from "@/assets/brand/default-favicon.svg";
 
 const site = useSiteStore();
 
+site.setLang();
 onMounted(async () => {
-  site.setLang();
-  await site.fetchSettings();
+  // The bootstrap server exposes install APIs only.
+  if (!/^\/install\/?$/.test(location.pathname)) await site.fetchSettings();
 });
 
 const setFavicon = (href?: string) => {

@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { BulbOutlined, SearchOutlined } from "@ant-design/icons-vue";
+import { LightbulbIcon as BulbOutlined, SearchIcon as SearchOutlined } from "tdesign-icons-vue-next";
 
 type StatItem = { value: string; label: string };
 
@@ -167,7 +167,7 @@ const resolved = computed(() => {
   padding: 18px 60px 18px 56px;
   font-size: 16px;
   font-family: var(--font-body);
-  background: rgba(17, 24, 39, 0.8);
+  background: var(--color-bg-card, white);
   border: 2px solid rgba(30, 41, 59, 1);
   border-radius: 16px;
   color: var(--color-text);

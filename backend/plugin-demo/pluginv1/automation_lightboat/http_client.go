@@ -14,14 +14,17 @@ import (
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/money"
 )
 
 type Client struct {
-	baseURL string
-	apiKey  string
-	http    *http.Client
-	logFn   func(context.Context, HTTPLogEntry)
+	// Each automation RPC constructs its own client.
+	operationData json.RawMessage
+	baseURL       string
+	apiKey        string
+	http          *http.Client
+	logFn         func(context.Context, HTTPLogEntry)
 }
 
 func NewClient(baseURL, apiKey string, timeout time.Duration) *Client {
@@ -87,6 +90,7 @@ type hostListItem struct {
 }
 
 type lineItem struct {
+	AreaName    string            `json:"area_name"`
 	ID          int64             `json:"id"`
 	LineID      int64             `json:"line_id"`
 	ThirdLineID int64             `json:"third_line_id"`
@@ -106,9 +110,11 @@ type imageItem struct {
 }
 
 type areaItem struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"area_name"`
-	State int    `json:"state"`
+	AreaID int64  `json:"area_id"`
+	Label  string `json:"name"`
+	ID     int64  `json:"id"`
+	Name   string `json:"area_name"`
+	State  int    `json:"state"`
 }
 type productItem struct {
 	ID         int64  `json:"id"`
@@ -117,8 +123,9 @@ type productItem struct {
 	MemoryGB   int    `json:"host_ram"`
 	DiskGB     int    `json:"host_data"`
 	Bandwidth  int    `json:"bandwidth"`
-	NatPortNum int    `json:"nat_port_num"`
-	Price      string `json:"price"`
+	NatPortNum *int   `json:"nat_port_num"`
+	domain.PackageQuotas
+	Price json.RawMessage `json:"price"`
 }
 
 type monitorResp struct {
@@ -147,7 +154,7 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 	if req.VNCPwd != "" {
 		params.Set("vnc_pwd", req.VNCPwd)
 	}
-	if req.PortNum > 0 {
+	if req.PortNum > 0 || (req.Quotas != nil && req.Quotas.PortSpecified) {
 		params.Set("port_num", strconv.Itoa(req.PortNum))
 	}
 	if req.Snapshot > 0 {
@@ -157,6 +164,15 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 		params.Set("backups", strconv.Itoa(req.Backups))
 	}
 
+	// A zero from an imported package must override a nonzero line default.
+	if q := req.Quotas; q != nil {
+		if q.Snapshot != nil {
+			params.Set("snapshot", strconv.Itoa(int(*q.Snapshot)))
+		}
+		if q.Backups != nil {
+			params.Set("backups", strconv.Itoa(int(*q.Backups)))
+		}
+	}
 	endpoint := c.baseURL + "/create_host?" + params.Encode()
 	resp, err := c.doRequest(ctx, http.MethodPost, endpoint, nil, "")
 	if err != nil {
@@ -744,8 +760,8 @@ func (c *Client) getLineImageIDs(ctx context.Context, lineID int64) ([]int64, bo
 	if resp.Code != 1 {
 		return nil, false, false, fmt.Errorf("automation error: %s", resp.Msg)
 	}
-	var items []lineItem
-	if err := json.Unmarshal(resp.Data, &items); err != nil {
+	items, err := catalogRows[lineItem](resp.Data)
+	if err != nil {
 		return nil, false, false, err
 	}
 	for _, item := range items {
@@ -836,33 +852,128 @@ func (l *int64List) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// PHP controllers can encode IDs and numeric fields as strings and return
+// collections keyed by ID. Normalize only known numeric fields, never labels.
+func catalogRows[T lineItem | areaItem | productItem](data json.RawMessage) ([]T, error) {
+	type row map[string]json.RawMessage
+	var rows []row
+	if err := json.Unmarshal(data, &rows); err != nil {
+		var keyed map[string]row
+		if e := json.Unmarshal(data, &keyed); e != nil {
+			return nil, err
+		}
+		for k, r := range keyed {
+			if r == nil {
+				continue
+			}
+			var kind T
+			missing := len(r["id"]) == 0
+			switch any(kind).(type) {
+			case areaItem:
+				missing = missing && len(r["area_id"]) == 0
+			case lineItem:
+				missing = missing && len(r["line_id"]) == 0 && len(r["third_line_id"]) == 0
+			}
+			if missing {
+				if id, e := strconv.ParseInt(k, 10, 64); e == nil && id > 0 {
+					r["id"] = json.RawMessage(strconv.FormatInt(id, 10))
+				}
+			}
+			rows = append(rows, r)
+		}
+	}
+	out := make([]T, 0, len(rows))
+	for _, r := range rows {
+		if r == nil {
+			continue
+		}
+		for _, field := range []string{"id", "line_id", "third_line_id", "area_id", "state", "host_cpu", "host_ram", "host_data", "bandwidth", "nat_port_num", "snapshot_num", "backup_num", "traffic", "ipnum", "nat_domain_num", "is_nat"} {
+			raw := r[field]
+			if len(raw) == 0 || raw[0] != '"' {
+				continue
+			}
+			var value string
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return nil, err
+			}
+			value = strings.TrimSpace(value)
+			if value == "" {
+				delete(r, field)
+				continue
+			}
+			v, err := strconv.ParseInt(value, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("invalid catalog field %s: %w", field, err)
+			}
+			r[field] = json.RawMessage(strconv.FormatInt(v, 10))
+		}
+		b, err := json.Marshal(r)
+		if err != nil {
+			return nil, err
+		}
+		var item T
+		if err = json.Unmarshal(b, &item); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
 func (c *Client) ListAreas(ctx context.Context) ([]appshared.AutomationArea, error) {
-	lines, lineErr := c.ListLines(ctx)
-	if lineErr != nil {
-		return nil, lineErr
+	lines, err := c.lineItems(ctx)
+	if err != nil {
+		return nil, err
 	}
 	uniq := map[int64]appshared.AutomationArea{}
 	for _, line := range lines {
 		if line.AreaID <= 0 {
 			continue
 		}
-		if _, exists := uniq[line.AreaID]; exists {
+		a := uniq[line.AreaID]
+		a.ID = line.AreaID
+		if a.Name == "" {
+			a.Name = strings.TrimSpace(line.AreaName)
+		}
+		if line.State == 1 {
+			a.State = 1
+		}
+		uniq[a.ID] = a
+	}
+	for _, a := range uniq {
+		if a.Name != "" {
 			continue
 		}
-		uniq[line.AreaID] = appshared.AutomationArea{
-			ID:    line.AreaID,
-			Name:  fmt.Sprintf("Area %d", line.AreaID),
-			State: line.State,
+		// Older controllers have no /area endpoint. Keep line-derived IDs.
+		resp, e := c.doRequest(ctx, http.MethodGet, c.baseURL+"/area", nil, "")
+		if e == nil && resp.Code == 1 {
+			items, _ := catalogRows[areaItem](resp.Data)
+			for _, x := range items {
+				if x.ID <= 0 {
+					x.ID = x.AreaID
+				}
+				if v, ok := uniq[x.ID]; ok && v.Name == "" {
+					v.Name = strings.TrimSpace(x.Name)
+					if v.Name == "" {
+						v.Name = strings.TrimSpace(x.Label)
+					}
+					uniq[x.ID] = v
+				}
+			}
 		}
+		break
 	}
 	out := make([]appshared.AutomationArea, 0, len(uniq))
 	for _, area := range uniq {
+		if area.Name == "" {
+			area.Name = fmt.Sprintf("Area %d", area.ID)
+		}
 		out = append(out, area)
 	}
 	return out, nil
 }
 
-func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, error) {
+func (c *Client) lineItems(ctx context.Context) ([]lineItem, error) {
 	endpoint := c.baseURL + "/line"
 	resp, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, "")
 	if err != nil {
@@ -871,8 +982,15 @@ func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, err
 	if resp.Code != 1 {
 		return nil, fmt.Errorf("automation error: %s", resp.Msg)
 	}
-	var items []lineItem
-	if err := json.Unmarshal(resp.Data, &items); err != nil {
+	items, err := catalogRows[lineItem](resp.Data)
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, error) {
+	items, err := c.lineItems(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]appshared.AutomationLine, 0, len(items))
@@ -914,14 +1032,33 @@ func (c *Client) ListProducts(ctx context.Context, lineID int64) ([]appshared.Au
 	if resp.Code != 1 {
 		return nil, fmt.Errorf("automation error: %s", resp.Msg)
 	}
-	var raw map[string]productItem
-	if err := json.Unmarshal(resp.Data, &raw); err != nil {
+	raw, err := catalogRows[productItem](resp.Data)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]appshared.AutomationProduct, 0, len(raw))
 	for _, item := range raw {
-		price, _ := money.ParseNumberStringToCents(item.Price)
+		// PHP returns decimal strings, some compatible controllers return JSON numbers.
+		priceText := string(item.Price)
+		if strings.HasPrefix(priceText, `"`) {
+			_ = json.Unmarshal(item.Price, &priceText)
+		}
+		price, err := money.ParseNumberStringToCents(priceText)
+		if err != nil || len(strings.SplitN(strings.TrimSpace(priceText), ".", 2)[0]) > 16 {
+			price = 0
+		}
+		var ports int
+		q := item.PackageQuotas
+		q.PortSpecified = item.NatPortNum != nil && *item.NatPortNum >= 0
+		if q.PortSpecified {
+			ports = *item.NatPortNum
+		}
+		var quotas *domain.PackageQuotas
+		if q != (domain.PackageQuotas{}) {
+			quotas = &q
+		}
 		out = append(out, appshared.AutomationProduct{
+			Quotas:            quotas,
 			ID:                item.ID,
 			Name:              item.Name,
 			CPU:               item.CPU,
@@ -929,7 +1066,7 @@ func (c *Client) ListProducts(ctx context.Context, lineID int64) ([]appshared.Au
 			DiskGB:            item.DiskGB,
 			Bandwidth:         item.Bandwidth,
 			Price:             price,
-			PortNum:           item.NatPortNum,
+			PortNum:           ports,
 			CapacityRemaining: -1,
 		})
 	}
@@ -1099,6 +1236,27 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body io
 			body = bytes.NewReader(b)
 		}
 	}
+	if method == http.MethodPost {
+		if id := mutationRequestID(ctx, endpoint); id != "" {
+			u, e := url.Parse(endpoint)
+			if e != nil {
+				return apiResponse{}, e
+			}
+			form, e := url.ParseQuery(string(reqBody))
+			if e != nil {
+				return apiResponse{}, e
+			}
+			for k, values := range u.Query() {
+				form[k] = values
+			}
+			u.RawQuery = ""
+			endpoint = u.String()
+			form.Set("request_id", id)
+			reqBody = []byte(form.Encode())
+			body = bytes.NewReader(reqBody)
+			contentType = "application/x-www-form-urlencoded"
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
 	if err != nil {
 		return apiResponse{}, err
@@ -1130,6 +1288,13 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body io
 		return apiResponse{}, fmt.Errorf("decode response: %w", err)
 	}
 	parsed = normalizeAPIResponse(parsed)
+	// A provider may persist a failed task and return its receipt with code=0.
+	if method == http.MethodPost && parsed.Code != 1 && mutationRequestID(ctx, endpoint) != "" && operationResult(parsed.Data).TaskId != "" {
+		parsed.Code = 1
+	}
+	if method == http.MethodPost && parsed.Code == 1 {
+		c.operationData = parsed.Data
+	}
 	c.emitLog(ctx, method, endpoint, req.Header, string(reqBody), resp, b, time.Since(start), nil)
 	return parsed, nil
 }

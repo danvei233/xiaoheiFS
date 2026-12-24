@@ -1,0 +1,33 @@
+{
+  "plugin_id": "mofang_cloud",
+  "name": "魔方云 · DCIMS / Legacy",
+  "version": "0.1.1",
+  "description": "直连魔方云主控，分配服务器、装机与电源管理",
+  "binaries": {
+    "windows_amd64": "bin/windows_amd64/plugin.exe",
+    "linux_amd64": "bin/linux_amd64/plugin",
+    "darwin_amd64": "bin/darwin_amd64/plugin",
+    "darwin_arm64": "bin/darwin_arm64/plugin",
+    "freebsd_amd64": "bin/freebsd_amd64/plugin"
+  },
+  "capabilities": {
+    "automation": {
+      "features": [
+        "catalog_sync",
+        "lifecycle",
+        "vnc",
+        "reinstall",
+        "reset_password",
+        "resize"
+      ],
+      "not_supported_reasons": {
+        "panel_login": "主控只提供 VNC 直连",
+        "refund": "主控不处理财务退款",
+        "port_mapping": "魔方云两种模式没有统一的此项接口",
+        "backup": "魔方云两种模式没有统一的此项接口",
+        "snapshot": "魔方云两种模式没有统一的此项接口",
+        "firewall": "魔方云两种模式没有统一的此项接口"
+      }
+    }
+  }
+}

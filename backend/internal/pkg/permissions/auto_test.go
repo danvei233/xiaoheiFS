@@ -41,3 +41,15 @@ func TestRegistryHelpers(t *testing.T) {
 		t.Fatalf("expected definitions")
 	}
 }
+
+func TestPaymentExceptionPermissions(t *testing.T) {
+	for _, tc := range []struct{ method, path, want string }{
+		{"GET", "/admin/api/v1/payments/exceptions", "payment.list"},
+		{"POST", "/admin/api/v1/payments/exceptions/:id/refund", "payment.update"},
+	} {
+		got, ok := InferPermissionCode(tc.method, tc.path)
+		if !ok || got != tc.want {
+			t.Fatalf("%s %s: %s", tc.method, tc.path, got)
+		}
+	}
+}

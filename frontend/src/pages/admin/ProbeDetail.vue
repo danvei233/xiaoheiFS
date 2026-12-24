@@ -1,226 +1,144 @@
 <template>
-  <div class="probe-detail-page">
-    <div class="page-header">
-      <a-breadcrumb>
-        <a-breadcrumb-item @click="$router.push('/admin/probes')" class="clickable">探针列表</a-breadcrumb-item>
-        <a-breadcrumb-item>{{ probe?.name || '详情' }}</a-breadcrumb-item>
-      </a-breadcrumb>
-    </div>
+  <div class="probe-page">
+    <section class="panel">
+      <header class="heading">
+        <div class="node">
+          <router-link :to="buildAdminUrl('probes')" aria-label="返回探针列表"><ArrowLeftIcon /></router-link>
+          <h1>{{ probe?.name || '探针详情' }}</h1>
+          <t-tag v-if="probe" :theme="online ? 'success' : 'default'" variant="light">{{ online ? '在线' : '离线' }}</t-tag>
+        </div>
+        <div class="actions">
+          <span v-if="refreshError" role="status" class="warning">{{ refreshError }}</span>
+          <span v-else-if="lastRefreshAt" class="updated">{{ lastRefreshAt }} 更新</span>
+          <label><t-switch v-model="autoRefresh" size="small" />每 5 秒刷新</label>
+          <t-button theme="default" variant="outline" :loading="loading" @click="refreshAll(true)">
+            <template #icon><RefreshIcon /></template>刷新
+          </t-button>
+        </div>
+      </header>
+      <div v-if="probe" class="metrics">
+        <div><span><DesktopIcon />系统运行时长</span><strong>{{ formatUptime(snapshot.system?.uptime) }}</strong></div>
+        <div><span><CloudIcon />近 7 天可用率</span>
+          <strong :title="sla ? '在线 ' + formatUptime(sla.online_seconds) : ''">{{ percent(sla?.uptime_percent, 2) }}</strong>
+        </div>
+        <div><span><HeartIcon />最后心跳</span><strong :title="formatDate(probe.last_heartbeat_at)">{{ formatDateShort(probe.last_heartbeat_at) }}</strong></div>
+        <div><span><TimeIcon />最后快照</span><strong :title="formatDate(probe.last_snapshot_at)">{{ formatDateShort(probe.last_snapshot_at) }}</strong></div>
+      </div>
+    </section>
 
-    <a-card :bordered="false" class="header-card">
-      <template #extra>
-        <a-space>
-          <a-tag color="blue">
-            <template #icon><ClockCircleOutlined /></template>
-            自动刷新 5s
-          </a-tag>
-          <a-button @click="refreshAll(true)" :loading="loading">
-            <template #icon><ReloadOutlined /></template>
-            手动刷新
-          </a-button>
-        </a-space>
-      </template>
-
-      <a-row :gutter="24" align="middle">
-        <a-col :span="16">
-          <div class="probe-title">
-            <div class="name">{{ probe?.name || '-' }}</div>
-            <div class="meta">
-              <a-tag :color="probe?.status === 'online' ? 'success' : 'default'" size="small">
-                {{ probe?.status === 'online' ? '在线' : '离线' }}
-              </a-tag>
-              <span class="subtle">ID: {{ probe?.id || '-' }}</span>
-              <span class="subtle">Agent: {{ probe?.agent_id || '-' }}</span>
-            </div>
+    <template v-if="probe">
+      <t-tabs v-model="tab" class="probe-tabs">
+        <t-tab-panel value="overview" label="资源概览" />
+        <t-tab-panel value="ports" label="端口监听" />
+        <t-tab-panel value="logs" label="运行日志" />
+      </t-tabs>
+      <div v-if="tab === 'overview'" class="overview">
+        <section class="panel">
+          <h2>资源使用</h2>
+          <div v-for="item in resources" :key="item.name" class="resource">
+            <div class="spread"><b>{{ item.name }}</b><b>{{ percent(item.usage) }}</b></div>
+            <t-progress :percentage="barValue(item.usage)" :color="usageColor(item.usage)" :label="false" />
+            <span>{{ item.detail }}</span>
           </div>
-        </a-col>
-        <a-col :span="8">
-          <div class="last-refresh">
-            <ClockCircleOutlined class="icon" />
-            <span>上次刷新：{{ formatDate(lastRefreshAt) }}</span>
-          </div>
-        </a-col>
-      </a-row>
-    </a-card>
-
-    <a-row :gutter="16" class="metrics-row">
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
-          <template #title>
-            <span class="metric-title"><DesktopOutlined /> 系统运行时长</span>
-          </template>
-          <div class="metric-value">{{ formatUptime(snapshot?.system?.uptime) }}</div>
-          <div class="metric-label">持续运行中</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
-          <template #title>
-            <span class="metric-title"><HeartOutlined /> 7天 SLA</span>
-          </template>
-          <div class="metric-value">{{ Number(sla?.uptime_percent || 0).toFixed(2) }}%</div>
-          <div class="metric-label">在线 {{ sla?.online_seconds || 0 }} 秒</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
-          <template #title>
-            <span class="metric-title"><ClockCircleOutlined /> 最后心跳</span>
-          </template>
-          <div class="metric-value small">{{ formatDateShort(probe?.last_heartbeat_at) }}</div>
-          <div class="metric-label">{{ fromNow(probe?.last_heartbeat_at) }}</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" class="metric-card">
-          <template #title>
-            <span class="metric-title"><CloudOutlined /> 最后快照</span>
-          </template>
-          <div class="metric-value small">{{ formatDateShort(probe?.last_snapshot_at) }}</div>
-          <div class="metric-label">{{ fromNow(probe?.last_snapshot_at) }}</div>
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <a-row :gutter="16" class="charts-row">
-      <a-col :span="6">
-        <a-card :bordered="false" title="CPU 使用率" size="small">
-          <GaugeChart :value="snapshot?.cpu?.usage_percent || 0" max="100" />
-          <div class="info-text">型号：{{ snapshot?.cpu?.model || '-' }}</div>
-          <div class="info-text">核心：{{ snapshot?.cpu?.cores || '-' }}</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card :bordered="false" title="内存使用率" size="small">
-          <GaugeChart :value="snapshot?.memory?.usage_percent || 0" max="100" />
-          <div class="info-text">总量：{{ formatBytes(snapshot?.memory?.total) }}</div>
-          <div class="info-text">已用：{{ formatBytes(snapshot?.memory?.used) }}</div>
-        </a-card>
-      </a-col>
-      <a-col :span="6" v-for="(disk, idx) in topDisks" :key="disk.mount">
-        <a-card :bordered="false" :title="`磁盘: ${disk.mount}`" size="small">
-          <RingProgress :value="disk.usage_percent" :subtitle="`${formatBytes(disk.used)} / ${formatBytes(disk.total)}`" />
-          <div class="info-text small">{{ disk.fs || '-' }}</div>
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <a-row :gutter="16" style="margin-top: 16px">
-      <a-col :span="12">
-        <a-card :bordered="false" title="系统信息" size="small">
-          <a-descriptions :column="2" size="small">
-            <a-descriptions-item label="主机名">{{ stringVal(snapshot?.system?.hostname) }}</a-descriptions-item>
-            <a-descriptions-item label="平台">{{ stringVal(snapshot?.system?.platform) }}</a-descriptions-item>
-            <a-descriptions-item label="内核">{{ stringVal(snapshot?.system?.kernel) }}</a-descriptions-item>
-            <a-descriptions-item label="OS 类型">{{ stringVal(probe?.os_type) }}</a-descriptions-item>
-          </a-descriptions>
-        </a-card>
-      </a-col>
-      <a-col :span="12">
-        <a-card :bordered="false" title="磁盘详情" size="small">
-          <a-table
-            size="small"
-            :pagination="false"
-            :data-source="diskRows"
-            :columns="diskColumns"
-            :row-key="(_, idx) => idx"
-            :scroll="{ y: 200 }"
-          />
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <a-row :gutter="16" style="margin-top: 16px" v-if="portRows.length > 0">
-      <a-col :span="24">
-        <a-card :bordered="false" title="端口监听" size="small">
-          <a-table
-            size="small"
-            :pagination="{ pageSize: 10, size: 'small' }"
-            :data-source="portRows"
-            :columns="portColumns"
-            :scroll="{ x: 600 }"
-          />
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <a-row :gutter="16" style="margin-top: 16px">
-      <a-col :span="24">
-        <a-card :bordered="false" title="日志查看" size="small">
-          <template #extra>
-            <Space>
-              <span class="subtle">会话状态：</span>
-              <StatusTag :status="logRunning ? 'running' : 'stopped'" />
-              <Badge :count="logLines.length" :numberStyle="{ backgroundColor: '#1890ff' }" />
-            </Space>
-          </template>
-
-          <div class="log-controls">
-            <Space wrap>
-              <a-select v-model:value="logForm.source" style="width: 200px" size="small" :options="sourceOptions" />
-              <a-input v-model:value="logForm.keyword" placeholder="关键字过滤（可空）" style="width: 180px" size="small" allow-clear />
-              <a-input-number v-model:value="logForm.lines" :min="50" :max="2000" style="width: 110px" size="small" />
-              <a-switch v-model:checked="logForm.follow" checked-children="跟随" un-checked-children="一次性" size="small" />
-              <a-switch v-model:checked="autoScroll" checked-children="自动滚动" un-checked-children="手动滚动" size="small" />
-              <a-button type="primary" size="small" @click="startLog" :loading="logLoading">
-                <template #icon><PlayCircleOutlined v-if="!logRunning" /><PauseCircleOutlined v-else /></template>
-                {{ logRunning ? '重新开始' : '开始' }}
-              </a-button>
-              <a-button size="small" @click="stopLog" :disabled="!logRunning">
-                <template #icon><StopOutlined /></template>
-                停止
-              </a-button>
-              <a-button size="small" @click="clearLog">
-                <template #icon><ClearOutlined /></template>
-                清空
-              </a-button>
-            </Space>
-          </div>
-
-          <div class="log-box" ref="logBoxRef">
-            <template v-if="logLines.length">
-              <div v-for="(line, idx) in logLines" :key="idx" class="log-line" :class="logLevelClass(line)">
-                {{ line || ' ' }}
+        </section>
+        <section class="panel">
+          <h2>系统信息</h2>
+          <dl>
+            <dt>主机名</dt><dd>{{ stringVal(snapshot.system?.hostname) }}</dd>
+            <dt>操作系统</dt><dd>{{ [snapshot.system?.platform, probe.os_type].filter(Boolean).join(' · ') || '—' }}</dd>
+            <dt>内核版本</dt><dd>{{ stringVal(snapshot.system?.kernel) }}</dd>
+            <dt>探针 ID</dt><dd>{{ probe.id }}</dd>
+            <dt>Agent ID</dt><dd>{{ stringVal(probe.agent_id) }}</dd>
+            <template v-if="probe.tags?.length"><dt>标签</dt><dd>{{ probe.tags.join('、') }}</dd></template>
+          </dl>
+        </section>
+        <section class="panel disks">
+          <h2>磁盘使用</h2>
+          <div v-if="diskRows.length" class="records">
+            <div v-for="disk in diskRows" :key="disk.mount" class="disk">
+              <b>{{ stringVal(disk.mount) }}</b><span>{{ stringVal(disk.fs) }}</span>
+              <span>{{ capacity(disk) }}</span>
+              <div class="bar">
+                <t-progress :percentage="barValue(disk.usage_percent)" :color="usageColor(disk.usage_percent)" :label="false" />
+                <b>{{ percent(disk.usage_percent) }}</b>
               </div>
-            </template>
-            <div v-else class="log-placeholder">
-              <FileTextOutlined class="placeholder-icon" />
-              <span>暂无日志输出，点击"开始"按钮获取日志</span>
             </div>
           </div>
-        </a-card>
-      </a-col>
-    </a-row>
+          <div v-else class="empty">暂无磁盘数据</div>
+        </section>
+      </div>
+
+      <section v-if="tab === 'ports'" class="panel">
+        <div class="spread port-tools">
+          <h2>端口列表 <small>共 {{ filteredPorts.length }} 项</small></h2>
+          <t-input v-model="portSearch" placeholder="搜索端口、协议或进程" clearable>
+            <template #prefix-icon><SearchIcon /></template>
+          </t-input>
+        </div>
+        <div class="records">
+          <table>
+            <thead><tr><th>端口</th><th>协议</th><th>状态</th><th>进程</th></tr></thead>
+            <tbody>
+              <tr v-for="(port, index) in filteredPorts" :key="index">
+                <td>{{ port.port }}</td><td>{{ port.proto }}</td>
+                <td><span :class="{ listening: port.listen }">{{ port.listen ? '监听' : '未监听' }}</span></td>
+                <td>{{ stringVal(port.process_name) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="!filteredPorts.length" class="empty">{{ portSearch ? '没有匹配的端口' : '暂无端口数据' }}</div>
+        </div>
+      </section>
+
+      <section v-show="tab === 'logs'" class="panel logs">
+        <div class="log-filters">
+          <label>日志来源<t-select v-model="logForm.source" :options="sourceOptions" :placeholder="sourceOptions[0].label" /></label>
+          <label>关键词<t-input v-model="logForm.keyword" placeholder="筛选日志内容" clearable /></label>
+          <label>读取行数<t-input-number v-model="logForm.lines" :min="50" :max="2000" :decimal-places="0" /></label>
+        </div>
+        <div class="spread log-tools">
+          <div class="actions">
+            <label><t-switch v-model="logForm.follow" size="small" />持续跟随</label>
+            <label><t-switch v-model="autoScroll" size="small" />自动滚动</label>
+          </div>
+          <div class="actions">
+            <t-button :loading="logLoading" @click="startLog">{{ logRunning ? '重新开始' : '开始' }}</t-button>
+            <t-button theme="default" variant="outline" :disabled="!logRunning && !logLoading" @click="stopLog">停止</t-button>
+            <t-button theme="default" variant="outline" :disabled="!logLines.length" @click="clearLog">清空</t-button>
+          </div>
+        </div>
+        <div class="spread log-status">
+          <span>{{ logLoading ? '正在连接' : logRunning ? '正在读取' : '已停止' }}</span>
+          <span>{{ logLines.length }} 行</span>
+        </div>
+        <div class="log-box" ref="logBoxRef">
+          <div v-for="(line, index) in logLines" :key="index" class="log-line" :class="logLevelClass(line)">{{ line || ' ' }}</div>
+          <div v-if="!logLines.length" class="empty">{{ logRunning || logLoading ? '等待日志输出' : '点击「开始」读取日志' }}</div>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { Badge, Space, Tag, message } from "ant-design-vue";
+import { adminPage } from "@/router/adminPage";
+import { buildAdminUrl } from "@/services/adminPath";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { message } from "@/ui/feedback";
 import { useRoute } from "vue-router";
 import { useAdminAuthStore } from "@/stores/adminAuth";
 import { createAdminProbeLogSession, getAdminProbeDetail, getAdminProbeSla } from "@/services/admin";
 import { createSseConnection } from "@/services/sse";
-import {
-  ClockCircleOutlined,
-  ReloadOutlined,
-  DesktopOutlined,
-  HeartOutlined,
-  CloudOutlined,
-  PlayCircleOutlined,
-  PauseCircleOutlined,
-  StopOutlined,
-  ClearOutlined,
-  FileTextOutlined
-} from "@ant-design/icons-vue";
-import GaugeChart from "@/components/Charts/GaugeChart.vue";
-import RingProgress from "@/components/Charts/RingProgress.vue";
-import StatusTag from "@/components/StatusTag.vue";
+import { TimeIcon, RefreshIcon, DesktopIcon, HeartIcon, CloudIcon, ArrowLeftIcon, SearchIcon } from "tdesign-icons-vue-next";
 
+const tab = ref("overview");
+const autoRefresh = ref(true);
+const online = ref(false);
+const portSearch = ref("");
 const apiBase = import.meta.env.VITE_API_BASE || "";
 const route = useRoute();
 const adminAuth = useAdminAuthStore();
-const id = computed(() => String(route.params.id || ""));
+const id = computed(() => adminPage(route.path).id);
 
 const loading = ref(false);
 const logLoading = ref(false);
@@ -276,26 +194,15 @@ const normalizeProbePayload = (raw: any) => {
 };
 const formatDate = (v?: string) => (v ? new Date(v).toLocaleString("zh-CN") : "-");
 const formatDateShort = (v?: string) => (v ? new Date(v).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-");
-const fromNow = (v?: string) => {
-  if (!v) return "-";
-  const diff = Date.now() - new Date(v).getTime();
-  const sec = Math.floor(diff / 1000);
-  const min = Math.floor(sec / 60);
-  const hour = Math.floor(min / 60);
-  const day = Math.floor(hour / 24);
-  if (day > 0) return `${day}天前`;
-  if (hour > 0) return `${hour}小时前`;
-  if (min > 0) return `${min}分钟前`;
-  return `${sec}秒前`;
-};
-const numberVal = (v: unknown) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
-const stringVal = (v: unknown) => (v == null || String(v).trim() === "" ? "-" : String(v));
+const isNumber = (v: unknown) => v != null && v !== "" && Number.isFinite(Number(v));
+const percent = (v: unknown, places = 1) => isNumber(v) ? Number(v).toFixed(places) + "%" : "—";
+const barValue = (v: unknown) => isNumber(v) ? Math.min(100, Math.max(0, Number(v))) : 0;
+const usageColor = (v: number) => v >= 90 ? "#d54941" : v >= 80 ? "#ed7b2f" : "#0052d9";
+const stringVal = (v: unknown) => (v == null || String(v).trim() === "" ? "—" : String(v));
 const formatUptime = (v: unknown) => {
-  const s = numberVal(v);
-  if (!s) return "-";
+  if (!isNumber(v)) return "—";
+  const s = Number(v);
+  if (s < 60) return s + "秒";
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -303,7 +210,8 @@ const formatUptime = (v: unknown) => {
   return `${h}小时 ${m}分`;
 };
 const formatBytes = (v: unknown) => {
-  const n = numberVal(v);
+  if (!isNumber(v)) return "—";
+  const n = Number(v);
   if (!n) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let size = n;
@@ -316,52 +224,48 @@ const formatBytes = (v: unknown) => {
 };
 
 const diskRows = computed(() => (Array.isArray(snapshot.value?.disks) ? snapshot.value.disks : []));
-const topDisks = computed(() => diskRows.value.slice(0, 2));
+const capacity = (item: any) => isNumber(item?.total) ? formatBytes(item.used) + " / " + formatBytes(item.total) : "—";
+const resources = computed(() => {
+  const { cpu, memory } = snapshot.value;
+  return [
+    { name: "CPU 使用率", usage: cpu?.usage_percent, detail: [cpu?.cores && cpu.cores + " 核", cpu?.model].filter(Boolean).join(" · ") || "—" },
+    { name: "内存使用率", usage: memory?.usage_percent, detail: capacity(memory) }
+  ];
+});
 const portRows = computed(() => (Array.isArray(snapshot.value?.ports) ? snapshot.value.ports : []));
 
-const diskColumns = [
-  { title: "挂载点", dataIndex: "mount", key: "mount", width: 100 },
-  { title: "文件系统", dataIndex: "fs", key: "fs", width: 90 },
-  { title: "总量", key: "total", customRender: ({ record }: any) => formatBytes(record.total) },
-  { title: "使用率", key: "usage_percent", customRender: ({ record }: any) => {
-    const v = numberVal(record.usage_percent);
-    const color = v < 60 ? "success" : v < 85 ? "warning" : "error";
-    return h(Tag, { color, style: "margin:0" }, { default: () => `${v.toFixed(1)}%` });
-  } }
-];
-const portColumns = [
-  { title: "端口", dataIndex: "port", key: "port", width: 90 },
-  { title: "协议", dataIndex: "proto", key: "proto", width: 80 },
-  { title: "状态", key: "listen", width: 80, customRender: ({ record }: any) => {
-    const color = record.listen ? "success" : "default";
-    const text = record.listen ? "监听" : "未监听";
-    return h(Tag, { color, style: "margin:0" }, { default: () => text });
-  }},
-  { title: "进程", dataIndex: "process_name", key: "process_name" }
-];
+const filteredPorts = computed(() => {
+  const search = portSearch.value.trim().toLowerCase();
+  return search ? portRows.value.filter((p: any) =>
+    [p.port, p.proto, p.process_name].some(v => String(v ?? "").toLowerCase().includes(search))
+  ) : portRows.value;
+});
 
+let logSession = 0;
 let streamConn: { close: () => void } | null = null;
 
 const refreshAll = async (forceSnapshot = false) => {
   if (refreshInFlight || !id.value) return;
   refreshInFlight = true;
-  loading.value = true;
+  loading.value = forceSnapshot || !probe.value;
+  const probeID = id.value;
   try {
     const ts = Date.now();
-    const [detailRes, slaRes] = await Promise.all([
-      getAdminProbeDetail(id.value, { _t: ts, refresh: forceSnapshot ? 1 : 0 }),
-      getAdminProbeSla(id.value, { days: 7, _t: ts })
+    const [detail, stats] = await Promise.allSettled([
+      getAdminProbeDetail(probeID, { _t: ts, refresh: forceSnapshot ? 1 : 0 }),
+      getAdminProbeSla(probeID, { days: 7, _t: ts })
     ]);
-    probe.value = normalizeProbePayload(detailRes.data?.probe || null);
-    sla.value = slaRes.data?.sla || null;
-    if (forceSnapshot && detailRes.data?.online === false) {
-      message.warning("探针离线，手动刷新无法触发新快照");
+    if (probeID !== id.value) return;
+    if (detail.status !== "fulfilled" || !detail.value.data?.probe) {
+      refreshError.value = probe.value ? "刷新失败，显示上次数据" : "暂时无法加载探针";
+      return;
     }
-    lastRefreshAt.value = new Date().toISOString();
-    refreshError.value = "";
-  } catch (e: any) {
-    refreshError.value = e?.message || "请求失败";
-    message.error(`刷新失败: ${refreshError.value}`);
+    probe.value = normalizeProbePayload(detail.value.data.probe);
+    online.value = detail.value.data.online ?? (probe.value.status === "online");
+    sla.value = stats.status === "fulfilled" ? stats.value.data?.sla : null;
+    if (forceSnapshot && !online.value) message.warning("探针离线，无法获取新快照");
+    lastRefreshAt.value = new Date().toLocaleTimeString("zh-CN");
+    refreshError.value = stats.status === "rejected" ? "可用率暂时无法更新" : "";
   } finally {
     loading.value = false;
     refreshInFlight = false;
@@ -369,6 +273,7 @@ const refreshAll = async (forceSnapshot = false) => {
 };
 
 const stopLog = () => {
+  logSession++;
   if (streamConn) {
     streamConn.close();
     streamConn = null;
@@ -419,6 +324,7 @@ const logLevelClass = (line: string) => {
 
 const startLog = async () => {
   stopLog();
+  const session = logSession;
   logLoading.value = true;
   clearLog();
   try {
@@ -428,34 +334,37 @@ const startLog = async () => {
       lines: logForm.lines,
       follow: logForm.follow
     });
+    if (session !== logSession) return;
     const streamPath = String(res.data?.stream_path || "");
-    if (!streamPath) throw new Error("no stream path");
+    if (!streamPath) throw new Error("日志会话不可用");
     const url = `${apiBase}${streamPath}`;
     logRunning.value = true;
     streamConn = createSseConnection(url, {
       headers: { Authorization: `Bearer ${adminAuth.token}` },
       onMessage: async (msg) => {
-        if (!msg.data) return;
+        if (session !== logSession || !msg.data) return;
         try {
           const parsed = JSON.parse(msg.data);
           if (parsed.type === "log_chunk" && parsed.data != null) {
             await appendLog(String(parsed.data));
           }
           if (parsed.type === "log_end") {
-            logRunning.value = false;
+            stopLog();
           }
         } catch {
           await appendLog(msg.data);
         }
       },
       onError: () => {
-        if (logRunning.value) {
+        if (session === logSession) {
+          stopLog();
           message.warning("日志连接中断，请重新连接");
         }
       }
     });
     logLoading.value = false;
   } catch (e: any) {
+    if (session !== logSession) return;
     logLoading.value = false;
     message.error(e?.message || "启动日志失败");
     return;
@@ -465,12 +374,12 @@ const startLog = async () => {
 onMounted(() => {
   refreshAll(false);
   refreshTimer = window.setInterval(() => {
-    refreshAll(false);
+    if (autoRefresh.value) refreshAll(false);
   }, 5000);
 });
 
 watch(
-  () => autoScroll.value,
+  () => autoScroll.value && tab.value === "logs",
   async (enabled) => {
     if (!enabled) return;
     await nextTick();
@@ -488,171 +397,111 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.probe-detail-page {
-  padding: 16px;
-  min-height: calc(100vh - 64px);
-  background: #f0f2f5;
-}
-
-.page-header {
-  margin-bottom: 16px;
-}
-
-.clickable {
-  cursor: pointer;
-}
-
-.clickable:hover {
-  color: #1677ff;
-}
-
-.header-card {
-  margin-bottom: 16px;
-}
-
-.probe-title .name {
-  font-size: 22px;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 8px;
-}
-
-.probe-title .meta .subtle {
-  color: #6b7280;
-  margin: 0 8px;
-}
-
-.last-refresh {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  color: #6b7280;
-  font-size: 13px;
-}
-
-.last-refresh .icon {
+.probe-page {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  color: #17233a;
   font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
-
-.metrics-row {
-  margin-bottom: 16px;
-}
-
-.metric-card :deep(.ant-card-head-title) {
-  .metric-title {
-    font-size: 13px;
-    color: #6b7280;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
-.metric-card .metric-value {
-  font-size: 28px;
-  font-weight: 600;
-  color: #1f2937;
-  margin: 8px 0 4px;
-}
-
-.metric-card .metric-value.small {
-  font-size: 20px;
-}
-
-.metric-card .metric-label {
-  font-size: 13px;
-  color: #6b7280;
-}
-
-.charts-row {
-  margin-bottom: 16px;
-}
-
-.charts-row :deep(.ant-card) {
-  height: 100%;
-}
-
-.info-text {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #6b7280;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.info-text.small {
-  margin-top: 4px;
-}
-
-.log-controls {
-  margin-bottom: 12px;
-  padding: 12px;
-  background: #f8fafc;
-  border-radius: 6px;
-}
-
-.log-box {
-  min-height: 300px;
-  max-height: 450px;
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: #0f172a;
-  border-radius: 8px;
-  padding: 12px;
-  font-family: "JetBrains Mono", "Fira Code", "Consolas", "Courier New", monospace;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.log-placeholder {
+.panel { padding: 22px 24px; background: white; min-width: 0; }
+.heading, .spread, .node, .actions, .actions label, .metrics span, .bar {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 300px;
-  color: #475569;
+  gap: 12px;
 }
-
-.log-placeholder .placeholder-icon {
-  font-size: 48px;
-  margin-bottom: 12px;
-  color: #334155;
+.heading, .spread { justify-content: space-between; flex-wrap: wrap; }
+.node { min-width: 0; }
+.node a { display: inline-flex; font-size: 20px; color: #526075; }
+.node a:hover { color: #0052d9; }
+h1, h2 { font-weight: 600; margin: 0; color: #17233a; }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; margin-bottom: 16px; }
+.actions { flex-wrap: wrap; gap: 16px; }
+.actions label, .metrics span { gap: 8px; color: #58667b; font-weight: 400; }
+.updated, .warning, small { font-weight: normal; color: #69788c; font-size: 13px; }
+.warning { color: #ad5000; }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 20px; border-top: 1px solid #e9edf3; padding-top: 20px; }
+.metrics > div + div { border-left: 1px solid #e9edf3; padding-left: 12%; }
+.metrics .t-icon { color: #0052d9; font-size: 17px; }
+.metrics strong { display: block; font-size: 21px; font-weight: 600; margin-top: 6px; }
+.probe-tabs :deep(.t-tabs__content) { display: none; }
+.overview { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.resource + .resource { margin-top: 22px; }
+.resource span, .disk span, dt { color: #64738a; }
+.bar :deep(.t-progress) { flex: 1; min-width: 0; }
+.resource :deep(.t-progress) { display: block; margin: 9px 0 6px; }
+.resource b, .disk b { font-weight: 500; }
+dl { display: grid; grid-template-columns: 84px minmax(0,1fr); gap: 13px 12px; margin: 0; }
+dd { margin: 0; }
+.disks { grid-column: 1 / -1; }
+.records { overflow: auto; max-height: 460px; }
+.disk { display: grid; grid-template-columns: 1.5fr 1fr 2fr 3fr; align-items: center; gap: 16px; padding: 13px 0; }
+.disk + .disk { border-top: 1px solid #edf0f5; }
+.bar b { text-align: right; min-width: 58px; }
+.port-tools { margin-bottom: 16px; }
+.port-tools h2 { margin: 0; }
+.port-tools small { margin-left: 8px; }
+.port-tools :deep(.t-input__wrap) { max-width: 300px; }
+table { width: 100%; table-layout: fixed; border-spacing: 0; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ebeff5; }
+th { position: sticky; top: 0; background: #f5f7fa; font-weight: 500; }
+.listening { color: #07835e; }
+.empty { padding: 52px 0; text-align: center; color: #8594aa; }
+.log-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 170px; gap: 16px; }
+.log-filters label { display: grid; gap: 6px; grid-template-columns: minmax(0,1fr); }
+.log-filters :deep(.t-input-number) { width: 100%; }
+.log-tools { margin: 20px 0 16px; }
+.log-status { background: #23324a; color: #dae4f3; font-size: 13px; padding: 10px 16px; }
+.log-box {
+  background: #111c2e;
+  color: #e2eaf8;
+  padding: 14px 16px;
+  height: clamp(260px, 42vh, 640px);
+  overflow: auto;
+  font: 13px/1.7 Consolas, monospace;
+  white-space: pre-wrap;
 }
-
-.log-line {
-  color: #e2e8f0;
-  padding: 2px 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+.is-error { color: #ff9999; }
+.is-warning { color: #ffd17a; }
+.is-info { color: #85cdfa; }
+.is-debug { color: #a3afc1; }
+@container (max-width: 850px) {
+  .metrics strong { font-size: 17px; }
+  .metrics > div + div { padding-left: 8%; }
+  .updated { display: none; }
+  .disk { grid-template-columns: 1fr 1fr auto; gap: 6px; }
+  .bar { grid-column: 1 / -1; }
+  .bar b { font-size: 13px; }
 }
-
-.log-line:last-child {
-  border-bottom: none;
+@container (max-width: 700px) {
+  .panel { padding: 16px; }
+  .heading .actions { width: 100%; justify-content: space-between; }
+  .warning { width: 100%; }
+  h1 { font-size: 17px; }
+  .metrics { grid-template-columns: repeat(2,1fr); row-gap: 16px; padding-top: 14px; margin-top: 14px; }
+  .metrics > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .metrics span { font-size: 13px; gap: 4px; }
+  .metrics strong { font-size: 16px; margin-top: 4px; }
+  .overview, .log-filters { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .probe-tabs :deep(.t-tabs__nav-item) { padding: 0 12px; }
+  .disk { grid-template-columns: 1fr auto; }
+  .disk span:last-of-type { grid-column: 1 / -1; font-size: 13px; }
+  .port-tools :deep(.t-input__wrap) { max-width: none; }
+  th,td { padding: 10px 4px; font-size: 13px; }
+  th:nth-child(-n+3) { width: 22%; }
+  .actions { gap: 8px; }
+  .log-tools .actions { width: 100%; justify-content: space-between; }
+  .log-tools .t-button { padding-inline: 8px; flex: 1; }
+  .log-box { padding: 10px; }
 }
-
-.log-line.is-error {
-  color: #f87171;
-  background: rgba(239, 68, 68, 0.1);
-  padding: 4px 8px;
-  border-radius: 4px;
-  margin: 2px -4px;
-}
-
-.log-line.is-warning {
-  color: #fbbf24;
-}
-
-.log-line.is-info {
-  color: #60a5fa;
-}
-
-.log-line.is-debug {
-  color: #9ca3af;
-}
-
-.subtle {
-  color: #6b7280;
+@container (max-width: 340px) {
+  .panel { padding: 12px; }
+  .metrics strong { font-size: 14px; }
+  .probe-tabs :deep(.t-tabs__nav-item) { padding: 0 8px; font-size: 13px; }
 }
 </style>

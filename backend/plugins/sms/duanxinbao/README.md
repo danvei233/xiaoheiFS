@@ -1,4 +1,16 @@
-# Duanxinbao SMS Plugin
+# 短信宝
+
+使用短信宝账号发送模板短信。先确认密码格式和短信内容签名。
+
+## 快速使用
+
+1. 在管理台的插件市场安装 `duanxinbao`，新安装默认停用。
+2. 打开「已安装」，选择实例配置。使用独立的最小权限凭据，不要将密钥粘贴到讨论或日志。
+3. 在短信设置中绑定实例，配置模板变量和签名，经授权后向测试号码试发。
+
+插件免费，GPL-3.0-only。外部服务可能收费，请以签约价格为准。 [操作指南](https://danvei233.github.io/xiaoheiFS/guide/plugins/identity.html)
+
+## Duanxinbao SMS Plugin
 
 - Plugin ID: `duanxinbao`
 - Category: `sms`

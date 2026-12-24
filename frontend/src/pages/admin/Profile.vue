@@ -1,83 +1,81 @@
 <template>
   <div class="profile-page">
-    <a-row :gutter="[24, 24]">
+    <t-row :gutter="[24, 24]">
       <!-- 左侧卡片 -->
-      <a-col :xs="24" :sm="24" :md="8" :lg="6" :xl="6">
-        <a-card :bordered="false" class="profile-card">
+      <t-col :xs="12" :sm="12" :md="4" :lg="3" :xl="3">
+        <t-card :bordered="false" class="profile-card">
           <div class="profile-avatar-section">
-            <a-avatar :src="getAvatarUrl(profile.qq)" :size="88">
-              {{ profile.username?.charAt(0)?.toUpperCase() }}
-            </a-avatar>
+            <AccountAvatar :account="profile" size="88px" />
             <div class="profile-username">{{ profile.username }}</div>
-            <a-tag :color="getPermissionColor()" class="profile-tag">
+            <StatusLabel :color="getPermissionColor()" class="profile-tag">
               {{ permissionGroupLabel }}
-            </a-tag>
+            </StatusLabel>
           </div>
 
-          <a-divider />
+          <t-divider />
 
-          <a-descriptions :column="1" size="small">
-            <a-descriptions-item>
+          <t-descriptions :column="1" size="small">
+            <t-descriptions-item>
               <template #label>
                 <UserOutlined />
               </template>
               {{ getRoleLabel() }}
-            </a-descriptions-item>
-            <a-descriptions-item>
+            </t-descriptions-item>
+            <t-descriptions-item>
               <template #label>
                 <CalendarOutlined />
               </template>
               {{ formatDate(profile.created_at) }}
-            </a-descriptions-item>
-            <a-descriptions-item>
+            </t-descriptions-item>
+            <t-descriptions-item>
               <template #label>
                 <SafetyOutlined />
               </template>
               {{ profile.permissions?.length || 0 }} 个权限
-            </a-descriptions-item>
-          </a-descriptions>
-        </a-card>
-      </a-col>
+            </t-descriptions-item>
+          </t-descriptions>
+        </t-card>
+      </t-col>
 
       <!-- 右侧内容 -->
-      <a-col :xs="24" :sm="24" :md="16" :lg="18" :xl="18">
-        <a-card title="基本信息" :bordered="false" class="info-card">
-          <template #extra>
-            <a-button type="link" @click="openEditProfile">
+      <t-col :xs="12" :sm="12" :md="8" :lg="9" :xl="9">
+        <t-card title="基本信息" :bordered="false" class="info-card">
+          <template #actions>
+            <t-button theme="primary" variant="text"  @click="openEditProfile">
               <EditOutlined /> 编辑
-            </a-button>
+            </t-button>
           </template>
-          <a-descriptions :column="{ xs: 1, sm: 1, md: 2 }">
-            <a-descriptions-item label="用户名">
+          <t-descriptions :column="{ xs: 1, sm: 1, md: 2 }">
+            <t-descriptions-item label="用户名">
               {{ profile.username || '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="角色">
+            </t-descriptions-item>
+            <t-descriptions-item label="角色">
               {{ getRoleLabel() }}
-            </a-descriptions-item>
-            <a-descriptions-item label="邮箱地址">
+            </t-descriptions-item>
+            <t-descriptions-item label="邮箱地址">
               {{ profile.email || '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="QQ 号码">
+            </t-descriptions-item>
+            <t-descriptions-item label="QQ 号码">
               {{ profile.qq || '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="权限组">
-              <a-tag :color="getPermissionColor()">{{ permissionGroupLabel }}</a-tag>
-            </a-descriptions-item>
-            <a-descriptions-item label="注册时间">
+            </t-descriptions-item>
+            <t-descriptions-item label="权限组">
+              <StatusLabel :color="getPermissionColor()">{{ permissionGroupLabel }}</StatusLabel>
+            </t-descriptions-item>
+            <t-descriptions-item label="注册时间">
               {{ formatDate(profile.created_at) }}
-            </a-descriptions-item>
-          </a-descriptions>
-        </a-card>
+            </t-descriptions-item>
+          </t-descriptions>
+        </t-card>
 
-        <a-card title="安全设置" :bordered="false" class="security-card" style="margin-top: 24px">
-          <a-list :data-source="securityItems" size="large">
+        <t-card title="安全设置" :bordered="false" class="security-card" style="margin-top: 24px">
+          <RecordsList :data-source="securityItems" size="large">
             <template #renderItem="{ item }">
-              <a-list-item>
-                <a-list-item-meta>
+              <t-list-item>
+                <RecordSummary>
                   <template #avatar>
-                    <a-avatar :style="{ backgroundColor: item.color }">
+                    <t-avatar :style="{ backgroundColor: item.color }">
                       <component :is="item.icon" />
-                    </a-avatar>
+                    </t-avatar>
                   </template>
                   <template #title>
                     {{ item.title }}
@@ -85,118 +83,118 @@
                   <template #description>
                     {{ item.description }}
                   </template>
-                </a-list-item-meta>
-                <template #actions>
-                  <a-button v-if="item.type === 'password'" @click="openChangePassword">
+                </RecordSummary>
+                <template #action>
+                  <t-button theme="default" variant="outline" v-if="item.type === 'password'" @click="openChangePassword">
                     修改
-                  </a-button>
+                  </t-button>
                 </template>
-              </a-list-item>
+              </t-list-item>
             </template>
-          </a-list>
-        </a-card>
+          </RecordsList>
+        </t-card>
 
-        <a-card title="权限列表" :bordered="false" class="permissions-card" style="margin-top: 24px">
-          <template #extra>
+        <t-card title="权限列表" :bordered="false" class="permissions-card" style="margin-top: 24px">
+          <template #actions>
             <SafetyCertificateOutlined />
           </template>
           <div v-if="profile.permissions?.length">
-            <a-space :size="[8, 8]" wrap>
-              <a-tag v-for="perm in profile.permissions" :key="perm" color="blue">
+            <t-space :size="[8, 8]" wrap>
+              <StatusLabel v-for="perm in profile.permissions" :key="perm" color="blue">
                 <CheckCircleOutlined style="margin-right: 4px" />
                 {{ permissionLabel(perm) }}
-              </a-tag>
-            </a-space>
+              </StatusLabel>
+            </t-space>
           </div>
-          <a-empty
+          <t-empty
             v-else
             description="暂无权限信息"
-            :image="Empty.PRESENTED_IMAGE_SIMPLE"
+
           />
-        </a-card>
-      </a-col>
-    </a-row>
+        </t-card>
+      </t-col>
+    </t-row>
 
     <!-- 编辑资料弹窗 -->
-    <a-modal
-      v-model:open="editProfileOpen"
-      title="编辑资料"
+    <t-dialog
+      v-model:visible="editProfileOpen"
+      header="编辑资料"
       :confirm-loading="profileLoading"
-      @ok="handleUpdateProfile"
+      @confirm="handleUpdateProfile"
       width="500px"
     >
-      <a-form
-        layout="vertical"
-        :model="profileForm"
+      <t-form reset-type="initial"
+        label-align="top"
+        :data="profileForm"
         ref="profileFormRef"
         style="margin-top: 24px"
       >
-        <a-form-item
+        <t-form-item
           label="邮箱地址"
           name="email"
           :rules="[
             { required: true, message: '请输入邮箱' },
-            { type: 'email', message: '请输入有效的邮箱格式' }
+            { email: true, message: '请输入有效的邮箱格式' }
           ]"
         >
-          <a-input
-            v-model:value.trim="profileForm.email"
+          <t-input
+            v-model.trim="profileForm.email"
             placeholder="请输入邮箱地址"
             :maxlength="INPUT_LIMITS.EMAIL"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <MailOutlined />
             </template>
-          </a-input>
-        </a-form-item>
-        <a-form-item
+          </t-input>
+        </t-form-item>
+        <t-form-item
           label="QQ 号码"
           name="qq"
-          :rules="[{ validator: validateQQ, trigger: 'blur' }]"
+          :rules="[{ validator: validationRule(validateQQ), trigger: 'blur' }]"
         >
-          <a-input
-            v-model:value.trim="profileForm.qq"
+          <t-input
+            v-model.trim="profileForm.qq"
             placeholder="请输入QQ号码"
             :maxlength="INPUT_LIMITS.QQ"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <QqOutlined />
             </template>
-          </a-input>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </t-input>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- 修改密码弹窗 -->
-    <a-modal
-      v-model:open="changePasswordOpen"
-      title="修改密码"
+    <t-dialog
+      v-model:visible="changePasswordOpen"
+      header="修改密码"
       :confirm-loading="passwordLoading"
-      @ok="handleChangePassword"
+      @confirm="handleChangePassword"
       width="500px"
     >
-      <a-form
-        layout="vertical"
-        :model="passwordForm"
+      <t-form reset-type="initial"
+        label-align="top"
+        :data="passwordForm"
         ref="passwordFormRef"
         style="margin-top: 24px"
       >
-        <a-form-item
+        <t-form-item
           label="当前密码"
           name="old_password"
           :rules="[{ required: true, message: '请输入当前密码' }]"
         >
-          <a-input-password
-            v-model:value="passwordForm.old_password"
+          <t-input type="password"
+            v-model="passwordForm.old_password"
             placeholder="请输入当前密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <KeyOutlined />
             </template>
-          </a-input-password>
-        </a-form-item>
-        <a-form-item
+          </t-input>
+        </t-form-item>
+        <t-form-item
           label="新密码"
           name="new_password"
           :rules="[
@@ -204,66 +202,58 @@
             { min: 6, message: '密码至少需要6个字符' }
           ]"
         >
-          <a-input-password
-            v-model:value="passwordForm.new_password"
+          <t-input type="password"
+            v-model="passwordForm.new_password"
             placeholder="请输入新密码（至少6位）"
             :maxlength="INPUT_LIMITS.PASSWORD"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <LockOutlined />
             </template>
-          </a-input-password>
-        </a-form-item>
-        <a-form-item
+          </t-input>
+        </t-form-item>
+        <t-form-item
           label="确认新密码"
           name="confirm_password"
-          :dependencies="['new_password']"
+
           :rules="[
             { required: true, message: '请确认新密码' },
-            { validator: validateConfirmPassword }
+            { validator: validationRule(validateConfirmPassword) }
           ]"
         >
-          <a-input-password
-            v-model:value="passwordForm.confirm_password"
+          <t-input type="password"
+            v-model="passwordForm.confirm_password"
             placeholder="请再次输入新密码"
             :maxlength="INPUT_LIMITS.PASSWORD"
           >
-            <template #prefix>
+            <template #prefixIcon>
               <SafetyOutlined />
             </template>
-          </a-input-password>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </t-input>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
+import { useAdminAuthStore } from "@/stores/adminAuth";
+import { validationRule } from "@/ui/contracts";
 import { reactive, ref, onMounted, computed } from "vue";
 import {
-  getAdminProfile,
   updateAdminProfile,
   changeAdminPassword,
   listPermissionGroups,
   listPermissions
 } from "@/services/admin";
-import { message, Empty } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import dayjs from "dayjs";
-import {
-  UserOutlined,
-  CalendarOutlined,
-  SafetyOutlined,
-  EditOutlined,
-  MailOutlined,
-  QqOutlined,
-  LockOutlined,
-  KeyOutlined,
-  SafetyCertificateOutlined,
-  CheckCircleOutlined
-} from "@ant-design/icons-vue";
+import { UserIcon as UserOutlined, CalendarIcon as CalendarOutlined, SecuredIcon as SafetyOutlined, EditIcon as EditOutlined, MailIcon as MailOutlined, LogoQqIcon as QqOutlined, LockOnIcon as LockOutlined, KeyIcon as KeyOutlined, SecuredIcon as SafetyCertificateOutlined, CheckCircleIcon as CheckCircleOutlined } from "tdesign-icons-vue-next";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
-const profile = ref({});
+const admin = useAdminAuthStore();
+const profile = computed(() => admin.profile || {});
 const permissionGroups = ref([]);
 const allPermissions = ref([]);
 const profileLoading = ref(false);
@@ -325,11 +315,6 @@ const permissionGroupLabel = computed(() => {
   return profile.value?.role || "-";
 });
 
-const getAvatarUrl = (qq) => {
-  if (!qq) return "";
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
-};
-
 const formatDate = (date) => {
   if (!date) return "-";
   return dayjs(date).format("YYYY-MM-DD");
@@ -377,8 +362,7 @@ const openChangePassword = () => {
 
 const fetchProfile = async () => {
   try {
-    const res = await getAdminProfile();
-    profile.value = res.data || {};
+    await admin.fetchProfile();
     profileForm.email = profile.value.email || "";
     profileForm.qq = profile.value.qq || "";
   } catch (e) {
@@ -416,7 +400,7 @@ const fetchAllPermissions = async () => {
 
 const handleUpdateProfile = async () => {
   try {
-    await profileFormRef.value?.validate();
+    if (await profileFormRef.value?.validate() !== true) return;
   } catch (e) {
     return;
   }
@@ -439,7 +423,7 @@ const handleUpdateProfile = async () => {
 
 const handleChangePassword = async () => {
   try {
-    await passwordFormRef.value?.validate();
+    if (await passwordFormRef.value?.validate() !== true) return;
   } catch (e) {
     return;
   }
@@ -451,7 +435,7 @@ const handleChangePassword = async () => {
       new_password: passwordForm.new_password
     });
     message.success("密码已修改，请重新登录");
-    passwordFormRef.value?.resetFields();
+    passwordFormRef.value?.reset();
     changePasswordOpen.value = false;
   } catch (e) {
     message.error(e.response?.data?.error || "密码修改失败");
@@ -495,24 +479,24 @@ onMounted(() => {
   font-size: 13px;
 }
 
-.info-card :deep(.ant-card-head-title),
-.security-card :deep(.ant-card-head-title),
-.permissions-card :deep(.ant-card-head-title) {
+.info-card :deep(.t-card__title),
+.security-card :deep(.t-card__title),
+.permissions-card :deep(.t-card__title) {
   font-weight: 600;
 }
 
-.info-card :deep(.ant-card-extra),
-.security-card :deep(.ant-card-extra),
-.permissions-card :deep(.ant-card-extra) {
+.info-card :deep(.t-card__actions),
+.security-card :deep(.t-card__actions),
+.permissions-card :deep(.t-card__actions) {
   font-size: 16px;
   color: rgba(0, 0, 0, 0.45);
 }
 
-.security-card :deep(.ant-list-item-meta-avatar) {
+.security-card :deep(.t-list-item-meta-avatar) {
   margin-right: 16px;
 }
 
-.security-card :deep(.ant-list-item-meta-title) {
+.security-card :deep(.t-list-item-meta-title) {
   font-weight: 500;
 }
 </style>

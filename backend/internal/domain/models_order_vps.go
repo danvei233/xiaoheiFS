@@ -110,20 +110,29 @@ type OrderPayment struct {
 }
 
 type ProvisionJob struct {
-	ID          int64
-	OrderID     int64
-	OrderItemID int64
-	HostID      int64
-	HostName    string
-	Status      string
-	Attempts    int
-	NextRunAt   time.Time
-	LastError   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	RequestID, Controller string
+	UpstreamTaskID        string
+	ID                    int64
+	OrderID               int64
+	OrderItemID           int64
+	HostID                int64
+	HostName              string
+	Status                string
+	Attempts              int
+	NextRunAt             time.Time
+	LastError             string
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 type ResizeTask struct {
+	HostID                int64
+	RequestID, Controller string
+	UpstreamTaskID        string
+	Attempts              int
+	LastError             string
+	NextCheckAt           *time.Time
+
 	ID          int64
 	VPSID       int64
 	OrderID     int64

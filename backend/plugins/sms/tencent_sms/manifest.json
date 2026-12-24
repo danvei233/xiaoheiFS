@@ -1,7 +1,7 @@
 {
   "plugin_id": "tencent_sms",
   "name": "Tencent Cloud SMS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tencent Cloud SMS via official tencentcloud-sdk-go.",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

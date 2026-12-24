@@ -203,6 +203,12 @@ func inferPermission(method, path string) (string, string, bool) {
 		return "", "", false
 	}
 
+	if segments[0] == "automation-tasks" {
+		if method == "GET" {
+			return "audit_log", "view", true
+		}
+		return "vps", "update", true
+	}
 	module := moduleFromSegments(segments)
 	if module == "" {
 		return "", "", false
@@ -340,6 +346,15 @@ func actionFromSegments(method string, segments []string) (string, bool) {
 		case "GET":
 			return "view", true
 		case "PATCH":
+			return "update", true
+		}
+		return "", false
+	}
+	if segments[0] == "payments" && len(segments) > 1 && segments[1] == "exceptions" {
+		if method == "GET" && len(segments) == 2 {
+			return "list", true
+		}
+		if method == "POST" && len(segments) == 4 && segments[3] == "refund" {
 			return "update", true
 		}
 		return "", false

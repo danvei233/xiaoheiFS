@@ -1,68 +1,137 @@
 <template>
-  <div class="forgot-page">
-    <a-card class="forgot-card" title="找回密码">
-      <a-steps :current="step - 1" size="small" style="margin-bottom: 16px">
-        <a-step title="账号" />
-        <a-step title="验证" />
-        <a-step title="新密码" />
-      </a-steps>
+  <AccessLayout title="重置登录密码" description="请先验证账号身份，再设置新密码">
+    <t-steps readonly :current="step - 1" size="small">
+      <t-step-item title="账号" />
+      <t-step-item title="验证" />
+      <t-step-item title="新密码" />
+    </t-steps>
 
-      <div v-if="step === 1">
-        <a-form ref="step1Ref" layout="vertical" :model="step1Form" :rules="step1Rules" @finish="loadOptions">
-          <a-form-item label="账户名/邮箱/手机号" name="account">
-            <a-input v-model:value="step1Form.account" :maxlength="INPUT_LIMITS.EMAIL" />
-          </a-form-item>
-          <a-button type="primary" html-type="submit" :loading="loading" block>下一步</a-button>
-        </a-form>
-      </div>
+    <div v-if="step === 1">
+      <t-form
+        reset-type="initial"
+        ref="step1Ref"
+        :label-width="0"
+        :data="step1Form"
+        :rules="step1Rules"
+        @submit="({ validateResult }) => validateResult === true && loadOptions()"
+      >
+        <t-form-item label="账户名/邮箱/手机号" name="account">
+          <t-input
+            v-model="step1Form.account"
+            placeholder="请输入用户名、邮箱或手机号"
+            autocomplete="username"
+            clearable
+            size="large"
+            :maxlength="INPUT_LIMITS.EMAIL"
+          >
+            <template #prefix-icon><UserIcon /></template>
+          </t-input>
+        </t-form-item>
+        <TButton theme="primary" type="submit" :loading="loading" block>下一步</TButton>
+      </t-form>
+    </div>
 
-      <div v-else-if="step === 2">
-        <a-form ref="step2Ref" layout="vertical" :model="step2Form" :rules="step2Rules" @finish="verifyCode">
-          <a-form-item label="重置方式">
-            <a-radio-group v-model:value="step2Form.channel">
-              <a-radio v-for="item in channels" :key="item" :value="item">{{ item === "email" ? "邮箱" : "手机号" }}</a-radio>
-            </a-radio-group>
-          </a-form-item>
-          <a-alert
-            v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull"
-            type="info"
-            show-icon
-            :message="`您的手机号是${maskedPhone || '已绑定号码'}，请补全后发送验证码`"
-            style="margin-bottom: 12px"
-          />
-          <a-form-item v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull" label="完整手机号（用于校验）" name="phone_full">
-            <a-input v-model:value="step2Form.phone_full" placeholder="请输入完整手机号" :maxlength="INPUT_LIMITS.PHONE" />
-          </a-form-item>
-          <a-form-item label="验证码" name="code">
-            <a-input v-model:value="step2Form.code" :maxlength="12" />
-          </a-form-item>
-          <div style="display:flex; gap:8px">
-            <a-button @click="sendCode" :loading="sending">{{ sendText }}</a-button>
-            <a-button type="primary" html-type="submit" :loading="loading">验证并继续</a-button>
+    <div v-else-if="step === 2">
+      <t-form
+        reset-type="initial"
+        ref="step2Ref"
+        :label-width="0"
+        :data="step2Form"
+        :rules="step2Rules"
+        @submit="({ validateResult }) => validateResult === true && verifyCode()"
+      >
+        <t-form-item label="重置方式">
+          <t-radio-group v-model="step2Form.channel">
+            <t-radio v-for="item in channels" :key="item" :value="item">
+              {{ item === "email" ? "邮箱" : "手机号" }}
+            </t-radio>
+          </t-radio-group>
+        </t-form-item>
+        <NoticeBox
+          v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull"
+          theme="info"
+          :title="`您的手机号是${maskedPhone || '已绑定号码'}，请补全后发送验证码`"
+        />
+        <t-form-item
+          v-if="step2Form.channel === 'sms' && smsRequiresPhoneFull"
+          label="完整手机号（用于校验）"
+          name="phone_full"
+        >
+          <t-input v-model="step2Form.phone_full" placeholder="请输入完整手机号" :maxlength="INPUT_LIMITS.PHONE" />
+        </t-form-item>
+        <t-form-item label="验证码" name="code">
+          <div class="access-code">
+            <t-input
+              v-model="step2Form.code"
+              size="large"
+              placeholder="验证码"
+              autocomplete="one-time-code"
+              :maxlength="12"
+            />
+            <t-button type="button" variant="outline" @click="sendCode" :loading="sending">{{ sendText }}</t-button>
           </div>
-        </a-form>
-      </div>
+        </t-form-item>
+        <TButton theme="primary" type="submit" block :loading="loading">验证并继续</TButton>
+      </t-form>
+    </div>
 
-      <div v-else>
-        <a-form ref="step3Ref" layout="vertical" :model="step3Form" :rules="step3Rules" @finish="submitReset">
-          <a-form-item label="新密码" name="new_password">
-            <a-input-password v-model:value="step3Form.new_password" :maxlength="INPUT_LIMITS.PASSWORD" />
-          </a-form-item>
-          <a-form-item label="确认密码" name="confirm_password">
-            <a-input-password v-model:value="step3Form.confirm_password" :maxlength="INPUT_LIMITS.PASSWORD" />
-          </a-form-item>
-          <a-button type="primary" html-type="submit" :loading="loading" block>重置密码</a-button>
-        </a-form>
-      </div>
-    </a-card>
-  </div>
+    <div v-else>
+      <t-form
+        reset-type="initial"
+        ref="step3Ref"
+        :label-width="0"
+        :data="step3Form"
+        :rules="step3Rules"
+        @submit="({ validateResult }) => validateResult === true && submitReset()"
+      >
+        <t-form-item label="新密码" name="new_password">
+          <t-input
+            type="password"
+            v-model="step3Form.new_password"
+            :maxlength="INPUT_LIMITS.PASSWORD"
+            placeholder="请输入新密码"
+            size="large"
+            name="new_password"
+            autocomplete="new-password"
+          >
+            <template #prefix-icon><LockOnIcon /></template>
+          </t-input>
+        </t-form-item>
+        <t-form-item label="确认密码" name="confirm_password">
+          <t-input
+            type="password"
+            v-model="step3Form.confirm_password"
+            :maxlength="INPUT_LIMITS.PASSWORD"
+            placeholder="请再次输入新密码"
+            size="large"
+            name="confirm_password"
+            autocomplete="new-password"
+          >
+            <template #prefix-icon><LockOnIcon /></template>
+          </t-input>
+        </t-form-item>
+        <TButton theme="primary" type="submit" :loading="loading" block>重置密码</TButton>
+      </t-form>
+    </div>
+
+    <router-link class="access-direct" to="/login">返回登录</router-link>
+  </AccessLayout>
 </template>
 
 <script setup lang="ts">
+import { UserIcon, LockOnIcon } from "tdesign-icons-vue-next";
+import { validationRule } from "@/ui/contracts";
+import AccessLayout from "@/components/AccessLayout.vue";
+import { Button as TButton } from "tdesign-vue-next";
 import { computed, reactive, ref } from "vue";
-import { message } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useRouter } from "vue-router";
-import { confirmPasswordReset, getPasswordResetOptions, sendPasswordResetCode, verifyPasswordResetCode } from "@/services/user";
+import {
+  confirmPasswordReset,
+  getPasswordResetOptions,
+  sendPasswordResetCode,
+  verifyPasswordResetCode
+} from "@/services/user";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
 
 const router = useRouter();
@@ -93,12 +162,13 @@ const sendText = computed(() => (step2Form.channel === "email" ? "发送邮箱�
 const step1Rules = {
   account: [
     {
-      validator: () => {
+      validator: validationRule(() => {
         const value = String(step1Form.account || "").trim();
         if (!value) return Promise.reject("请输入账户名/邮箱/手机号");
-        if (value.length > INPUT_LIMITS.EMAIL) return Promise.reject(`输入长度不能超过 ${INPUT_LIMITS.EMAIL} 个字符`);
+        if (value.length > INPUT_LIMITS.EMAIL)
+          return Promise.reject(`输入长度不能超过 ${INPUT_LIMITS.EMAIL} 个字符`);
         return Promise.resolve();
-      },
+      }),
       trigger: "blur"
     }
   ]
@@ -106,13 +176,13 @@ const step1Rules = {
 const step2Rules = {
   phone_full: [
     {
-      validator: () => {
+      validator: validationRule(() => {
         if (step2Form.channel !== "sms" || !smsRequiresPhoneFull.value) return Promise.resolve();
         const v = String(step2Form.phone_full || "").trim();
         if (!v) return Promise.reject("请输入完整手机号");
         if (!/^[0-9+\-\s]{6,20}$/.test(v)) return Promise.reject("请输入有效手机号");
         return Promise.resolve();
-      },
+      }),
       trigger: "blur"
     }
   ],
@@ -129,10 +199,10 @@ const step3Rules = {
   confirm_password: [
     { required: true, message: "请再次输入密码", trigger: "blur" },
     {
-      validator: () => {
+      validator: validationRule(() => {
         if (step3Form.confirm_password !== step3Form.new_password) return Promise.reject("两次输入密码不一致");
         return Promise.resolve();
-      },
+      }),
       trigger: "blur"
     }
   ]
@@ -140,7 +210,7 @@ const step3Rules = {
 
 const loadOptions = async () => {
   try {
-    await step1Ref.value?.validate();
+    if ((await step1Ref.value?.validate()) !== true) return;
   } catch {
     return;
   }
@@ -169,7 +239,7 @@ const loadOptions = async () => {
 const sendCode = async () => {
   if (step2Form.channel === "sms" && smsRequiresPhoneFull.value) {
     try {
-      await step2Ref.value?.validateFields(["phone_full"]);
+      if ((await step2Ref.value?.validate({ fields: ["phone_full"] })) !== true) return;
     } catch {
       return;
     }
@@ -191,7 +261,7 @@ const sendCode = async () => {
 
 const verifyCode = async () => {
   try {
-    await step2Ref.value?.validate();
+    if ((await step2Ref.value?.validate()) !== true) return;
   } catch {
     return;
   }
@@ -217,7 +287,7 @@ const verifyCode = async () => {
 
 const submitReset = async () => {
   try {
-    await step3Ref.value?.validate();
+    if ((await step3Ref.value?.validate()) !== true) return;
   } catch {
     return;
   }
@@ -233,17 +303,3 @@ const submitReset = async () => {
   }
 };
 </script>
-
-<style scoped>
-.forgot-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-.forgot-card {
-  width: 100%;
-  max-width: 520px;
-}
-</style>

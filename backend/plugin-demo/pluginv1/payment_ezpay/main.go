@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"crypto/md5"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
+	"net"
 	"net/url"
 	"path"
 	"sort"
@@ -28,6 +28,7 @@ type config struct {
 	SubmitURL      string `json:"submit_url"`
 	SubmitPath     string `json:"submit_path"`
 	QueryAPIURL    string `json:"query_api_url"`
+	RefundEnabled  bool   `json:"refund_enabled"`
 
 	PID         string `json:"pid"`
 	MerchantKey string `json:"merchant_key"`
@@ -50,9 +51,16 @@ type config struct {
 type coreServer struct {
 	pluginv1.UnimplementedCoreServiceServer
 
+	mu        sync.RWMutex
 	cfg       config
 	instance  string
 	updatedAt time.Time
+}
+
+func (s *coreServer) config() config {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.cfg
 }
 
 func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*pluginv1.Manifest, error) {
@@ -60,9 +68,9 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "ezpay",
 		Name:        "EZPay",
-		Version:     "1.0.0",
-		Description: "EZPay aggregate gateway (MD5). Fixed methods: alipay/wxpay/qqpay. Method switches are host-managed.",
-		Payment:     &pluginv1.PaymentCapability{Methods: []string{"alipay", "wxpay", "qqpay"}},
+		Version:     "1.1.1",
+		Description: "易支付聚合网关，支持支付、查单和可选原路退款，不支持关单。",
+		Payment:     &pluginv1.PaymentCapability{Query: true, Refund: true, Methods: []string{"alipay", "wxpay", "qqpay"}},
 	}, nil
 }
 
@@ -73,23 +81,26 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
   "title": "EZPay",
   "type": "object",
   "properties": {
-    "gateway_base_url": { "type": "string", "title": "Gateway Base URL", "default": "https://www.ezfpy.cn", "description": "e.g. https://www.ezfpy.cn" },
-    "submit_path": { "type": "string", "title": "Submit Path", "default": "mapi.php", "description": "Common values: submit.php (redirect) or mapi.php (API pay). Ignored when submit_url is set." },
-    "submit_url": { "type": "string", "title": "Submit URL (optional override)", "default": "", "description": "If empty, {gateway_base_url}/{submit_path} is used." },
-    "query_api_url": { "type": "string", "title": "Query API URL (optional)", "default": "", "description": "PHP-SDK-style: {gateway_base_url}/api.php?act=order ; Findorder: {gateway_base_url}/api/findorder" },
-    "pid": { "type": "string", "title": "Merchant PID" },
-    "merchant_key": { "type": "string", "title": "Merchant Key", "format": "password", "x-secret": true },
-    "site_name": { "type": "string", "title": "Site Name (optional)", "default": "" },
-    "sign_type": { "type": "string", "title": "Sign Type", "default": "MD5" },
-    "sign_key_mode": { "type": "string", "title": "Sign Key Mode", "default": "plain", "enum": ["plain","amp_key"], "description": "plain => md5(query + key); amp_key => md5(query + '&key=' + key)" },
-    "timeout_sec": { "type": "integer", "title": "HTTP Timeout (sec)", "default": 10, "minimum": 1, "maximum": 60 },
-    "order_expire_minutes": { "type": "integer", "title": "Order Expire Minutes", "default": 5, "minimum": 1, "maximum": 120, "description": "Reuse same order+method pay link in this window." }
+    "gateway_base_url": {"type": "string", "title": "网关地址", "description": "商户确认的 HTTPS 网关，例如 https://pay.example.com。配置完整提交地址后可留空。"},
+    "submit_path": {"type": "string", "title": "提交路径", "default": "mapi.php", "description": "mapi.php 使用接口下单，submit.php 通过表单跳转。"},
+    "submit_url": {"type": "string", "title": "完整提交地址（可选）", "description": "覆盖网关地址与提交路径。"},
+    "query_api_url": {"type": "string", "title": "查单接口（可选）", "description": "默认使用提交地址同目录下的 api.php?act=order。兼容 /api/findorder。"},
+    "pid": {"type": "string", "title": "Merchant PID"},
+    "merchant_key": {"type": "string", "title": "Merchant Key", "format": "password", "x-secret": true},
+    "site_name": {"type": "string", "title": "Site Name (optional)", "default": ""},
+    "sign_type": {"type": "string", "title": "Sign Type", "default": "MD5"},
+    "sign_key_mode": {"type": "string", "title": "Sign Key Mode", "default": "plain", "enum": ["plain", "amp_key"], "description": "plain => md5(query + key); amp_key => md5(query + '&key=' + key)"},
+    "timeout_sec": {"type": "integer", "title": "HTTP Timeout (sec)", "default": 10, "minimum": 1, "maximum": 60},
+    "order_expire_minutes": {"type": "integer", "title": "插件缓存分钟数", "minimum": 1, "maximum": 120, "default": 5, "description": "仅控制相同支付请求的本地缓存，不代表渠道订单失效。"},
+    "refund_enabled": {"type": "boolean", "title": "允许原路退款", "default": false, "description": "仅在商户后台已开启订单退款 API 且确认支持 api.php?act=refund 后启用。"},
+    "key": {"type": "string", "format": "password", "x-secret": true, "title": "旧版商户密钥"}
   },
-  "required": ["pid","merchant_key"]
+  "required": ["pid", "merchant_key"]
 }`,
 		UiSchema: `{
-  "merchant_key": { "ui:widget": "password", "ui:help": "Leave empty means keep unchanged (handled by host)" },
-  "sign_type": { "ui:widget": "hidden" }
+  "merchant_key": {"ui:widget": "password", "ui:help": "留空表示保留已有值"},
+  "key": {"ui:widget": "hidden"},
+  "sign_type": {"ui:widget": "hidden"}
 }`,
 	}, nil
 }
@@ -101,13 +112,15 @@ func (s *coreServer) ValidateConfig(ctx context.Context, req *pluginv1.ValidateC
 		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "invalid json"}, nil
 	}
 	normalizeConfig(&cfg)
-	if strings.TrimSpace(cfg.PID) == "" || strings.TrimSpace(cfg.MerchantKey) == "" {
-		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "pid/merchant_key required"}, nil
+	if err := validateConfig(cfg); err != nil {
+		return &pluginv1.ValidateConfigResponse{Error: err.Error()}, nil
 	}
 	return &pluginv1.ValidateConfigResponse{Ok: true}, nil
 }
 
 func (s *coreServer) Init(ctx context.Context, req *pluginv1.InitRequest) (*pluginv1.InitResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if req.GetConfigJson() != "" {
 		var cfg config
 		if err := json.Unmarshal([]byte(req.GetConfigJson()), &cfg); err != nil {
@@ -128,6 +141,11 @@ func (s *coreServer) ReloadConfig(ctx context.Context, req *pluginv1.ReloadConfi
 		return &pluginv1.ReloadConfigResponse{Ok: false, Error: "invalid config"}, nil
 	}
 	normalizeConfig(&cfg)
+	if err := validateConfig(cfg); err != nil {
+		return &pluginv1.ReloadConfigResponse{Error: err.Error()}, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.cfg = cfg
 	s.updatedAt = time.Now()
 	return &pluginv1.ReloadConfigResponse{Ok: true}, nil
@@ -135,6 +153,8 @@ func (s *coreServer) ReloadConfig(ctx context.Context, req *pluginv1.ReloadConfi
 
 func (s *coreServer) Health(ctx context.Context, req *pluginv1.HealthCheckRequest) (*pluginv1.HealthCheckResponse, error) {
 	_ = ctx
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	msg := "ok"
 	if req.GetInstanceId() == "" || s.instance == "" {
 		msg = "not initialized"
@@ -160,129 +180,37 @@ type cachedPayment struct {
 
 func (p *payServer) ListMethods(ctx context.Context, _ *pluginv1.Empty) (*pluginv1.ListMethodsResponse, error) {
 	_ = ctx
-	return &pluginv1.ListMethodsResponse{Methods: []string{"alipay", "wxpay", "qqpay"}}, nil
+	return &pluginv1.ListMethodsResponse{Ok: true, Methods: []string{"alipay", "wxpay", "qqpay"}}, nil
 }
 
 func (p *payServer) CreatePayment(ctx context.Context, req *pluginv1.CreatePaymentRpcRequest) (*pluginv1.PaymentCreateResponse, error) {
-	_ = ctx
-	method := strings.TrimSpace(req.GetMethod())
-	switch method {
-	case "alipay", "wxpay", "qqpay":
-		return p.createEZPay(method, req.GetRequest())
-	default:
+	if !validMethod(req.GetMethod()) {
 		return nil, status.Error(codes.InvalidArgument, "unknown method")
 	}
-}
-
-func (p *payServer) QueryPayment(ctx context.Context, req *pluginv1.QueryPaymentRpcRequest) (*pluginv1.PaymentQueryResponse, error) {
-	method := strings.TrimSpace(req.GetMethod())
-	if method != "alipay" && method != "wxpay" && method != "qqpay" {
-		return nil, status.Error(codes.InvalidArgument, "unknown method")
-	}
-
-	orderNo := strings.TrimSpace(req.GetOrderNo())
-	tradeNo := strings.TrimSpace(req.GetTradeNo())
-	if orderNo == "" && tradeNo == "" {
-		return nil, status.Error(codes.InvalidArgument, "order_no required")
-	}
-
-	cfg := p.core.cfg
-	queryURL := strings.TrimSpace(cfg.QueryAPIURL)
-	if queryURL == "" {
-		base := strings.TrimSpace(cfg.GatewayBaseURL)
-		if base == "" {
-			return nil, status.Error(codes.FailedPrecondition, "gateway_base_url or query_api_url required for QueryPayment")
-		}
-		// Default to PHP SDK style: GET api.php?act=order&pid=...&key=...&out_trade_no=...
-		queryURL = strings.TrimRight(base, "/") + "/api.php?act=order"
-	}
-
-	timeout := cfg.TimeoutSec
-	if timeout <= 0 {
-		timeout = 10
-	}
-	cctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
-	defer cancel()
-
-	var httpReq *http.Request
-	switch detectQueryAPIKind(queryURL) {
-	case "findorder":
-		if orderNo == "" {
-			return nil, status.Error(codes.InvalidArgument, "order_no required for findorder")
-		}
-		form := url.Values{}
-		form.Set("type", "1")
-		form.Set("order_no", buildMethodOrderNo(orderNo, method, cfg, time.Now()))
-		httpReq, _ = http.NewRequestWithContext(cctx, http.MethodPost, queryURL, strings.NewReader(form.Encode()))
-		httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	case "api.php":
-		u, err := url.Parse(queryURL)
-		if err != nil {
-			return nil, status.Error(codes.InvalidArgument, "invalid query_api_url")
-		}
-		q := u.Query()
-		if strings.TrimSpace(q.Get("act")) == "" {
-			q.Set("act", "order")
-		}
-		q.Set("pid", strings.TrimSpace(cfg.PID))
-		q.Set("key", strings.TrimSpace(cfg.MerchantKey))
-		if tradeNo != "" {
-			q.Set("trade_no", tradeNo)
-		} else {
-			q.Set("out_trade_no", buildMethodOrderNo(orderNo, method, cfg, time.Now()))
-		}
-		u.RawQuery = q.Encode()
-		httpReq, _ = http.NewRequestWithContext(cctx, http.MethodGet, u.String(), nil)
-	default:
-		return nil, status.Error(codes.InvalidArgument, "unsupported query_api_url")
-	}
-
-	resp, err := http.DefaultClient.Do(httpReq)
-	if err != nil {
-		return nil, status.Error(codes.Unavailable, "ezpay query failed: "+err.Error())
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-
-	parsed := parseQueryResponse(b)
-	if !parsed.OK {
-		return nil, status.Error(codes.FailedPrecondition, parsed.Error)
-	}
-	return &pluginv1.PaymentQueryResponse{
-		Ok:      true,
-		Status:  parsed.Status,
-		TradeNo: parsed.TradeNo,
-		Amount:  parsed.Amount,
-		RawJson: string(b),
-	}, nil
-}
-
-func (p *payServer) Refund(ctx context.Context, req *pluginv1.RefundRpcRequest) (*pluginv1.RefundResponse, error) {
-	_ = req
-	return nil, status.Error(codes.Unimplemented, "ezpay refund not supported")
+	return p.createEZPay(ctx, req.GetMethod(), req.GetRequest())
 }
 
 func (p *payServer) VerifyNotify(ctx context.Context, req *pluginv1.VerifyNotifyRequest) (*pluginv1.NotifyVerifyResult, error) {
 	method := strings.TrimSpace(req.GetMethod())
-	if method != "alipay" && method != "wxpay" && method != "qqpay" {
+	if !validMethod(method) {
 		return nil, status.Error(codes.InvalidArgument, "unknown method")
 	}
 	return p.verifyEZPay(req.GetRaw(), method)
 }
 
-func (p *payServer) createEZPay(method string, in *pluginv1.PaymentCreateRequest) (*pluginv1.PaymentCreateResponse, error) {
+func (p *payServer) createEZPay(ctx context.Context, method string, in *pluginv1.PaymentCreateRequest) (*pluginv1.PaymentCreateResponse, error) {
 	if in == nil {
 		return nil, status.Error(codes.InvalidArgument, "missing request")
 	}
-	cfg := p.core.cfg
-	if strings.TrimSpace(cfg.PID) == "" || strings.TrimSpace(cfg.MerchantKey) == "" {
-		return nil, status.Error(codes.FailedPrecondition, "config missing pid/merchant_key")
+	cfg := p.core.config()
+	if err := validateConfig(cfg); err != nil {
+		return nil, status.Error(codes.FailedPrecondition, err.Error())
+	}
+	if in.Currency != "" && !strings.EqualFold(in.Currency, "CNY") {
+		return nil, status.Error(codes.InvalidArgument, "only CNY supported")
 	}
 	if strings.TrimSpace(in.GetOrderNo()) == "" {
 		return nil, status.Error(codes.InvalidArgument, "order_no required")
-	}
-	if strings.TrimSpace(in.GetNotifyUrl()) == "" || strings.TrimSpace(in.GetReturnUrl()) == "" {
-		return nil, status.Error(codes.InvalidArgument, "notify_url/return_url required (host-generated)")
 	}
 	moneyStr, err := centsToYuanString(in.GetAmount())
 	if err != nil {
@@ -294,10 +222,18 @@ func (p *payServer) createEZPay(method string, in *pluginv1.PaymentCreateRequest
 		return nil, status.Error(codes.FailedPrecondition, err.Error())
 	}
 
-	hostOrderNo := strings.TrimSpace(in.GetOrderNo())
-	outTradeNo := buildMethodOrderNo(hostOrderNo, method, cfg, time.Now())
-	if cached := p.getCachedPayment(outTradeNo, cfg); cached != nil {
-		return cached, nil
+	if strings.TrimSpace(in.GetNotifyUrl()) == "" || (!isMAPIEndpoint(submitURL) && strings.TrimSpace(in.GetReturnUrl()) == "") {
+		return nil, status.Error(codes.InvalidArgument, "notify_url and form return_url required")
+	}
+	outTradeNo := strings.TrimSpace(in.GetOrderNo())
+	if outTradeNo != in.OrderNo || strings.ContainsAny(outTradeNo, "&=") {
+		return nil, status.Error(codes.InvalidArgument, "invalid order number")
+	}
+	if raw := in.Extra["expires_at"]; raw != "" {
+		expires, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || expires <= time.Now().Unix() {
+			return nil, status.Error(codes.InvalidArgument, "invalid payment expiry")
+		}
 	}
 
 	params := map[string]string{
@@ -317,7 +253,7 @@ func (p *payServer) createEZPay(method string, in *pluginv1.PaymentCreateRequest
 		params["param"] = v
 	}
 	if params["name"] == "" {
-		params["name"] = "Order " + hostOrderNo
+		params["name"] = "Order " + outTradeNo
 	}
 	clientIP := strings.TrimSpace(in.GetExtra()["client_ip"])
 	if clientIP == "" {
@@ -329,14 +265,19 @@ func (p *payServer) createEZPay(method string, in *pluginv1.PaymentCreateRequest
 	if clientIP == "" {
 		clientIP = strings.TrimSpace(in.GetExtra()["user_ip"])
 	}
-	if strings.TrimSpace(clientIP) == "" {
+	if clientIP == "" && isMAPIEndpoint(submitURL) {
 		return nil, status.Error(codes.InvalidArgument, "client_ip required")
 	}
-	params["clientip"] = strings.TrimSpace(clientIP)
-	device := strings.TrimSpace(in.GetExtra()["device"])
+	if clientIP != "" {
+		if net.ParseIP(clientIP) == nil {
+			return nil, status.Error(codes.InvalidArgument, "invalid client_ip")
+		}
+		params["clientip"] = clientIP
+	}
+	device := firstNonEmpty(in.GetExtra()["device"], "pc")
 	normalizedDevice, ok := normalizeEZPayDevice(device)
 	if !ok {
-		return nil, status.Error(codes.InvalidArgument, "device required")
+		return nil, status.Error(codes.InvalidArgument, "invalid device")
 	}
 	params["device"] = normalizedDevice
 	signMode := strings.ToLower(strings.TrimSpace(cfg.SignKeyMode))
@@ -344,13 +285,21 @@ func (p *payServer) createEZPay(method string, in *pluginv1.PaymentCreateRequest
 		signMode = "plain"
 	}
 	params["sign"] = signEZPay(params, cfg.MerchantKey, signMode)
+	// The signature binds amount, method, order, return URL and merchant.
+	cacheKey := submitURL + "|" + params["sign"] + "|" + in.Extra["expires_at"]
+	if cached := p.getCachedPayment(cacheKey, cfg); cached != nil {
+		return cached, nil
+	}
 	// mapi.php returns JSON payload (payurl/qrcode/urlscheme) and must be parsed server-side.
 	if isMAPIEndpoint(submitURL) {
-		resp, err := p.createEZPayByAPI(submitURL, params)
+		resp, err := p.createEZPayByAPI(ctx, cfg, submitURL, params)
 		if err != nil {
 			return nil, err
 		}
-		p.setCachedPayment(outTradeNo, resp)
+		if expires := in.Extra["expires_at"]; expires != "" {
+			resp.Extra["expires_at"] = expires
+		}
+		p.setCachedPayment(cacheKey, resp, cfg)
 		return resp, nil
 	}
 	formHTML := buildAutoSubmitFormHTML(submitURL, params)
@@ -360,15 +309,17 @@ func (p *payServer) createEZPay(method string, in *pluginv1.PaymentCreateRequest
 		PayUrl: "",
 		Extra: map[string]string{
 			"pay_kind":     "form",
+			"pay_type":     "form",
+			"expires_at":   in.Extra["expires_at"],
 			"form_html":    formHTML,
 			"out_trade_no": outTradeNo,
 		},
 	}
-	p.setCachedPayment(outTradeNo, resp)
+	p.setCachedPayment(cacheKey, resp, cfg)
 	return resp, nil
 }
 
-func (p *payServer) createEZPayByAPI(endpoint string, params map[string]string) (*pluginv1.PaymentCreateResponse, error) {
+func (p *payServer) createEZPayByAPI(ctx context.Context, cfg config, endpoint string, params map[string]string) (*pluginv1.PaymentCreateResponse, error) {
 	form := url.Values{}
 	for k, v := range params {
 		if strings.TrimSpace(v) == "" {
@@ -376,54 +327,46 @@ func (p *payServer) createEZPayByAPI(endpoint string, params map[string]string) 
 		}
 		form.Set(k, v)
 	}
-	timeout := p.core.cfg.TimeoutSec
-	if timeout <= 0 {
-		timeout = 10
-	}
-	cctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(cctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, status.Error(codes.Unavailable, "ezpay create failed: "+err.Error())
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-
 	var out struct {
-		Code      int    `json:"code"`
-		Msg       string `json:"msg"`
-		TradeNo   string `json:"trade_no"`
-		PayURL    string `json:"payurl"`
-		QRCode    string `json:"qrcode"`
-		URLScheme string `json:"urlscheme"`
+		Code      json.Number `json:"code"`
+		TradeNo   string      `json:"trade_no"`
+		PayURL    string      `json:"payurl"`
+		QRCode    string      `json:"qrcode"`
+		URLScheme string      `json:"urlscheme"`
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, status.Error(codes.FailedPrecondition, "ezpay create returned non-json")
+	if err := callGateway(ctx, cfg, endpoint, form, &out); err != nil {
+		return nil, err
 	}
-	if out.Code != 1 {
-		msg := strings.TrimSpace(out.Msg)
-		if msg == "" {
-			msg = "ezpay create failed"
-		}
-		return nil, status.Error(codes.FailedPrecondition, msg)
+	if out.Code != "1" || strings.TrimSpace(out.TradeNo) == "" {
+		return nil, status.Error(codes.FailedPrecondition, "EZPay creation failed")
 	}
 
 	extra := map[string]string{}
 	switch {
 	case strings.TrimSpace(out.PayURL) != "":
+		u, err := url.Parse(strings.TrimSpace(out.PayURL))
+		if err != nil || u.Hostname() == "" || u.Scheme != "https" || u.User != nil {
+			return nil, status.Error(codes.FailedPrecondition, "invalid EZPay redirect")
+		}
 		extra["pay_kind"] = "redirect"
 		extra["pay_url"] = strings.TrimSpace(out.PayURL)
 	case strings.TrimSpace(out.QRCode) != "":
 		extra["pay_kind"] = "qr"
 		extra["code_url"] = strings.TrimSpace(out.QRCode)
+		extra["qr_code"] = extra["code_url"]
 	case strings.TrimSpace(out.URLScheme) != "":
+		u, err := url.Parse(strings.TrimSpace(out.URLScheme))
+		if err != nil || u.Scheme != "weixin" || u.User != nil || u.Host != "dl" ||
+			(u.EscapedPath() != "/business" && u.EscapedPath() != "/business/") ||
+			u.RawQuery == "" || u.Fragment != "" {
+			return nil, status.Error(codes.FailedPrecondition, "invalid EZPay scheme")
+		}
 		extra["pay_kind"] = "urlscheme"
 		extra["urlscheme"] = strings.TrimSpace(out.URLScheme)
 	default:
 		return nil, status.Error(codes.FailedPrecondition, "ezpay create response missing pay target")
 	}
+	extra["pay_type"] = extra["pay_kind"]
 	extra["out_trade_no"] = strings.TrimSpace(params["out_trade_no"])
 	return &pluginv1.PaymentCreateResponse{
 		Ok:      true,
@@ -437,106 +380,44 @@ func (p *payServer) verifyEZPay(raw *pluginv1.RawHttpRequest, method string) (*p
 	if raw == nil {
 		return nil, status.Error(codes.InvalidArgument, "missing raw request")
 	}
-	cfg := p.core.cfg
-	params := rawToParams(raw)
-
-	if strings.TrimSpace(cfg.PID) != "" && strings.TrimSpace(params["pid"]) != "" && strings.TrimSpace(params["pid"]) != strings.TrimSpace(cfg.PID) {
-		return nil, status.Error(codes.InvalidArgument, "pid mismatch")
+	cfg := p.core.config()
+	if cfg.PID == "" || cfg.MerchantKey == "" {
+		return nil, status.Error(codes.FailedPrecondition, "missing credentials")
 	}
-	if strings.TrimSpace(cfg.MerchantKey) == "" {
-		return nil, status.Error(codes.FailedPrecondition, "config missing merchant_key")
+	if raw.Method != "GET" && raw.Method != "POST" {
+		return nil, status.Error(codes.InvalidArgument, "unsupported callback method")
 	}
-	if st := strings.TrimSpace(params["sign_type"]); st != "" && strings.ToUpper(st) != "MD5" {
-		return nil, status.Error(codes.InvalidArgument, "unsupported sign_type")
-	}
-	if t := strings.TrimSpace(params["type"]); t != "" && method != "" && t != method {
-		return nil, status.Error(codes.InvalidArgument, "type mismatch")
-	}
-
-	sign := strings.TrimSpace(params["sign"])
-	if sign == "" {
-		return nil, status.Error(codes.InvalidArgument, "missing sign")
-	}
-	if !verifyMD5Sign(params, cfg.MerchantKey, sign) {
-		return nil, status.Error(codes.InvalidArgument, "invalid sign")
-	}
-
-	outTradeNo := strings.TrimSpace(params["out_trade_no"])
-	if outTradeNo == "" {
-		return nil, status.Error(codes.InvalidArgument, "missing out_trade_no")
-	}
-	hostOrderNo := restoreHostOrderNo(outTradeNo)
-	tradeNo := strings.TrimSpace(params["trade_no"])
-	if tradeNo == "" {
-		tradeNo = outTradeNo
-	}
-
-	tradeStatus := strings.TrimSpace(params["trade_status"])
-	ps := mapEZPayTradeStatus(tradeStatus)
-
-	amountCents, err := parseMoneyToCentsStrict(params["money"])
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid money")
-	}
-
-	rawJSON, _ := json.Marshal(params)
-	return &pluginv1.NotifyVerifyResult{
-		Ok:      true,
-		OrderNo: hostOrderNo,
-		TradeNo: tradeNo,
-		Amount:  amountCents,
-		Status:  ps,
-		AckBody: "success",
-		RawJson: string(rawJSON),
-	}, nil
-}
-
-func restoreHostOrderNo(outTradeNo string) string {
-	outTradeNo = strings.TrimSpace(outTradeNo)
-	if outTradeNo == "" {
-		return ""
-	}
-	for _, marker := range []string{"-wx-", "-qq-", "-zfb-"} {
-		if idx := strings.LastIndex(outTradeNo, marker); idx > 0 {
-			return outTradeNo[:idx]
+	params := map[string]string{}
+	for _, data := range []string{raw.RawQuery, string(raw.Body)} {
+		values, err := url.ParseQuery(data)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "malformed callback")
+		}
+		for key, v := range values {
+			if _, exists := params[key]; exists || key == "" || len(v) != 1 || strings.ContainsAny(key, "&=") {
+				return nil, status.Error(codes.InvalidArgument, "ambiguous callback")
+			}
+			params[key] = v[0]
 		}
 	}
-	for _, suffix := range []string{"-wx", "-qq", "-zfb"} {
-		if strings.HasSuffix(outTradeNo, suffix) && len(outTradeNo) > len(suffix) {
-			return outTradeNo[:len(outTradeNo)-len(suffix)]
+	if params["pid"] != cfg.PID || params["type"] != method || !strings.EqualFold(params["sign_type"], "MD5") {
+		return nil, status.Error(codes.InvalidArgument, "invalid merchant, method or signature type")
+	}
+	expected := signEZPay(params, cfg.MerchantKey, cfg.SignKeyMode)
+	if subtle.ConstantTimeCompare([]byte(expected), []byte(strings.ToLower(params["sign"]))) != 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid signature")
+	}
+	orderNo, tradeNo := params["out_trade_no"], params["trade_no"]
+	for _, ref := range []string{orderNo, tradeNo} {
+		if ref == "" || strings.TrimSpace(ref) != ref || strings.ContainsAny(ref, "&=") {
+			return nil, status.Error(codes.InvalidArgument, "invalid transaction reference")
 		}
 	}
-	return outTradeNo
-}
-
-func buildMethodOrderNo(hostOrderNo, method string, cfg config, now time.Time) string {
-	hostOrderNo = strings.TrimSpace(hostOrderNo)
-	if hostOrderNo == "" {
-		return ""
+	amount, err := parseMoneyToCentsStrict(params["money"])
+	if err != nil || params["trade_status"] != "TRADE_SUCCESS" {
+		return nil, status.Error(codes.InvalidArgument, "invalid payment amount or status")
 	}
-	token := buildWindowToken(now, cfg.OrderExpireMinutes)
-	switch strings.TrimSpace(method) {
-	case "wxpay":
-		return hostOrderNo + "-wx-" + token
-	case "qqpay":
-		return hostOrderNo + "-qq-" + token
-	case "alipay":
-		return hostOrderNo + "-zfb-" + token
-	default:
-		return hostOrderNo
-	}
-}
-
-func buildWindowToken(now time.Time, expireMinutes int) string {
-	if expireMinutes <= 0 {
-		expireMinutes = 5
-	}
-	windowSec := int64(expireMinutes) * 60
-	if windowSec <= 0 {
-		windowSec = 300
-	}
-	bucket := now.Unix() / windowSec
-	return strconv.FormatInt(bucket, 36)
+	return &pluginv1.NotifyVerifyResult{Ok: true, OrderNo: orderNo, TradeNo: tradeNo, Amount: amount, Status: pluginv1.PaymentStatus_PAYMENT_STATUS_PAID, AckBody: "success"}, nil
 }
 
 func cloneCreateResponse(in *pluginv1.PaymentCreateResponse) *pluginv1.PaymentCreateResponse {
@@ -580,7 +461,7 @@ func (p *payServer) getCachedPayment(cacheKey string, cfg config) *pluginv1.Paym
 	return cloneCreateResponse(item.resp)
 }
 
-func (p *payServer) setCachedPayment(cacheKey string, resp *pluginv1.PaymentCreateResponse) {
+func (p *payServer) setCachedPayment(cacheKey string, resp *pluginv1.PaymentCreateResponse, cfg config) {
 	cacheKey = strings.TrimSpace(cacheKey)
 	if cacheKey == "" || resp == nil {
 		return
@@ -590,161 +471,19 @@ func (p *payServer) setCachedPayment(cacheKey string, resp *pluginv1.PaymentCrea
 	if p.linkCache == nil {
 		p.linkCache = map[string]cachedPayment{}
 	}
+	if len(p.linkCache) >= 1024 {
+		for k, v := range p.linkCache {
+			if time.Since(v.createdAt) >= time.Duration(cfg.OrderExpireMinutes)*time.Minute {
+				delete(p.linkCache, k)
+			}
+		}
+		if len(p.linkCache) >= 1024 {
+			return
+		}
+	}
 	p.linkCache[cacheKey] = cachedPayment{
 		resp:      cloneCreateResponse(resp),
 		createdAt: time.Now(),
-	}
-}
-
-func rawToParams(req *pluginv1.RawHttpRequest) map[string]string {
-	out := map[string]string{}
-	if req.GetRawQuery() != "" {
-		if q, err := url.ParseQuery(req.GetRawQuery()); err == nil {
-			for k, v := range q {
-				if len(v) > 0 {
-					out[k] = v[0]
-				}
-			}
-		}
-	}
-	if len(req.GetBody()) > 0 {
-		ct := ""
-		if v := req.GetHeaders()["Content-Type"]; v != nil && len(v.Values) > 0 {
-			ct = v.Values[0]
-		}
-		if strings.Contains(strings.ToLower(ct), "application/x-www-form-urlencoded") || strings.Contains(string(req.GetBody()), "=") {
-			if q, err := url.ParseQuery(string(req.GetBody())); err == nil {
-				for k, v := range q {
-					if len(v) > 0 && out[k] == "" {
-						out[k] = v[0]
-					}
-				}
-			}
-		}
-	}
-	return out
-}
-
-func detectQueryAPIKind(queryURL string) string {
-	u := strings.ToLower(strings.TrimSpace(queryURL))
-	if strings.Contains(u, "/api/findorder") {
-		return "findorder"
-	}
-	if strings.Contains(u, "/api.php") {
-		return "api.php"
-	}
-	return ""
-}
-
-func mapEZPayTradeStatus(tradeStatus string) pluginv1.PaymentStatus {
-	s := strings.ToUpper(strings.TrimSpace(tradeStatus))
-	switch s {
-	case "TRADE_SUCCESS":
-		return pluginv1.PaymentStatus_PAYMENT_STATUS_PAID
-	case "TRADE_CLOSED", "CLOSED":
-		return pluginv1.PaymentStatus_PAYMENT_STATUS_CLOSED
-	case "TRADE_FAIL", "FAIL", "FAILED":
-		return pluginv1.PaymentStatus_PAYMENT_STATUS_FAILED
-	default:
-		// Important: only TRADE_SUCCESS counts as success.
-		return pluginv1.PaymentStatus_PAYMENT_STATUS_PENDING
-	}
-}
-
-type queryParseResult struct {
-	OK      bool
-	Error   string
-	Status  pluginv1.PaymentStatus
-	TradeNo string
-	Amount  int64
-}
-
-func parseQueryResponse(b []byte) queryParseResult {
-	raw := strings.TrimSpace(string(b))
-	if raw == "" {
-		return queryParseResult{OK: false, Error: "ezpay query empty response"}
-	}
-
-	// Try findorder response: {code:200,msg:"",data:[{...}]}
-	type findorderResp struct {
-		Code int               `json:"code"`
-		Msg  string            `json:"msg"`
-		Data []json.RawMessage `json:"data"`
-	}
-	var fo findorderResp
-	if err := json.Unmarshal(b, &fo); err == nil && fo.Code != 0 {
-		if fo.Code != 200 {
-			return queryParseResult{OK: false, Error: fmt.Sprintf("ezpay query failed: code=%d msg=%s", fo.Code, fo.Msg)}
-		}
-		if len(fo.Data) == 0 {
-			return queryParseResult{OK: false, Error: "ezpay query empty data"}
-		}
-		var item map[string]any
-		_ = json.Unmarshal(fo.Data[0], &item)
-		return parseQueryItem(item)
-	}
-
-	// Try generic JSON object
-	var obj map[string]any
-	if err := json.Unmarshal(b, &obj); err == nil && len(obj) > 0 {
-		// Some APIs might wrap the order under "data"
-		if v, ok := obj["data"]; ok {
-			if m, ok2 := v.(map[string]any); ok2 {
-				return parseQueryItem(m)
-			}
-			if arr, ok2 := v.([]any); ok2 && len(arr) > 0 {
-				if m, ok3 := arr[0].(map[string]any); ok3 {
-					return parseQueryItem(m)
-				}
-			}
-		}
-		return parseQueryItem(obj)
-	}
-
-	return queryParseResult{OK: false, Error: "ezpay query invalid response"}
-}
-
-func parseQueryItem(item map[string]any) queryParseResult {
-	if len(item) == 0 {
-		return queryParseResult{OK: false, Error: "ezpay query empty item"}
-	}
-	tradeStatus := fmt.Sprintf("%v", item["trade_status"])
-	if tradeStatus == "" || tradeStatus == "<nil>" {
-		tradeStatus = fmt.Sprintf("%v", item["status"])
-	}
-	status := mapEZPayTradeStatus(tradeStatus)
-
-	tradeNo := fmt.Sprintf("%v", item["trade_no"])
-	if tradeNo == "" || tradeNo == "<nil>" {
-		tradeNo = fmt.Sprintf("%v", item["transaction_id"])
-	}
-	if tradeNo == "<nil>" {
-		tradeNo = ""
-	}
-
-	amountCents := int64(0)
-	moneyVal, hasMoney := item["money"]
-	if !hasMoney {
-		moneyVal = item["amount"]
-	}
-	if moneyVal != nil {
-		switch v := moneyVal.(type) {
-		case string:
-			if c, err := parseMoneyToCentsStrict(v); err == nil {
-				amountCents = c
-			}
-		default:
-			if c, err := parseMoneyToCentsStrict(fmt.Sprintf("%v", v)); err == nil {
-				amountCents = c
-			}
-		}
-	}
-
-	return queryParseResult{
-		OK:      true,
-		Status:  status,
-		TradeNo: tradeNo,
-		Amount:  amountCents,
 	}
 }
 
@@ -808,74 +547,55 @@ func signEZPay(params map[string]string, key string, mode string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func verifyMD5Sign(params map[string]string, key string, sign string) bool {
-	// Always accept both common modes for notify verification.
-	a := signEZPay(params, key, "amp_key")
-	if strings.EqualFold(a, sign) {
-		return true
-	}
-	b := signEZPay(params, key, "plain")
-	return strings.EqualFold(b, sign)
-}
-
 func parseMoneyToCentsStrict(v string) (int64, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return 0, fmt.Errorf("money required")
+	whole, frac, dot := strings.Cut(v, ".")
+	if whole == "" || (dot && frac == "") || len(frac) > 2 {
+		return 0, fmt.Errorf("invalid amount")
 	}
-	neg := false
-	if strings.HasPrefix(v, "-") {
-		neg = true
-		v = strings.TrimPrefix(v, "-")
-	}
-	if v == "" {
-		return 0, fmt.Errorf("money invalid")
-	}
-	intPart := v
-	fracPart := ""
-	if strings.Contains(v, ".") {
-		parts := strings.SplitN(v, ".", 2)
-		intPart = parts[0]
-		fracPart = parts[1]
-	}
-	if intPart == "" {
-		intPart = "0"
-	}
-	i, err := strconv.ParseInt(intPart, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("money invalid")
-	}
-	if fracPart != "" {
-		if len(fracPart) > 2 {
-			fracPart = fracPart[:2]
+	digits := whole + frac + strings.Repeat("0", 2-len(frac))
+	for _, d := range digits {
+		if d < '0' || d > '9' {
+			return 0, fmt.Errorf("invalid amount")
 		}
-		for len(fracPart) < 2 {
-			fracPart += "0"
-		}
-	} else {
-		fracPart = "00"
 	}
-	f, err := strconv.ParseInt(fracPart, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("money invalid")
+	cents, err := strconv.ParseInt(digits, 10, 64)
+	if err != nil || cents <= 0 {
+		return 0, fmt.Errorf("invalid amount")
 	}
-	out := i*100 + f
-	if neg {
-		out = -out
-	}
-	return out, nil
+	return cents, nil
 }
 
 func centsToYuanString(cents int64) (string, error) {
 	if cents <= 0 {
 		return "", fmt.Errorf("amount must be > 0")
 	}
-	yuan := cents / 100
-	rem := cents % 100
-	if rem < 0 {
-		rem = -rem
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100), nil
+}
+
+func validateConfig(cfg config) error {
+	if strings.TrimSpace(cfg.PID) == "" || strings.TrimSpace(cfg.MerchantKey) == "" {
+		return fmt.Errorf("pid/merchant_key required")
 	}
-	return fmt.Sprintf("%d.%02d", yuan, rem), nil
+	if (cfg.SignType != "" && !strings.EqualFold(cfg.SignType, "MD5")) || (cfg.SignKeyMode != "" && cfg.SignKeyMode != "amp_key" && cfg.SignKeyMode != "plain") {
+		return fmt.Errorf("unsupported signing mode")
+	}
+	if cfg.TimeoutSec < 0 || cfg.TimeoutSec > 60 || cfg.OrderExpireMinutes < 0 || cfg.OrderExpireMinutes > 120 {
+		return fmt.Errorf("invalid timeout")
+	}
+	endpoint, err := resolveSubmitURL(cfg)
+	if err != nil {
+		return err
+	}
+	if _, err := gatewayURL(endpoint); err != nil {
+		return fmt.Errorf("invalid gateway URL")
+	}
+	if cfg.QueryAPIURL != "" {
+		u, err := gatewayURL(cfg.QueryAPIURL)
+		if err != nil || !(path.Base(u.Path) == "api.php" || strings.HasSuffix(u.Path, "/api/findorder")) {
+			return fmt.Errorf("invalid query API URL")
+		}
+	}
+	return nil
 }
 
 func normalizeConfig(cfg *config) {
@@ -897,6 +617,8 @@ func normalizeConfig(cfg *config) {
 			cfg.GatewayBaseURL = base
 		}
 	}
+	cfg.PID = strings.TrimSpace(cfg.PID)
+	cfg.MerchantKey = strings.TrimSpace(cfg.MerchantKey)
 	if strings.TrimSpace(cfg.SignKeyMode) == "" {
 		cfg.SignKeyMode = "plain"
 	}

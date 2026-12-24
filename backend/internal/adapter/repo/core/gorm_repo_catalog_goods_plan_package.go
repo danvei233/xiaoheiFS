@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -17,16 +18,17 @@ func (r *GormRepo) ListGoodsTypes(ctx context.Context) ([]domain.GoodsType, erro
 	out := make([]domain.GoodsType, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.GoodsType{
-			ID:                   row.ID,
-			Code:                 row.Code,
-			Name:                 row.Name,
-			Active:               row.Active == 1,
-			SortOrder:            row.SortOrder,
-			AutomationCategory:   row.AutomationCategory,
-			AutomationPluginID:   row.AutomationPluginID,
-			AutomationInstanceID: row.AutomationInstanceID,
-			CreatedAt:            row.CreatedAt,
-			UpdatedAt:            row.UpdatedAt,
+			ID:                     row.ID,
+			Code:                   row.Code,
+			Name:                   row.Name,
+			Active:                 row.Active == 1,
+			SortOrder:              row.SortOrder,
+			AutomationCategory:     row.AutomationCategory,
+			AutomationPluginID:     row.AutomationPluginID,
+			AutomationInstanceID:   row.AutomationInstanceID,
+			AutomationConfigCipher: row.AutomationConfigCipher,
+			CreatedAt:              row.CreatedAt,
+			UpdatedAt:              row.UpdatedAt,
 		})
 	}
 	return out, nil
@@ -40,16 +42,17 @@ func (r *GormRepo) GetGoodsType(ctx context.Context, id int64) (domain.GoodsType
 		return domain.GoodsType{}, r.ensure(err)
 	}
 	return domain.GoodsType{
-		ID:                   row.ID,
-		Code:                 row.Code,
-		Name:                 row.Name,
-		Active:               row.Active == 1,
-		SortOrder:            row.SortOrder,
-		AutomationCategory:   row.AutomationCategory,
-		AutomationPluginID:   row.AutomationPluginID,
-		AutomationInstanceID: row.AutomationInstanceID,
-		CreatedAt:            row.CreatedAt,
-		UpdatedAt:            row.UpdatedAt,
+		ID:                     row.ID,
+		Code:                   row.Code,
+		Name:                   row.Name,
+		Active:                 row.Active == 1,
+		SortOrder:              row.SortOrder,
+		AutomationCategory:     row.AutomationCategory,
+		AutomationPluginID:     row.AutomationPluginID,
+		AutomationInstanceID:   row.AutomationInstanceID,
+		AutomationConfigCipher: row.AutomationConfigCipher,
+		CreatedAt:              row.CreatedAt,
+		UpdatedAt:              row.UpdatedAt,
 	}, nil
 
 }
@@ -57,15 +60,25 @@ func (r *GormRepo) GetGoodsType(ctx context.Context, id int64) (domain.GoodsType
 func (r *GormRepo) CreateGoodsType(ctx context.Context, gt *domain.GoodsType) error {
 
 	row := goodsTypeRow{
-		Code:                 strings.TrimSpace(gt.Code),
-		Name:                 gt.Name,
-		Active:               boolToInt(gt.Active),
-		SortOrder:            gt.SortOrder,
-		AutomationCategory:   gt.AutomationCategory,
-		AutomationPluginID:   gt.AutomationPluginID,
-		AutomationInstanceID: gt.AutomationInstanceID,
+		Code:                   strings.TrimSpace(gt.Code),
+		Name:                   gt.Name,
+		Active:                 boolToInt(gt.Active),
+		SortOrder:              gt.SortOrder,
+		AutomationCategory:     gt.AutomationCategory,
+		AutomationPluginID:     gt.AutomationPluginID,
+		AutomationInstanceID:   gt.AutomationInstanceID,
+		AutomationConfigCipher: gt.AutomationConfigCipher,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM replaces a zero integer with the column default on insert.
+	if err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if !gt.Active && row.Active != 0 {
+			return tx.Model(&row).UpdateColumn("active", 0).Error
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	gt.ID = row.ID
@@ -78,14 +91,15 @@ func (r *GormRepo) CreateGoodsType(ctx context.Context, gt *domain.GoodsType) er
 func (r *GormRepo) UpdateGoodsType(ctx context.Context, gt domain.GoodsType) error {
 
 	return r.gdb.WithContext(ctx).Model(&goodsTypeRow{}).Where("id = ?", gt.ID).Updates(map[string]any{
-		"code":                   strings.TrimSpace(gt.Code),
-		"name":                   gt.Name,
-		"active":                 boolToInt(gt.Active),
-		"sort_order":             gt.SortOrder,
-		"automation_category":    gt.AutomationCategory,
-		"automation_plugin_id":   gt.AutomationPluginID,
-		"automation_instance_id": gt.AutomationInstanceID,
-		"updated_at":             time.Now(),
+		"code":                     strings.TrimSpace(gt.Code),
+		"name":                     gt.Name,
+		"active":                   boolToInt(gt.Active),
+		"sort_order":               gt.SortOrder,
+		"automation_category":      gt.AutomationCategory,
+		"automation_plugin_id":     gt.AutomationPluginID,
+		"automation_instance_id":   gt.AutomationInstanceID,
+		"automation_config_cipher": gt.AutomationConfigCipher,
+		"updated_at":               time.Now(),
 	}).Error
 
 }
@@ -157,7 +171,6 @@ func (r *GormRepo) SetRegionActive(ctx context.Context, id int64, active bool) e
 	}).Error
 }
 
-
 func (r *GormRepo) ListPlanGroups(ctx context.Context) ([]domain.PlanGroup, error) {
 
 	var rows []planGroupRow
@@ -167,6 +180,7 @@ func (r *GormRepo) ListPlanGroups(ctx context.Context) ([]domain.PlanGroup, erro
 	out := make([]domain.PlanGroup, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.PlanGroup{
+			UpstreamPaused:    row.UpstreamPaused == 1,
 			ID:                row.ID,
 			GoodsTypeID:       row.GoodsTypeID,
 			RegionID:          row.RegionID,
@@ -286,6 +300,8 @@ func (r *GormRepo) ListPackages(ctx context.Context) ([]domain.Package, error) {
 			PlanGroupID:          row.PlanGroupID,
 			ProductID:            row.ProductID,
 			IntegrationPackageID: row.IntegrationPackageID,
+			PriceSync:            row.PriceSync,
+			PricePercent:         row.PricePercent,
 			Name:                 row.Name,
 			Cores:                row.Cores,
 			MemoryGB:             row.MemoryGB,
@@ -294,6 +310,7 @@ func (r *GormRepo) ListPackages(ctx context.Context) ([]domain.Package, error) {
 			CPUModel:             row.CPUModel,
 			Monthly:              row.MonthlyPrice,
 			PortNum:              row.PortNum,
+			Quotas:               row.Quotas,
 			SortOrder:            row.SortOrder,
 			Active:               row.Active == 1,
 			Visible:              row.Visible == 1,
@@ -311,6 +328,8 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 		PlanGroupID:          pkg.PlanGroupID,
 		ProductID:            pkg.ProductID,
 		IntegrationPackageID: pkg.IntegrationPackageID,
+		PriceSync:            pkg.PriceSync,
+		PricePercent:         pkg.PricePercent,
 		Name:                 pkg.Name,
 		Cores:                pkg.Cores,
 		MemoryGB:             pkg.MemoryGB,
@@ -319,12 +338,29 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 		CPUModel:             pkg.CPUModel,
 		MonthlyPrice:         pkg.Monthly,
 		PortNum:              pkg.PortNum,
+		Quotas:               pkg.Quotas,
 		SortOrder:            pkg.SortOrder,
 		Active:               boolToInt(pkg.Active),
 		Visible:              boolToInt(pkg.Visible),
 		CapacityRemaining:    pkg.CapacityRemaining,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM substitutes the default 1 for zero on insert. Keep an imported
+	// draft hidden atomically, including when a transaction rolls back.
+	err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if pkg.Quotas != nil && pkg.Quotas.PortSpecified && row.PortNum != pkg.PortNum {
+			if err := tx.Model(&row).Update("port_num", pkg.PortNum).Error; err != nil {
+				return err
+			}
+		}
+		if pkg.Active && pkg.Visible && pkg.CapacityRemaining != 0 {
+			return nil
+		}
+		return tx.Model(&row).Updates(map[string]any{"active": boolToInt(pkg.Active), "visible": boolToInt(pkg.Visible), "capacity_remaining": pkg.CapacityRemaining}).Error
+	})
+	if err != nil {
 		return err
 	}
 	pkg.ID = row.ID
@@ -334,11 +370,24 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 
 func (r *GormRepo) UpdatePackage(ctx context.Context, pkg domain.Package) error {
 
-	return r.gdb.WithContext(ctx).Model(&packageRow{}).Where("id = ?", pkg.ID).Updates(map[string]any{
+	// Clear imported limits on rebind before updating IDs (MySQL evaluates
+	// assignments left to right). Edits to price or name leave them unchanged.
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&packageRow{}).Where("id = ? AND upstream_quotas IS NOT NULL AND (integration_package_id <> ? OR plan_group_id <> ? OR goods_type_id <> ?)", pkg.ID, pkg.IntegrationPackageID, pkg.PlanGroupID, pkg.GoodsTypeID).UpdateColumn("upstream_quotas", nil).Error; err != nil {
+			return err
+		}
+		return tx.Model(&packageRow{}).Where("id = ?", pkg.ID).Updates(packageColumns(pkg)).Error
+	})
+}
+
+func packageColumns(pkg domain.Package) map[string]any {
+	return map[string]any{
 		"goods_type_id":          pkg.GoodsTypeID,
 		"plan_group_id":          pkg.PlanGroupID,
 		"product_id":             pkg.ProductID,
 		"integration_package_id": pkg.IntegrationPackageID,
+		"price_sync":             pkg.PriceSync,
+		"price_percent":          pkg.PricePercent,
 		"name":                   pkg.Name,
 		"cores":                  pkg.Cores,
 		"memory_gb":              pkg.MemoryGB,
@@ -352,7 +401,27 @@ func (r *GormRepo) UpdatePackage(ctx context.Context, pkg domain.Package) error 
 		"visible":                boolToInt(pkg.Visible),
 		"capacity_remaining":     pkg.CapacityRemaining,
 		"updated_at":             time.Now(),
-	}).Error
+	}
+}
+
+// A slow upstream response must not undo a newer manual price or binding.
+// Only write fields changed by this sync, leaving unrelated edits untouched.
+func (r *GormRepo) UpdateSyncedPackage(ctx context.Context, before, after domain.Package) (bool, error) {
+	old, changes := packageColumns(before), packageColumns(after)
+	delete(changes, "updated_at")
+	for key, v := range changes {
+		if v == old[key] {
+			delete(changes, key)
+		}
+	}
+	if len(changes) == 0 {
+		return false, nil
+	}
+	changes["updated_at"] = time.Now()
+	query := r.gdb.WithContext(ctx).Model(&packageRow{}).Where("id = ? AND goods_type_id = ? AND plan_group_id = ? AND integration_package_id = ?", before.ID, before.GoodsTypeID, before.PlanGroupID, before.IntegrationPackageID).
+		Where("monthly_price = ? AND price_sync = ? AND price_percent = ?", before.Monthly, before.PriceSync, before.PricePercent)
+	result := query.Updates(changes)
+	return result.RowsAffected != 0, result.Error
 
 }
 
@@ -374,6 +443,8 @@ func (r *GormRepo) GetPackage(ctx context.Context, id int64) (domain.Package, er
 		PlanGroupID:          row.PlanGroupID,
 		ProductID:            row.ProductID,
 		IntegrationPackageID: row.IntegrationPackageID,
+		PriceSync:            row.PriceSync,
+		PricePercent:         row.PricePercent,
 		Name:                 row.Name,
 		Cores:                row.Cores,
 		MemoryGB:             row.MemoryGB,
@@ -382,6 +453,7 @@ func (r *GormRepo) GetPackage(ctx context.Context, id int64) (domain.Package, er
 		CPUModel:             row.CPUModel,
 		Monthly:              row.MonthlyPrice,
 		PortNum:              row.PortNum,
+		Quotas:               row.Quotas,
 		SortOrder:            row.SortOrder,
 		Active:               row.Active == 1,
 		Visible:              row.Visible == 1,
@@ -397,6 +469,7 @@ func (r *GormRepo) GetPlanGroup(ctx context.Context, id int64) (domain.PlanGroup
 		return domain.PlanGroup{}, r.ensure(err)
 	}
 	return domain.PlanGroup{
+		UpstreamPaused:    row.UpstreamPaused == 1,
 		ID:                row.ID,
 		GoodsTypeID:       row.GoodsTypeID,
 		RegionID:          row.RegionID,

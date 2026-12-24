@@ -39,7 +39,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "tencent_sms",
 		Name:        "Tencent Cloud SMS",
-		Version:     "1.0.0",
+		Version:     "1.0.1",
 		Description: "Tencent Cloud SMS via official tencentcloud-sdk-go.",
 		Sms:         &pluginv1.SmsCapability{Send: true},
 	}, nil

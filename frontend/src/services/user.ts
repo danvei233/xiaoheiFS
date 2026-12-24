@@ -25,6 +25,7 @@ import type {
   PaymentProvider,
   PaymentCreateResult,
   WalletInfo,
+  WalletOrder,
   WalletOrderCreateRequest,
   WalletOrderListResponse,
   WalletTransaction,
@@ -53,10 +54,10 @@ export const requestRegisterCode = (payload: {
   gen_time?: string;
 }) =>
   http.post("/api/v1/auth/register/code", payload);
-export const getInstallStatus = () => http.get<{ installed: boolean }>("/api/v1/install/status");
+export const getInstallStatus = () => http.get<{ installed: boolean; ready?: boolean }>("/api/v1/install/status");
 export const checkInstallDB = (payload: Record<string, unknown>) =>
   http.post<{ ok: boolean; error?: string }>("/api/v1/install/db/check", payload);
-export const runInstall = (payload: Record<string, unknown>) => http.post("/api/v1/install", payload);
+export const runInstall = (payload: Record<string, unknown>) => http.post("/api/v1/install", payload, { timeout: 180000 });
 export const userRegister = (payload: Record<string, unknown>) => http.post("/api/v1/auth/register", payload);
 export const userLogin = (payload: Record<string, unknown>) => http.post<AuthResponse>("/api/v1/auth/login", payload);
 export const getMe = () => http.get<User>("/api/v1/me");
@@ -108,10 +109,13 @@ export const listPaymentProviders = (params?: { scene?: "order" | "wallet" }) =>
 export const createOrderPayment = (id: number | string, payload: Record<string, unknown>) =>
   http.post<PaymentCreateResult>(`/api/v1/orders/${id}/pay`, payload);
 export const getWallet = () => http.get<WalletInfo>("/api/v1/wallet");
+/** Read the signed-in user's payment state for an existing order or wallet recharge. */
+export const getPaymentStatus = (scene: "order" | "wallet", id: number | string, signal: AbortSignal) =>
+  http.get<PaymentCreateResult>(`/api/v1/payments/${scene}/${id}/status`, { signal });
 export const createWalletRecharge = (payload: WalletOrderCreateRequest) =>
-  http.post<{ order?: Record<string, unknown>; payment?: Record<string, unknown> }>("/api/v1/wallet/recharge", payload);
+  http.post<{ order?: WalletOrder; payment?: PaymentCreateResult }>("/api/v1/wallet/recharge", payload);
 export const payWalletOrder = (id: number | string, payload?: { method?: string; return_url?: string; notify_url?: string; extra?: Record<string, string> }) =>
-  http.post<{ payment?: Record<string, unknown> }>(`/api/v1/wallet/orders/${id}/pay`, payload || {});
+  http.post<{ payment?: PaymentCreateResult }>(`/api/v1/wallet/orders/${id}/pay`, payload || {});
 export const cancelWalletOrder = (id: number | string, payload?: { reason?: string }) =>
   http.post<{ ok?: boolean; order?: Record<string, unknown> }>(`/api/v1/wallet/orders/${id}/cancel`, payload || {});
 export const createWalletWithdraw = (payload: WalletOrderCreateRequest) =>
@@ -129,11 +133,12 @@ export const markNotificationRead = (id: number | string) => http.post(`/api/v1/
 export const markAllNotificationsRead = () => http.post("/api/v1/notifications/read-all");
 
 export const listVps = () => http.get<ApiList<VPSInstance>>("/api/v1/vps");
+export const getVpsTasks = (id: number | string) => http.get(`/api/v1/vps/${id}/tasks`);
 export const getVpsDetail = (id: number | string) => http.get<VPSInstance>(`/api/v1/vps/${id}`);
 export const refreshVps = (id: number | string) => http.post(`/api/v1/vps/${id}/refresh`);
-export const getVpsPanel = (id: number | string) => http.get(`/api/v1/vps/${id}/panel`);
+export const getVpsPanel = (id: number | string) => http.get<{ url: string }>(`/api/v1/vps/${id}/panel?format=json`);
 export const getVpsMonitor = (id: number | string) => http.get<MonitorResponse>(`/api/v1/vps/${id}/monitor`);
-export const getVpsVnc = (id: number | string) => http.get(`/api/v1/vps/${id}/vnc`);
+export const getVpsVnc = (id: number | string) => http.get<{ url: string }>(`/api/v1/vps/${id}/vnc?format=json`);
 export const startVps = (id: number | string) => http.post(`/api/v1/vps/${id}/start`);
 export const shutdownVps = (id: number | string) => http.post(`/api/v1/vps/${id}/shutdown`);
 export const rebootVps = (id: number | string) => http.post(`/api/v1/vps/${id}/reboot`);

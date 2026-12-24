@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"xiaoheiplay/internal/adapter/repo/core"
 	"xiaoheiplay/internal/adapter/seed"
@@ -25,6 +26,7 @@ import (
 const installConfigPath = "app.config.yaml"
 
 var installLockPathOverride string
+var installation sync.Mutex
 
 func installLockPath() string {
 	if strings.TrimSpace(installLockPathOverride) != "" {
@@ -47,7 +49,8 @@ func (h *Handler) IsInstalled() bool {
 }
 
 func (h *Handler) InstallStatus(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"installed": h.IsInstalled()})
+	installed := h.IsInstalled()
+	c.JSON(http.StatusOK, gin.H{"installed": installed, "ready": installed && h.settingsSvc != nil})
 }
 
 func (h *Handler) InstallGenerateAdminPath(c *gin.Context) {
@@ -62,12 +65,12 @@ func (h *Handler) ValidateAdminPathHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
-	
+
 	if err := ValidateAdminPath(payload.Path); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	
+
 	c.JSON(http.StatusOK, gin.H{"valid": true})
 }
 
@@ -79,72 +82,63 @@ func (h *Handler) CheckAdminPath(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
-	
+
 	path := strings.TrimSpace(payload.Path)
 	if path == "" {
 		c.JSON(http.StatusOK, gin.H{"is_admin": false})
 		return
 	}
-	
+
 	// 获取配置的管理端路径
 	configuredPath := GetAdminPathFromSettings(h.settingsSvc)
-	
+
 	// 如果没有配置，默认是 admin
 	if configuredPath == "" {
 		configuredPath = "admin"
 	}
-	
+
 	isAdmin := strings.EqualFold(path, configuredPath)
 	c.JSON(http.StatusOK, gin.H{"is_admin": isAdmin})
 }
 
+type installDB struct {
+	Type string `json:"type" validate:"required,oneof=sqlite mysql postgres postgresql"`
+	Path string `json:"path" validate:"required_if=Type sqlite"`
+	DSN  string `json:"dsn" validate:"required_unless=Type sqlite"`
+}
+
+func (v installDB) config() config.Config {
+	if v.Type == "postgresql" {
+		v.Type = "postgres"
+	}
+	cfg := config.Config{DBType: v.Type}
+	if v.Type == "sqlite" {
+		cfg.DBPath = strings.TrimSpace(v.Path)
+		if cfg.DBPath != "" && !filepath.IsAbs(cfg.DBPath) {
+			cfg.DBPath = filepath.Join(filepath.Dir(config.LocalConfigPath()), cfg.DBPath)
+		}
+	} else {
+		cfg.DBDSN = strings.TrimSpace(v.DSN)
+	}
+	return cfg
+}
 func (h *Handler) InstallDBCheck(c *gin.Context) {
+	if h.IsInstalled() {
+		c.JSON(http.StatusConflict, gin.H{"error": domain.ErrAlreadyInstalled.Error()})
+		return
+	}
 	var payload struct {
-		DB struct {
-			Type string `json:"type"`
-			Path string `json:"path"`
-			DSN  string `json:"dsn"`
-		} `json:"db"`
+		DB installDB `json:"db" validate:"required"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
 
-	dbType := strings.ToLower(strings.TrimSpace(payload.DB.Type))
-	switch dbType {
-	case "":
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbTypeRequired.Error()})
-		return
-	case "sqlite":
-		// ok
-	case "mysql":
-		// ok
-	case "postgres", "postgresql":
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbTypeNotSupportedYetPostgresqlDisabledTemporarily.Error()})
-		return
-	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrUnknownDbType.Error()})
-		return
-	}
-
-	cfg := config.Config{
-		DBType: dbType,
-		DBPath: strings.TrimSpace(payload.DB.Path),
-		DBDSN:  strings.TrimSpace(payload.DB.DSN),
-	}
-	if cfg.DBType == "sqlite" && cfg.DBPath == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbPathRequiredForSqlite.Error()})
-		return
-	}
-	if cfg.DBType == "mysql" && cfg.DBDSN == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbDsnRequiredForMysql.Error()})
-		return
-	}
-
+	cfg := payload.DB.config()
 	conn, err := db.Open(cfg)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": domain.ErrInstallDB.Error()})
 		return
 	}
 	defer conn.SQL.Close()
@@ -152,7 +146,7 @@ func (h *Handler) InstallDBCheck(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err := conn.SQL.PingContext(ctx); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": domain.ErrInstallDB.Error()})
 		return
 	}
 
@@ -160,17 +154,18 @@ func (h *Handler) InstallDBCheck(c *gin.Context) {
 }
 
 func (h *Handler) InstallRun(c *gin.Context) {
+	if !installation.TryLock() {
+		c.JSON(http.StatusConflict, gin.H{"error": domain.ErrConflict.Error()})
+		return
+	}
+	defer installation.Unlock()
 	if h.IsInstalled() {
 		c.JSON(http.StatusConflict, gin.H{"error": domain.ErrAlreadyInstalled.Error()})
 		return
 	}
 
 	var payload struct {
-		DB struct {
-			Type string `json:"type"`
-			Path string `json:"path"`
-			DSN  string `json:"dsn"`
-		} `json:"db"`
+		DB   installDB `json:"db" validate:"required"`
 		Site struct {
 			Name      string `json:"name"`
 			URL       string `json:"url"`
@@ -178,7 +173,7 @@ func (h *Handler) InstallRun(c *gin.Context) {
 		} `json:"site"`
 		Admin struct {
 			Username string `json:"username"`
-			Password string `json:"password"`
+			Password string `json:"password" validate:"required,min=6,max=72"`
 		} `json:"admin"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
@@ -186,28 +181,11 @@ func (h *Handler) InstallRun(c *gin.Context) {
 		return
 	}
 
-	dbType := strings.ToLower(strings.TrimSpace(payload.DB.Type))
-	switch dbType {
-	case "":
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbTypeRequired.Error()})
-		return
-	case "sqlite":
-		// ok
-	case "mysql":
-		// ok
-	case "postgres", "postgresql":
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbTypeNotSupportedYetPostgresqlDisabledTemporarily.Error()})
-		return
-	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrUnknownDbType.Error()})
-		return
-	}
-
 	siteName := strings.TrimSpace(payload.Site.Name)
 	siteURL := strings.TrimSpace(payload.Site.URL)
 	adminPath := strings.TrimSpace(payload.Site.AdminPath)
 	adminUser := strings.TrimSpace(payload.Admin.Username)
-	adminPass := strings.TrimSpace(payload.Admin.Password)
+	adminPass := payload.Admin.Password
 	if siteName == "" || adminUser == "" || adminPass == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrSiteNameAdminUsernameAdminPasswordRequired.Error()})
 		return
@@ -216,30 +194,17 @@ func (h *Handler) InstallRun(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrAdminPasswordTooShort.Error()})
 		return
 	}
-	
+
 	// 校验管理端路径
 	if err := ValidateAdminPath(adminPath); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	cfg := config.Config{
-		DBType: dbType,
-		DBPath: strings.TrimSpace(payload.DB.Path),
-		DBDSN:  strings.TrimSpace(payload.DB.DSN),
-	}
-	if cfg.DBType == "sqlite" && cfg.DBPath == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbPathRequiredForSqlite.Error()})
-		return
-	}
-	if cfg.DBType == "mysql" && cfg.DBDSN == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrDbDsnRequiredForMysql.Error()})
-		return
-	}
-
+	cfg := payload.DB.config()
 	conn, err := db.Open(cfg)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInstallDB.Error()})
 		return
 	}
 	defer conn.SQL.Close()
@@ -273,12 +238,13 @@ func (h *Handler) InstallRun(c *gin.Context) {
 	ctx := context.Background()
 	repoAny := repo.NewGormRepo(conn.Gorm)
 
-	_ = repoAny.UpsertSetting(ctx, domain.Setting{Key: "site_name", ValueJSON: siteName})
-	if siteURL != "" {
-		_ = repoAny.UpsertSetting(ctx, domain.Setting{Key: "site_url", ValueJSON: siteURL})
-	}
-	if adminPath != "" {
-		_ = repoAny.UpsertSetting(ctx, domain.Setting{Key: "admin_path", ValueJSON: adminPath})
+	for k, v := range map[string]string{"site_name": siteName, "site_url": siteURL, "admin_path": adminPath} {
+		if v != "" {
+			if err := repoAny.UpsertSetting(ctx, domain.Setting{Key: k, ValueJSON: v}); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrInstallSetting.Error()})
+				return
+			}
+		}
 	}
 
 	existingAdmin, adminLookupErr := repoAny.GetUserByUsernameOrEmail(ctx, adminUser)
@@ -367,7 +333,10 @@ persistConfig:
 
 	out := map[string]any{}
 	if existing, err := os.ReadFile(configPath); err == nil {
-		_ = yaml.Unmarshal(existing, &out)
+		if yaml.Unmarshal(existing, &out) != nil || out == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrInstallConfig.Error()})
+			return
+		}
 	}
 	// These values are NOT persisted in the config file. They are created/managed via install + DB settings.
 	delete(out, "admin")
@@ -378,16 +347,10 @@ persistConfig:
 		"dsn":  cfg.DBDSN,
 	}
 
-	if b, err := yaml.Marshal(&out); err == nil {
-		_ = os.WriteFile(configPath, b, 0o600)
-	} else if b, err := json.MarshalIndent(map[string]any{
-		"db_type": cfg.DBType,
-		"db_path": cfg.DBPath,
-		"db_dsn":  cfg.DBDSN,
-	}, "", "  "); err == nil {
-		_ = os.WriteFile("app.config.json", b, 0o600)
+	if err := config.WriteInstallConfig(configPath, out); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": domain.ErrInstallConfig.Error()})
+		return
 	}
-
 	lockPath := installLockPath()
 	if dir := filepath.Dir(lockPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -402,15 +365,11 @@ persistConfig:
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":               true,
-		"restart_required": cfg.DBType == "sqlite",
+		"restart_required": false,
 		"config_file":      configPath,
 	})
-	if cfg.DBType != "sqlite" && gin.Mode() != gin.TestMode {
-		// Trigger process recycle so the newly persisted DB config is applied immediately.
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			os.Exit(0)
-		}()
+	if h.installed != nil {
+		h.installed()
 	}
 }
 

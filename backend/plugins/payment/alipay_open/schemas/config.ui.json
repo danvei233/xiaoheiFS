@@ -1,0 +1,4 @@
+{
+  "app_private_key": { "ui:widget": "password", "ui:help": "填写应用私钥。留空表示不修改（由宿主处理）。" },
+  "alipay_public_key": { "ui:widget": "password", "ui:help": "请使用支付宝公钥验签。留空表示不修改（由宿主处理）。" }
+}

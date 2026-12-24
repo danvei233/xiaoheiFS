@@ -25,8 +25,10 @@ export const useAppStore = defineStore("app", {
       localStorage.setItem(THEME_MODE_STORAGE, mode);
       if (mode === 'dark') {
         document.documentElement.classList.add('console-dark');
+        document.documentElement.setAttribute('theme-mode', 'dark');
       } else {
         document.documentElement.classList.remove('console-dark');
+        document.documentElement.removeAttribute('theme-mode');
       }
     },
     toggleConsoleTheme() {
@@ -37,6 +39,7 @@ export const useAppStore = defineStore("app", {
       const mode = savedMode || 'light';
       if (mode === 'dark') {
         document.documentElement.classList.add('console-dark');
+        document.documentElement.setAttribute('theme-mode', 'dark');
       }
       this.consoleThemeMode = mode;
     }

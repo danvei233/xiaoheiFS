@@ -40,6 +40,7 @@ type UserDTO struct {
 }
 
 type RegionDTO struct {
+	UpstreamID  int64  `json:"upstream_id,omitempty"`
 	ID          int64  `json:"id"`
 	GoodsTypeID int64  `json:"goods_type_id"`
 	Code        string `json:"code"`
@@ -48,6 +49,7 @@ type RegionDTO struct {
 }
 
 type PlanGroupDTO struct {
+	UpstreamPaused    bool    `json:"upstream_paused,omitempty"`
 	ID                int64   `json:"id"`
 	GoodsTypeID       int64   `json:"goods_type_id"`
 	RegionID          int64   `json:"region_id"`
@@ -76,31 +78,32 @@ type PlanGroupDTO struct {
 }
 
 type PackageDTO struct {
-	ID                   int64   `json:"id"`
-	GoodsTypeID          int64   `json:"goods_type_id"`
-	PlanGroupID          int64   `json:"plan_group_id"`
-	ProductID            int64   `json:"product_id"`
-	IntegrationPackageID int64   `json:"integration_package_id"`
-	Name                 string  `json:"name"`
-	Cores                int     `json:"cores"`
-	MemoryGB             int     `json:"memory_gb"`
-	DiskGB               int     `json:"disk_gb"`
-	BandwidthMB          int     `json:"bandwidth_mbps"`
-	CPUModel             string  `json:"cpu_model"`
-	MonthlyPrice         float64 `json:"monthly_price"`
-	PortNum              int     `json:"port_num"`
-	SortOrder            int     `json:"sort_order"`
-	Active               bool    `json:"active"`
-	Visible              bool    `json:"visible"`
-	CapacityRemaining    int     `json:"capacity_remaining"`
+	ID                   int64                 `json:"id"`
+	GoodsTypeID          int64                 `json:"goods_type_id"`
+	PlanGroupID          int64                 `json:"plan_group_id"`
+	ProductID            int64                 `json:"product_id"`
+	IntegrationPackageID int64                 `json:"integration_package_id"`
+	Name                 string                `json:"name"`
+	Cores                int                   `json:"cores"`
+	MemoryGB             int                   `json:"memory_gb"`
+	DiskGB               int                   `json:"disk_gb"`
+	BandwidthMB          int                   `json:"bandwidth_mbps"`
+	CPUModel             string                `json:"cpu_model"`
+	MonthlyPrice         float64               `json:"monthly_price"`
+	PortNum              int                   `json:"port_num"`
+	Quotas               *domain.PackageQuotas `json:"upstream_quotas,omitempty"`
+	SortOrder            int                   `json:"sort_order"`
+	Active               bool                  `json:"active"`
+	Visible              bool                  `json:"visible"`
+	CapacityRemaining    int                   `json:"capacity_remaining"`
 }
 
 type SystemImageDTO struct {
-	ID      int64  `json:"id"`
-	ImageID int64  `json:"image_id"`
-	Name    string `json:"name"`
-	Type    string `json:"type"`
-	Enabled bool   `json:"enabled"`
+	ID        int64    `json:"id"`
+	ImageID   int64    `json:"image_id"`
+	Name      string   `json:"name"`
+	Type      string   `json:"type"`
+	Enabled   bool     `json:"enabled"`
 	LineNames []string `json:"line_names,omitempty"`
 }
 
@@ -185,32 +188,36 @@ type OrderPaymentDTO struct {
 }
 
 type PaymentProviderDTO struct {
-	Key           string `json:"key"`
-	Name          string `json:"name"`
-	Enabled       bool   `json:"enabled"`
-	OrderEnabled  bool   `json:"order_enabled"`
-	WalletEnabled bool   `json:"wallet_enabled"`
-	SchemaJSON    string `json:"schema_json"`
-	ConfigJSON    string `json:"config_json"`
+	ChannelEnabled bool   `json:"channel_enabled"`
+	Key            string `json:"key"`
+	Name           string `json:"name"`
+	Enabled        bool   `json:"enabled"`
+	OrderEnabled   bool   `json:"order_enabled"`
+	WalletEnabled  bool   `json:"wallet_enabled"`
+	SchemaJSON     string `json:"schema_json"`
+	ConfigJSON     string `json:"config_json"`
 }
 
 type PaymentMethodDTO struct {
-	Key        string  `json:"key"`
-	Name       string  `json:"name"`
-	SchemaJSON string  `json:"schema_json"`
-	ConfigJSON string  `json:"config_json"`
-	Balance    float64 `json:"balance"`
+	Capabilities appshared.PaymentCapabilities `json:"capabilities"`
+	Key          string                        `json:"key"`
+	Name         string                        `json:"name"`
+	SchemaJSON   string                        `json:"schema_json"`
+	ConfigJSON   string                        `json:"config_json"`
+	Balance      float64                       `json:"balance"`
 }
 
 type PaymentSelectDTO struct {
-	Method  string            `json:"method"`
-	Status  string            `json:"status"`
-	TradeNo string            `json:"trade_no"`
-	PayURL  string            `json:"pay_url"`
-	Extra   map[string]string `json:"extra"`
-	Paid    bool              `json:"paid"`
-	Message string            `json:"message"`
-	Balance float64           `json:"balance"`
+	MerchantNo string            `json:"merchant_no"`
+	ExpiresAt  int64             `json:"expires_at"`
+	Method     string            `json:"method"`
+	Status     string            `json:"status"`
+	TradeNo    string            `json:"trade_no"`
+	PayURL     string            `json:"pay_url"`
+	Extra      map[string]string `json:"extra"`
+	Paid       bool              `json:"paid"`
+	Message    string            `json:"message"`
+	Balance    float64           `json:"balance"`
 }
 
 type WalletDTO struct {
@@ -677,6 +684,7 @@ func toPlanGroupDTO(plan domain.PlanGroup) PlanGroupDTO {
 		RegionID:          plan.RegionID,
 		Name:              plan.Name,
 		LineID:            plan.LineID,
+		UpstreamPaused:    plan.UpstreamPaused,
 		UnitCore:          centsToFloat(plan.UnitCore),
 		UnitMem:           centsToFloat(plan.UnitMem),
 		UnitDisk:          centsToFloat(plan.UnitDisk),
@@ -715,6 +723,7 @@ func toPackageDTO(pkg domain.Package) PackageDTO {
 		CPUModel:             pkg.CPUModel,
 		MonthlyPrice:         centsToFloat(pkg.Monthly),
 		PortNum:              pkg.PortNum,
+		Quotas:               pkg.Quotas,
 		SortOrder:            pkg.SortOrder,
 		Active:               pkg.Active,
 		Visible:              pkg.Visible,
@@ -824,13 +833,14 @@ func toOrderPaymentDTO(payment domain.OrderPayment) OrderPaymentDTO {
 
 func toPaymentProviderDTO(info appshared.PaymentProviderInfo) PaymentProviderDTO {
 	return PaymentProviderDTO{
-		Key:           info.Key,
-		Name:          info.Name,
-		Enabled:       info.Enabled,
-		OrderEnabled:  info.OrderEnabled,
-		WalletEnabled: info.WalletEnabled,
-		SchemaJSON:    info.SchemaJSON,
-		ConfigJSON:    info.ConfigJSON,
+		ChannelEnabled: info.ChannelEnabled,
+		Key:            info.Key,
+		Name:           info.Name,
+		Enabled:        info.Enabled,
+		OrderEnabled:   info.OrderEnabled,
+		WalletEnabled:  info.WalletEnabled,
+		SchemaJSON:     info.SchemaJSON,
+		ConfigJSON:     info.ConfigJSON,
 	}
 }
 
@@ -844,11 +854,12 @@ func toPaymentProviderDTOs(items []appshared.PaymentProviderInfo) []PaymentProvi
 
 func toPaymentMethodDTO(info appshared.PaymentMethodInfo) PaymentMethodDTO {
 	return PaymentMethodDTO{
-		Key:        info.Key,
-		Name:       info.Name,
-		SchemaJSON: info.SchemaJSON,
-		ConfigJSON: info.ConfigJSON,
-		Balance:    centsToFloat(info.Balance),
+		Capabilities: info.Capabilities,
+		Key:          info.Key,
+		Name:         info.Name,
+		SchemaJSON:   info.SchemaJSON,
+		ConfigJSON:   info.ConfigJSON,
+		Balance:      centsToFloat(info.Balance),
 	}
 }
 
@@ -862,6 +873,7 @@ func toPaymentMethodDTOs(items []appshared.PaymentMethodInfo) []PaymentMethodDTO
 
 func toPaymentSelectDTO(result appshared.PaymentSelectResult) PaymentSelectDTO {
 	return PaymentSelectDTO{
+		MerchantNo: result.MerchantNo, ExpiresAt: result.ExpiresAt,
 		Method:  result.Method,
 		Status:  result.Status,
 		TradeNo: result.TradeNo,

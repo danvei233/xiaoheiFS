@@ -16,8 +16,10 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
 
+          if (id.includes("/@tiptap/") || id.includes("/prosemirror-")) return "vendor-article";
+          if (id.includes("/three/")) return "vendor-three";
           if (id.includes("/echarts/")) return "vendor-echarts";
-          if (id.includes("/ant-design-vue/") || id.includes("/@ant-design/")) return "vendor-antd";
+          if (id.includes("/tdesign-vue-next/") || id.includes("/tdesign-icons-vue-next/")) return "vendor-tdesign";
           if (id.includes("/vue/") || id.includes("/vue-router/") || id.includes("/pinia/")) return "vendor-vue";
           if (id.includes("/tinymce/") || id.includes("/@tinymce/")) return "vendor-tinymce";
           if (id.includes("/ckeditor5/") || id.includes("/@ckeditor/")) return "vendor-ckeditor";

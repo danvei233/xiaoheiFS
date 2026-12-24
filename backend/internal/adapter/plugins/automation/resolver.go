@@ -51,7 +51,10 @@ func (r *Resolver) ClientForGoodsType(ctx context.Context, goodsTypeID int64) (a
 	if r.pluginMgr == nil {
 		return nil, fmt.Errorf("plugin manager missing")
 	}
-	return NewPluginInstanceClient(r.pluginMgr, gt.AutomationPluginID, gt.AutomationInstanceID, r.settings, r.autoLogs), nil
+	c := NewPluginInstanceClient(r.pluginMgr, gt.AutomationPluginID, gt.AutomationInstanceID, r.settings, r.autoLogs)
+	c.goods = r.goodsTypes
+	c.binding = gt
+	return c, nil
 }
 
 func DefaultGoodsType(items []domain.GoodsType) *domain.GoodsType {
