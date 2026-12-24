@@ -1,0 +1,8 @@
+[submodule "app/xiaoheifs_app"]
+	path = app/xiaoheifs_app
+	url = https://github.com/XiaoheiCloud/xiaoheiFS-Admin-App.git
+	branch = main
+[submodule "app/xiaoheifs_userapp"]
+	path = app/xiaoheifs_userapp
+	url = https://github.com/XiaoheiCloud/xiaoheiFS-User-App.git
+	branch = main

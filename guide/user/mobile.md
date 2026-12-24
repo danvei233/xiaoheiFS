@@ -10,7 +10,7 @@
 
 ## 使用 Flutter 客户端
 
-从可信的 [项目发布页](https://github.com/danvei233/xiaoheiFS/releases) 获取匹配版本。核对包名和校验信息，注意区分管理员端与用户端。
+分别从 [用户端发布页](https://github.com/XiaoheiCloud/xiaoheiFS-User-App/releases) 和 [管理端发布页](https://github.com/XiaoheiCloud/xiaoheiFS-Admin-App/releases) 获取匹配版本。核对包名和校验信息，注意区分管理员端与用户端。
 
 | 客户端 | 登录方法 | 主要用途 |
 | --- | --- | --- |
@@ -21,11 +21,18 @@
 
 管理员可以用 App [扫码登录或确认网页登录](../admin/site#在管理员-app-里确认网页登录)。管理路径单独填写。只有打开 App 才会接收待确认的请求，离开 App 后不会弹出系统通知。
 
+## Android 应用更新
+
+用户端打开「我的 → 关于与更新」，管理端打开「管理设置 → 关于与更新」。正式版默认检查 Release，首次安装 Beta 则跟随 Beta 通道。应用每六小时在启动或回到前台时检查一次。可以手动切换至 Beta，选择优先下载源或启用 Wi-Fi 自动下载。安装前需要通过 Android 系统确认。
+
+旧测试包和正式包签名不同，无法直接覆盖。请先备份本机数据、服务器地址及登录恢复方式。如果设备是唯一的管理员登录确认方式，先确保有备用验证方式。
+
 ## 自行打包 Android
 
 准备 Flutter SDK、JDK 17 和 Android SDK。运行 `flutter doctor -v` 检查环境。以下以用户端为例，管理员端将目录换为 `app/xiaoheifs_app`。
 
 ```bash
+git submodule update --init --recursive -- app
 cd app/xiaoheifs_userapp
 flutter pub get
 flutter build apk --release
