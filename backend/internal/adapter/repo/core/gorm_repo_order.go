@@ -23,6 +23,19 @@ func (r *GormRepo) CreateOrder(ctx context.Context, order *domain.Order) error {
 
 func (r *GormRepo) CreateOrderFromCartAtomic(ctx context.Context, order domain.Order, items []domain.OrderItem) (created domain.Order, createdItems []domain.OrderItem, err error) {
 
+	return r.createCheckout(ctx, order, items, true, nil, nil)
+}
+
+// CreateCouponOrderAtomic commits the order, its items, coupon reservation and
+// optional cart clear together. Losing a quota race leaves the cart untouched.
+func (r *GormRepo) CreateCouponOrderAtomic(ctx context.Context, order domain.Order, items []domain.OrderItem, cart bool, coupon domain.Coupon, group domain.CouponProductGroup) (domain.Order, []domain.OrderItem, error) {
+	if order.CouponID == nil || *order.CouponID != coupon.ID || order.CouponDiscount <= 0 {
+		return domain.Order{}, nil, domain.ErrInvalidInput
+	}
+	return r.createCheckout(ctx, order, items, cart, &coupon, &group)
+}
+
+func (r *GormRepo) createCheckout(ctx context.Context, order domain.Order, items []domain.OrderItem, cart bool, coupon *domain.Coupon, group *domain.CouponProductGroup) (created domain.Order, createdItems []domain.OrderItem, err error) {
 	tx := r.gdb.WithContext(ctx).Begin()
 	if tx.Error != nil {
 		return domain.Order{}, nil, tx.Error
@@ -54,8 +67,16 @@ func (r *GormRepo) CreateOrderFromCartAtomic(ctx context.Context, order domain.O
 		}
 	}
 
-	if err = tx.Where("user_id = ?", order.UserID).Delete(&cartItemRow{}).Error; err != nil {
-		return domain.Order{}, nil, err
+	if coupon != nil {
+		claim := domain.CouponRedemption{CouponID: coupon.ID, OrderID: order.ID, UserID: order.UserID, Status: domain.CouponRedemptionStatusApplied, DiscountAmount: order.CouponDiscount}
+		if err = NewGormRepo(tx).reserveCoupon(ctx, &claim, coupon, group); err != nil {
+			return domain.Order{}, nil, err
+		}
+	}
+	if cart {
+		if err = tx.Where("user_id = ?", order.UserID).Delete(&cartItemRow{}).Error; err != nil {
+			return domain.Order{}, nil, err
+		}
 	}
 	if err = tx.Commit().Error; err != nil {
 		return domain.Order{}, nil, err

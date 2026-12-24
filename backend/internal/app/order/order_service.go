@@ -82,6 +82,18 @@ type userTierAutoApprover interface {
 	TryAutoApproveForUser(ctx context.Context, userID int64, reason string) error
 }
 
+type couponCheckout interface {
+	CreateCouponOrderAtomic(context.Context, domain.Order, []domain.OrderItem, bool, domain.Coupon, domain.CouponProductGroup) (domain.Order, []domain.OrderItem, error)
+}
+
+func (s *OrderService) checkoutCoupon(ctx context.Context, order domain.Order, items []domain.OrderItem, cart bool, quote *appcoupon.ApplyResult) (domain.Order, []domain.OrderItem, error) {
+	repo, ok := s.orders.(couponCheckout)
+	if !ok {
+		return domain.Order{}, nil, domain.ErrNotSupported
+	}
+	return repo.CreateCouponOrderAtomic(ctx, order, items, cart, quote.Coupon, quote.Group)
+}
+
 type couponEngine interface {
 	PreviewDiscount(ctx context.Context, userID int64, code string, items []appcoupon.QuoteItem) (appcoupon.ApplyResult, error)
 	CreateRedemption(ctx context.Context, redemption *domain.CouponRedemption) error
@@ -260,7 +272,13 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 	type orderFromCartAtomicCreator interface {
 		CreateOrderFromCartAtomic(ctx context.Context, order domain.Order, items []domain.OrderItem) (domain.Order, []domain.OrderItem, error)
 	}
-	if atomic, ok := s.orders.(orderFromCartAtomicCreator); ok {
+	if couponResult != nil {
+		created, items, e := s.checkoutCoupon(ctx, order, orderItems, true, couponResult)
+		if e != nil {
+			return domain.Order{}, nil, e
+		}
+		order, orderItems = created, items
+	} else if atomic, ok := s.orders.(orderFromCartAtomicCreator); ok {
 		createdOrder, createdItems, err := atomic.CreateOrderFromCartAtomic(ctx, order, orderItems)
 		if err != nil {
 			return domain.Order{}, nil, err
@@ -278,18 +296,6 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 			return domain.Order{}, nil, err
 		}
 		if err := s.cart.ClearCart(ctx, userID); err != nil {
-			return domain.Order{}, nil, err
-		}
-	}
-	if couponResult != nil && order.CouponID != nil && s.coupon != nil {
-		if err := s.coupon.CreateRedemption(ctx, &domain.CouponRedemption{
-			CouponID:       *order.CouponID,
-			OrderID:        order.ID,
-			UserID:         order.UserID,
-			Status:         domain.CouponRedemptionStatusApplied,
-			DiscountAmount: order.CouponDiscount,
-		}); err != nil {
-			_ = s.orders.DeleteOrder(ctx, order.ID)
 			return domain.Order{}, nil, err
 		}
 	}
@@ -448,24 +454,20 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 		}
 		order.TotalAmount -= order.CouponDiscount
 	}
-	if err := s.orders.CreateOrder(ctx, &order); err != nil {
-		return domain.Order{}, nil, err
-	}
-	for i := range orderItems {
-		orderItems[i].OrderID = order.ID
-	}
-	if err := s.items.CreateOrderItems(ctx, orderItems); err != nil {
-		return domain.Order{}, nil, err
-	}
-	if couponResult != nil && order.CouponID != nil && s.coupon != nil {
-		if err := s.coupon.CreateRedemption(ctx, &domain.CouponRedemption{
-			CouponID:       *order.CouponID,
-			OrderID:        order.ID,
-			UserID:         order.UserID,
-			Status:         domain.CouponRedemptionStatusApplied,
-			DiscountAmount: order.CouponDiscount,
-		}); err != nil {
-			_ = s.orders.DeleteOrder(ctx, order.ID)
+	if couponResult != nil {
+		created, items, e := s.checkoutCoupon(ctx, order, orderItems, false, couponResult)
+		if e != nil {
+			return domain.Order{}, nil, e
+		}
+		order, orderItems = created, items
+	} else {
+		if err := s.orders.CreateOrder(ctx, &order); err != nil {
+			return domain.Order{}, nil, err
+		}
+		for i := range orderItems {
+			orderItems[i].OrderID = order.ID
+		}
+		if err := s.items.CreateOrderItems(ctx, orderItems); err != nil {
 			return domain.Order{}, nil, err
 		}
 	}
@@ -2062,13 +2064,15 @@ func (s *OrderService) priceBreakdownForPackage(ctx context.Context, userID int6
 	unitDisk := plan.UnitDisk
 	unitBW := plan.UnitBW
 	if s.pricer != nil && userID > 0 {
-		if pricing, _, err := s.pricer.ResolvePackagePricing(ctx, userID, pkg.ID); err == nil {
-			baseMonthly = pricing.MonthlyPrice
-			unitCore = pricing.UnitCore
-			unitMem = pricing.UnitMem
-			unitDisk = pricing.UnitDisk
-			unitBW = pricing.UnitBW
+		pricing, _, err := s.pricer.ResolvePackagePricing(ctx, userID, pkg.ID)
+		if err != nil {
+			return 0, 0, 0, 0, 0, 0, 0, err
 		}
+		baseMonthly = pricing.MonthlyPrice
+		unitCore = pricing.UnitCore
+		unitMem = pricing.UnitMem
+		unitDisk = pricing.UnitDisk
+		unitBW = pricing.UnitBW
 	}
 	coreMonthly := int64(spec.AddCores) * unitCore
 	memMonthly := int64(spec.AddMemGB) * unitMem

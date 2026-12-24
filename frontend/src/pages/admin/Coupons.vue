@@ -42,6 +42,8 @@
               </template>
             </template>
           </RecordTable>
+          <t-pagination v-if="couponTotal > couponSize" :current="couponPage" :total="couponTotal"
+            :page-size="couponSize" :show-page-size="false" @current-change="fetchCoupons" />
         </t-tab-panel>
       </t-tabs>
     </t-card>
@@ -124,7 +126,7 @@
       <t-form :data="couponForm" reset-type="initial" label-align="top">
         <t-row :gutter="10">
           <t-col :span="6"><t-form-item name="code" label="优惠码"><t-input v-model="couponForm.code" /></t-form-item></t-col>
-          <t-col :span="6"><t-form-item name="discount_permille" label="折扣(‰)"><t-input-number v-model="couponForm.discount_permille" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="discount_permille" label="减免（‰，100 即九折）"><t-input-number v-model="couponForm.discount_permille" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
           <t-col :span="6"><t-form-item name="product_group_id" label="商品组"><t-select v-model="couponForm.product_group_id" :options="groupOptions" /></t-form-item></t-col>
           <t-col :span="3"><t-form-item name="total_limit" label="总次数(-1无限)"><t-input-number v-model="couponForm.total_limit" style="width:100%" /></t-form-item></t-col>
           <t-col :span="3"><t-form-item name="per_user_limit" label="单用户(-1无限)"><t-input-number v-model="couponForm.per_user_limit" style="width:100%" /></t-form-item></t-col>
@@ -140,7 +142,7 @@
           <t-col :span="4"><t-form-item name="prefix" label="前缀"><t-input v-model="batchForm.prefix" /></t-form-item></t-col>
           <t-col :span="4"><t-form-item name="count" label="数量"><t-input-number v-model="batchForm.count" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
           <t-col :span="4"><t-form-item name="length" label="随机长度"><t-input-number v-model="batchForm.length" style="width:100%" :min="4" :max="16" /></t-form-item></t-col>
-          <t-col :span="6"><t-form-item name="discount_permille" label="折扣(‰)"><t-input-number v-model="batchForm.discount_permille" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="discount_permille" label="减免（‰，100 即九折）"><t-input-number v-model="batchForm.discount_permille" style="width:100%" :min="1" :max="1000" /></t-form-item></t-col>
           <t-col :span="6"><t-form-item name="product_group_id" label="商品组"><t-select v-model="batchForm.product_group_id" :options="groupOptions" /></t-form-item></t-col>
         </t-row>
       </t-form>
@@ -195,7 +197,7 @@ const groupColumns = [
 const couponColumns = [
   { title: "ID", dataIndex: "id", width: 80 },
   { title: "优惠码", dataIndex: "code", width: 180 },
-  { title: "折扣", key: "discount", width: 120 },
+  { title: "减免比例", key: "discount", width: 120 },
   { title: "商品组", dataIndex: "product_group_id", width: 120 },
   { title: "策略", key: "policy", customRender: ({ record }) => `总:${record.total_limit} 单:${record.per_user_limit}` },
   { title: "操作", key: "actions", width: 150 }
@@ -226,7 +228,7 @@ const groupForm = reactive({
 const couponForm = reactive({
   id: null,
   code: "",
-  discount_permille: 900,
+  discount_permille: 100,
   product_group_id: undefined,
   total_limit: -1,
   per_user_limit: -1,
@@ -239,7 +241,7 @@ const batchForm = reactive({
   prefix: "CP",
   count: 20,
   length: 8,
-  discount_permille: 900,
+  discount_permille: 100,
   product_group_id: undefined,
   total_limit: -1,
   per_user_limit: -1,
@@ -316,17 +318,32 @@ const validateRule = (rule) => {
   return "";
 };
 
+const couponPage = ref(1);
+const couponSize = 50;
+const couponTotal = ref(0);
+let couponRequest = 0;
+const fetchCoupons = async (page = couponPage.value) => {
+  const request = ++couponRequest;
+  const { data } = await listCoupons({ limit: couponSize, offset: (page - 1) * couponSize });
+  if (request !== couponRequest) return;
+  const total = Number(data?.total || 0);
+  const last = Math.max(1, Math.ceil(total / couponSize));
+  if (page > last) return fetchCoupons(last);
+  couponTotal.value = total;
+  couponPage.value = page;
+  coupons.value = data?.items || [];
+};
+
 const fetchAll = async () => {
-  const [g, c, gt, r, pg, p] = await Promise.all([
+  const [g, gt, r, pg, p] = await Promise.all([
     listCouponGroups(),
-    listCoupons({ limit: 200, offset: 0 }),
     listGoodsTypes(),
     listRegions({ limit: 1000, offset: 0 }),
     listPlanGroups({ limit: 2000, offset: 0 }),
-    listPackages({ limit: 3000, offset: 0 })
+    listPackages({ limit: 3000, offset: 0 }),
+    fetchCoupons()
   ]);
   groups.value = (g.data?.items || []).map((item) => ({ ...item, rules: normalizeRules(item.rules) }));
-  coupons.value = c.data?.items || [];
   goodsTypes.value = gt.data?.items || [];
   regions.value = r.data?.items || [];
   planGroups.value = pg.data?.items || [];
@@ -391,10 +408,10 @@ const removeGroup = (record) =>
   });
 
 const openCoupon = (record) => {
-  Object.assign(couponForm, record || {
+  Object.assign(couponForm, { starts_at: null, ends_at: null }, record || {
     id: null,
     code: "",
-    discount_permille: 900,
+    discount_permille: 100,
     product_group_id: undefined,
     total_limit: -1,
     per_user_limit: -1,
@@ -407,11 +424,12 @@ const openCoupon = (record) => {
 
 const saveCoupon = async () => {
   const payload = { ...couponForm };
-  if (couponForm.id) await updateCoupon(couponForm.id, payload);
+  const editing = !!couponForm.id;
+  if (editing) await updateCoupon(couponForm.id, payload);
   else await createCoupon(payload);
   couponOpen.value = false;
   message.success("保存成功");
-  await fetchAll();
+  await fetchCoupons(editing ? couponPage.value : 1);
 };
 
 const removeCoupon = (record) =>
@@ -420,7 +438,7 @@ const removeCoupon = (record) =>
     onOk: async () => {
       await deleteCoupon(record.id);
       message.success("删除成功");
-      await fetchAll();
+      await fetchCoupons();
     }
   });
 
@@ -428,7 +446,7 @@ const saveBatch = async () => {
   await batchGenerateCoupons({ ...batchForm });
   batchOpen.value = false;
   message.success("批量生成完成");
-  await fetchAll();
+  await fetchCoupons(1);
 };
 
 onMounted(fetchAll);

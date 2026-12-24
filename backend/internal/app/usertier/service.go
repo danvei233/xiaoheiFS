@@ -3,6 +3,7 @@ package usertier
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"sort"
 	"strconv"
@@ -377,7 +378,8 @@ func (s *Service) TryAutoApproveForUser(ctx context.Context, userID int64, reaso
 	if userID <= 0 {
 		return appshared.ErrInvalidInput
 	}
-	if _, err := s.EnsureDefaultGroup(ctx); err != nil {
+	def, err := s.EnsureDefaultGroup(ctx)
+	if err != nil {
 		return err
 	}
 	user, err := s.users.GetUserByID(ctx, userID)
@@ -389,13 +391,21 @@ func (s *Service) TryAutoApproveForUser(ctx context.Context, userID int64, reaso
 	currentExpired := true
 	currentSource := ""
 	member, err := s.repo.GetUserTierMembership(ctx, userID)
+	if err != nil && !errors.Is(err, appshared.ErrNotFound) {
+		return err
+	}
 	if err == nil {
 		currentGroupID = member.GroupID
 		currentSource = member.Source
 		if member.ExpiresAt == nil || member.ExpiresAt.After(time.Now()) {
 			currentExpired = false
 		}
-		if g, gErr := s.repo.GetUserTierGroup(ctx, member.GroupID); gErr == nil {
+		if g, gErr := s.repo.GetUserTierGroup(ctx, member.GroupID); gErr != nil {
+			if !errors.Is(gErr, appshared.ErrNotFound) {
+				return gErr
+			}
+			currentExpired = true
+		} else {
 			currentPriority = g.Priority
 			if currentSource == domain.UserTierMembershipSourceManual && !g.AutoApproveEnabled && !currentExpired {
 				return nil
@@ -412,25 +422,8 @@ func (s *Service) TryAutoApproveForUser(ctx context.Context, userID int64, reaso
 		}
 		return groups[i].Priority > groups[j].Priority
 	})
-	for _, g := range groups {
-		if !g.AutoApproveEnabled {
-			continue
-		}
-		if !currentExpired && g.Priority <= currentPriority {
-			continue
-		}
-		ok, duration, matchErr := s.matchAutoRules(ctx, user, g.ID)
-		if matchErr != nil {
-			return matchErr
-		}
-		if !ok {
-			continue
-		}
-		var exp *time.Time
-		if duration >= 0 {
-			t := time.Now().Add(time.Duration(duration) * 24 * time.Hour)
-			exp = &t
-		}
+	// The default group is the fallback, even if its automatic rule was removed.
+	assign := func(g domain.UserTierGroup, exp *time.Time) error {
 		member = domain.UserTierMembership{
 			UserID:    userID,
 			GroupID:   g.ID,
@@ -449,6 +442,30 @@ func (s *Service) TryAutoApproveForUser(ctx context.Context, userID int64, reaso
 			s.auditLog(ctx, 0, "user_tier.auto_approve."+reason, "user", userID)
 		}
 		return nil
+	}
+	for _, g := range groups {
+		if g.IsDefault || !g.AutoApproveEnabled {
+			continue
+		}
+		if !currentExpired && g.Priority <= currentPriority {
+			continue
+		}
+		ok, duration, matchErr := s.matchAutoRules(ctx, user, g.ID)
+		if matchErr != nil {
+			return matchErr
+		}
+		if !ok {
+			continue
+		}
+		var exp *time.Time
+		if duration >= 0 {
+			t := time.Now().Add(time.Duration(duration) * 24 * time.Hour)
+			exp = &t
+		}
+		return assign(g, exp)
+	}
+	if currentExpired && (currentGroupID != 0 || user.UserTierExpireAt != nil && !user.UserTierExpireAt.After(time.Now())) {
+		return assign(def, nil)
 	}
 	return nil
 }
@@ -492,7 +509,9 @@ func (s *Service) ResolvePackagePricing(ctx context.Context, userID, packageID i
 	if userID <= 0 || packageID <= 0 {
 		return domain.UserTierPriceCache{}, 0, appshared.ErrInvalidInput
 	}
-	_ = s.TryAutoApproveForUser(ctx, userID, "pricing")
+	if err := s.TryAutoApproveForUser(ctx, userID, "pricing"); err != nil {
+		return domain.UserTierPriceCache{}, 0, err
+	}
 	user, err := s.users.GetUserByID(ctx, userID)
 	if err != nil {
 		return domain.UserTierPriceCache{}, 0, err
@@ -508,11 +527,12 @@ func (s *Service) ResolvePackagePricing(ctx context.Context, userID, packageID i
 		}
 		groupID = def.ID
 	}
-	cache, err := s.repo.GetUserTierPriceCache(ctx, groupID, packageID)
-	if err == nil {
-		return cache, groupID, nil
+	// A cached row carries no version of the package, add-on prices or rules.
+	// Resolve the current terms before quoting, including on a cold cache.
+	rules, err := s.repo.ListUserTierDiscountRules(ctx, groupID)
+	if err != nil {
+		return domain.UserTierPriceCache{}, 0, err
 	}
-	s.RebuildGroupPriceCacheAsync(groupID)
 	pkg, perr := s.catalog.GetPackage(ctx, packageID)
 	if perr != nil {
 		return domain.UserTierPriceCache{}, 0, perr
@@ -521,16 +541,36 @@ func (s *Service) ResolvePackagePricing(ctx context.Context, userID, packageID i
 	if plerr != nil {
 		return domain.UserTierPriceCache{}, 0, plerr
 	}
-	return domain.UserTierPriceCache{
+	return calculatePrice(groupID, pkg, plan, rules), groupID, nil
+}
+
+func calculatePrice(groupID int64, pkg domain.Package, plan domain.PlanGroup, rules []domain.UserTierDiscountRule) domain.UserTierPriceCache {
+	cache := domain.UserTierPriceCache{
 		GroupID:      groupID,
-		PackageID:    packageID,
+		PackageID:    pkg.ID,
 		MonthlyPrice: pkg.Monthly,
 		UnitCore:     plan.UnitCore,
 		UnitMem:      plan.UnitMem,
 		UnitDisk:     plan.UnitDisk,
 		UnitBW:       plan.UnitBW,
 		UpdatedAt:    time.Now(),
-	}, groupID, nil
+	}
+	baseRule := selectBestBaseRule(rules, pkg, plan)
+	addonRule := selectBestAddonRule(rules, pkg, plan)
+	if baseRule != nil {
+		if baseRule.FixedPrice != nil && baseRule.Scope == domain.UserTierScopePackage {
+			cache.MonthlyPrice = *baseRule.FixedPrice
+		} else {
+			cache.MonthlyPrice = applyDiscount(cache.MonthlyPrice, baseRule.DiscountPermille)
+		}
+	}
+	if addonRule != nil {
+		cache.UnitCore = applyDiscount(cache.UnitCore, addonRule.AddCorePermille)
+		cache.UnitMem = applyDiscount(cache.UnitMem, addonRule.AddMemPermille)
+		cache.UnitDisk = applyDiscount(cache.UnitDisk, addonRule.AddDiskPermille)
+		cache.UnitBW = applyDiscount(cache.UnitBW, addonRule.AddBWPermille)
+	}
+	return cache
 }
 
 func (s *Service) rebuildGroupPriceCache(groupID int64) {
@@ -563,31 +603,7 @@ func (s *Service) rebuildGroupPriceCache(groupID int64) {
 		if !ok {
 			continue
 		}
-		cache := domain.UserTierPriceCache{
-			GroupID:      groupID,
-			PackageID:    pkg.ID,
-			MonthlyPrice: pkg.Monthly,
-			UnitCore:     plan.UnitCore,
-			UnitMem:      plan.UnitMem,
-			UnitDisk:     plan.UnitDisk,
-			UnitBW:       plan.UnitBW,
-			UpdatedAt:    time.Now(),
-		}
-		baseRule := selectBestBaseRule(rules, pkg, plan)
-		addonRule := selectBestAddonRule(rules, pkg, plan)
-		if baseRule != nil {
-			if baseRule.FixedPrice != nil && baseRule.Scope == domain.UserTierScopePackage {
-				cache.MonthlyPrice = *baseRule.FixedPrice
-			} else {
-				cache.MonthlyPrice = applyDiscount(cache.MonthlyPrice, baseRule.DiscountPermille)
-			}
-		}
-		if addonRule != nil {
-			cache.UnitCore = applyDiscount(cache.UnitCore, addonRule.AddCorePermille)
-			cache.UnitMem = applyDiscount(cache.UnitMem, addonRule.AddMemPermille)
-			cache.UnitDisk = applyDiscount(cache.UnitDisk, addonRule.AddDiskPermille)
-			cache.UnitBW = applyDiscount(cache.UnitBW, addonRule.AddBWPermille)
-		}
+		cache := calculatePrice(groupID, pkg, plan, rules)
 		items = append(items, cache)
 	}
 	_ = s.repo.DeleteUserTierPriceCachesByGroup(ctx, groupID)

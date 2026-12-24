@@ -2788,7 +2788,7 @@ class _UserTierSettingsAdvancedScreenState extends State<UserTierSettingsAdvance
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: discountCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '折扣(‰)'))),
+                    Expanded(child: TextField(controller: discountCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '折扣（万分之）'))),
                     const SizedBox(width: 8),
                     Expanded(child: TextField(controller: fixedCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '固定价格(分)'))),
                   ],
@@ -2796,17 +2796,17 @@ class _UserTierSettingsAdvancedScreenState extends State<UserTierSettingsAdvance
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: coreCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '核心附加(‰)'))),
+                    Expanded(child: TextField(controller: coreCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '核心附加（万分之）'))),
                     const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: memCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '内存附加(‰)'))),
+                    Expanded(child: TextField(controller: memCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '内存附加（万分之）'))),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: diskCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '磁盘附加(‰)'))),
+                    Expanded(child: TextField(controller: diskCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '磁盘附加（万分之）'))),
                     const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: bwCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '带宽附加(‰)'))),
+                    Expanded(child: TextField(controller: bwCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '带宽附加（万分之）'))),
                   ],
                 ),
               ],
@@ -3078,7 +3078,7 @@ class _UserTierSettingsAdvancedScreenState extends State<UserTierSettingsAdvance
                         ),
                         child: ListTile(
                           title: Text(_asStr(row['scope'])),
-                          subtitle: Text('折扣:${_pickInt(row, const ['discount_permille', 'DiscountPermille'], 0) / 10}%  GT:${_pickInt(row, const ['goods_type_id', 'GoodsTypeID'], 0)} RG:${_pickInt(row, const ['region_id', 'RegionID'], 0)} PG:${_pickInt(row, const ['plan_group_id', 'PlanGroupID'], 0)} PKG:${_pickInt(row, const ['package_id', 'PackageID'], 0)}'),
+                          subtitle: Text('减免:${_pickInt(row, const ['discount_permille', 'DiscountPermille'], 0) / 100}%  GT:${_pickInt(row, const ['goods_type_id', 'GoodsTypeID'], 0)} RG:${_pickInt(row, const ['region_id', 'RegionID'], 0)} PG:${_pickInt(row, const ['plan_group_id', 'PlanGroupID'], 0)} PKG:${_pickInt(row, const ['package_id', 'PackageID'], 0)}'),
                           onTap: (selectedGroup['is_default'] == true || selectedGroup['IsDefault'] == true)
                               ? null
                               : () => _editDiscountRule(row: row),
@@ -3487,7 +3487,7 @@ class _CouponSettingsAdvancedScreenState extends State<CouponSettingsAdvancedScr
   Future<void> _editCoupon({Map<String, dynamic>? row}) async {
     final id = row == null ? null : _pick(row, const ['id', 'ID']);
     final codeCtl = TextEditingController(text: row == null ? '' : _pickStr(row, const ['code', 'Code']));
-    final discountCtl = TextEditingController(text: '${row == null ? 900 : _pickInt(row, const ['discount_permille', 'DiscountPermille'], 900)}');
+    final discountCtl = TextEditingController(text: '${row == null ? 100 : _pickInt(row, const ['discount_permille', 'DiscountPermille'], 100)}');
     final totalCtl = TextEditingController(text: '${row == null ? -1 : _pickInt(row, const ['total_limit', 'TotalLimit'], -1)}');
     final perCtl = TextEditingController(text: '${row == null ? -1 : _pickInt(row, const ['per_user_limit', 'PerUserLimit'], -1)}');
     String groupId = row == null ? '' : _asStr(_pick(row, const ['product_group_id', 'ProductGroupID']));
@@ -3504,7 +3504,7 @@ class _CouponSettingsAdvancedScreenState extends State<CouponSettingsAdvancedScr
               children: [
                 TextField(controller: codeCtl, decoration: const InputDecoration(labelText: '优惠码')),
                 const SizedBox(height: 8),
-                TextField(controller: discountCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '折扣(‰)')),
+                TextField(controller: discountCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '减免（‰，100 即九折）')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: _groups.any((g) => _pickStr(g, const ['id', 'ID']) == groupId) ? groupId : null,
@@ -3546,7 +3546,7 @@ class _CouponSettingsAdvancedScreenState extends State<CouponSettingsAdvancedScr
     if (ok != 'save') return;
     final payload = {
       'code': codeCtl.text.trim(),
-      'discount_permille': _toInt(discountCtl.text, 900),
+      'discount_permille': _toInt(discountCtl.text, 100),
       'product_group_id': _toInt(groupId, 0),
       'total_limit': _toInt(totalCtl.text, -1),
       'per_user_limit': _toInt(perCtl.text, -1),
@@ -3565,7 +3565,7 @@ class _CouponSettingsAdvancedScreenState extends State<CouponSettingsAdvancedScr
     final prefixCtl = TextEditingController(text: 'CP');
     final countCtl = TextEditingController(text: '20');
     final lenCtl = TextEditingController(text: '8');
-    final discountCtl = TextEditingController(text: '900');
+    final discountCtl = TextEditingController(text: '100');
     String groupId = _groups.isEmpty ? '' : _pickStr(_groups.first, const ['id', 'ID']);
     final ok = await showDialog<bool>(
       context: context,
@@ -3586,7 +3586,7 @@ class _CouponSettingsAdvancedScreenState extends State<CouponSettingsAdvancedScr
                   ],
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: discountCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '折扣(‰)')),
+                TextField(controller: discountCtl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '减免（‰，100 即九折）')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: _groups.any((g) => _pickStr(g, const ['id', 'ID']) == groupId) ? groupId : null,
@@ -3613,7 +3613,7 @@ class _CouponSettingsAdvancedScreenState extends State<CouponSettingsAdvancedScr
       'prefix': prefixCtl.text.trim(),
       'count': _toInt(countCtl.text, 20),
       'length': _toInt(lenCtl.text, 8),
-      'discount_permille': _toInt(discountCtl.text, 900),
+      'discount_permille': _toInt(discountCtl.text, 100),
       'product_group_id': _toInt(groupId, 0),
       'total_limit': -1,
       'per_user_limit': -1,
