@@ -61,7 +61,7 @@
 - `backend/`：后端主服务（API、业务、插件管理、内置插件）
 - `frontend/`：默认 Web 前端（用户端 + 现有后台页），当前构建脚本与发布流水线默认使用它
 - `adminweb/`：独立管理端 Web 工程（Vue 3 + Vite + Element Plus）
-- `app/`：Flutter 客户端工程
+- `app/` 通过 Git 子模块固定两个客户端版本。需要构建 App 时运行 `git submodule update --init --recursive -- app`，主系统构建无需拉取客户端。
 - `pingbot/`：探针服务
 - `docs/`：部署与能力文档
 - `docker/`：镜像与 Compose 部署配置
@@ -160,8 +160,7 @@ docker compose -f docker/docker-compose/docker-compose.mysql.yaml logs -f xiaohe
 
 - `release-build.yml`：主系统构建与发布
 - `release-pingbot-probe.yml`：探针发布
-- `release-xiaoheifs-app.yml`：管理端 App 发布
-- `release-xiaoheifs-userapp.yml`：用户端 App 发布
+- [管理端](https://github.com/XiaoheiCloud/xiaoheiFS-Admin-App) 和 [用户端](https://github.com/XiaoheiCloud/xiaoheiFS-User-App) 在各自仓库构建与发布。参见 [App 部署教程](docs/app-deploy.md)。
 
 ## 子项目入口
 
