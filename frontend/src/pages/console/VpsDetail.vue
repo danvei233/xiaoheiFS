@@ -32,7 +32,7 @@
             <a-divider type="vertical" />
             <span class="meta-item">
               <CloudUploadOutlined class="meta-icon" />
-              <span class="meta-value">{{ specObj.bandwidth_mbps || '-' }}Mbps</span>
+              <span class="meta-value">{{ specObj.bandwidth_mbps ?? '-' }}Mbps</span>
             </span>
           </div>
         </div>
@@ -943,6 +943,7 @@
 </template>
 
 <script setup>
+import { vpsSpec } from "@/utils/vpsSpec";
 import { computed, onMounted, onBeforeUnmount, reactive, ref, h, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useVpsStore } from "@/stores/vps";
@@ -1191,26 +1192,7 @@ const parseJson = (input) => {
   return input;
 };
 
-const specObj = computed(() => {
-  const spec = detail.value?.spec;
-  const fallback = detail.value || {};
-  if (!spec) {
-    return {
-      cpu: fallback.cpu ?? fallback.CPU ?? 0,
-      memory_gb: fallback.memory_gb ?? fallback.MemoryGB ?? 0,
-      disk_gb: fallback.disk_gb ?? fallback.DiskGB ?? 0,
-      bandwidth_mbps: fallback.bandwidth_mbps ?? fallback.BandwidthMB ?? null
-    };
-  }
-  const obj = typeof spec === "string" ? parseJson(spec) : spec;
-  return {
-    cpu: obj.cpu ?? obj.cores ?? obj.CPU ?? obj.Cores ?? fallback.cpu ?? fallback.CPU ?? 0,
-    memory_gb: obj.memory_gb ?? obj.mem_gb ?? obj.MemoryGB ?? fallback.memory_gb ?? fallback.MemoryGB ?? 0,
-    disk_gb: obj.disk_gb ?? obj.DiskGB ?? fallback.disk_gb ?? fallback.DiskGB ?? 0,
-    bandwidth_mbps:
-      obj.bandwidth_mbps ?? obj.BandwidthMB ?? obj.bandwidth ?? fallback.bandwidth_mbps ?? fallback.BandwidthMB ?? null
-  };
-});
+const specObj = computed(() => vpsSpec(store.current));
 
 const systemLabel = computed(() => {
   const spec = parseJson(detail.value?.spec);
@@ -2758,9 +2740,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .vps-detail-page {
-  padding: 24px;
-  background: #f0f2f5;
-  min-height: calc(100vh - 64px);
+  padding:0;
+  background:var(--xh-bg);
   color: rgba(0, 0, 0, 0.88);
 }
 
@@ -2952,7 +2933,8 @@ onBeforeUnmount(() => {
 }
 
 .overview-card {
-  border-radius: 12px;
+  min-width:0;
+  border-radius: 4px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.02);
   overflow: hidden;
@@ -3295,7 +3277,7 @@ onBeforeUnmount(() => {
 
 .account-row-item {
   display: grid;
-  grid-template-columns: 90px 1fr;
+  grid-template-columns: 76px minmax(0,1fr);
   align-items: center;
   gap: 16px;
   padding: 12px 0;
@@ -3318,6 +3300,10 @@ onBeforeUnmount(() => {
 }
 
 .account-row-value {
+  min-width:0;
+  overflow-wrap:anywhere;
+  flex-wrap:wrap;
+  justify-content:flex-end;
   font-size: 14px;
   color: rgba(0, 0, 0, 0.88);
   font-weight: 500;
@@ -3650,7 +3636,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .vps-detail-page {
-    padding: 16px;
+    padding: 0;
   }
 
   .overview-grid { grid-template-columns: 1fr; }
@@ -3694,8 +3680,9 @@ onBeforeUnmount(() => {
     flex-direction: column;
   }
 
+  .account-row-value {justify-content:flex-start}
   .account-row-item {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0,1fr);
     gap: 4px;
   }
 }

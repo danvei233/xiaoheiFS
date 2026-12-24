@@ -1,6 +1,6 @@
 ﻿<template>
   <a-card class="card">
-    <div class="table-toolbar flex space-between">
+    <div v-if="!cardView || $slots.toolbar" class="table-toolbar flex space-between">
       <div class="subtle">共 {{ pagination.total }} 条</div>
       <div class="flex gap-8">
         <a-dropdown>
@@ -16,7 +16,7 @@
         <slot name="toolbar" />
       </div>
     </div>
-    <template v-if="isMobile && $slots.mobile">
+    <template v-if="cardView">
       <slot name="mobile" />
     </template>
     <a-table
@@ -38,10 +38,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, useSlots } from "vue";
 import { Grid } from "ant-design-vue";
 
 const props = defineProps({
+  cards: { type: Boolean, default:false },
   columns: { type: Array, required: true },
   dataSource: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
@@ -58,6 +59,8 @@ const screens = Grid.useBreakpoint();
 
 const isMobile = computed(() => !screens.value?.md);
 
+const slots = useSlots();
+const cardView = computed(() => !!slots.mobile && (props.cards || isMobile.value));
 const visibleColumns = computed(() => props.columns.filter((col) => visibleKeys.value.includes(col.key)));
 
 const tableWidth = computed(() =>

@@ -5,7 +5,7 @@
     </div>
     <div class="filter-bar">
       <a-input-search v-model:value="local.keyword" placeholder="关键词搜索" style="width: 220px" @search="emitSearch" />
-      <a-select v-model:value="local.status" placeholder="状态" style="width: 160px" allow-clear>
+      <a-select v-model:value="local.status" @change="liveStatus && emitSearch()" placeholder="状态" style="width: 160px" allow-clear>
         <a-select-option v-for="item in statusOptions" :key="item.value" :value="item.value">
           {{ item.label }}
         </a-select-option>
@@ -34,6 +34,7 @@ const props = defineProps({
   filters: { type: Object, required: true },
   statusOptions: { type: Array, default: () => [] },
   statusTabs: { type: Array, default: () => [] },
+  liveStatus: { type: Boolean, default: false },
   showRange: { type: Boolean, default: true },
   showExport: { type: Boolean, default: true }
 });
