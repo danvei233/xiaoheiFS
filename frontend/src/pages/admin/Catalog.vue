@@ -289,24 +289,25 @@
 
     <CatalogSync ref="review" @completed="load" />
 
-    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || financeConfigUnavailable, loading: goodsTypeSaving }" @confirm="submitGoodsType">
+    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || configUnavailable, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="goodsTypeForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="goodsTypeForm.code" /></t-form-item>
         <t-form-item name="sort_order" label="排序"><t-input-number v-model="goodsTypeForm.sort_order" :min="0" style="width: 100%" /></t-form-item>
-        <t-form-item label="自动化实例">
+        <t-form-item label="自动化插件">
           <t-select
             :value="selectedAutomationRef"
             @change="changeAutomation"
             :options="automationOptions"
             :loading="automationLoading"
-            placeholder="选择 automation 插件实例"
+            placeholder="请选择自动化插件"
             filterable
 
             clearable
           />
         </t-form-item>
-        <t-card v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id" size="small" title="自动化实例配置">
+        <t-card v-if="goodsTypeForm.automation_plugin_id" size="small" title="本商品类型的连接参数">
+          <div class="muted">仅对当前商品类型生效。编辑时密钥留空可保留原值，更换接口地址请重新填写。</div>
           <t-loading :loading="automationConfigLoading">
             <NoticeBox v-if="optionsUnavailable" theme="warning" title="未能获取上游选项，可手动填写或稍后重试。" />
             <NoticeBox v-if="automationConfigError" theme="error" :title="automationConfigError"  style="margin-bottom: 10px" />
@@ -619,9 +620,8 @@ import {
   updateGoodsType,
   deleteGoodsType,
   listAdminPlugins,
-  getAdminPluginInstanceConfigSchema,
-  getAdminPluginInstanceConfig,
-  updateAdminPluginInstanceConfig
+  getAdminPluginConfigSchema,
+  getGoodsTypeAutomationConfig
 } from "@/services/admin";
 import { message, Modal } from "@/ui/feedback";
 
@@ -674,7 +674,6 @@ const goodsTypeColumns = [
   { title: "名称", dataIndex: "name", key: "name" },
   { title: "代码", dataIndex: "code", key: "code" },
   { title: "自动化插件", dataIndex: "automation_plugin_id", key: "automation_plugin_id" },
-  { title: "插件实例", dataIndex: "automation_instance_id", key: "automation_instance_id" },
   { title: "排序", dataIndex: "sort_order", key: "sort_order" },
   { title: "启用", dataIndex: "active", key: "active" },
   { title: "操作", key: "action", width: 256 }
@@ -744,12 +743,12 @@ const cycleOpen = ref(false);
 const goodsTypeOpen = ref(false);
 const goodsTypeSaving = ref(false);
 const pendingConfirmation = computed(() => confirmationPending(automationConfigSchema.value?.properties, automationConfigModel.value));
-const financeConfigUnavailable = computed(() => goodsTypeForm.automation_plugin_id === "mofang_openapi" && !!automationConfigError.value);
+const configUnavailable = computed(() => !goodsTypeForm.automation_plugin_id || !!automationConfigError.value || !automationConfigSchema.value);
 const financeRefundLocked = computed(() => goodsTypeForm.automation_plugin_id === "mofang_openapi" &&
   (automationConfigModel.value.force_enable_refund !== true || pendingConfirmation.value));
 const automationLoading = ref(false);
 const automationOptions = ref<{ label: string; value: string }[]>([]);
-const selectedAutomationRef = computed(() => toAutomationRef(goodsTypeForm.automation_plugin_id, goodsTypeForm.automation_instance_id));
+const selectedAutomationRef = computed(() => goodsTypeForm.automation_plugin_id);
 let configRequest = 0;
 let initialConfig = "";
 const optionsUnavailable = ref(false);
@@ -1196,7 +1195,7 @@ const loadGoodsTypeList = async () => {
   }
 };
 
-const loadAutomationInstances = async () => {
+const loadAutomationPlugins = async () => {
   automationLoading.value = true;
   try {
     const res = await listAdminPlugins();
@@ -1207,13 +1206,16 @@ const loadAutomationInstances = async () => {
         instance_id: String(item.instance_id || "default").trim() || "default"
       }));
     automationPlugins.value = items;
-    automationOptions.value = items.map((item: any) => {
+    const installed = new Map<string, any>();
+    for (const item of items) {
+      if (!installed.has(item.plugin_id) || item.instance_id === "default") installed.set(item.plugin_id, item);
+    }
+    automationOptions.value = [...installed.values()].map((item: any) => {
       const pluginID = String(item.plugin_id || "").trim();
-      const instanceID = String(item.instance_id || "default").trim() || "default";
       const enabled = !!(item.enabled ?? item.Enabled);
       return {
-        value: toAutomationRef(pluginID, instanceID),
-        label: `${pluginID}/${instanceID}${enabled ? "（启用）" : "（未启用）"}`
+        value: pluginID,
+        label: `${pluginID}${enabled ? "（启用）" : "（未启用）"}`
       };
     });
   } catch {
@@ -1236,18 +1238,23 @@ const loadAutomationConfigTemplate = async () => {
   automationConfigModel.value = {};
   automationConfigError.value = "";
   const pluginID = String(goodsTypeForm.automation_plugin_id || "").trim();
-  const instanceID = String(goodsTypeForm.automation_instance_id || "").trim();
-  if (!pluginID || !instanceID) return;
+  if (!pluginID) return;
+  const id = Number(goodsTypeForm.id || 0);
+  const samePlugin = id > 0 && goodsTypes.value.some(item => Number(item.id) === id && item.automation_plugin_id === pluginID);
   automationConfigLoading.value = true;
   try {
     const [schemaRes, cfgRes] = await Promise.all([
-      getAdminPluginInstanceConfigSchema("automation", pluginID, instanceID),
-      getAdminPluginInstanceConfig("automation", pluginID, instanceID)
+      getAdminPluginConfigSchema("automation", pluginID),
+      samePlugin ? getGoodsTypeAutomationConfig(id) : null
     ]);
     if (request !== configRequest) return;
     const schemaObj = safeJson(schemaRes.data?.json_schema || "{}");
     const uiObj = safeJson(schemaRes.data?.ui_schema || "{}") || {};
-    const cfgObj = safeJson(cfgRes.data?.config_json || "{}") || {};
+    if (cfgRes && cfgRes.data.plugin_id !== pluginID) {
+      automationConfigError.value = "商品类型已被修改，请刷新后重试";
+      return;
+    }
+    const cfgObj = safeJson(cfgRes?.data?.config_json || "{}") || {};
     if (!schemaObj || String(schemaObj.type || "") !== "object") {
       automationConfigError.value = "插件未返回有效 object schema";
       return;
@@ -1281,7 +1288,7 @@ const loadAutomationConfigTemplate = async () => {
     const currentGoodsTypeID = Number(goodsTypeForm.id || 0);
     const saved = goodsTypes.value.find(item => Number(item.id) === currentGoodsTypeID);
     if (saved && currentGoodsTypeID > 0 &&
-        toAutomationRef(saved.automation_plugin_id, saved.automation_instance_id) === selectedAutomationRef.value &&
+        saved.automation_plugin_id === selectedAutomationRef.value &&
         needsCatalogOptions(properties, isXiaoheiProxy)) {
       try {
         const optionsRes = await getGoodsTypeAutomationOptions(currentGoodsTypeID);
@@ -1368,9 +1375,9 @@ const loadAutomationConfigTemplate = async () => {
     const data = e?.response?.data || {};
     const missing = Array.isArray(data?.missing_fields) ? data.missing_fields.filter(Boolean) : [];
     if (String(data?.code || "") === "missing_required_config" && missing.length > 0) {
-      automationConfigError.value = `${String(data?.error || "自动化实例配置不完整")}。缺少: ${missing.join(", ")}`;
+      automationConfigError.value = `${String(data?.error || "本商品类型的连接参数不完整")}。缺少: ${missing.join(", ")}`;
     } else {
-      automationConfigError.value = data?.error || "加载自动化实例配置模板失败";
+      automationConfigError.value = data?.error || "加载本商品类型的连接参数模板失败";
     }
   } finally {
     if (request === configRequest) automationConfigLoading.value = false;
@@ -1402,19 +1409,19 @@ const openGoodsType = async (record?: any) => {
       name: "",
       active: true,
       sort_order: 0,
-      automation_plugin_id: "lightboat",
+      automation_plugin_id: "",
       automation_instance_id: "default",
       resize_enabled: true,
       refund_enabled: true
     });
   }
-  loadAutomationInstances();
+  loadAutomationPlugins();
   loadAutomationConfigTemplate();
   goodsTypeOpen.value = true;
 };
 
 const submitGoodsType = async () => {
-  if (goodsTypeSaving.value || automationConfigLoading.value || pendingConfirmation.value || financeConfigUnavailable.value) return;
+  if (goodsTypeSaving.value || automationConfigLoading.value || pendingConfirmation.value || configUnavailable.value) return;
   let draft: Record<string, any>;
   try {
     draft = parseConfigTemplates(automationConfigSchema.value?.properties || {}, automationConfigModel.value);
@@ -1422,17 +1429,16 @@ const submitGoodsType = async () => {
     message.error((error as Error).message);
     return;
   }
-  const original = safeJson(initialConfig) || {};
-  for (const [key, field] of Object.entries<any>(automationConfigSchema.value?.properties || {})) {
-    if ((field.format === "password" || field["x-secret"]) && !draft[key] && original[key]) draft[key] = original[key];
-  }
   const config = JSON.stringify(draft);
-  const saveConfig = automationConfigSchema.value && config !== initialConfig;
+  const saved = goodsTypes.value.find(item => Number(item.id) === Number(goodsTypeForm.id));
+  const saveConfig = !saved || saved.automation_plugin_id !== selectedAutomationRef.value || config !== initialConfig;
   goodsTypeSaving.value = true;
   try {
     const payload = { ...goodsTypeForm } as Record<string, any>;
     const resizeEnabled = !!goodsTypeForm.resize_enabled;
     const refundEnabled = !financeRefundLocked.value && !!goodsTypeForm.refund_enabled;
+    delete payload.automation_instance_id;
+    if (saveConfig) payload.automation_config_json = config;
     delete payload.resize_enabled;
     delete payload.refund_enabled;
     let currentGoodsTypeID = Number(payload.id || 0);
@@ -1447,14 +1453,6 @@ const submitGoodsType = async () => {
         resize_enabled: resizeEnabled,
         refund_enabled: refundEnabled
       });
-    }
-    if (saveConfig && payload.automation_plugin_id && payload.automation_instance_id) {
-      await updateAdminPluginInstanceConfig(
-        "automation",
-        String(payload.automation_plugin_id),
-        String(payload.automation_instance_id),
-        config
-      );
     }
     message.success("商品类型已保存");
     goodsTypeOpen.value = false;
@@ -1495,9 +1493,7 @@ watch(imageLineId, async () => {
 const changeAutomation = (value: unknown) => {
   const raw = String(value || "").trim();
   if (raw === selectedAutomationRef.value) return;
-  const idx = raw.indexOf(":");
-  goodsTypeForm.automation_plugin_id = idx > 0 ? raw.slice(0, idx) : "";
-  goodsTypeForm.automation_instance_id = idx > 0 ? raw.slice(idx + 1) : "";
+  goodsTypeForm.automation_plugin_id = raw;
   loadAutomationConfigTemplate();
 };
 
@@ -2165,8 +2161,8 @@ const bulkRemoveCycles = () => {
 };
 
 onMounted(async () => {
-  // loadAutomationInstances is best-effort: don't block catalog if plugin API fails
-  loadAutomationInstances();
+  // loadAutomationPlugins is best-effort: don't block catalog if plugin API fails
+  loadAutomationPlugins();
   await loadGoodsTypeList();
   await load();
 });

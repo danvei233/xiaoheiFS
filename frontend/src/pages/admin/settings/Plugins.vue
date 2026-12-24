@@ -34,10 +34,11 @@
  <StatusLabel :color="record.enabled?healthColor(record.health_status):'default'">{{health(record)}}</StatusLabel>
  <t-link v-if="catalogItem(record)" theme="primary" @click="details(record)">商店详情 ›</t-link></div>
  <div class="actions">
- <t-link theme="primary" @click="openConfig(record)">{{record.category==='automation'?'商品配置':'配置'}}</t-link>
+ <t-link v-if="record.category !== 'automation'" theme="primary" @click="openConfig(record)">配置</t-link>
  <t-link v-if="record.category==='payment'" theme="primary" @click="openPaymentMethods(record)">支付方式</t-link>
  <t-link theme="primary" @click="openManifest(record)">能力详情</t-link>
- <t-dropdown :options="[{content:'添加实例',value:'add'},{content:'卸载',value:'remove'}]" @click="(v:any)=>v.value==='add'?openCreateInstance(record):removeTarget=record"><t-link>更多 ▾</t-link></t-dropdown>
+ <t-dropdown v-if="canAddInstance(record)" :options="[{content:'添加实例',value:'add'},{content:'卸载',value:'remove'}]" @click="(v:any)=>v.value==='add'?openCreateInstance(record):removeTarget=record"><t-link>更多 ▾</t-link></t-dropdown>
+ <t-link v-else theme="danger" @click="removeTarget=record">卸载</t-link>
  </div>
  </article>
  <t-dialog :visible="!!removeTarget" header="确认卸载插件" width="90vw" @close="removeTarget=null" @confirm="confirmRemove">确认卸载 {{title(removeTarget)}} 吗？</t-dialog>
@@ -114,7 +115,7 @@
 
           <template v-else-if="column.key === 'actions'">
             <t-space :size="2">
-              <t-button theme="primary" variant="text" size="small" @click="openCreateInstance(record)">添加实例</t-button>
+              <t-button v-if="canAddInstance(record)" theme="primary" variant="text" size="small" @click="openCreateInstance(record)">添加实例</t-button>
               <t-button theme="primary" variant="text"
                 v-if="String(record.category || '') === 'payment'"
 
@@ -123,9 +124,7 @@
               >
                 支付方式
               </t-button>
-              <t-button theme="primary" variant="text"  size="small" @click="openConfig(record)">
-                {{ String(record.category || "") === "automation" ? "商品配置" : "配置" }}
-              </t-button>
+              <t-button v-if="record.category !== 'automation'" theme="primary" variant="text" size="small" @click="openConfig(record)">配置</t-button>
               <t-popconfirm content="确定要卸载该插件吗？" @confirm="uninstall(record)">
                 <t-button theme="danger" variant="text"   size="small">卸载</t-button>
               </t-popconfirm>
@@ -437,14 +436,16 @@ const toggleEnabled = async (record: any, checked: boolean) => {
   }
 };
 
+const canAddInstance = (record: PluginListItem) => ["sms", "kyc"].includes(record.category || "");
 const openCreateInstance = (record: PluginListItem) => {
+  if (!canAddInstance(record)) return;
   instanceTarget.value = record;
   instanceId.value = "";
   instanceOpen.value = true;
 };
 
 const confirmCreateInstance = async () => {
-  if (!instanceTarget.value) return;
+  if (!instanceTarget.value || !canAddInstance(instanceTarget.value)) return;
   instanceCreating.value = true;
   try {
     await createAdminPluginInstance(String(instanceTarget.value.category || ""), String(instanceTarget.value.plugin_id || ""), {
@@ -621,11 +622,7 @@ const safeJson = (s: string) => {
 };
 
 const openConfig = async (record: PluginListItem) => {
-  if (String(record.category || "") === "automation") {
-    message.info("automation 插件配置已迁移到 商品类型 页面");
-    router.push(buildAdminUrl("catalog"));
-    return;
-  }
+  if (record.category === "automation") return;
   current.value = record;
   configOpen.value = true;
   schemaLoading.value = true;

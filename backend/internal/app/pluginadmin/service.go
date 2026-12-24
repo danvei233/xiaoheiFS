@@ -111,6 +111,9 @@ func (s *Service) GetConfigSchemaInstance(ctx context.Context, category, pluginI
 }
 
 func (s *Service) GetConfigInstance(ctx context.Context, category, pluginID, instanceID string) (string, error) {
+	if strings.EqualFold(strings.TrimSpace(category), "automation") {
+		return "", domain.ErrUseGoodsConfig
+	}
 	if s.manager == nil {
 		return "", domain.ErrPluginsDisabled
 	}
@@ -118,6 +121,9 @@ func (s *Service) GetConfigInstance(ctx context.Context, category, pluginID, ins
 }
 
 func (s *Service) UpdateConfigInstance(ctx context.Context, category, pluginID, instanceID, configJSON string) error {
+	if strings.EqualFold(strings.TrimSpace(category), "automation") {
+		return domain.ErrUseGoodsConfig
+	}
 	if s.manager == nil {
 		return domain.ErrPluginsDisabled
 	}
@@ -125,6 +131,10 @@ func (s *Service) UpdateConfigInstance(ctx context.Context, category, pluginID, 
 }
 
 func (s *Service) CreateInstance(ctx context.Context, category, pluginID, instanceID string) (domain.PluginInstallation, error) {
+	switch strings.ToLower(strings.TrimSpace(category)) {
+	case "automation", "payment":
+		return domain.PluginInstallation{}, domain.ErrPluginInstanceCreationDisabled
+	}
 	if s.manager == nil {
 		return domain.PluginInstallation{}, domain.ErrPluginsDisabled
 	}

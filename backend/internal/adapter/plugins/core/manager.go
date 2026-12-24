@@ -23,6 +23,7 @@ import (
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/cryptox"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-plugin"
 
 	"fmt"
@@ -32,6 +33,7 @@ import (
 
 type Manager struct {
 	adminGate    sync.RWMutex
+	goodsMu      sync.Mutex
 	baseDir      string
 	officialKeys []ed25519.PublicKey
 	cipher       *cryptox.AESGCM
@@ -373,7 +375,7 @@ func (m *Manager) GetConfigSchema(ctx context.Context, category, pluginID string
 }
 
 func (m *Manager) GetConfigSchemaInstance(ctx context.Context, category, pluginID, _ string) (jsonSchema, uiSchema string, err error) {
-	if upstreamConnector(category, pluginID) {
+	if upstreamConnector(category, pluginID) || isAutomationCategory(category) && pluginID == "openidc_default" {
 		dir := filepath.Join(m.PluginDir(automationCategory, pluginID), "schemas")
 		read := func(name string) (string, error) {
 			b, e := os.ReadFile(filepath.Join(dir, name+".json"))
@@ -414,9 +416,7 @@ func (m *Manager) GetConfig(ctx context.Context, category, pluginID string) (str
 }
 
 func (m *Manager) redactSecretFields(ctx context.Context, category, pluginID string, configJSON string) (string, error) {
-	if isAutomationCategory(category) && !upstreamConnector(category, pluginID) {
-		return configJSON, nil
-	}
+
 	schema, _, err := m.GetConfigSchema(ctx, category, pluginID)
 	if err != nil {
 		return "", err
@@ -435,7 +435,9 @@ func (m *Manager) redactSecretFields(ctx context.Context, category, pluginID str
 		obj = map[string]any{}
 	}
 	for _, path := range secretPaths {
-		obj = setPath(obj, path, "")
+		if _, exists := getPath(obj, path); exists {
+			obj = setPath(obj, path, "")
+		}
 	}
 	b, err := json.Marshal(obj)
 	if err != nil {
@@ -485,13 +487,16 @@ func (m *Manager) DisableInstance(ctx context.Context, category, pluginID, insta
 	if m.repo == nil {
 		return fmt.Errorf("plugin repo missing")
 	}
-	m.runtime.Stop(category, pluginID, instanceID)
 	inst, err := m.repo.GetPluginInstallation(ctx, category, pluginID, instanceID)
 	if err != nil {
 		return err
 	}
 	inst.Enabled = false
-	return m.repo.UpsertPluginInstallation(ctx, &inst)
+	if err := m.repo.UpsertPluginInstallation(ctx, &inst); err != nil {
+		return err
+	}
+	m.stopInstallation(category, pluginID, instanceID)
+	return nil
 }
 
 func (m *Manager) GetConfigInstance(ctx context.Context, category, pluginID, instanceID string) (string, error) {
@@ -682,10 +687,10 @@ func (m *Manager) DeleteInstance(ctx context.Context, category, pluginID, instan
 	if category == "" || pluginID == "" || instanceID == "" {
 		return fmt.Errorf("invalid input")
 	}
-	m.runtime.Stop(category, pluginID, instanceID)
 	if err := m.repo.DeletePluginInstallation(ctx, category, pluginID, instanceID); err != nil {
 		return err
 	}
+	m.stopInstallation(category, pluginID, instanceID)
 	// Delete physical files only when no instances remain.
 	remain, err := m.repo.ListPluginInstallations(ctx)
 	if err != nil {
@@ -746,7 +751,7 @@ func (m *Manager) mergeSecretFields(ctx context.Context, category, pluginID stri
 	}
 
 	// A blank password only means "unchanged" for the same upstream.
-	if upstreamConnector(category, pluginID) {
+	if isAutomationCategory(category) {
 		oldURL, _ := getPath(oldObj, []string{"base_url"})
 		newURL, _ := getPath(newObj, []string{"base_url"})
 		if fmt.Sprint(oldURL) != fmt.Sprint(newURL) {
@@ -756,6 +761,10 @@ func (m *Manager) mergeSecretFields(ctx context.Context, category, pluginID stri
 	for _, path := range secretPaths {
 		ov, okO := getPath(oldObj, path)
 		nv, okN := getPath(newObj, path)
+		if isAutomationCategory(category) && okO && !okN {
+			newObj = setPath(newObj, path, ov)
+			continue
+		}
 		if !okO || !okN {
 			continue
 		}
@@ -943,6 +952,7 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 		return nil, nil, nil, err
 	}
 	client := plugin.NewClient(&plugin.ClientConfig{
+		Logger:      hclog.New(&hclog.LoggerOptions{Level: hclog.Warn}),
 		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,

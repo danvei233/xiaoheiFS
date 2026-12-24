@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-plugin"
 
 	"xiaoheiplay/pkg/pluginsdk"
@@ -30,9 +31,11 @@ type Runtime struct {
 type runningPlugin struct {
 	mu sync.Mutex
 
-	category   string
-	pluginID   string
-	instanceID string
+	category     string
+	pluginID     string
+	instanceID   string
+	owner        string
+	configCipher string
 
 	client     *plugin.Client
 	core       pluginv1.CoreServiceClient
@@ -207,10 +210,12 @@ func (r *Runtime) Start(ctx context.Context, category, pluginID, instanceID, con
 	return r.start(ctx, category, pluginID, instanceID, configJSON)
 }
 func (r *Runtime) start(ctx context.Context, category, pluginID, instanceID, configJSON string) (*pluginv1.Manifest, error) {
+	return r.startAt(ctx, r.key(category, pluginID, instanceID), category, pluginID, instanceID, instanceID, configJSON)
+}
+func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID, owner, configJSON string) (*pluginv1.Manifest, error) {
 	if category == "" || pluginID == "" || instanceID == "" {
 		return nil, fmt.Errorf("invalid input")
 	}
-	k := r.key(category, pluginID, instanceID)
 
 	r.mu.Lock()
 	if existing := r.running[k]; existing != nil {
@@ -238,6 +243,7 @@ func (r *Runtime) start(ctx context.Context, category, pluginID, instanceID, con
 	}
 
 	client := plugin.NewClient(&plugin.ClientConfig{
+		Logger:      hclog.New(&hclog.LoggerOptions{Level: hclog.Warn}),
 		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,
@@ -361,7 +367,7 @@ func (r *Runtime) start(ctx context.Context, category, pluginID, instanceID, con
 	rp := &runningPlugin{
 		category:   category,
 		pluginID:   pluginID,
-		instanceID: instanceID,
+		instanceID: instanceID, owner: owner,
 		client:     client,
 		core:       core,
 		sms:        sms,
@@ -383,7 +389,9 @@ func (r *Runtime) start(ctx context.Context, category, pluginID, instanceID, con
 }
 
 func (r *Runtime) Stop(category, pluginID, instanceID string) {
-	k := r.key(category, pluginID, instanceID)
+	r.stopAt(r.key(category, pluginID, instanceID))
+}
+func (r *Runtime) stopAt(k string) {
 	r.mu.Lock()
 	rp := r.running[k]
 	delete(r.running, k)

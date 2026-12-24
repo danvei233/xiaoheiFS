@@ -8,7 +8,7 @@ import (
 
 // FinanceRefundStatement requires an exact match, including the final punctuation.
 const FinanceRefundStatement = "我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"
-const FinanceRefundDisabled = "魔方财务默认禁用退款，请先在自动化实例中确认退款风险"
+const FinanceRefundDisabled = "魔方财务默认禁用退款，请先在售卖目录的商品类型中确认退款风险"
 
 // FinanceRefundConsent belongs to a single upstream finance installation.
 type FinanceRefundConsent struct {

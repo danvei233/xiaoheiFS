@@ -215,7 +215,14 @@ func (h *Handler) resolveVPSAutomationCapabilityStatic(c *gin.Context, inst doma
 		if strings.TrimSpace(item.PluginID) != pluginID || strings.TrimSpace(item.InstanceID) != instanceID {
 			continue
 		}
-		cap := toVPSAutomationCapabilityDTO(item.Capabilities.Capabilities.Automation)
+		features := item.Capabilities.Capabilities.Automation
+		if pluginID == "mofang_openapi" {
+			features, err = h.goodsTypes.Capabilities(gt, item.Enabled)
+			if err != nil {
+				return nil
+			}
+		}
+		cap := toVPSAutomationCapabilityDTO(features)
 		if (pluginID == "mofang_openapi" || pluginID == "xiaohei_proxy") && cap != nil {
 			var a struct {
 				Panel bool `json:"upstream_panel_available"`

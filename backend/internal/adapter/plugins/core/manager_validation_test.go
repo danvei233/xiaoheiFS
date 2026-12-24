@@ -150,7 +150,7 @@ func TestAutomationUpdateConfigBypassesPluginValidation(t *testing.T) {
 	if cfg["base_url"] != "https://api.example.com" {
 		t.Fatalf("unexpected base_url: %v", cfg["base_url"])
 	}
-	if cfg["api_key"] != "secret" {
+	if cfg["api_key"] != "" {
 		t.Fatalf("unexpected api_key: %v", cfg["api_key"])
 	}
 }

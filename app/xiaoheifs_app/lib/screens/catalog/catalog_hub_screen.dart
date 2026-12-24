@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -744,16 +745,60 @@ class _CatalogHubScreenState extends State<CatalogHubScreen>
     final sortCtrl = TextEditingController(
       text: _int(record?['sort_order'])?.toString() ?? '0',
     );
-    final pluginCtrl = TextEditingController(
-      text: _str(record?['automation_plugin_id']).isNotEmpty
-          ? _str(record?['automation_plugin_id'])
-          : 'lightboat',
-    );
-    final instanceCtrl = TextEditingController(
-      text: _str(record?['automation_instance_id']).isNotEmpty
-          ? _str(record?['automation_instance_id'])
-          : 'default',
-    );
+    final client = _client;
+    if (client == null) return;
+    final original = _str(record?['automation_plugin_id']);
+    var plugin = original;
+    final plugins = <String>{};
+    final config = <String, dynamic>{};
+    var fields = <String, dynamic>{};
+    var loading = false;
+    var error = '';
+    var revision = 0;
+    Future<void> loadConfig() async {
+      final request = ++revision;
+      config.clear();
+      fields = {};
+      error = '';
+      if (plugin.isEmpty) return;
+      try {
+        final data = await client.getJson(
+          '/admin/api/v1/plugins/automation/$plugin/config/schema',
+        );
+        if (revision != request) return;
+        final schema = jsonDecode(data['json_schema']);
+        fields = Map<String, dynamic>.from(schema['properties']);
+        for (final field in fields.entries) {
+          if (field.value['default'] != null) {
+            config[field.key] = field.value['default'];
+          }
+        }
+        if (record != null && plugin == original) {
+          final saved = await client.getJson(
+            "/admin/api/v1/goods-types/${record['id']}/automation-config",
+          );
+          if (revision != request) return;
+          if (saved['plugin_id'] != plugin) throw Exception('商品类型已变更，请刷新');
+          config.addAll(jsonDecode(saved['config_json']));
+          config.remove('refund_confirmation');
+        }
+      } catch (e) {
+        if (revision == request) error = '加载连接参数失败，请重新选择插件';
+      }
+    }
+
+    try {
+      final installed = await client.getJson('/admin/api/v1/plugins');
+      for (final row in installed['items'] as List) {
+        if (row['category'] == 'automation') plugins.add(row['plugin_id']);
+      }
+      if (original.isNotEmpty) plugins.add(original);
+      await loadConfig();
+    } catch (e) {
+      _showError(e);
+      return;
+    }
+    if (!mounted) return;
     bool active = record?['active'] ?? true;
     bool saving = false;
 
@@ -784,19 +829,65 @@ class _CatalogHubScreenState extends State<CatalogHubScreen>
                     keyboardType: TextInputType.number,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: pluginCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'automation_plugin_id',
-                    ),
+                  DropdownButtonFormField<String>(
+                    initialValue: plugin.isEmpty ? null : plugin,
+                    decoration: const InputDecoration(labelText: '自动化插件'),
+                    items: [
+                      for (final id in plugins)
+                        DropdownMenuItem(value: id, child: Text(id)),
+                    ],
+                    onChanged: saving || loading
+                        ? null
+                        : (value) async {
+                            setState(() {
+                              plugin = value ?? '';
+                              loading = true;
+                            });
+                            await loadConfig();
+                            if (context.mounted) {
+                              setState(() => loading = false);
+                            }
+                          },
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: instanceCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'automation_instance_id',
-                    ),
-                  ),
+                  if (loading) const LinearProgressIndicator(),
+                  if (error.isNotEmpty) Text(error),
+                  if (!loading && error.isEmpty && plugin.isNotEmpty) ...[
+                    const Text('仅用于当前商品类型。密钥留空保留原值，更换地址需重新填写。'),
+                    for (final field in fields.entries)
+                      if (field.value['type'] == 'boolean')
+                        SwitchListTile(
+                          title: Text(field.value['title'] ?? field.key),
+                          value: config[field.key] == true,
+                          onChanged: (v) =>
+                              setState(() => config[field.key] = v),
+                        )
+                      else
+                        TextFormField(
+                          key: ValueKey('$revision-${field.key}'),
+                          initialValue:
+                              config[field.key] is Map ||
+                                  config[field.key] is List
+                              ? jsonEncode(config[field.key])
+                              : _str(config[field.key]),
+                          obscureText:
+                              field.value['format'] == 'password' ||
+                              field.value['x-secret'] == true,
+                          decoration: InputDecoration(
+                            labelText: field.value['title'] ?? field.key,
+                            helperText:
+                                field.value['x-confirm-text'] ??
+                                field.value['description'],
+                            helperMaxLines: 5,
+                          ),
+                          onChanged: (v) {
+                            if (v.isEmpty) {
+                              config.remove(field.key);
+                            } else {
+                              config[field.key] = v;
+                            }
+                          },
+                        ),
+                  ],
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -814,39 +905,53 @@ class _CatalogHubScreenState extends State<CatalogHubScreen>
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: saving
+              onPressed: saving || loading || error.isNotEmpty || plugin.isEmpty
                   ? null
                   : () async {
                       if (_client == null) return;
                       setState(() => saving = true);
-                      final payload = {
-                        'name': nameCtrl.text.trim(),
-                        'code': codeCtrl.text.trim(),
-                        'sort_order': int.tryParse(sortCtrl.text) ?? 0,
-                        'automation_plugin_id': pluginCtrl.text.trim(),
-                        'automation_instance_id': instanceCtrl.text.trim(),
-                        'active': active,
-                      };
                       try {
+                        final input = Map<String, dynamic>.from(config);
+                        for (final field in fields.entries) {
+                          final v = input[field.key];
+                          if (v is! String) continue;
+                          switch (field.value['type']) {
+                            case 'integer':
+                              input[field.key] = int.parse(v);
+                            case 'number':
+                              input[field.key] = num.parse(v);
+                            case 'object':
+                            case 'array':
+                              input[field.key] = jsonDecode(v);
+                          }
+                        }
+                        final payload = {
+                          'name': nameCtrl.text.trim(),
+                          'code': codeCtrl.text.trim(),
+                          'sort_order': int.tryParse(sortCtrl.text) ?? 0,
+                          'automation_plugin_id': plugin,
+                          'automation_config_json': jsonEncode(input),
+                          'active': active,
+                        };
                         final id = record?['id'];
                         if (id != null) {
-                          await _client!.patchJson(
+                          await client.putJson(
                             '/admin/api/v1/goods-types/$id',
                             body: payload,
                           );
                         } else {
-                          await _client!.postJson(
+                          await client.postJson(
                             '/admin/api/v1/goods-types',
                             body: payload,
                           );
                         }
-                        if (mounted) Navigator.pop(context);
+                        if (context.mounted) Navigator.pop(context);
                         _showMessage('已保存');
                         await _loadGoodsTypes();
                       } catch (e) {
                         _showError(e);
                       } finally {
-                        if (mounted) setState(() => saving = false);
+                        if (context.mounted) setState(() => saving = false);
                       }
                     },
               child: const Text('保存'),
@@ -1980,7 +2085,6 @@ class _CatalogHubScreenState extends State<CatalogHubScreen>
                   _kvRow('代码', _str(item['code'])),
                   _kvRow('排序', _str(item['sort_order'])),
                   _kvRow('插件', _str(item['automation_plugin_id'])),
-                  _kvRow('实例', _str(item['automation_instance_id'])),
                   const SizedBox(height: 8),
                   _actionRow([
                     OutlinedButton(
@@ -2032,7 +2136,6 @@ class _CatalogHubScreenState extends State<CatalogHubScreen>
                 DataColumn(label: Text('代码')),
                 DataColumn(label: Text('排序')),
                 DataColumn(label: Text('插件')),
-                DataColumn(label: Text('实例')),
                 DataColumn(label: Text('状态')),
                 DataColumn(label: Text('操作')),
               ],
@@ -2044,7 +2147,6 @@ class _CatalogHubScreenState extends State<CatalogHubScreen>
                     DataCell(Text(_str(item['code']))),
                     DataCell(Text(_str(item['sort_order']))),
                     DataCell(Text(_str(item['automation_plugin_id']))),
-                    DataCell(Text(_str(item['automation_instance_id']))),
                     DataCell(_statusTag(_bool(item['active']))),
                     DataCell(
                       _actionRow([

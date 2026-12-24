@@ -11,16 +11,17 @@ type Region struct {
 }
 
 type GoodsType struct {
-	ID                   int64
-	Code                 string
-	Name                 string
-	Active               bool
-	SortOrder            int
-	AutomationCategory   string
-	AutomationPluginID   string
-	AutomationInstanceID string
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                     int64
+	Code                   string
+	Name                   string
+	Active                 bool
+	SortOrder              int
+	AutomationCategory     string
+	AutomationPluginID     string
+	AutomationInstanceID   string
+	AutomationConfigCipher string `json:"-"`
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }
 
 type PlanGroup struct {

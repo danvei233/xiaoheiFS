@@ -57,16 +57,17 @@ type verificationCodeRow struct {
 func (verificationCodeRow) TableName() string { return "verification_codes" }
 
 type goodsTypeRow struct {
-	ID                   int64     `gorm:"primaryKey;autoIncrement;column:id"`
-	Code                 string    `gorm:"size:191;column:code;uniqueIndex:idx_goods_types_code_unique,where:code <> ''"`
-	Name                 string    `gorm:"column:name;not null"`
-	Active               int       `gorm:"column:active;not null;default:1"`
-	SortOrder            int       `gorm:"column:sort_order;not null;default:0"`
-	AutomationCategory   string    `gorm:"size:191;column:automation_category;not null;default:automation;uniqueIndex:idx_goods_types_automation_unique"`
-	AutomationPluginID   string    `gorm:"size:191;column:automation_plugin_id;not null;default:'';uniqueIndex:idx_goods_types_automation_unique"`
-	AutomationInstanceID string    `gorm:"size:191;column:automation_instance_id;not null;default:'';uniqueIndex:idx_goods_types_automation_unique"`
-	CreatedAt            time.Time `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt            time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
+	AutomationConfigCipher string    `gorm:"column:automation_config_cipher;type:text"`
+	ID                     int64     `gorm:"primaryKey;autoIncrement;column:id"`
+	Code                   string    `gorm:"size:191;column:code;uniqueIndex:idx_goods_types_code_unique,where:code <> ''"`
+	Name                   string    `gorm:"column:name;not null"`
+	Active                 int       `gorm:"column:active;not null;default:1"`
+	SortOrder              int       `gorm:"column:sort_order;not null;default:0"`
+	AutomationCategory     string    `gorm:"size:191;column:automation_category;not null;default:automation"`
+	AutomationPluginID     string    `gorm:"size:191;column:automation_plugin_id;not null;default:''"`
+	AutomationInstanceID   string    `gorm:"size:191;column:automation_instance_id;not null;default:''"`
+	CreatedAt              time.Time `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt              time.Time `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 
 func (goodsTypeRow) TableName() string { return "goods_types" }

@@ -18,16 +18,17 @@ func (r *GormRepo) ListGoodsTypes(ctx context.Context) ([]domain.GoodsType, erro
 	out := make([]domain.GoodsType, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.GoodsType{
-			ID:                   row.ID,
-			Code:                 row.Code,
-			Name:                 row.Name,
-			Active:               row.Active == 1,
-			SortOrder:            row.SortOrder,
-			AutomationCategory:   row.AutomationCategory,
-			AutomationPluginID:   row.AutomationPluginID,
-			AutomationInstanceID: row.AutomationInstanceID,
-			CreatedAt:            row.CreatedAt,
-			UpdatedAt:            row.UpdatedAt,
+			ID:                     row.ID,
+			Code:                   row.Code,
+			Name:                   row.Name,
+			Active:                 row.Active == 1,
+			SortOrder:              row.SortOrder,
+			AutomationCategory:     row.AutomationCategory,
+			AutomationPluginID:     row.AutomationPluginID,
+			AutomationInstanceID:   row.AutomationInstanceID,
+			AutomationConfigCipher: row.AutomationConfigCipher,
+			CreatedAt:              row.CreatedAt,
+			UpdatedAt:              row.UpdatedAt,
 		})
 	}
 	return out, nil
@@ -41,16 +42,17 @@ func (r *GormRepo) GetGoodsType(ctx context.Context, id int64) (domain.GoodsType
 		return domain.GoodsType{}, r.ensure(err)
 	}
 	return domain.GoodsType{
-		ID:                   row.ID,
-		Code:                 row.Code,
-		Name:                 row.Name,
-		Active:               row.Active == 1,
-		SortOrder:            row.SortOrder,
-		AutomationCategory:   row.AutomationCategory,
-		AutomationPluginID:   row.AutomationPluginID,
-		AutomationInstanceID: row.AutomationInstanceID,
-		CreatedAt:            row.CreatedAt,
-		UpdatedAt:            row.UpdatedAt,
+		ID:                     row.ID,
+		Code:                   row.Code,
+		Name:                   row.Name,
+		Active:                 row.Active == 1,
+		SortOrder:              row.SortOrder,
+		AutomationCategory:     row.AutomationCategory,
+		AutomationPluginID:     row.AutomationPluginID,
+		AutomationInstanceID:   row.AutomationInstanceID,
+		AutomationConfigCipher: row.AutomationConfigCipher,
+		CreatedAt:              row.CreatedAt,
+		UpdatedAt:              row.UpdatedAt,
 	}, nil
 
 }
@@ -58,15 +60,25 @@ func (r *GormRepo) GetGoodsType(ctx context.Context, id int64) (domain.GoodsType
 func (r *GormRepo) CreateGoodsType(ctx context.Context, gt *domain.GoodsType) error {
 
 	row := goodsTypeRow{
-		Code:                 strings.TrimSpace(gt.Code),
-		Name:                 gt.Name,
-		Active:               boolToInt(gt.Active),
-		SortOrder:            gt.SortOrder,
-		AutomationCategory:   gt.AutomationCategory,
-		AutomationPluginID:   gt.AutomationPluginID,
-		AutomationInstanceID: gt.AutomationInstanceID,
+		Code:                   strings.TrimSpace(gt.Code),
+		Name:                   gt.Name,
+		Active:                 boolToInt(gt.Active),
+		SortOrder:              gt.SortOrder,
+		AutomationCategory:     gt.AutomationCategory,
+		AutomationPluginID:     gt.AutomationPluginID,
+		AutomationInstanceID:   gt.AutomationInstanceID,
+		AutomationConfigCipher: gt.AutomationConfigCipher,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM replaces a zero integer with the column default on insert.
+	if err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if !gt.Active && row.Active != 0 {
+			return tx.Model(&row).UpdateColumn("active", 0).Error
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	gt.ID = row.ID
@@ -79,14 +91,15 @@ func (r *GormRepo) CreateGoodsType(ctx context.Context, gt *domain.GoodsType) er
 func (r *GormRepo) UpdateGoodsType(ctx context.Context, gt domain.GoodsType) error {
 
 	return r.gdb.WithContext(ctx).Model(&goodsTypeRow{}).Where("id = ?", gt.ID).Updates(map[string]any{
-		"code":                   strings.TrimSpace(gt.Code),
-		"name":                   gt.Name,
-		"active":                 boolToInt(gt.Active),
-		"sort_order":             gt.SortOrder,
-		"automation_category":    gt.AutomationCategory,
-		"automation_plugin_id":   gt.AutomationPluginID,
-		"automation_instance_id": gt.AutomationInstanceID,
-		"updated_at":             time.Now(),
+		"code":                     strings.TrimSpace(gt.Code),
+		"name":                     gt.Name,
+		"active":                   boolToInt(gt.Active),
+		"sort_order":               gt.SortOrder,
+		"automation_category":      gt.AutomationCategory,
+		"automation_plugin_id":     gt.AutomationPluginID,
+		"automation_instance_id":   gt.AutomationInstanceID,
+		"automation_config_cipher": gt.AutomationConfigCipher,
+		"updated_at":               time.Now(),
 	}).Error
 
 }

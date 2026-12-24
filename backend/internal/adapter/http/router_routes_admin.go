@@ -147,6 +147,7 @@ func (adminRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware
 		admin.GET("/goods-types", handler.AdminGoodsTypes)
 		admin.POST("/goods-types", handler.AdminGoodsTypeCreate)
 		admin.POST("/goods-types/:id/sync-automation", handler.AdminGoodsTypeSyncAutomation)
+		admin.GET("/goods-types/:id/automation-config", handler.AdminGoodsConfig)
 		admin.GET("/goods-types/:id/automation-options", handler.AdminGoodsTypeAutomationOptions)
 		admin.GET("/goods-types/:id/capabilities", handler.AdminGoodsTypeCapabilitiesGet)
 		admin.PATCH("/goods-types/:id/capabilities", handler.AdminGoodsTypeCapabilitiesUpdate)

@@ -204,7 +204,7 @@ func application(cfg config.Config) *http.Server {
 	pluginMgr.StartEnabled(context.Background())
 
 	catalogSvc := appcatalog.NewService(repoSQLite, repoSQLite, repoSQLite)
-	goodsTypeSvc := appgoodstype.NewService(repoSQLite, repoSQLite)
+	goodsTypeSvc := appgoodstype.NewService(repoSQLite, repoSQLite).WithConnections(pluginMgr)
 	cartSvc := appcart.NewService(repoSQLite, repoSQLite, repoSQLite)
 	broker := sse.NewBroker(repoSQLite)
 	automationResolver := automation.NewResolver(repoSQLite, pluginMgr, repoSQLite, repoSQLite)

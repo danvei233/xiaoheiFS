@@ -125,7 +125,7 @@
           <ElTableColumn label="Actions" width="280" fixed="right">
             <template #default="{ row }">
               <div class="table-actions">
-                <ElButton v-if="canCreate" link type="primary" @click="openInstanceDialog(row)">
+                <ElButton v-if="canCreate && ['sms', 'kyc'].includes(row.category)" link type="primary" @click="openInstanceDialog(row)">
                   Add Instance
                 </ElButton>
                 <ElButton
@@ -136,7 +136,7 @@
                 >
                   Methods
                 </ElButton>
-                <ElButton v-if="canPluginView" link type="primary" @click="openConfigDialog(row)">
+                <ElButton v-if="canPluginView && row.category !== 'automation'" link type="primary" @click="openConfigDialog(row)">
                   Config
                 </ElButton>
                 <ElPopconfirm

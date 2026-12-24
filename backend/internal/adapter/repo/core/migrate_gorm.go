@@ -88,7 +88,7 @@ func migrateGorm(db *gorm.DB) error {
 		if err := createMissingTablesOnly(db, models); err != nil {
 			return err
 		}
-		for model, fields := range map[any][]string{&planGroupRow{}: {"UpstreamPaused"}, &packageRow{}: {"PriceSync", "PricePercent", "Quotas"}, &resizeTaskRow{}: {"HostID", "RequestID", "Controller", "UpstreamTaskID", "Attempts", "NextCheckAt", "LastError"}, &provisionJobRow{}: {"UpstreamTaskID", "RequestID", "Controller"}, &operationRow{}: {"RequestID", "Controller"}} {
+		for model, fields := range map[any][]string{&goodsTypeRow{}: {"AutomationConfigCipher"}, &planGroupRow{}: {"UpstreamPaused"}, &packageRow{}: {"PriceSync", "PricePercent", "Quotas"}, &resizeTaskRow{}: {"HostID", "RequestID", "Controller", "UpstreamTaskID", "Attempts", "NextCheckAt", "LastError"}, &provisionJobRow{}: {"UpstreamTaskID", "RequestID", "Controller"}, &operationRow{}: {"RequestID", "Controller"}} {
 			for _, field := range fields {
 				if !db.Migrator().HasColumn(model, field) {
 					if err := db.Migrator().AddColumn(model, field); err != nil {
@@ -114,6 +114,9 @@ func migrateGorm(db *gorm.DB) error {
 		if err := fixMySQLTextColumns(db); err != nil {
 			return err
 		}
+	}
+	if err := migrateGoodsConnections(db); err != nil {
+		return err
 	}
 	if err := repairTimestampNulls(db, models); err != nil {
 		return err
@@ -294,6 +297,46 @@ func fixMySQLTextColumns(db *gorm.DB) error {
 		if err := db.Exec(stmt).Error; err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// Only pre-migration rows have a NULL cipher. Move their encrypted credentials
+// without decrypting them or touching unbound installations or other categories.
+func migrateGoodsConnections(db *gorm.DB) error {
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		var rows []goodsTypeRow
+		if err := tx.Where("automation_config_cipher IS NULL").Find(&rows).Error; err != nil {
+			return err
+		}
+		moved := make(map[int64]string)
+		for _, row := range rows {
+			var p pluginInstallationRow
+			if err := tx.Where("category = ? AND plugin_id = ? AND instance_id = ?", "automation", row.AutomationPluginID, row.AutomationInstanceID).Limit(1).Find(&p).Error; err != nil {
+				return err
+			}
+			res := tx.Model(&goodsTypeRow{}).Where("id = ? AND automation_config_cipher IS NULL", row.ID).UpdateColumn("automation_config_cipher", p.ConfigCipher)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 1 && p.ConfigCipher != "" {
+				moved[p.ID] = p.ConfigCipher
+			}
+		}
+		// Some imported databases do not have the old uniqueness constraint.
+		// Copy all references before clearing a shared legacy connection.
+		for id, cipher := range moved {
+			if err := tx.Model(&pluginInstallationRow{}).Where("id = ? AND config_cipher = ?", id, cipher).UpdateColumn("config_cipher", "").Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	const oldIndex = "idx_goods_types_automation_unique"
+	if db.Migrator().HasIndex(&goodsTypeRow{}, oldIndex) {
+		return db.Migrator().DropIndex(&goodsTypeRow{}, oldIndex)
 	}
 	return nil
 }

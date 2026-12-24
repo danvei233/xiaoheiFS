@@ -10,6 +10,12 @@ func MissingBeianNumber(index int) error {
 }
 
 var (
+	ErrPluginInstanceCreationDisabled = errors.New("该插件不支持手动添加实例")
+	ErrUseGoodsConfig                 = errors.New("请在售卖目录中按商品类型配置自动化连接")
+	ErrGoodsConfigChanged             = errors.New("商品类型的对接配置已变更，请刷新后重试")
+)
+
+var (
 	ErrCopyrightRequired = errors.New("版权信息不能为空")
 	ErrCopyrightTooLong  = errors.New("版权信息不能超过200字")
 )
@@ -296,4 +302,4 @@ var (
 	ErrCatalogPaused      = errors.New("上游线路暂停销售，请选择其他线路")
 )
 
-var ErrCatalogSource = errors.New("自动化实例已更换，请核对上游绑定，不能跨实例套用旧编号")
+var ErrCatalogSource = errors.New("商品类型的对接已更换，请核对上游绑定，不能跨上游套用旧编号")

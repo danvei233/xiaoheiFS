@@ -495,6 +495,8 @@ export const syncGoodsTypeAutomation = (id: number | string, scopes: CatalogScop
   scopes.forEach((scope) => params.append("scope", scope));
   return http.post(`/admin/api/v1/goods-types/${id}/sync-automation`, null, { params });
 };
+export const getGoodsTypeAutomationConfig = (id: number) =>
+  http.get<{plugin_id:string; config_json:string}>(`/admin/api/v1/goods-types/${id}/automation-config`);
 export const getGoodsTypeAutomationOptions = (id: number | string) =>
   http.get<{
     line_items?: Array<{ id?: number; name?: string; area_id?: number; state?: number }>;

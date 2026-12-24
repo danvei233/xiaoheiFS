@@ -17,6 +17,8 @@ import (
 )
 
 type PluginInstanceClient struct {
+	goods      appports.GoodsTypeRepository
+	binding    domain.GoodsType
 	mgr        *plugins.Manager
 	pluginID   string
 	instanceID string
@@ -64,6 +66,9 @@ func (c *PluginInstanceClient) withTimeout(ctx context.Context, action string) (
 func (c *PluginInstanceClient) client(ctx context.Context) (pluginv1.AutomationServiceClient, error) {
 	if c.mgr == nil {
 		return nil, fmt.Errorf("plugin manager missing")
+	}
+	if c.goods != nil {
+		return c.mgr.GoodsClient(ctx, c.goods, c.binding)
 	}
 	cli, _, err := c.mgr.GetAutomationClient(ctx, c.pluginID, c.instanceID)
 	return cli, err
@@ -267,5 +272,8 @@ func (c *PluginInstanceClient) LookupTask(ctx context.Context, hostID int64, tas
 
 // VPSRefundAllowed uses the current encrypted configuration, including for old orders.
 func (c *PluginInstanceClient) VPSRefundAllowed(ctx context.Context) bool {
+	if c.goods != nil && c.pluginID == "mofang_openapi" {
+		return c.mgr.GoodsRefundAllowed(ctx, c.goods, c.binding)
+	}
 	return c.pluginID != "mofang_openapi" || c.mgr != nil && c.mgr.FinanceRefundAllowed(ctx, c.instanceID)
 }

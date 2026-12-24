@@ -418,16 +418,20 @@ class _PluginsSettingsScreenState extends State<PluginsSettingsScreen> {
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                         child: Row(
                           children: [
-                            OutlinedButton(
-                              onPressed: () => _openConfig(row),
-                              child: const Text('配置'),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton(
-                              onPressed: () => _addInstance(row),
-                              child: const Text('新增实例'),
-                            ),
-                            const SizedBox(width: 8),
+                            if (cat != 'automation') ...[
+                              OutlinedButton(
+                                onPressed: () => _openConfig(row),
+                                child: const Text('配置'),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            if (cat == 'sms' || cat == 'kyc') ...[
+                              OutlinedButton(
+                                onPressed: () => _addInstance(row),
+                                child: const Text('新增实例'),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                             TextButton(
                               onPressed: () => _deleteInstance(row),
                               child: const Text('卸载', style: TextStyle(color: Color(0xFFD32F2F))),

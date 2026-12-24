@@ -58,7 +58,7 @@
               <ElTableColumn prop="id" label="ID" width="90" />
               <ElTableColumn prop="name" label="名称" min-width="180" />
               <ElTableColumn prop="code" label="代码" min-width="150" />
-              <ElTableColumn label="自动化实例" min-width="220">
+              <ElTableColumn label="自动化插件" min-width="220">
                 <template #default="{ row }">{{ formatAutomationBinding(row) }}</template>
               </ElTableColumn>
               <ElTableColumn prop="sort_order" label="排序" width="90" />
@@ -645,7 +645,7 @@
     fetchAdminGoodsTypeCapabilities,
     fetchAdminGoodsTypes,
     fetchAdminPackages,
-    fetchAdminPluginInstanceConfig,
+    fetchAdminGoodsConfig,
     fetchAdminPluginInstanceConfigSchema,
     fetchAdminPlanGroups,
     fetchAdminPlugins,
@@ -658,7 +658,6 @@
     updateAdminBillingCycle,
     updateAdminGoodsType,
     updateAdminGoodsTypeCapabilities,
-    updateAdminPluginInstanceConfig,
     updateAdminPackage,
     updateAdminPlanGroup,
     updateAdminRegion,
@@ -988,12 +987,12 @@
   })
 
   const automationOptions = computed(() =>
-    automationPlugins.value.map((item) => {
+    automationPlugins.value.filter(item => !item.instance_id || item.instance_id === 'default').map((item) => {
       const pluginId = String(item.plugin_id || '').trim()
       const instanceId = String(item.instance_id || 'default').trim() || 'default'
       return {
         value: `${pluginId}:${instanceId}`,
-        label: `${pluginId}/${instanceId}${item.enabled ? '（启用）' : '（未启用）'}`
+        label: `${pluginId}${item.enabled ? '（启用）' : '（未启用）'}`
       }
     })
   )
@@ -1270,7 +1269,7 @@
     const pluginId = String(row.automation_plugin_id || '').trim()
     const instanceId = String(row.automation_instance_id || '').trim()
     if (!pluginId || !instanceId) return raw ? '' : '-'
-    return raw ? `${pluginId}:${instanceId}` : `${pluginId}/${instanceId}`
+    return raw ? `${pluginId}:${instanceId}` : pluginId
   }
 
   function formatCapacity(value?: number | null) {
@@ -1483,7 +1482,7 @@
           active: row.active,
           sort_order: row.sort_order,
           automation_plugin_id: row.automation_plugin_id,
-          automation_instance_id: row.automation_instance_id,
+          automation_instance_id: 'default',
           resize_enabled: true,
           refund_enabled: true
         }
@@ -1523,13 +1522,16 @@
     try {
       const [schemaResponse, configResponse] = await Promise.all([
         fetchAdminPluginInstanceConfigSchema('automation', pluginId, instanceId),
-        fetchAdminPluginInstanceConfig('automation', pluginId, instanceId)
+        goodsTypeForm.value.id && goodsTypes.value.some(g => g.id === goodsTypeForm.value.id && g.automation_plugin_id === pluginId)
+          ? fetchAdminGoodsConfig(goodsTypeForm.value.id)
+          : { config_json: '{}', plugin_id: pluginId }
       ])
 
       if (requestId !== automationConfigRequestId) {
         return
       }
 
+      if (configResponse.plugin_id !== pluginId) throw new Error('商品类型已变更，请刷新重试')
       automationConfigSchemaJson.value = normalizePrettyJson(schemaResponse.json_schema)
       automationConfigJson.value = normalizePrettyJson(configResponse.config_json)
     } catch (error: any) {
@@ -1558,6 +1560,7 @@
     if (!form.code.trim()) return ElMessage.error('请输入商品类型代码')
     const pluginId = form.automation_plugin_id.trim()
     const instanceId = form.automation_instance_id.trim()
+    if (automationConfigLoading.value || automationConfigError.value || !pluginId) return ElMessage.error('请先加载自动化插件配置')
     let configJson = ''
 
     if (pluginId && instanceId) {
@@ -1577,7 +1580,7 @@
         active: form.active,
         sort_order: form.sort_order,
         automation_plugin_id: pluginId,
-        automation_instance_id: instanceId
+        automation_config_json: configJson
       }
       let currentId = form.id
       if (form.id) await updateAdminGoodsType(form.id, payload)
@@ -1587,14 +1590,6 @@
           resize_enabled: form.resize_enabled,
           refund_enabled: form.refund_enabled
         })
-      }
-      if (pluginId && instanceId) {
-        await updateAdminPluginInstanceConfig(
-          'automation',
-          pluginId,
-          instanceId,
-          configJson || '{}'
-        )
       }
       goodsTypeDialogVisible.value = false
       ElMessage.success('商品类型已保存')

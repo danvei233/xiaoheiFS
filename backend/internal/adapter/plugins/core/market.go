@@ -28,7 +28,7 @@ func (m *Manager) Stage(root, category, id, version string, data []byte, key ed2
 }
 func (m *Manager) Halt(list []domain.PluginInstallation) {
 	for _, inst := range list {
-		m.runtime.Stop(inst.Category, inst.PluginID, inst.InstanceID)
+		m.stopInstallation(inst.Category, inst.PluginID, inst.InstanceID)
 	}
 }
 func (m *Manager) Resume(list []domain.PluginInstallation) error {
