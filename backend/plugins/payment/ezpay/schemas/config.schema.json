@@ -2,42 +2,19 @@
   "title": "EZPay",
   "type": "object",
   "properties": {
-    "gateway_base_url": {
-      "type": "string",
-      "title": "Gateway Base URL",
-      "default": "https://www.ezfpy.cn",
-      "description": "e.g. https://www.ezfpy.cn"
-    },
-    "submit_path": {
-      "type": "string",
-      "title": "Submit Path",
-      "default": "mapi.php",
-      "description": "Common values: submit.php (redirect) or mapi.php (API pay). Ignored when submit_url is set."
-    },
-    "submit_url": {
-      "type": "string",
-      "title": "Submit URL (optional override)",
-      "default": "",
-      "description": "If empty, {gateway_base_url}/{submit_path} is used."
-    },
-    "query_api_url": {
-      "type": "string",
-      "title": "Query API URL (optional)",
-      "default": "",
-      "description": "PHP-SDK-style: {gateway_base_url}/api.php?act=order ; Findorder: {gateway_base_url}/api/findorder"
-    },
-    "pid": { "type": "string", "title": "Merchant PID" },
-    "merchant_key": { "type": "string", "title": "Merchant Key", "format": "password", "x-secret": true },
-    "site_name": { "type": "string", "title": "Site Name (optional)", "default": "" },
-    "sign_type": { "type": "string", "title": "Sign Type", "default": "MD5" },
-    "sign_key_mode": {
-      "type": "string",
-      "title": "Sign Key Mode",
-      "default": "plain",
-      "enum": ["plain", "amp_key"],
-      "description": "plain => md5(query + key); amp_key => md5(query + '&key=' + key)"
-    },
-    "timeout_sec": { "type": "integer", "title": "HTTP Timeout (sec)", "default": 10, "minimum": 1, "maximum": 60 }
+    "gateway_base_url": {"type": "string", "title": "网关地址", "description": "商户确认的 HTTPS 网关，例如 https://pay.example.com。配置完整提交地址后可留空。"},
+    "submit_path": {"type": "string", "title": "提交路径", "default": "mapi.php", "description": "mapi.php 使用接口下单，submit.php 通过表单跳转。"},
+    "submit_url": {"type": "string", "title": "完整提交地址（可选）", "description": "覆盖网关地址与提交路径。"},
+    "query_api_url": {"type": "string", "title": "查单接口（可选）", "description": "默认使用提交地址同目录下的 api.php?act=order。兼容 /api/findorder。"},
+    "pid": {"type": "string", "title": "Merchant PID"},
+    "merchant_key": {"type": "string", "title": "Merchant Key", "format": "password", "x-secret": true},
+    "site_name": {"type": "string", "title": "Site Name (optional)", "default": ""},
+    "sign_type": {"type": "string", "title": "Sign Type", "default": "MD5"},
+    "sign_key_mode": {"type": "string", "title": "Sign Key Mode", "default": "plain", "enum": ["plain", "amp_key"], "description": "plain => md5(query + key); amp_key => md5(query + '&key=' + key)"},
+    "timeout_sec": {"type": "integer", "title": "HTTP Timeout (sec)", "default": 10, "minimum": 1, "maximum": 60},
+    "order_expire_minutes": {"type": "integer", "title": "插件缓存分钟数", "minimum": 1, "maximum": 120, "default": 5, "description": "仅控制相同支付请求的本地缓存，不代表渠道订单失效。"},
+    "refund_enabled": {"type": "boolean", "title": "允许原路退款", "default": false, "description": "仅在商户后台已开启订单退款 API 且确认支持 api.php?act=refund 后启用。"},
+    "key": {"type": "string", "format": "password", "x-secret": true, "title": "旧版商户密钥"}
   },
   "required": ["pid", "merchant_key"]
 }

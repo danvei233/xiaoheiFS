@@ -11,6 +11,7 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	appshared "xiaoheiplay/internal/app/shared"
 )
 
 type planSeed struct {
@@ -89,12 +90,6 @@ func SeedIfEmpty(gdb *gorm.DB) error {
 		{ImageID: 0, Name: "Debian 12", Type: "linux", Enabled: 1},
 		{ImageID: 0, Name: "Windows Server 2022", Type: "windows", Enabled: 1},
 	}
-
-	provisionBody := `<!DOCTYPE html><html><body><h2>VPS Provisioned</h2><p>Hi {{.user.username}},</p><p>Your VPS for order <strong>{{.order.no}}</strong> is now active.</p></body></html>`
-	expireBody := `<!DOCTYPE html><html><body><h2>VPS Expiration Reminder</h2><p>Hi {{.user.username}},</p><p>Your VPS <strong>{{.vps.name}}</strong> will expire on <strong>{{.vps.expire_at}}</strong>.</p></body></html>`
-	approvedBody := `<!DOCTYPE html><html><body><h2>Order Approved</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been approved.</p></body></html>`
-	rejectedBody := `<!DOCTYPE html><html><body><h2>Order Rejected</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been rejected.</p></body></html>`
-	passwordResetBody := `<!DOCTYPE html><html><body><h2>Password Reset</h2><p>Hi {{.user.username}},</p><p>Your reset token is: <strong>{{.token}}</strong></p></body></html>`
 
 	permissionGroups := []permissionGroupSeedRow{
 		{Name: "超级管理员", Description: "拥有所有权限", PermissionsJSON: `["*"]`},
@@ -202,25 +197,8 @@ func SeedIfEmpty(gdb *gorm.DB) error {
 			}
 		}
 
-		emailTemplates := []emailTemplateSeedRow{
-			{Name: "provision_success", Subject: "VPS Provisioned: Order {{.order.no}}", Body: provisionBody, Enabled: 1},
-			{Name: "expire_reminder", Subject: "VPS Expiration Reminder: {{.vps.name}}", Body: expireBody, Enabled: 1},
-			{Name: "order_approved", Subject: "Order Approved: {{.order.no}}", Body: approvedBody, Enabled: 1},
-			{Name: "order_rejected", Subject: "Order Rejected: {{.order.no}}", Body: rejectedBody, Enabled: 1},
-			{Name: "password_reset", Subject: "Password Reset", Body: passwordResetBody, Enabled: 1},
-			{Name: "register_verify_code", Subject: "注册验证码", Body: "您好，您的注册验证码是：{{code}}，请在有效期内完成验证。", Enabled: 1},
-			{Name: "login_ip_change_alert", Subject: "登录提醒", Body: "您的账号于 {{time}} 在 {{city}} 登录（IP：{{ip}}）。如非本人操作请立即修改密码。", Enabled: 1},
-			{Name: "password_reset_verify_code", Subject: "找回密码验证码", Body: "您好，您正在进行找回密码操作，验证码：{{code}}，10分钟内有效。", Enabled: 1},
-			{Name: "email_bind_verify_code", Subject: "邮箱绑定验证码", Body: "您的邮箱绑定验证码：{{code}}，10分钟内有效。", Enabled: 1},
-			{Name: "email_change_alert_old_contact", Subject: "邮箱变更安全提醒", Body: "您的账号邮箱已于 {{time}} 从 {{old_email}} 修改为 {{new_email}}。如非本人操作，请立即修改密码并检查账号安全。", Enabled: 1},
-		}
-		for i := range emailTemplates {
-			if err := tx.Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "name"}},
-				DoNothing: true,
-			}).Create(&emailTemplates[i]).Error; err != nil {
-				return err
-			}
+		if err := ensureDefaultEmailTemplates(tx); err != nil {
+			return err
 		}
 
 		for i := range permissionGroups {
@@ -418,7 +396,7 @@ func generateSecureSeedPassword() string {
 
 func ensureSettingNotBlank(gdb *gorm.DB, key, defaultValue string) error {
 	var row settingSeedRow
-	err := gdb.Where("`key` = ?", key).Take(&row).Error
+	err := gdb.Where(clause.Eq{Column: "key", Value: key}).Take(&row).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return gdb.Create(&settingSeedRow{
@@ -432,7 +410,7 @@ func ensureSettingNotBlank(gdb *gorm.DB, key, defaultValue string) error {
 	if strings.TrimSpace(row.ValueJSON) != "" {
 		return nil
 	}
-	return gdb.Model(&settingSeedRow{}).Where("`key` = ?", key).Updates(map[string]any{
+	return gdb.Model(&settingSeedRow{}).Where(clause.Eq{Column: "key", Value: key}).Updates(map[string]any{
 		"value_json": defaultValue,
 		"updated_at": time.Now(),
 	}).Error
@@ -449,23 +427,12 @@ func EnsureMessageTemplateDefaults(gdb *gorm.DB) error {
 }
 
 func ensureDefaultEmailTemplates(gdb *gorm.DB) error {
-	templates := []emailTemplateSeedRow{
-		{Name: "provision_success", Subject: "VPS Provisioned: Order {{.order.no}}", Body: `<!DOCTYPE html><html><body><h2>VPS Provisioned</h2><p>Hi {{.user.username}},</p><p>Your VPS for order <strong>{{.order.no}}</strong> is now active.</p></body></html>`, Enabled: 1},
-		{Name: "expire_reminder", Subject: "VPS Expiration Reminder: {{.vps.name}}", Body: `<!DOCTYPE html><html><body><h2>VPS Expiration Reminder</h2><p>Hi {{.user.username}},</p><p>Your VPS <strong>{{.vps.name}}</strong> will expire on <strong>{{.vps.expire_at}}</strong>.</p></body></html>`, Enabled: 1},
-		{Name: "order_approved", Subject: "Order Approved: {{.order.no}}", Body: `<!DOCTYPE html><html><body><h2>Order Approved</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been approved.</p></body></html>`, Enabled: 1},
-		{Name: "order_rejected", Subject: "Order Rejected: {{.order.no}}", Body: `<!DOCTYPE html><html><body><h2>Order Rejected</h2><p>Hi {{.user.username}},</p><p>Your order <strong>{{.order.no}}</strong> has been rejected.</p></body></html>`, Enabled: 1},
-		{Name: "password_reset", Subject: "Password Reset", Body: `<!DOCTYPE html><html><body><h2>Password Reset</h2><p>Hi {{.user.username}},</p><p>Your reset token is: <strong>{{.token}}</strong></p></body></html>`, Enabled: 1},
-		{Name: "register_verify_code", Subject: "注册验证码", Body: "您好，您的注册验证码是：{{code}}，请在有效期内完成验证。", Enabled: 1},
-		{Name: "login_ip_change_alert", Subject: "登录提醒", Body: "您的账号于 {{time}} 在 {{city}} 登录（IP：{{ip}}）。如非本人操作请立即修改密码。", Enabled: 1},
-		{Name: "password_reset_verify_code", Subject: "找回密码验证码", Body: "您好，您正在进行找回密码操作，验证码：{{code}}，10分钟内有效。", Enabled: 1},
-		{Name: "email_bind_verify_code", Subject: "邮箱绑定验证码", Body: "您的邮箱绑定验证码：{{code}}，10分钟内有效。", Enabled: 1},
-		{Name: "email_change_alert_old_contact", Subject: "邮箱变更安全提醒", Body: "您的账号邮箱已于 {{time}} 从 {{old_email}} 修改为 {{new_email}}。如非本人操作，请立即修改密码并检查账号安全。", Enabled: 1},
-	}
-	for i := range templates {
+	for _, tmpl := range appshared.DefaultEmailTemplates() {
+		row := emailTemplateSeedRow{Name: tmpl.Name, Subject: tmpl.Subject, Body: tmpl.Body, Enabled: 1}
 		if err := gdb.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "name"}},
 			DoNothing: true,
-		}).Create(&templates[i]).Error; err != nil {
+		}).Create(&row).Error; err != nil {
 			return err
 		}
 	}
@@ -500,7 +467,7 @@ func ensureDefaultSMSTemplates(gdb *gorm.DB) error {
 	}
 	if len(existing) == 0 {
 		var legacy settingSeedRow
-		if err := gdb.Where("`key` = ?", "sms_templates_json").Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: "sms_templates_json"}).Take(&legacy).Error; err == nil {
 			var parsed []smsTemplateSeed
 			if json.Unmarshal([]byte(strings.TrimSpace(legacy.ValueJSON)), &parsed) == nil && len(parsed) > 0 {
 				defaultItems = parsed
@@ -536,7 +503,7 @@ func ensureDefaultSMSTemplates(gdb *gorm.DB) error {
 				return err
 			}
 		}
-		return gdb.Where("`key` = ?", "sms_templates_json").Delete(&settingSeedRow{}).Error
+		return gdb.Where(clause.Eq{Column: "key", Value: "sms_templates_json"}).Delete(&settingSeedRow{}).Error
 	}
 
 	byName := map[string]bool{}
@@ -563,7 +530,7 @@ func ensureDefaultSMSTemplates(gdb *gorm.DB) error {
 			return err
 		}
 	}
-	return gdb.Where("`key` = ?", "sms_templates_json").Delete(&settingSeedRow{}).Error
+	return gdb.Where(clause.Eq{Column: "key", Value: "sms_templates_json"}).Delete(&settingSeedRow{}).Error
 }
 
 func ensureDefaultListSettingValues(gdb *gorm.DB) error {
@@ -580,13 +547,13 @@ func ensureDefaultListSettingValues(gdb *gorm.DB) error {
 			return err
 		}
 		if count > 0 {
-			_ = gdb.Where("`key` = ?", key).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: key}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		values := append([]string{}, fallback...)
 		loadedFromLegacy := false
 		var legacy settingSeedRow
-		if err := gdb.Where("`key` = ?", key).Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: key}).Take(&legacy).Error; err == nil {
 			var parsed []string
 			if json.Unmarshal([]byte(strings.TrimSpace(legacy.ValueJSON)), &parsed) == nil {
 				values = parsed
@@ -613,7 +580,7 @@ func ensureDefaultListSettingValues(gdb *gorm.DB) error {
 			if err := gdb.Create(&rows).Error; err != nil {
 				return err
 			}
-			_ = gdb.Where("`key` = ?", key).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: key}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		if loadedFromLegacy {
@@ -630,6 +597,7 @@ func ensureDefaultListSettingValues(gdb *gorm.DB) error {
 func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 	defaults := map[string]scheduledTaskConfigSeedRow{
 		"vps_refresh":              {TaskKey: "vps_refresh", Enabled: 1, Strategy: "interval", IntervalSec: 300, DailyAt: ""},
+		"order_pending_cleanup":    {TaskKey: "order_pending_cleanup", Enabled: 1, Strategy: "interval", IntervalSec: 600, DailyAt: ""},
 		"order_provision_watchdog": {TaskKey: "order_provision_watchdog", Enabled: 1, Strategy: "interval", IntervalSec: 5, DailyAt: ""},
 		"log_retention_cleanup":    {TaskKey: "log_retention_cleanup", Enabled: 1, Strategy: "daily", IntervalSec: 60, DailyAt: "03:30"},
 		"expire_reminder":          {TaskKey: "expire_reminder", Enabled: 1, Strategy: "daily", IntervalSec: 60, DailyAt: "09:00"},
@@ -641,12 +609,12 @@ func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 			return err
 		}
 		if count > 0 {
-			_ = gdb.Where("`key` = ?", "task."+taskKey).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		row := def
 		var legacy settingSeedRow
-		if err := gdb.Where("`key` = ?", "task."+taskKey).Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Take(&legacy).Error; err == nil {
 			var payload struct {
 				Enabled     *bool   `json:"enabled"`
 				Strategy    *string `json:"strategy"`
@@ -671,7 +639,7 @@ func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 		if err := gdb.Create(&row).Error; err != nil {
 			return err
 		}
-		_ = gdb.Where("`key` = ?", "task."+taskKey).Delete(&settingSeedRow{}).Error
+		_ = gdb.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Delete(&settingSeedRow{}).Error
 	}
 	return nil
 }
@@ -682,11 +650,11 @@ func ensureDefaultRobotWebhooks(gdb *gorm.DB) error {
 		return err
 	}
 	if count > 0 {
-		_ = gdb.Where("`key` = ?", "robot_webhooks").Delete(&settingSeedRow{}).Error
+		_ = gdb.Where(clause.Eq{Column: "key", Value: "robot_webhooks"}).Delete(&settingSeedRow{}).Error
 		return nil
 	}
 	var legacy settingSeedRow
-	if err := gdb.Where("`key` = ?", "robot_webhooks").Take(&legacy).Error; err != nil {
+	if err := gdb.Where(clause.Eq{Column: "key", Value: "robot_webhooks"}).Take(&legacy).Error; err != nil {
 		return nil
 	}
 	type webhookItem struct {
@@ -720,7 +688,7 @@ func ensureDefaultRobotWebhooks(gdb *gorm.DB) error {
 			return err
 		}
 	}
-	return gdb.Where("`key` = ?", "robot_webhooks").Delete(&settingSeedRow{}).Error
+	return gdb.Where(clause.Eq{Column: "key", Value: "robot_webhooks"}).Delete(&settingSeedRow{}).Error
 }
 
 func EnsurePermissionDefaults(gdb *gorm.DB) error {
@@ -877,13 +845,12 @@ func EnsureCMSDefaults(gdb *gorm.DB) error {
 		return nil
 	}
 
-	blocks := []cmsBlockSeedRow{
-		{Page: "home", Type: "hero", Title: "Build on Cloud", Subtitle: "Fast and stable", ContentJSON: `{"buttons":[{"text":"Get Started","url":"/register"}]}`, Lang: "en-US", Visible: 1, SortOrder: 1},
-		{Page: "home", Type: "hero", Title: "云上构建", Subtitle: "稳定高效", ContentJSON: `{"buttons":[{"text":"立即开始","url":"/register"}]}`, Lang: "zh-CN", Visible: 1, SortOrder: 1},
-		{Page: "products", Type: "intro", Title: "Products", Subtitle: "Core cloud services", ContentJSON: `{"items":["vps","storage","cdn"]}`, Lang: "en-US", Visible: 1, SortOrder: 1},
-		{Page: "products", Type: "intro", Title: "产品", Subtitle: "核心云服务", ContentJSON: `{"items":["vps","storage","cdn"]}`, Lang: "zh-CN", Visible: 1, SortOrder: 1},
-	}
-	return gdb.Create(&blocks).Error
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		if err := seedPortalArticles(tx); err != nil {
+			return err
+		}
+		return tx.Create(&cmsBlockSeedRow{Page: "home", Type: "hero", Title: "首页首屏", ContentJSON: "{}", Lang: "zh-CN", Visible: 1, SortOrder: 1}).Error
+	})
 }
 
 func ensurePermissionInGroup(gdb *gorm.DB, groupName string, permission string) error {
@@ -943,7 +910,7 @@ func boolToInt(v bool) int {
 
 func getSettingInt(gdb *gorm.DB, key string, fallback int) int {
 	var setting settingSeedRow
-	if err := gdb.Where("`key` = ?", key).Take(&setting).Error; err != nil {
+	if err := gdb.Where(clause.Eq{Column: "key", Value: key}).Take(&setting).Error; err != nil {
 		return fallback
 	}
 	val, err := strconv.Atoi(setting.ValueJSON)
@@ -1188,8 +1155,8 @@ type cmsBlockSeedRow struct {
 	Type        string
 	Title       string
 	Subtitle    string
-	ContentJSON string `gorm:"type:longtext;column:content_json"`
-	CustomHTML  string `gorm:"type:longtext;column:custom_html"`
+	ContentJSON string `gorm:"size:16777217;column:content_json"`
+	CustomHTML  string `gorm:"size:16777217;column:custom_html"`
 	Lang        string
 	Visible     int
 	SortOrder   int       `gorm:"column:sort_order"`

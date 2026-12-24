@@ -1,4 +1,4 @@
-﻿# Cloud VPS Console (Vue 3 + Vite + Pinia + Ant Design Vue)
+﻿# Cloud VPS Console (Vue 3 + Vite + Pinia + TDesign Vue Next)
 
 ## 启动
 
@@ -7,6 +7,18 @@ cd frontend
 npm i
 npm run dev
 ```
+
+## 验证前端
+
+在 `frontend` 目录使用 Node.js 24 执行以下命令。用户控制台、管理端、安装向导和门户共用同一个构建产物。
+
+```bash
+npm ci
+node --test tests/*.test.mjs
+npm run build
+```
+
+测试包含 TDesign 组件注册、异步校验、分页、CMS 编辑和云服务器规格。部署时将 `dist` 的内容放入后端的 `static` 目录。工作目录中如已有单独的 `static-admin`，请先确认管理端和安装向导实际使用的静态目录。
 
 ## 代理配置
 

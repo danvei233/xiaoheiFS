@@ -1,840 +1,302 @@
-<template>
-  <div class="ticket-detail-page">
-    <!-- Page Header -->
-    <div class="page-header">
-      <div class="header-left">
-        <t-button theme="default" variant="outline" @click="goBack" class="back-btn">
-          <ArrowLeftOutlined />
-          返回
-        </t-button>
-        <div class="header-title-section">
-          <div class="title-row">
-            <CustomerServiceOutlined class="title-icon" />
-            <h1 class="page-title">{{ ticket?.subject || "工单详情" }}</h1>
-          </div>
-        </div>
-      </div>
-      <div class="header-actions">
-        <StatusLabel v-if="ticket?.status === 'open'" color="processing" class="status-tag-large">
-          <ClockCircleOutlined />
-          待处理
-        </StatusLabel>
-        <StatusLabel v-else-if="ticket?.status === 'waiting_user'" color="warning" class="status-tag-large">
-          <ExclamationCircleOutlined />
-          等待回复
-        </StatusLabel>
-        <StatusLabel v-else-if="ticket?.status === 'waiting_admin'" color="purple" class="status-tag-large">
-          <SyncOutlined spin />
-          处理中
-        </StatusLabel>
-        <StatusLabel v-else-if="ticket?.status === 'closed'" color="default" class="status-tag-large">
-          <CheckCircleOutlined />
-          已关闭
-        </StatusLabel>
-        <StatusLabel v-else class="status-tag-large">
-          {{ ticket?.status }}
-        </StatusLabel>
-      </div>
-    </div>
-
-    <!-- Main Content -->
-    <div class="content-grid">
-      <!-- Messages Section -->
-      <div class="messages-section">
-        <div class="section-card">
-          <div class="card-header">
-            <CommentOutlined class="card-icon" />
-            <h3 class="card-title">工单记录</h3>
-            <StatusLabel class="message-count">{{ messages.length }} 条消息</StatusLabel>
-          </div>
-
-          <t-loading :loading="loading" class="messages-spin">
-            <!-- Messages List -->
-            <div v-if="messages.length > 0" class="messages-list">
-              <div
-                v-for="(item, index) in messages"
-                :key="item.id || index"
-                class="message-item"
-                :class="{ 'message-admin': item.sender_role === 'admin' }"
-              >
-                <div class="message-avatar">
-                  <t-avatar size="44px" :src="getMessageAvatar(item)">
-                    <template #icon>
-                      <CustomerServiceOutlined v-if="item.sender_role === 'admin'" />
-                      <UserOutlined v-else />
-                    </template>
-                  </t-avatar>
-                  <div v-if="item.sender_role === 'admin'" class="admin-badge">
-                    <CustomerServiceOutlined />
-                  </div>
-                </div>
-                <div class="message-content-wrapper">
-                  <div class="message-header">
-                    <span class="message-author">{{ getUserName(item) }}</span>
-                    <StatusLabel v-if="item.sender_role === 'admin'" size="small" color="blue" class="official-tag">
-                      <CustomerServiceOutlined />
-                      官方
-                    </StatusLabel>
-                    <span class="message-time">{{ formatDate(item.created_at) }}</span>
-                  </div>
-                  <div class="message-body">{{ item.content }}</div>
-                </div>
-              </div>
-            </div>
-
-            <t-empty v-else description="暂无消息" class="empty-messages" />
-
-            <!-- Reply Section -->
-            <div v-if="ticket?.status !== 'closed'" class="reply-section">
-              <t-divider class="reply-divider">
-                <EditOutlined class="divider-icon" />
-                回复工单
-              </t-divider>
-              <div class="reply-box">
-                <t-textarea
-                  v-model="replyContent"
-                  placeholder="请输入您的回复内容..."
-                  :autosize="{minRows:5,maxRows:Math.max(12,5)}"
-                  :maxlength="INPUT_LIMITS.TICKET_CONTENT"
-                  show-limit-number
-                  size="large"
-                  class="reply-textarea"
-                />
-                <div class="reply-actions">
-                  <t-button theme="default" variant="outline"
-                    v-if="ticket?.status === 'open'"
-                    @click="handleClose"
-                    size="large"
-                  >
-                    <CloseCircleOutlined />
-                    关闭工单
-                  </t-button>
-                  <t-button theme="primary" variant="base"
-
-                    @click="handleReply"
-                    :loading="replying"
-                    :disabled="!replyContent.trim()"
-                    size="large"
-                  >
-                    <SendOutlined />
-                    发送回复
-                  </t-button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Closed Alert -->
-            <NoticeBox
-              v-else
-              theme="info"
-
-              class="closed-alert"
-            >
-              <template #icon>
-                <CheckCircleOutlined />
-              </template>
-              <template #title>
-                <span class="alert-title">工单已关闭</span>
-              </template>
-              <template #description>
-                此工单已被关闭，如需继续咨询请创建新工单
-              </template>
-            </NoticeBox>
-          </t-loading>
-        </div>
-      </div>
-
-      <!-- Sidebar -->
-      <div class="sidebar-section">
-        <!-- Ticket Info -->
-        <div class="sidebar-card">
-          <div class="card-header">
-            <FileTextOutlined class="card-icon" />
-            <h3 class="card-title">工单信息</h3>
-          </div>
-          <div class="info-list">
-            <div class="info-item">
-              <IdcardOutlined class="item-icon" />
-              <span class="info-label">工单ID</span>
-              <span class="info-value">#{{ ticket?.id }}</span>
-            </div>
-            <div class="info-item">
-              <ClockCircleOutlined class="item-icon" />
-              <span class="info-label">状态</span>
-              <StatusLabel v-if="ticket?.status === 'open'" color="processing" size="small">
-                <ClockCircleOutlined />
-                待处理
-              </StatusLabel>
-              <StatusLabel v-else-if="ticket?.status === 'waiting_user'" color="warning" size="small">
-                <ExclamationCircleOutlined />
-                等待回复
-              </StatusLabel>
-              <StatusLabel v-else-if="ticket?.status === 'waiting_admin'" color="purple" size="small">
-                <SyncOutlined spin />
-                处理中
-              </StatusLabel>
-              <StatusLabel v-else-if="ticket?.status === 'closed'" color="default" size="small">
-                <CheckCircleOutlined />
-                已关闭
-              </StatusLabel>
-              <StatusLabel v-else size="small">
-                {{ ticket?.status }}
-              </StatusLabel>
-            </div>
-            <div class="info-item">
-              <CalendarOutlined class="item-icon" />
-              <span class="info-label">创建时间</span>
-              <span class="info-value">{{ formatFullDate(ticket?.created_at) }}</span>
-            </div>
-            <div class="info-item">
-              <SyncOutlined class="item-icon spin" />
-              <span class="info-label">最后更新</span>
-              <span class="info-value">{{ formatFullDate(ticket?.updated_at) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Resources -->
-        <div class="sidebar-card">
-          <div class="card-header">
-            <CloudServerOutlined class="card-icon" />
-            <h3 class="card-title">相关资源</h3>
-            <StatusLabel v-if="resources.length > 0" class="resource-count">{{ resources.length }}</StatusLabel>
-          </div>
-          <div v-if="resources.length > 0" class="resources-list">
-            <router-link
-              v-for="(item, index) in resources"
-              :key="index"
-              :to="`/console/vps/${item.resource_id}`"
-              class="resource-item"
-            >
-              <CloudServerOutlined class="resource-icon" />
-              <div class="resource-info">
-                <div class="resource-name">{{ item.resource_name }}</div>
-                <div class="resource-type">{{ item.resource_type }}</div>
-              </div>
-              <ArrowRightOutlined class="resource-arrow" />
-            </router-link>
-          </div>
-          <t-empty v-else description="无关联资源"  class="empty-resources">
-            <template #description>
-              <span class="empty-text">无关联资源</span>
-            </template>
-          </t-empty>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import { message } from "@/ui/feedback";
-import { ArrowLeftIcon as ArrowLeftOutlined, ArrowRightIcon as ArrowRightOutlined, ServerIcon as CloudServerOutlined, SendIcon as SendOutlined, UserIcon as UserOutlined, ServiceIcon as CustomerServiceOutlined, ChatIcon as CommentOutlined, EditIcon as EditOutlined, CloseCircleIcon as CloseCircleOutlined, File1Icon as FileTextOutlined, UserBusinessIcon as IdcardOutlined, TimeIcon as ClockCircleOutlined, CalendarIcon as CalendarOutlined, RefreshIcon as SyncOutlined, CheckCircleIcon as CheckCircleOutlined, ErrorCircleIcon as ExclamationCircleOutlined } from "tdesign-icons-vue-next";
-import { getTicketDetail, addTicketMessage, closeTicket } from "@/services/user";
-import { useAuthStore } from "@/stores/auth";
-import { INPUT_LIMITS } from "@/constants/inputLimits";
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import dayjs from 'dayjs';
+import {
+  CheckCircleFilledIcon,
+  ServerIcon,
+  ChevronRightIcon,
+  ServiceIcon,
+  UserIcon,
+  BookIcon,
+  ArrowUpDown1Icon,
+  TimeIcon,
+} from 'tdesign-icons-vue-next';
+import { getTicketDetail, addTicketMessage, closeTicket, getCmsPosts } from '@/services/user';
+import type { Ticket, TicketMessage, TicketResource } from '@/services/types';
+import { useAuthStore } from '@/stores/auth';
+import { INPUT_LIMITS } from '@/constants/inputLimits';
+import { message } from '@/ui/feedback';
 
 const route = useRoute();
-const router = useRouter();
 const auth = useAuthStore();
-
+const ticket = ref<Ticket>();
+const messages = ref<TicketMessage[]>([]);
+const resources = ref<TicketResource[]>([]);
 const loading = ref(false);
-const replying = ref(false);
-const ticket = ref<any>(null);
-const messages = ref<any[]>([]);
-const resources = ref<any[]>([]);
-const replyContent = ref("");
-
-// Helper function to get QQ avatar URL
-const getQQAvatar = (qq?: string) => {
-  if (!qq) return "";
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
+const reverse = ref(false);
+const content = ref('');
+const closing = ref(false);
+const saving = ref(false);
+const replyBox = ref<HTMLTextAreaElement>();
+const labels: Record<string, string> = {
+  open: '已提交',
+  waiting_user: '待我回复',
+  waiting_admin: '待客服回复',
+  closed: '已结单',
 };
-
-// Get current user's QQ avatar
-const currentUserAvatar = computed(() => {
-  return getQQAvatar(auth.profile?.qq);
+const name = computed(
+  () => auth.profile?.username || messages.value.find((m) => m.sender_role === 'user')?.sender_name || '您',
+);
+const seconds = (time?: string) => (time ? dayjs(time).format('YYYY-MM-DD HH:mm:ss') : '—');
+function jumpToReply() {
+  replyBox.value?.focus();
+  replyBox.value?.scrollIntoView({ block: 'center' });
+}
+const history = computed(() => {
+  const steps: { title: string; time: string; messages: TicketMessage[] }[] = [];
+  function append(title: string, time: string, msg?: TicketMessage) {
+    let stage = steps[steps.length - 1];
+    if (!stage || stage.title !== title) {
+      stage = { title, time, messages: [] };
+      steps.push(stage);
+    }
+    if (msg) stage.messages.push(msg);
+  }
+  const t = ticket.value;
+  if (!t) return [];
+  messages.value.forEach((m, i, all) => {
+    const staff = m.sender_role === 'admin';
+    const ask = staff && i === all.length - 1 && t.status === 'waiting_user';
+    append(i === 0 ? '已建单' : ask ? '待补充' : staff ? '处理中' : '已补充', m.created_at, m);
+  });
+  if (t.status === 'closed') append('已结单', t.updated_at);
+  if (t.status === 'waiting_admin') append('待客服回复', t.updated_at);
+  if (t.status === 'waiting_user' && steps[steps.length - 1]?.title !== '待补充')
+    append('待补充', t.updated_at);
+  const ordered = steps.map((s, i) => ({
+    ...s,
+    pending: i === steps.length - 1 && t.status !== 'closed',
+    messages: reverse.value ? s.messages.slice().reverse() : s.messages,
+  }));
+  return reverse.value ? ordered.reverse() : ordered;
 });
 
-// Get display name for user
-const getUserName = (msg: any) => {
-  if (msg.sender_role === 'admin') {
-    return 'Support Team';
-  }
-  return msg.sender_name || auth.profile?.username || '您';
-};
-
-// Get avatar for message sender
-const getMessageAvatar = (msg: any) => {
-  if (msg.sender_role === 'admin') {
-    // Admin avatar - use a professional support avatar
-    return 'https://api.dicebear.com/7.x/initials/svg?seed=Support&backgroundColor=0066FF&textColor=fff';
-  }
-  // User avatar - use QQ avatar if available
-  const qqAvatar = currentUserAvatar.value;
-  return qqAvatar || undefined;
-};
-
-const formatDate = (date: string) => {
-  if (!date) return "-";
-  return new Date(date).toLocaleString("zh-CN");
-};
-
-const formatFullDate = (date: string) => {
-  if (!date) return "-";
-  const d = new Date(date);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day} ${hours}:${minutes}`;
-};
-
-const goBack = () => {
-  router.push("/console/tickets");
-};
-
-const fetchData = async () => {
+async function fetchTicket() {
+  const id = String(route.params.id);
   loading.value = true;
   try {
-    const id = route.params.id as string;
-    const res = await getTicketDetail(id);
-    ticket.value = res.data.ticket;
-    messages.value = res.data.messages || [];
-    resources.value = res.data.resources || [];
+    const { data } = await getTicketDetail(id);
+    if (route.params.id !== id) return;
+    ticket.value = data.ticket;
+    messages.value = data.messages || [];
+    resources.value = data.resources || [];
+  } catch {
+    if (route.params.id === id) ticket.value = undefined;
   } finally {
-    loading.value = false;
+    if (route.params.id === id) loading.value = false;
   }
-};
+}
+watch(
+  () => route.params.id,
+  () => {
+    ticket.value = undefined;
+    content.value = '';
+    closing.value = false;
+    reverse.value = false;
+    fetchTicket();
+  },
+  { immediate: true },
+);
 
-const handleReply = async () => {
-  if (!replyContent.value.trim()) {
-    message.error("请输入回复内容");
-    return;
-  }
-  if (String(replyContent.value || "").length > INPUT_LIMITS.TICKET_CONTENT) {
-    message.error(`回复长度不能超过 ${INPUT_LIMITS.TICKET_CONTENT} 个字符`);
-    return;
-  }
-
-  replying.value = true;
+async function send() {
+  if (!content.value.trim() || saving.value || !ticket.value || ticket.value.status === 'closed') return;
+  const id = String(route.params.id);
+  saving.value = true;
   try {
-    await addTicketMessage(route.params.id as string, { content: replyContent.value });
-    message.success("回复成功");
-    replyContent.value = "";
-    await fetchData();
-  } catch (error: any) {
-    message.error(error.response?.data?.error || "回复失败");
+    await addTicketMessage(id, { content: content.value.trim() });
+    if (route.params.id !== id) return;
+    content.value = '';
+    message.success('已提交回复');
+    await fetchTicket();
+  } catch {
+    // Keep the message editable after the HTTP interceptor reports a failed POST.
   } finally {
-    replying.value = false;
+    saving.value = false;
   }
-};
-
-const handleClose = async () => {
+}
+async function confirmClose() {
+  if (saving.value || !ticket.value || ticket.value.status === 'closed') return;
+  const id = String(route.params.id);
+  saving.value = true;
   try {
-    await closeTicket(route.params.id as string);
-    message.success("工单已关闭");
-    await fetchData();
-  } catch (error: any) {
-    message.error(error.response?.data?.error || "关闭失败");
+    await closeTicket(id);
+    if (route.params.id !== id) return;
+    closing.value = false;
+    message.success('工单已关闭');
+    await fetchTicket();
+  } catch {
+    closing.value = false;
+  } finally {
+    saving.value = false;
   }
-};
+}
 
-onMounted(() => {
-  fetchData();
+type Article = { url: string; title: string; summary: string };
+const guideIndex = ref(0);
+const guides = ref<Article[]>([]);
+const practices = ref<Article[]>([]);
+const guide = computed(() => guides.value[guideIndex.value]);
+async function loadArticles(category: 'docs' | 'tutorials') {
+  try {
+    const { data } = await getCmsPosts({ category_key: category, lang: 'zh-CN', limit: 20, offset: 0 });
+    return (data.items || [])
+      .filter((a) => a.title && a.slug)
+      .map((a) => ({
+        url: '/' + category + '/' + encodeURIComponent(a.slug),
+        title: a.title,
+        summary: a.summary || '',
+      }));
+  } catch {
+    return [];
+  }
+}
+onMounted(async () => {
+  const [docs, tutorials] = await Promise.all([loadArticles('docs'), loadArticles('tutorials')]);
+  const articles = [...docs, ...tutorials];
+  const pick = (urls: string[], fallback: Article[]) => {
+    const matches = urls.map((url) => articles.find((a) => a.url === url)).filter(Boolean);
+    return [...matches, ...fallback.filter((a) => !matches.includes(a))].slice(0, 3);
+  };
+  guides.value = pick(['/docs/instance', '/docs/bandwidth', '/tutorials/backup'], docs);
+  if (!guides.value.length)
+    guides.value = [{ url: '/docs', title: '文档中心', summary: '查看产品文档与使用指南' }];
+  practices.value = pick(['/tutorials/connect', '/docs/bandwidth', '/docs/orders'], tutorials);
 });
 </script>
 
+<template>
+  <div v-if="!ticket" class="yc-card">
+    <div v-if="loading" role="status">正在加载工单…</div>
+    <div v-else role="alert">
+      无法获取工单。<button class="yc-link" @click="fetchTicket">重试</button>　
+      <router-link class="yc-link" to="/console/tickets">返回列表</router-link>
+    </div>
+  </div>
+  <div v-else class="case-view">
+    <section class="case-file">
+      <div class="case-meta">
+        <span class="case-badge" :class="ticket.status">{{ labels[ticket.status] || ticket.status }}</span>
+        <span
+          >提单人 <b>{{ name }}</b></span
+        ><span
+          >账号 ID <b>{{ ticket.user_id }}</b></span
+        >
+        <div class="case-tools">
+          <button class="case-btn p-only" v-if="ticket.status !== 'closed'" @click="jumpToReply">回复</button>
+          <button
+            class="case-btn"
+            v-if="ticket.status !== 'closed'"
+            :disabled="saving"
+            @click="closing = true"
+          >
+            关闭工单
+          </button>
+          <router-link class="case-btn" v-else to="/console/tickets?new=1">新建工单</router-link>
+          <button class="case-sort" @click="reverse = !reverse">
+            {{ reverse ? '倒序查看' : '正序查看' }} <ArrowUpDown1Icon />
+          </button>
+        </div>
+      </div>
+      <div class="case-title">{{ ticket.subject }}</div>
+      <div class="case-flow">
+        <div class="case-stage" v-for="s in history" :key="s.time + '-' + s.title">
+          <div class="case-step">
+            <TimeIcon v-if="s.pending" /><CheckCircleFilledIcon v-else />{{ s.title
+            }}<time v-if="!s.messages.length">{{ seconds(s.time) }}</time>
+          </div>
+          <div v-for="m in s.messages" class="case-msg" :key="m.id">
+            <span class="case-face" :class="{ agent: m.sender_role === 'admin' }"
+              ><ServiceIcon v-if="m.sender_role === 'admin'" /><UserIcon v-else
+            /></span>
+            <div class="case-by">
+              <span>{{ m.sender_role === 'admin' ? '技术支持' : m.sender_name || name }}</span
+              ><time>{{ seconds(m.created_at) }}</time>
+            </div>
+            <div class="case-text">{{ m.content }}</div>
+          </div>
+          <div v-if="s.title === '已结单'" class="case-closed">工单已关闭，感谢您的反馈。</div>
+        </div>
+      </div>
+      <div id="reply" class="case-reply" v-if="ticket.status !== 'closed'">
+        <textarea
+          ref="replyBox"
+          rows="4"
+          v-model="content"
+          :maxlength="INPUT_LIMITS.TICKET_CONTENT"
+          :disabled="saving"
+          placeholder="补充问题细节，请勿发送密码或密钥"
+        ></textarea>
+        <div>
+          <TButton @click="send" :loading="saving && !closing" :disabled="!content.trim() || saving"
+            >回复工单</TButton
+          >
+          <small>{{ content.length }} / {{ INPUT_LIMITS.TICKET_CONTENT }}</small>
+        </div>
+      </div>
+    </section>
+    <div class="case-rail">
+      <section v-if="resources.length">
+        <h2><ServerIcon /> 关联资源</h2>
+        <router-link
+          v-for="r in resources"
+          :key="r.resource_id"
+          class="case-resource"
+          :to="'/console/vps/' + r.resource_id"
+          >{{ r.resource_name || 'VPS-' + r.resource_id }} <ChevronRightIcon
+        /></router-link>
+      </section>
+      <section v-if="guide" class="case-guide">
+        <h2><BookIcon /> 运维指南</h2>
+        <router-link class="case-banner" :key="guide.url" :to="guide.url" :class="'guide-' + guideIndex">
+          <b>{{ guide.title }}</b
+          ><span>{{ guide.summary }}</span
+          ><em>查看文档 <ChevronRightIcon /></em>
+        </router-link>
+        <div class="case-dots">
+          <button
+            v-for="(g, i) in guides"
+            :key="g.url"
+            :class="{ chosen: guideIndex === i }"
+            :aria-label="g.title"
+            @click="guideIndex = i"
+          ></button>
+        </div>
+      </section>
+      <section v-if="practices.length" class="case-reading">
+        <h2>
+          最佳实践 <router-link to="/docs">更多 <ChevronRightIcon /></router-link>
+        </h2>
+        <router-link v-for="(a, i) in practices" :key="a.url" :to="a.url" class="case-story"
+          ><span class="case-pic" :class="'pic-' + i"></span>
+          <div>
+            <b>{{ a.title }}</b
+            ><span>{{ a.summary }}</span>
+          </div></router-link
+        >
+      </section>
+    </div>
+  </div>
+  <TDialog
+    v-model:visible="closing"
+    header="关闭工单"
+    confirm-btn="确认关闭"
+    :confirm-loading="saving"
+    :close-btn="!saving"
+    :close-on-overlay-click="!saving"
+    :cancel-btn="{ content: '取消', disabled: saving }"
+    :close-on-esc-keydown="!saving"
+    @confirm="confirmClose"
+  >
+    关闭后无法继续回复，确认问题已经解决？
+  </TDialog>
+</template>
 <style scoped>
-.ticket-detail-page {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* Page Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  gap: 16px;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-}
-
-.back-btn {
-  height: 40px;
-  padding: 0 16px;
-  font-weight: 500;
-}
-
-.header-title-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.title-icon {
-  font-size: 24px;
-  color: var(--primary);
-}
-
-.page-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.header-actions {
-  flex-shrink: 0;
-}
-
-.status-tag-large {
-  font-size: 14px;
-  font-weight: 600;
-  padding: 6px 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.status-tag-large :deep(.t-icon) {
-  font-size: 14px;
-}
-
-/* Content Grid */
-.content-grid {
-  display: grid;
-  grid-template-columns: 1fr 360px;
-  gap: 24px;
-  align-items: start;
-}
-
-/* Messages Section */
-.messages-section {
-  min-height: 400px;
-}
-
-.section-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-secondary);
-}
-
-.card-icon {
-  font-size: 18px;
-  color: var(--primary);
-}
-
-.card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-  flex: 1;
-}
-
-.message-count {
-  font-size: 12px;
-  background: var(--primary-gradient);
-  color: #fff;
-  border: none;
-  padding: 2px 10px;
-}
-
-.messages-spin {
-  display: block;
-}
-
-/* Messages List */
-.messages-list {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.message-item {
-  display: flex;
-  gap: 14px;
-  padding: 16px;
-  border-radius: var(--radius-md);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  transition: all var(--transition-base);
-}
-
-.message-item:hover {
-  border-color: var(--primary);
-  box-shadow: var(--shadow-sm);
-}
-
-.message-item.message-admin {
-  background: linear-gradient(135deg,
-    rgba(0, 102, 255, 0.05) 0%,
-    rgba(0, 102, 255, 0.02) 100%);
-  border-color: rgba(0, 102, 255, 0.2);
-}
-
-.message-avatar {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.admin-badge {
-  position: absolute;
-  bottom: -4px;
-  right: -4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--primary);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  border: 2px solid var(--card);
-}
-
-.message-content-wrapper {
-  flex: 1;
-  min-width: 0;
-}
-
-.message-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-}
-
-.message-author {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.official-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  padding: 2px 8px;
-  background: var(--primary-gradient);
-  border: none;
-  color: #fff;
-}
-
-.message-time {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin-left: auto;
-}
-
-.message-body {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-primary);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* Empty Messages */
-.empty-messages {
-  padding: 60px 20px;
-}
-
-/* Reply Section */
-.reply-section {
-  padding: 20px;
-  border-top: 1px solid var(--border);
-}
-
-.reply-divider {
-  margin: 0 0 20px 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.divider-icon {
-  margin-right: 6px;
-}
-
-.reply-box {
-  background: var(--bg-secondary);
-  padding: 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-}
-
-.reply-textarea {
-  margin-bottom: 16px;
-}
-
-.reply-textarea :deep(.t-input) {
-  border-radius: var(--radius-md);
-}
-
-.reply-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-}
-
-/* Closed Alert */
-.closed-alert {
-  margin: 20px;
-}
-
-.closed-alert :deep(.t-alert__icon) {
-  font-size: 20px;
-}
-
-.alert-title {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-/* Sidebar */
-.sidebar-section {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  position: sticky;
-  top: 24px;
-}
-
-.sidebar-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.sidebar-card .card-header {
-  position: relative;
-}
-
-.resource-count {
-  font-size: 11px;
-  background: var(--info);
-  color: #fff;
-  border: none;
-  padding: 2px 8px;
-}
-
-/* Info List */
-.info-list {
-  padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.info-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.info-item:last-child {
-  border-bottom: none;
-}
-
-.item-icon {
-  font-size: 16px;
-  color: var(--text-tertiary);
-  width: 20px;
-  flex-shrink: 0;
-}
-
-.item-icon.spin {
-  animation: spin 3s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.info-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.info-value {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
-  margin-left: auto;
-}
-
-.info-item :deep(.t-tag) {
-  margin-left: auto;
-}
-
-/* Resources List */
-.resources-list {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.resource-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  text-decoration: none;
-  transition: all var(--transition-base);
-}
-
-.resource-item:hover {
-  border-color: var(--primary);
-  background: rgba(0, 102, 255, 0.03);
-  transform: translateX(4px);
-}
-
-.resource-icon {
-  font-size: 20px;
-  color: var(--primary);
-  flex-shrink: 0;
-}
-
-.resource-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.resource-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.resource-type {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin-top: 2px;
-}
-
-.resource-arrow {
-  font-size: 14px;
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-}
-
-.resource-item:hover .resource-arrow {
-  color: var(--primary);
-}
-
-.empty-resources {
-  padding: 40px 20px;
-}
-
-.empty-text {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-/* Responsive */
-@media (max-width: 1024px) {
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar-section {
-    position: static;
-  }
-}
-
-@media (max-width: 768px) {
-  .ticket-detail-page {
-    padding: 16px;
-  }
-
-  .page-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .header-left {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .title-row {
-    flex-wrap: wrap;
-  }
-
-  .page-title {
-    font-size: 18px;
-  }
-
-  .message-item {
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .message-avatar {
-    align-self: flex-start;
-  }
-
-  .message-time {
-    margin-left: 0;
-  }
-
-  .reply-actions {
-    flex-direction: column;
-  }
-
-  .reply-actions :deep(.t-button) {
-    width: 100%;
-  }
+.case-title,
+.case-resource,
+.case-banner,
+.case-story,
+.case-meta {
+  overflow-wrap: anywhere;
 }
 </style>

@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,6 +76,10 @@ func (h *Handler) SiteSettings(c *gin.Context) {
 
 func (h *Handler) toVPSInstanceDTOWithLifecycle(c *gin.Context, inst domain.VPSInstance) VPSInstanceDTO {
 	dto := toVPSInstanceDTO(inst)
+	// Do not send old tickets to customers or downstream API clients.
+	if c.GetString("role") != "admin" {
+		dto.PanelURLCache = ""
+	}
 	destroyAt, destroyInDays := h.lifecycleDestroyInfo(c, inst.ExpireAt)
 	dto.DestroyAt = destroyAt
 	dto.DestroyInDays = destroyInDays
@@ -119,10 +124,24 @@ func (h *Handler) resolveVPSCapabilities(c *gin.Context, inst domain.VPSInstance
 }
 
 func (h *Handler) resolveVPSAutomationCapability(c *gin.Context, inst domain.VPSInstance) *VPSAutomationCapabilityDTO {
+	return h.applyPackageCapabilityPolicy(c, inst, h.resolveVPSAutomationFeatures(c, inst))
+}
+
+func (h *Handler) resolveVPSAutomationFeatures(c *gin.Context, inst domain.VPSInstance) *VPSAutomationCapabilityDTO {
 	staticCap := h.resolveVPSAutomationCapabilityStatic(c, inst)
 	dynamicCap := parseDynamicAutomationCapability(inst.AccessInfoJSON)
 	merged := mergeAutomationCapabilities(staticCap, dynamicCap)
-	return h.applyPackageCapabilityPolicy(c, inst, merged)
+	// An old manifest or saved feature override cannot grant access to an
+	// unavailable upstream panel. Apply the same decision to discovery and login.
+	if c.GetBool("panel_scope_denied") || inst.Status == domain.VPSStatusLocked || inst.Status == domain.VPSStatusExpiredLocked ||
+		inst.AdminStatus == domain.VPSAdminStatusLocked || inst.AutomationState == 10 ||
+		(staticCap != nil && staticCap.NotSupportedReasons["panel_login"] != "") {
+		if merged == nil {
+			return &VPSAutomationCapabilityDTO{}
+		}
+		merged.Features = slices.DeleteFunc(merged.Features, func(f string) bool { return f == "panel_login" })
+	}
+	return merged
 }
 
 func toVPSAutomationCapabilityDTO(cap *appshared.PluginAutomationCapability) *VPSAutomationCapabilityDTO {
@@ -196,7 +215,29 @@ func (h *Handler) resolveVPSAutomationCapabilityStatic(c *gin.Context, inst doma
 		if strings.TrimSpace(item.PluginID) != pluginID || strings.TrimSpace(item.InstanceID) != instanceID {
 			continue
 		}
-		return toVPSAutomationCapabilityDTO(item.Capabilities.Capabilities.Automation)
+		features := item.Capabilities.Capabilities.Automation
+		if pluginID == "mofang_openapi" && gt.AutomationConfigCipher != "" {
+			features, err = h.goodsTypes.Capabilities(gt, item.Enabled)
+			if err != nil {
+				return nil
+			}
+		}
+		cap := toVPSAutomationCapabilityDTO(features)
+		if (pluginID == "mofang_openapi" || pluginID == "xiaohei_proxy") && cap != nil {
+			var a struct {
+				Panel bool `json:"upstream_panel_available"`
+			}
+			if json.Unmarshal([]byte(inst.AccessInfoJSON), &a) == nil && a.Panel {
+				cap.Features = append(cap.Features, "panel_login")
+				delete(cap.NotSupportedReasons, "panel_login")
+			} else if cap.NotSupportedReasons["panel_login"] == "" {
+				if cap.NotSupportedReasons == nil {
+					cap.NotSupportedReasons = map[string]string{}
+				}
+				cap.NotSupportedReasons["panel_login"] = "上游实例未开放面板登录，请刷新实例状态"
+			}
+		}
+		return cap
 	}
 	return nil
 }
@@ -285,6 +326,12 @@ func mergeAutomationCapabilities(staticCap *VPSAutomationCapabilityDTO, dynamicC
 		}
 	}
 
+	// A stale per-host feature list cannot opt a finance installation into refunds.
+	if staticCap != nil && staticCap.NotSupportedReasons["refund"] == appshared.FinanceRefundDisabled {
+		delete(features, "refund")
+		delete(features, "refund_request")
+		reasons["refund"] = appshared.FinanceRefundDisabled
+	}
 	outFeatures := make([]string, 0, len(features))
 	for f := range features {
 		outFeatures = append(outFeatures, f)

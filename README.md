@@ -11,6 +11,8 @@
 
 许可模板来自 Qxw 的 [all_license_na](https://github.com/48ytw4q7zg-sudo/all_license_na/blob/30790bd005e3cbc41d9ebf7f11a23c4282fc4d16/GPL-3.0na.md)，其附加条款源自 [MITNC-1.0](https://github.com/the-shop/mitnc)（© 2026 The Shop）。
 
+[中文使用手册](https://danvei233.github.io/xiaoheiFS/guide/) · [开通第一台云服务器](https://danvei233.github.io/xiaoheiFS/guide/start/first.html) · [支付插件配置](https://danvei233.github.io/xiaoheiFS/guide/plugins/payment.html) · [插件开发](https://danvei233.github.io/xiaoheiFS/guide/dev/plugin.html)
+
 ## 为什么是 xiaoheiFS
 
 - 一体化：用户下单、订单管理、VPS 生命周期、审计运维在同一套系统内完成
@@ -117,26 +119,19 @@ pnpm dev
 
 ## 构建与发布
 
-### 一键构建
+### 本地签名构建
 
-Linux:
+准备 Go 1.25、Node.js 22、Python 3.9 以上版本，以及与 `script/release/publisher.pub` 配对的签名私钥。将私钥文件路径放在 `UPDATE_SIGNING_KEY_FILE` 环境变量中，或使用受保护的 `backend/xh-signing-seed`。正式版本和 Beta 均需指定标签，下例仅演示格式。
 
 ```bash
-./script/build-linux.sh
+./script/build-linux.sh v1.5.0
 ```
-
-Windows:
 
 ```bat
-script\build-win.bat
+script\build-win.bat v1.6.0-beta.1
 ```
 
-输出目录：
-
-- Linux：`build/linux/`
-- Windows：`build/windows/`
-
-说明：当前一键构建只打包 `backend + frontend`，不包含 `adminweb/` 与 Flutter App。
+脚本构建主程序、内置网页和插件，核对平台、架构、版本与公钥后签名，验签通过才输出到 `dist/<标签>/<系统>_<架构>/`。请同时分发 ZIP、同名 `.sha256` 与 `.sig`，不要改文件名。详见[系统更新手册](guide/admin/update.md)。日常调试可继续使用 `go run ./cmd/server`。
 
 ### Docker 快速启动（后端）
 
@@ -175,6 +170,7 @@ docker compose -f docker/docker-compose/docker-compose.mysql.yaml logs -f xiaohe
 - 独立管理端说明：`adminweb/README.md`
 - 探针部署：`docs/probe-deploy.md`
 - App 部署：`docs/app-deploy.md`
+- [魔方财务代理指南 · 多级商品、参数、余额支付、面板与退款风险](backend/plugins/automation/mofang_openapi/README.md)
 - 自动化插件开发：`docs/automation-plugin-development.md`
 
 ## 已知限制

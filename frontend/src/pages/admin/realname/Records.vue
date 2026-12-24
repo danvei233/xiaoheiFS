@@ -39,7 +39,8 @@
         </template>
 
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'real_name'">
+          <AdminUserIdentity v-if="column.key === 'user_id'" :id="record.user_id" />
+          <template v-else-if="column.key === 'real_name'">
             {{ maskName(record.real_name) }}
           </template>
           <template v-else-if="column.key === 'id_number'">
@@ -63,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import AdminUserIdentity from '@/components/AdminUserIdentity.vue';
 import { ref, reactive, onMounted } from "vue";
 import { RefreshIcon as ReloadOutlined } from "tdesign-icons-vue-next";
 import ProTable from "@/components/ProTable.vue";
@@ -84,7 +86,7 @@ const pagination = reactive({
 
 const columns = [
   { title: "ID", dataIndex: "id", key: "id", width: 80 },
-  { title: "用户ID", dataIndex: "user_id", key: "user_id", width: 100 },
+  { title: "用户", dataIndex: "user_id", key: "user_id", width: 168 },
   { title: "真实姓名", dataIndex: "real_name", key: "real_name", width: 120 },
   { title: "证件号码", dataIndex: "id_number", key: "id_number", width: 180 },
   { title: "服务商", dataIndex: "provider", key: "provider", width: 100 },
@@ -146,6 +148,7 @@ const fetchData = async () => {
 
 const handleTableChange = (pag: any) => {
   pagination.current = pag.current;
+  pagination.pageSize = pag.pageSize;
   fetchData();
 };
 

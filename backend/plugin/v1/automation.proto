@@ -57,12 +57,26 @@ service AutomationService {
   rpc ListFirewallRules(ListFirewallRulesRequest) returns (ListFirewallRulesResponse);
   rpc AddFirewallRule(AddFirewallRuleRequest) returns (OperationResult);
   rpc DeleteFirewallRule(DeleteFirewallRuleRequest) returns (OperationResult);
+
+  // Optional task_query capability. Query only, never replay the mutation.
+  rpc QueryTask(QueryTaskRequest) returns (OperationResult);
 }
 
 message OperationResult {
   bool ok = 1;
   string error_code = 2;
   string error_message = 3;
+  string task_id = 4;
+  string task_status = 5; // pending, running, succeeded, failed, unknown
+  int64 host_id = 6;
+  string action = 7;
+  string failure_reason = 8;
+  string actual_config_json = 9;
+  bool deleted = 10;
+  string submitted_at = 11;
+  string finished_at = 12;
+  string started_at = 13;
+  int64 recovery_point_id = 14;
 }
 
 message AutomationArea {
@@ -88,6 +102,7 @@ message AutomationPackage {
   int32 port_num = 7;
   int64 monthly_price = 8;
   optional int32 capacity_remaining = 9;
+  PackageQuotas quotas = 10;
 }
 
 message AutomationImage {
@@ -109,6 +124,7 @@ message AutomationInstance {
   string vnc_password = 10;
   string os_password = 11;
   int64 expire_at_unix = 12;
+  bool upstream_panel_available = 13;
 }
 
 message ListAreasResponse { repeated AutomationArea items = 1; }
@@ -158,8 +174,11 @@ message CreateInstanceRequest {
   int32 memory_gb = 11;
   int32 disk_gb = 12;
   int32 bandwidth_mbps = 13;
+  optional int32 snapshot = 14;
+  optional int32 backups = 15;
+  bool port_specified = 16;
 }
-message CreateInstanceResponse { int64 instance_id = 1; }
+message CreateInstanceResponse { int64 instance_id = 1; string task_id = 2; string task_status = 3; }
 
 message GetInstanceRequest { int64 instance_id = 1; }
 message GetInstanceResponse { AutomationInstance instance = 1; }
@@ -198,7 +217,7 @@ message UnlockRequest { int64 instance_id = 1; }
 message RenewRequest { int64 instance_id = 1; int64 next_due_at_unix = 2; }
 message DestroyRequest { int64 instance_id = 1; }
 
-message GetPanelURLRequest { string instance_name = 1; string panel_password = 2; }
+message GetPanelURLRequest { string instance_name = 1; string panel_password = 2; int64 instance_id = 3; }
 message GetPanelURLResponse { string url = 1; }
 
 message GetVNCURLRequest { int64 instance_id = 1; }
@@ -272,3 +291,16 @@ message AddFirewallRuleRequest {
   int32 priority = 7;
 }
 message DeleteFirewallRuleRequest { int64 instance_id = 1; int64 rule_id = 2; }
+
+message QueryTaskRequest { string task_id = 1; int64 instance_id = 2; string request_id = 3; }
+
+// Absent limits inherit the provider defaults. Explicit zero disables a quota.
+message PackageQuotas {
+  bool port_specified = 1;
+  optional int32 snapshot = 2;
+  optional int32 backups = 3;
+  optional int64 traffic_gb = 4;
+  optional int32 ip_count = 5;
+  optional int32 domain_count = 6;
+  optional int32 is_nat = 7;
+}

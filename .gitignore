@@ -114,3 +114,7 @@ Thumbs.db
 /mui2/
 /auroraboat-main/
 /CLAUDE.md
+/backend/internal/adapter/http/bundle/
+
+# Private release-sign seeds, including backup copies
+xh-signing-seed*

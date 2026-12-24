@@ -3,6 +3,8 @@ package repo
 import (
 	"context"
 	"encoding/json"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"strings"
 	"time"
 
@@ -160,7 +162,19 @@ func (r *GormRepo) CreateCoupon(ctx context.Context, coupon *domain.Coupon) erro
 		Active:           boolToInt(coupon.Active),
 		Note:             coupon.Note,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	// GORM substitutes nonzero column defaults for zero Go values on insert.
+	if err := r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if row.Active == boolToInt(coupon.Active) && row.TotalLimit == coupon.TotalLimit && row.PerUserLimit == coupon.PerUserLimit {
+			return nil
+		}
+		row.Active = boolToInt(coupon.Active)
+		row.TotalLimit = coupon.TotalLimit
+		row.PerUserLimit = coupon.PerUserLimit
+		return tx.Model(&row).UpdateColumns(map[string]any{"active": row.Active, "total_limit": row.TotalLimit, "per_user_limit": row.PerUserLimit}).Error
+	}); err != nil {
 		return err
 	}
 	*coupon = couponFromRow(row)
@@ -203,6 +217,66 @@ func (r *GormRepo) CountCouponRedemptions(ctx context.Context, couponID int64, u
 }
 
 func (r *GormRepo) CreateCouponRedemption(ctx context.Context, redemption *domain.CouponRedemption) error {
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return NewGormRepo(tx).reserveCoupon(ctx, redemption, nil, nil)
+	})
+}
+
+// Reserve under a coupon row lock. Preview is advisory and cannot reserve capacity.
+func (r *GormRepo) reserveCoupon(ctx context.Context, redemption *domain.CouponRedemption, quoted *domain.Coupon, group *domain.CouponProductGroup) error {
+	var rowCoupon couponRow
+	tx := r.gdb.WithContext(ctx)
+	if tx.Dialector.Name() == "sqlite" {
+		// SQLite has no SELECT FOR UPDATE. Obtain the writer lock before counting.
+		if err := tx.Model(&couponRow{}).Where("id = ?", redemption.CouponID).UpdateColumn("active", gorm.Expr("active")).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&rowCoupon, redemption.CouponID).Error; err != nil {
+		return err
+	}
+	c := couponFromRow(rowCoupon)
+	now := time.Now()
+	if !c.Active || c.StartsAt != nil && now.Before(*c.StartsAt) || c.EndsAt != nil && now.After(*c.EndsAt) {
+		return domain.ErrConflict
+	}
+	if quoted != nil {
+		if c.ID != quoted.ID || c.Code != quoted.Code || c.ProductGroupID != quoted.ProductGroupID || c.DiscountPermille != quoted.DiscountPermille || group == nil || group.ID != c.ProductGroupID {
+			return domain.ErrConflict
+		}
+		current, err := r.GetCouponProductGroup(ctx, c.ProductGroupID)
+		if err != nil {
+			return err
+		}
+		if current.RulesJSON != group.RulesJSON || !current.UpdatedAt.Equal(group.UpdatedAt) {
+			return domain.ErrConflict
+		}
+	}
+	statuses := []string{domain.CouponRedemptionStatusApplied, domain.CouponRedemptionStatusConfirmed}
+	for _, limit := range []struct {
+		maximum int
+		user    *int64
+	}{{c.TotalLimit, nil}, {c.PerUserLimit, &redemption.UserID}} {
+		if limit.maximum < 0 {
+			continue
+		}
+		count, err := r.CountCouponRedemptions(ctx, c.ID, limit.user, statuses)
+		if err != nil {
+			return err
+		}
+		if count >= int64(limit.maximum) {
+			return domain.ErrConflict
+		}
+	}
+	if c.NewUserOnly {
+		count, err := r.CountUserSuccessfulOrders(ctx, redemption.UserID)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return domain.ErrConflict
+		}
+	}
 	row := couponRedemptionRow{
 		CouponID:       redemption.CouponID,
 		OrderID:        redemption.OrderID,

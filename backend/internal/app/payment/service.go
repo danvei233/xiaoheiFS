@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	appports "xiaoheiplay/internal/app/ports"
@@ -23,6 +24,12 @@ type (
 )
 
 type Service struct {
+	checkout     appports.ChannelPayments
+	walletOrders appports.WalletOrderRepository
+	recharge     appports.RechargeApprover
+	// Bound contention without retaining a lock per historic order. Database
+	// constraints arbitrate reservations and receipts across processes.
+	locks    [127]sync.Mutex
 	orders   appports.OrderRepository
 	items    appports.OrderItemRepository
 	payments appports.PaymentRepository
@@ -43,7 +50,10 @@ type sceneAwareRegistry interface {
 }
 
 func NewService(orders appports.OrderRepository, items appports.OrderItemRepository, payments appports.PaymentRepository, registry appports.PaymentProviderRegistry, wallets appports.WalletRepository, approver appports.OrderApprover, events appports.EventPublisher) *Service {
+	checkout, _ := payments.(appports.ChannelPayments)
+	walletOrders, _ := wallets.(appports.WalletOrderRepository)
 	return &Service{
+		checkout: checkout, walletOrders: walletOrders,
 		orders:   orders,
 		items:    items,
 		payments: payments,
@@ -99,13 +109,14 @@ func (s *Service) ListProvidersByScene(ctx context.Context, includeDisabled bool
 			continue
 		}
 		out = append(out, PaymentProviderInfo{
-			Key:           provider.Key(),
-			Name:          provider.Name(),
-			Enabled:       enabled && sceneEnabled,
-			OrderEnabled:  orderEnabled,
-			WalletEnabled: walletEnabled,
-			SchemaJSON:    provider.SchemaJSON(),
-			ConfigJSON:    configJSON,
+			Key:            provider.Key(),
+			Name:           provider.Name(),
+			Enabled:        enabled && sceneEnabled,
+			ChannelEnabled: enabled,
+			OrderEnabled:   orderEnabled,
+			WalletEnabled:  walletEnabled,
+			SchemaJSON:     provider.SchemaJSON(),
+			ConfigJSON:     configJSON,
 		})
 	}
 	return out, nil
@@ -158,11 +169,25 @@ func (s *Service) ListUserMethodsByScene(ctx context.Context, userID int64, scen
 	}
 	out := make([]PaymentMethodInfo, 0, len(providers))
 	for _, provider := range providers {
+		if provider.Key == "balance" && normalizeScene(scene) == SceneWallet {
+			continue
+		}
 		info := PaymentMethodInfo{
 			Key:        provider.Key,
 			Name:       provider.Name,
-			SchemaJSON: provider.SchemaJSON,
-			ConfigJSON: provider.ConfigJSON,
+			SchemaJSON: "{}",
+			ConfigJSON: "{}",
+		}
+		// This is the payer input schema, never the installation credentials.
+		if provider.Key == "wechatpay_v3.wechat_jsapi" {
+			info.SchemaJSON = provider.SchemaJSON
+		}
+		if provider.Key != "balance" && provider.Key != "approval" {
+			if p, err := s.registry.GetProvider(ctx, provider.Key); err == nil {
+				if c, ok := p.(appshared.SettlementProvider); ok {
+					info.Capabilities = c.Capabilities()
+				}
+			}
 		}
 		if provider.Key == "balance" {
 			info.Balance = balance
@@ -177,6 +202,12 @@ func (s *Service) SelectPayment(ctx context.Context, userID int64, orderID int64
 }
 
 func (s *Service) SelectPaymentByScene(ctx context.Context, scene string, userID int64, orderID int64, input PaymentSelectInput) (PaymentSelectResult, error) {
+	if orderID <= 0 || normalizeScene(scene) != SceneOrder {
+		return PaymentSelectResult{}, appshared.ErrInvalidInput
+	}
+	lock := &s.locks[orderID%int64(len(s.locks))]
+	lock.Lock()
+	defer lock.Unlock()
 	if input.Method == "" {
 		return PaymentSelectResult{}, appshared.ErrInvalidInput
 	}
@@ -190,6 +221,9 @@ func (s *Service) SelectPaymentByScene(ctx context.Context, scene string, userID
 	if order.UserID != userID {
 		return PaymentSelectResult{}, appshared.ErrForbidden
 	}
+	if order.PurchaseExpired(time.Now()) {
+		return PaymentSelectResult{}, domain.ErrOrderExpired
+	}
 	if order.Status != domain.OrderStatusPendingPayment {
 		return PaymentSelectResult{}, appshared.ErrConflict
 	}
@@ -200,6 +234,11 @@ func (s *Service) SelectPaymentByScene(ctx context.Context, scene string, userID
 			Paid:    true,
 			Message: "no payment required",
 		}, nil
+	}
+	if input.Method == "approval" || input.Method == "balance" {
+		if current, ok, err := s.prepare(ctx, SceneOrder, orderID, userID, order.TotalAmount, order.Currency, input.Method); err != nil || ok {
+			return current, err
+		}
 	}
 	switch input.Method {
 	case "approval":
@@ -215,127 +254,8 @@ func (s *Service) SelectPaymentByScene(ctx context.Context, scene string, userID
 	}
 }
 
-func (s *Service) CreateProviderPaymentByScene(ctx context.Context, scene, method string, req PaymentCreateRequest) (PaymentCreateResult, error) {
-	scene = normalizeScene(scene)
-	method = strings.TrimSpace(method)
-	if method == "" {
-		return PaymentCreateResult{}, appshared.ErrInvalidInput
-	}
-	if method == "approval" || method == "balance" {
-		return PaymentCreateResult{}, appshared.ErrInvalidInput
-	}
-	if s.registry == nil {
-		return PaymentCreateResult{}, appshared.ErrInvalidInput
-	}
-	if !s.sceneEnabled(ctx, method, scene) {
-		return PaymentCreateResult{}, appshared.ErrForbidden
-	}
-	provider, err := s.registry.GetProvider(ctx, method)
-	if err != nil {
-		return PaymentCreateResult{}, err
-	}
-	return provider.CreatePayment(ctx, req)
-}
-
-func (s *Service) VerifyNotify(ctx context.Context, providerKey string, req RawHTTPRequest) (PaymentNotifyResult, error) {
-	if s.registry == nil {
-		return PaymentNotifyResult{}, appshared.ErrInvalidInput
-	}
-	provider, err := s.registry.GetProvider(ctx, providerKey)
-	if err != nil {
-		return PaymentNotifyResult{}, err
-	}
-	result, err := provider.VerifyNotify(ctx, req)
-	if err != nil {
-		return result, err
-	}
-	if !result.Paid {
-		return result, appshared.ErrInvalidInput
-	}
-	return result, nil
-}
-
-func (s *Service) HandleNotify(ctx context.Context, providerKey string, req RawHTTPRequest) (PaymentNotifyResult, error) {
-	if s.registry == nil || s.payments == nil {
-		return PaymentNotifyResult{}, appshared.ErrInvalidInput
-	}
-	provider, err := s.registry.GetProvider(ctx, providerKey)
-	if err != nil {
-		return PaymentNotifyResult{}, err
-	}
-	result, err := provider.VerifyNotify(ctx, req)
-	if err != nil {
-		return result, err
-	}
-	if !result.Paid {
-		return result, appshared.ErrInvalidInput
-	}
-	var payment domain.OrderPayment
-	var lookupErr error
-	if s.orders != nil && strings.TrimSpace(result.OrderNo) != "" {
-		order, oerr := s.orders.GetOrderByNo(ctx, result.OrderNo)
-		if oerr == nil {
-			items, perr := s.payments.ListPaymentsByOrder(ctx, order.ID)
-			if perr == nil {
-				var fallback *domain.OrderPayment
-				for i := range items {
-					if items[i].Method != providerKey {
-						continue
-					}
-					if fallback == nil {
-						fallback = &items[i]
-					}
-					if strings.TrimSpace(result.TradeNo) == "" || items[i].TradeNo == result.TradeNo || strings.TrimSpace(items[i].TradeNo) == "" {
-						payment = items[i]
-						break
-					}
-				}
-				if payment.ID == 0 && fallback != nil {
-					payment = *fallback
-				}
-			}
-		}
-	}
-	if payment.ID == 0 && strings.TrimSpace(result.TradeNo) != "" {
-		p, gerr := s.payments.GetPaymentByTradeNo(ctx, result.TradeNo)
-		if gerr == nil {
-			if p.Method != providerKey {
-				return result, appshared.ErrConflict
-			}
-			payment = p
-		} else {
-			lookupErr = gerr
-		}
-	}
-	if payment.ID == 0 {
-		if lookupErr != nil {
-			return result, lookupErr
-		}
-		return result, appshared.ErrInvalidInput
-	}
-	if strings.TrimSpace(result.TradeNo) != "" && payment.TradeNo != result.TradeNo {
-		if uerr := s.payments.UpdatePaymentTradeNo(ctx, payment.ID, result.TradeNo); uerr == nil {
-			payment.TradeNo = result.TradeNo
-		}
-	}
-	if payment.Status != domain.PaymentStatusApproved {
-		if err := s.payments.UpdatePaymentStatus(ctx, payment.ID, domain.PaymentStatusApproved, nil, ""); err != nil {
-			return result, err
-		}
-		if err := s.ensurePendingReview(ctx, payment.OrderID); err != nil && err != appshared.ErrConflict {
-			return result, err
-		}
-		if s.approver != nil {
-			_ = s.approver.ApproveOrder(ctx, 0, payment.OrderID)
-		}
-		if s.events != nil {
-			_, _ = s.events.Publish(ctx, payment.OrderID, "payment.confirmed", map[string]any{
-				"method":   payment.Method,
-				"trade_no": payment.TradeNo,
-			})
-		}
-	}
-	return result, nil
+func (s *Service) HandleNotify(ctx context.Context, key string, req RawHTTPRequest) (PaymentNotifyResult, error) {
+	return s.HandleSceneNotify(ctx, SceneOrder, key, req)
 }
 
 func (s *Service) payWithBalance(ctx context.Context, order domain.Order) (PaymentSelectResult, error) {
@@ -381,56 +301,7 @@ func (s *Service) payWithBalance(ctx context.Context, order domain.Order) (Payme
 }
 
 func (s *Service) payWithProvider(ctx context.Context, order domain.Order, input PaymentSelectInput) (PaymentSelectResult, error) {
-	if s.registry == nil || s.payments == nil {
-		return PaymentSelectResult{}, appshared.ErrInvalidInput
-	}
-	provider, err := s.registry.GetProvider(ctx, input.Method)
-	if err != nil {
-		return PaymentSelectResult{}, err
-	}
-	result, err := provider.CreatePayment(ctx, PaymentCreateRequest{
-		OrderID:   order.ID,
-		OrderNo:   order.OrderNo,
-		UserID:    order.UserID,
-		Amount:    order.TotalAmount,
-		Currency:  order.Currency,
-		Subject:   fmt.Sprintf("Order %s", order.OrderNo),
-		ReturnURL: input.ReturnURL,
-		NotifyURL: input.NotifyURL,
-		Extra:     input.Extra,
-	})
-	if err != nil {
-		return PaymentSelectResult{}, err
-	}
-	tradeNo := result.TradeNo
-	if tradeNo == "" {
-		tradeNo = fmt.Sprintf("PAY-%d-%d", order.ID, time.Now().Unix())
-	}
-	payment := domain.OrderPayment{
-		OrderID:  order.ID,
-		UserID:   order.UserID,
-		Method:   input.Method,
-		Amount:   order.TotalAmount,
-		Currency: order.Currency,
-		TradeNo:  tradeNo,
-		Status:   domain.PaymentStatusPendingPayment,
-	}
-	if err := s.payments.CreatePayment(ctx, &payment); err != nil {
-		return PaymentSelectResult{}, err
-	}
-	if s.events != nil {
-		_, _ = s.events.Publish(ctx, order.ID, "payment.created", map[string]any{
-			"method":   input.Method,
-			"trade_no": tradeNo,
-		})
-	}
-	return PaymentSelectResult{
-		Method:  input.Method,
-		Status:  string(domain.PaymentStatusPendingPayment),
-		TradeNo: tradeNo,
-		PayURL:  result.PayURL,
-		Extra:   result.Extra,
-	}, nil
+	return s.checkoutTarget(ctx, SceneOrder, order.UserID, order.ID, order.TotalAmount, order.Currency, fmt.Sprintf("Order %s", order.OrderNo), input)
 }
 
 func (s *Service) ensurePendingReview(ctx context.Context, orderID int64) error {

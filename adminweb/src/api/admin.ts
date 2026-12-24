@@ -2201,6 +2201,12 @@ export function syncAdminGoodsTypeAutomation(
   })
 }
 
+export function fetchAdminGoodsConfig(id: number | string) {
+  return request.get<{plugin_id:string;config_json:string}>({
+    url: `/admin/api/v1/goods-types/${id}/automation-config`
+  })
+}
+
 export function fetchAdminGoodsTypeCapabilities(id: number | string) {
   return request.get<CatalogCapabilityRecord>({
     url: `/admin/api/v1/goods-types/${id}/capabilities`

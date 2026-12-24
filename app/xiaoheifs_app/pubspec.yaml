@@ -40,11 +40,9 @@ dependencies:
   google_fonts: ^6.2.1
   path_provider: ^2.1.4
   url_launcher: ^6.3.0
-  firebase_core: ^3.9.0
-  firebase_messaging: ^15.2.0
-  flutter_local_notifications: ^18.0.1
   package_info_plus: ^8.3.1
   qr_flutter: ^4.1.0
+  mobile_scanner: ^7.2.0
   flutter_svg: ^2.0.10+1
 
 dev_dependencies:

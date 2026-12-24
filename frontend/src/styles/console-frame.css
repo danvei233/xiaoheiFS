@@ -91,7 +91,7 @@
   border: 0;
   color: #fff;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: var(--xh-button-radius);
   height: 34px;
   padding: 0 7px;
   font-size: 14px;
@@ -131,7 +131,7 @@
   height: 34px;
   background: #ffffff14;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 0;
   color: #fff;
   padding: 0 12px;
 }
@@ -191,7 +191,7 @@
   padding: 0 13px;
   align-items: center;
   gap: 12px;
-  border-radius: 3px;
+  border-radius: 0;
   color: #d6deec;
   white-space: nowrap;
 }
@@ -255,7 +255,7 @@
   color: #d6deec;
 }
 :is(.xh-side, .xh-drawer) .t-menu--dark :is(.t-menu__item, .t-submenu__title) {
-  border-radius: 3px;
+  border-radius: 0;
   color: #d6deec;
 }
 :is(.xh-side, .xh-drawer) .t-menu--dark .t-menu__item.t-is-active {
@@ -306,9 +306,8 @@
 }
 .xh-page .t-card,
 .xh-page .t-table__content,
-.xh-page .t-button,
 .xh-page .t-select-input {
-  border-radius: 3px;
+  border-radius: 0;
 }
 .xh-console .t-button--theme-primary.t-button--variant-base {
   background: #0052d9;

@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">用户等级</div>
-        <div class="subtle">管理用户组、优惠策略与自动审批条件</div>
+        <div class="page-title">用户等级<InfoHint label="页面说明" text="管理用户组、优惠策略与自动审批条件" /></div>
       </div>
       <t-space>
         <t-button theme="default" variant="outline" @click="rebuildAll">重建全部缓存</t-button>
@@ -142,7 +141,7 @@
 
           class="discount-help"
           title="折扣说明"
-          description="折扣字段是减免值(‰)。计算公式：最终价 = 原价 × (1 - 折扣/10000)。示例：原价10元，填0=10元，填1000=9元，填2000=8元。"
+          description="减免按万分比填写。填 1000 减免 10%，原价 10 元实付 9 元。填 0 不减免。"
         />
         <t-row v-if="needsTargetSelection" :gutter="12">
           <t-col :span="3" v-if="needGoodsType">
@@ -201,14 +200,14 @@
           </t-col>
         </t-row>
         <t-row :gutter="12">
-          <t-col :span="4"><t-form-item name="discount_permille" label="折扣(‰)"><t-input-number v-model="discountForm.discount_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="discount_permille" label="减免（万分之）"><t-input-number v-model="discountForm.discount_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
           <t-col :span="4"><t-form-item name="fixed_price" label="固定价格(分,套餐)"><t-input-number v-model="discountForm.fixed_price" style="width: 100%" :min="0" /></t-form-item></t-col>
-          <t-col :span="4"><t-form-item name="add_core_permille" label="核心附加折扣(‰)"><t-input-number v-model="discountForm.add_core_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_core_permille" label="核心附加减免（万分之）"><t-input-number v-model="discountForm.add_core_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
         </t-row>
         <t-row :gutter="12">
-          <t-col :span="4"><t-form-item name="add_mem_permille" label="内存附加折扣(‰)"><t-input-number v-model="discountForm.add_mem_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
-          <t-col :span="4"><t-form-item name="add_disk_permille" label="磁盘附加折扣(‰)"><t-input-number v-model="discountForm.add_disk_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
-          <t-col :span="4"><t-form-item name="add_bw_permille" label="带宽附加折扣(‰)"><t-input-number v-model="discountForm.add_bw_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_mem_permille" label="内存附加减免（万分之）"><t-input-number v-model="discountForm.add_mem_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_disk_permille" label="磁盘附加减免（万分之）"><t-input-number v-model="discountForm.add_disk_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
+          <t-col :span="4"><t-form-item name="add_bw_permille" label="带宽附加减免（万分之）"><t-input-number v-model="discountForm.add_bw_permille" style="width: 100%" :min="0" :max="10000" /></t-form-item></t-col>
         </t-row>
       </t-form>
     </t-dialog>
@@ -252,6 +251,7 @@
 </template>
 
 <script setup>
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, reactive, ref } from "vue";
 import { message, Modal } from "@/ui/feedback";
 import { MemberIcon as CrownOutlined, ActivityIcon as FireOutlined, GiftIcon as GiftOutlined, HeartIcon as HeartOutlined, RocketIcon as RocketOutlined, SecuredIcon as SafetyCertificateOutlined, StarIcon as StarOutlined, ActivityIcon as ThunderboltOutlined, CertificateIcon as TrophyOutlined } from "tdesign-icons-vue-next";
@@ -301,7 +301,7 @@ const groupColumns = [
 
 const discountColumns = [
   { title: "范围", dataIndex: "scope", key: "scope" },
-  { title: "折扣", dataIndex: "discount_permille", key: "discount_permille", width: 110 },
+  { title: "减免比例", dataIndex: "discount_permille", key: "discount_permille", width: 110 },
   { title: "固定价(分)", dataIndex: "fixed_price", key: "fixed_price", width: 120 },
   { title: "类型/地区/线路/套餐", key: "obj", customRender: ({ record }) => renderRuleTarget(record) },
   { title: "操作", key: "action", width: 140 }
@@ -346,7 +346,7 @@ const iconOptions = [
   { value: "heart", label: "爱心", component: HeartOutlined }
 ];
 
-const renderPermille = (permille) => `${Number(permille || 0) / 10}%`;
+const renderPermille = (permille) => `${Number(permille || 0) / 100}%`;
 const readItems = (res) => res?.data?.items || res?.items || [];
 const metricOptions = [
   { label: "注册时长(月)", value: "register_months" },

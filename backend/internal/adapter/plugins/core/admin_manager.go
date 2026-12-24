@@ -24,12 +24,15 @@ func (m *AdminManager) List(ctx context.Context) ([]appshared.PluginListItem, er
 	if m == nil || m.inner == nil {
 		return nil, fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	items, err := m.inner.List(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]appshared.PluginListItem, 0, len(items))
 	for _, it := range items {
+		// Bootstrap and installs persist the verified status. Launch still rechecks the live files.
 		out = append(out, mapListItem(it))
 	}
 	return out, nil
@@ -39,6 +42,8 @@ func (m *AdminManager) DiscoverOnDisk(ctx context.Context) ([]appshared.PluginDi
 	if m == nil || m.inner == nil {
 		return nil, fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	items, err := m.inner.DiscoverOnDisk(ctx)
 	if err != nil {
 		return nil, err
@@ -66,6 +71,8 @@ func (m *AdminManager) Install(ctx context.Context, filename string, r io.Reader
 	if m == nil || m.inner == nil {
 		return domain.PluginInstallation{}, fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.Install(ctx, filename, r)
 }
 
@@ -73,6 +80,8 @@ func (m *AdminManager) Uninstall(ctx context.Context, category, pluginID string)
 	if m == nil || m.inner == nil {
 		return fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.Uninstall(ctx, category, pluginID)
 }
 
@@ -80,6 +89,8 @@ func (m *AdminManager) SignatureStatusOnDisk(category, pluginID string) (domain.
 	if m == nil || m.inner == nil {
 		return domain.PluginSignatureUntrusted, fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.SignatureStatusOnDisk(category, pluginID)
 }
 
@@ -87,6 +98,8 @@ func (m *AdminManager) ImportFromDisk(ctx context.Context, category, pluginID st
 	if m == nil || m.inner == nil {
 		return domain.PluginInstallation{}, fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.ImportFromDisk(ctx, category, pluginID)
 }
 
@@ -94,6 +107,8 @@ func (m *AdminManager) EnableInstance(ctx context.Context, category, pluginID, i
 	if m == nil || m.inner == nil {
 		return fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.EnableInstance(ctx, category, pluginID, instanceID)
 }
 
@@ -101,6 +116,8 @@ func (m *AdminManager) DisableInstance(ctx context.Context, category, pluginID, 
 	if m == nil || m.inner == nil {
 		return fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.DisableInstance(ctx, category, pluginID, instanceID)
 }
 
@@ -108,6 +125,8 @@ func (m *AdminManager) DeleteInstance(ctx context.Context, category, pluginID, i
 	if m == nil || m.inner == nil {
 		return fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.DeleteInstance(ctx, category, pluginID, instanceID)
 }
 
@@ -115,6 +134,8 @@ func (m *AdminManager) GetConfigSchemaInstance(ctx context.Context, category, pl
 	if m == nil || m.inner == nil {
 		return "", "", fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.GetConfigSchemaInstance(ctx, category, pluginID, instanceID)
 }
 
@@ -122,6 +143,8 @@ func (m *AdminManager) GetConfigInstance(ctx context.Context, category, pluginID
 	if m == nil || m.inner == nil {
 		return "", fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.GetConfigInstance(ctx, category, pluginID, instanceID)
 }
 
@@ -129,6 +152,8 @@ func (m *AdminManager) UpdateConfigInstance(ctx context.Context, category, plugi
 	if m == nil || m.inner == nil {
 		return fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	if err := m.inner.UpdateConfigInstance(ctx, category, pluginID, instanceID, configJSON); err != nil {
 		if cfgErr, ok := AsConfigValidationError(err); ok && cfgErr != nil {
 			return &appshared.ConfigValidationError{
@@ -147,6 +172,8 @@ func (m *AdminManager) CreateInstance(ctx context.Context, category, pluginID, i
 	if m == nil || m.inner == nil {
 		return domain.PluginInstallation{}, fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.CreateInstance(ctx, category, pluginID, instanceID)
 }
 
@@ -154,6 +181,8 @@ func (m *AdminManager) DeletePluginFiles(ctx context.Context, category, pluginID
 	if m == nil || m.inner == nil {
 		return fmt.Errorf("plugins disabled")
 	}
+	m.inner.adminGate.RLock()
+	defer m.inner.adminGate.RUnlock()
 	return m.inner.DeletePluginFiles(ctx, category, pluginID)
 }
 
@@ -179,10 +208,8 @@ func mapListItem(it ListItem) appshared.PluginListItem {
 			Description: it.Capabilities.Description,
 			Binaries:    it.Capabilities.Binaries,
 			Capabilities: appshared.PluginCapabilities{
-				SMS: mapSMSCapability(it.Capabilities.Capabilities.SMS),
-				Payment: &appshared.PluginPaymentCapability{
-					Methods: nil,
-				},
+				SMS:        mapSMSCapability(it.Capabilities.Capabilities.SMS),
+				Payment:    it.Capabilities.Capabilities.Payment,
 				KYC:        mapKYCCapability(it.Capabilities.Capabilities.KYC),
 				Automation: mapAutomationCapability(it.Capabilities.Capabilities.Automation),
 			},
@@ -193,11 +220,6 @@ func mapListItem(it ListItem) appshared.PluginListItem {
 			EntrySupported:     it.Entry.EntrySupported,
 			SupportedPlatforms: it.Entry.SupportedPlatforms,
 		},
-	}
-	if it.Capabilities.Capabilities.Payment == nil {
-		out.Capabilities.Capabilities.Payment = nil
-	} else {
-		out.Capabilities.Capabilities.Payment.Methods = it.Capabilities.Capabilities.Payment.Methods
 	}
 	return out
 }

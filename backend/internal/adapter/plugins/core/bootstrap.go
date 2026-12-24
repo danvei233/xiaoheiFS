@@ -32,9 +32,10 @@ func (m *Manager) BootstrapFromDisk(ctx context.Context, settings appports.Setti
 	if err != nil {
 		return err
 	}
-	existingMap := map[string]domain.PluginInstallation{}
+	existingMap := map[string][]domain.PluginSignatureStatus{}
 	for _, inst := range existing {
-		existingMap[inst.Category+":"+inst.PluginID] = inst
+		key := inst.Category + ":" + inst.PluginID
+		existingMap[key] = append(existingMap[key], inst.SignatureStatus)
 	}
 
 	bootstrapped := false
@@ -52,6 +53,24 @@ func (m *Manager) BootstrapFromDisk(ctx context.Context, settings appports.Setti
 	found, err := scanDiskPlugins(m.baseDir)
 	if err != nil {
 		return err
+	}
+
+	// A signed host upgrade can replace existing plugin files outside the market.
+	// Recheck the bytes once per plugin, including previously unsigned installs.
+	for _, p := range found {
+		cached := existingMap[p.Category+":"+p.PluginID]
+		if len(cached) == 0 {
+			continue
+		}
+		status, _ := VerifySignature(p.Dir, m.officialKeys)
+		for _, old := range cached {
+			if old != status {
+				if err := m.repo.UpdatePluginSignatureStatus(ctx, p.Category, p.PluginID, status); err != nil {
+					return fmt.Errorf("refresh signature status for %s/%s: %w", p.Category, p.PluginID, err)
+				}
+				break
+			}
+		}
 	}
 
 	// First bootstrap: import everything (enabled=false, config empty).

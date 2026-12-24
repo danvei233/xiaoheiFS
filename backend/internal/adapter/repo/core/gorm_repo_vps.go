@@ -70,6 +70,33 @@ func (r *GormRepo) ListInstances(ctx context.Context, limit, offset int) ([]doma
 
 }
 
+// ListUpcomingReminders is separate from the overdue query used by lock and cleanup.
+func (r *GormRepo) ListUpcomingReminders(ctx context.Context, now, before time.Time) ([]domain.VPSInstance, error) {
+	var rows []vpsInstanceRow
+	err := r.gdb.WithContext(ctx).Select("id", "user_id", "name", "expire_at").
+		Where("expire_at > ? AND expire_at <= ?", now, before).
+		Where("reminder_for IS NULL OR reminder_for <> expire_at").
+		Order("expire_at ASC").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	instances := make([]domain.VPSInstance, 0, len(rows))
+	for _, row := range rows {
+		instances = append(instances, fromVPSInstanceRow(row))
+	}
+	return instances, nil
+}
+
+// ClaimExpiryReminder rechecks ownership and expiry and reserves this cycle before
+// SMTP. A concurrent run, a restart or an ambiguous SMTP timeout cannot resend it.
+func (r *GormRepo) ClaimExpiryReminder(ctx context.Context, id, userID int64, expiry, now time.Time) (bool, error) {
+	result := r.gdb.WithContext(ctx).Model(&vpsInstanceRow{}).
+		Where("id = ? AND user_id = ? AND expire_at = ? AND expire_at > ?", id, userID, expiry, now).
+		Where("reminder_for IS NULL OR reminder_for <> expire_at").
+		UpdateColumn("reminder_for", gorm.Expr("expire_at"))
+	return result.RowsAffected == 1, result.Error
+}
+
 func (r *GormRepo) ListInstancesExpiring(ctx context.Context, before time.Time) ([]domain.VPSInstance, error) {
 
 	var rows []vpsInstanceRow
@@ -210,4 +237,22 @@ func (r *GormRepo) UpdateInstanceLocal(ctx context.Context, inst domain.VPSInsta
 		"updated_at":             time.Now(),
 	}).Error
 
+}
+
+// SyncHostInfo fences stale refreshes after a rebind or a concurrent renewal.
+func (r *GormRepo) SyncHostInfo(ctx context.Context, inst domain.VPSInstance) error {
+	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		fields := map[string]any{"port_num": inst.PortNum, "access_info_json": inst.AccessInfoJSON, "spec_json": inst.SpecJSON, "cpu": inst.CPU, "memory_gb": inst.MemoryGB, "disk_gb": inst.DiskGB, "bandwidth_mbps": inst.BandwidthMB, "updated_at": time.Now()}
+		if inst.OrderItemID == 0 && inst.ExpireAt != nil {
+			fields["expire_at"] = inst.ExpireAt
+		}
+		res := tx.Model(&vpsInstanceRow{}).Where("id=? AND automation_instance_id=? AND goods_type_id=? AND updated_at=?", inst.ID, inst.AutomationInstanceID, inst.GoodsTypeID, inst.UpdatedAt).Updates(fields)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return domain.ErrConflict
+		}
+		return NewGormRepo(tx).UpdateInstanceStatus(ctx, inst.ID, inst.Status, inst.AutomationState)
+	})
 }

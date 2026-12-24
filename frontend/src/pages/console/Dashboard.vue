@@ -1,720 +1,183 @@
+<script setup>
+import serverImage from '@/assets/services/vps.webp';
+import taskImage from '@/assets/services/orders.webp';
+import walletImage from '@/assets/services/billing.webp';
+import ticketImage from '@/assets/services/tickets.webp';
+import keyImage from '@/assets/services/api-keys.webp';
+import cartImage from '@/assets/services/cart.webp';
+import { computed, ref, onMounted } from 'vue';
+import {
+  ChevronRightIcon,
+  BrowseIcon,
+  BrowseOffIcon,
+  NotificationIcon,
+  CloseIcon,
+  AddIcon,
+  SecuredIcon,
+} from 'tdesign-icons-vue-next';
+import { inject } from 'vue';
+import { money, labels, region, date, planOf } from '@/web/desk/useOverview';
+const { db, activeTickets, expiring, pending, expense, openNotice, refresh } = inject('overview');
+onMounted(() => {
+  if (db.balance != null) refresh();
+});
+import TButton from 'tdesign-vue-next/es/button/index.mjs';
+const hide = ref(false),
+  notice = ref(true);
+const run = computed(() => db.vps.filter((v) => v.status === 'running').length);
+const shortcuts = [
+  ['vps', '云服务器', serverImage],
+  ['orders', '订单管理', taskImage],
+  ['billing', '费用中心', walletImage],
+  ['tickets', '我的工单', ticketImage],
+  ['api-keys', 'API 密钥', keyImage],
+  ['cart', '购物车', cartImage],
+];
+</script>
 <template>
-  <div class="dashboard-page">
-    <!-- Page Header -->
-    <div class="page-header">
-      <div class="page-header-left">
-        <h1 class="page-title">控制台总览</h1>
-        <p class="page-subtitle">查看您的云服务使用情况和账户信息</p>
-      </div>
-      <div class="page-header-actions">
-        <t-button theme="default" variant="outline" @click="refreshDashboard" :loading="loading">
-          <ReloadOutlined />
-          刷新
-        </t-button>
-      </div>
+  <div class="yc-welcome">
+    <div class="yc-row">
+      <h1>欢迎回来，{{ db.name }}</h1>
     </div>
-
-    <!-- Stats Grid -->
-    <div class="stats-section">
-      <div class="section-title">数据概览</div>
-      <div class="stats-grid">
-        <router-link
-          v-for="stat in mainStats"
-          :key="stat.key"
-          :to="stat.route"
-          class="stat-card"
-        >
-          <div class="stat-icon" :style="{ background: stat.color + '15', color: stat.color }">
-            <component :is="stat.icon" />
-          </div>
-          <div class="stat-content">
-            <div class="stat-value" :style="{ color: stat.color }">{{ stat.value }}</div>
-            <div class="stat-label">{{ stat.label }}</div>
-          </div>
-          <div class="stat-arrow">
-            <RightOutlined />
-          </div>
-        </router-link>
-      </div>
+    <div class="yc-row yc-dim">
+      账号 ID　{{ db.id ?? '—' }}
+      <router-link to="/console/realname" :class="db.verified ? 'yc-green' : 'yc-link'"
+        ><SecuredIcon /> {{ db.verified ? '个人已认证' : '未认证' }}</router-link
+      >
     </div>
-
-    <!-- Status Cards -->
-    <div class="status-section">
-      <div class="section-title">快捷入口</div>
-      <div class="status-grid">
-        <router-link
-          v-for="item in quickActions"
-          :key="item.key"
-          :to="item.route"
-          class="status-card"
-        >
-          <div class="status-icon" :style="{ color: item.color }">
-            <component :is="item.icon" />
-          </div>
-          <div class="status-content">
-            <div class="status-label">{{ item.label }}</div>
-            <div class="status-value">{{ item.value }}</div>
-          </div>
-        </router-link>
-      </div>
+  </div>
+  <div class="yc-stack">
+    <div class="yc-notice" v-if="notice && db.notices.length">
+      <NotificationIcon /><button class="notice-link" @click="openNotice(db.notices[0])"
+        >{{ db.notices[0].title }} <span class="yc-link">查看详情 <ChevronRightIcon /></span></button
+      ><button aria-label="关闭通知" @click="notice = false"><CloseIcon /></button>
     </div>
-
-    <!-- Content Grid -->
-    <div class="content-grid">
-      <!-- Spend Trend -->
-      <div class="content-card">
-        <div class="card-header">
-          <div class="card-title">
-            <LineChartOutlined />
-            <span>消费趋势</span>
-          </div>
-          <StatusLabel color="blue">近30天</StatusLabel>
+    <div class="yc-overview">
+      <section class="yc-card">
+        <div class="yc-title">
+          <h2>账户概览</h2>
+          <router-link to="/console/billing">费用中心 <ChevronRightIcon /></router-link>
         </div>
-        <div class="chart-wrapper">
-          <LineChart :data="charts.spendTrend" />
-        </div>
-      </div>
-
-      <!-- Order Status -->
-      <div class="content-card">
-        <div class="card-header">
-          <div class="card-title">
-            <PieChartOutlined />
-            <span>订单分布</span>
-          </div>
-        </div>
-        <div class="chart-wrapper chart-wrapper-pie">
-          <PieChart :data="charts.orderStatus" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Expiring Instances -->
-    <div class="expiring-section">
-      <div class="expiring-card">
-        <div class="expiring-header">
-          <div class="expiring-title">
-            <ClockCircleOutlined />
-            <span>即将到期</span>
-          </div>
-          <t-button theme="primary" variant="text"  size="small" @click="() => router.push('/console/vps')">
-            查看全部
-            <RightOutlined />
-          </t-button>
-        </div>
-
-        <t-empty
-          v-if="expiring.length === 0"
-          description=" "
-
-          class="expiring-empty"
-        >
-          <template #description>
-            <div class="empty-state">
-              <CheckCircleOutlined />
-              <span>暂无即将到期的实例</span>
+        <div class="yc-funds">
+          <div>
+            <div>
+              可用余额（元）<button aria-label="切换余额显示" @click="hide = !hide">
+                <component :is="hide ? BrowseOffIcon : BrowseIcon" />
+              </button>
             </div>
-          </template>
-        </t-empty>
-
-        <div v-else class="expiring-list">
-          <div
-            v-for="item in expiring"
-            :key="item.id || item.ID"
-            class="expiring-item"
-            :class="{ 'expiring-critical': isCritical(item.expire_at || item.ExpireAt) }"
+            <div class="yc-row">
+              <strong>{{ hide ? '****' : money(db.balance) }}</strong
+              ><TButton @click="$router.push('/console/billing?tab=recharge')">充值</TButton>
+            </div>
+          </div>
+          <div>
+            <div>近 30 天消费（元）</div>
+            <strong>{{ hide ? '****' : money(expense) }}</strong>
+          </div>
+        </div>
+        <div class="yc-tasks">
+          <router-link
+            v-for="[t, n, p] in [
+              ['待支付订单', pending, 'orders?status=pending_payment'],
+              ['即将到期', expiring.length, 'vps?status=expiring'],
+              ['未结工单', activeTickets.length, 'tickets?status=active'],
+            ]"
+            :key="p"
+            :to="'/console/' + p"
+            >{{ t }} <b>{{ n }}</b
+            ><ChevronRightIcon
+          /></router-link>
+        </div>
+      </section>
+      <section class="yc-card">
+        <div class="yc-title">
+          <h2>常用服务</h2>
+          <router-link to="/products">全部产品 <ChevronRightIcon /></router-link>
+        </div>
+        <div class="yc-short">
+          <router-link v-for="[path, label, image] in shortcuts" :key="path" :to="'/console/' + path">
+            <img :src="image" alt="" width="34" height="34" />
+            {{ label }}
+          </router-link>
+        </div>
+      </section>
+    </div>
+    <div class="yc-split">
+      <section class="yc-card">
+        <div class="yc-title">
+          <h2>
+            云服务器 <span class="yc-dim"> {{ db.vps.length }} 台</span>
+          </h2>
+          <TButton @click="$router.push('/console/buy')"><AddIcon /> 新建实例</TButton>
+        </div>
+        <div class="yc-row yc-legend">
+          <span class="yc-status running">运行中　{{ run }}</span
+          ><span class="yc-status stopped"
+            >已关机　{{ db.vps.filter((v) => v.status === 'stopped').length }}</span
+          ><span class="yc-status waiting_user">即将到期　{{ expiring.length }}</span>
+        </div>
+        <div class="yc-meter"><div :style="{ width: (run / (db.vps.length || 1)) * 100 + '%' }"></div></div>
+        <div class="yc-overflow">
+          <table class="yc-overview-table">
+            <thead>
+              <tr>
+                <th>实例名称 / IP</th>
+                <th>地域</th>
+                <th>配置</th>
+                <th>状态</th>
+                <th>到期时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in db.vps.slice(0, 5)" :key="v.id" @click="$router.push('/console/vps/' + v.id)">
+                <td>
+                  <router-link class="yc-link" :to="'/console/vps/' + v.id">{{ v.name }}</router-link
+                  ><small>{{ v.ip }}</small>
+                </td>
+                <td>{{ region(v) }}</td>
+                <td>{{ planOf(v).cpu }} 核 {{ planOf(v).ram }} GB</td>
+                <td>
+                  <span class="yc-status" :class="v.status">{{ labels[v.status] || v.status }}</span>
+                </td>
+                <td :class="{ 'yc-orange': expiring.includes(v) }">{{ date(v.expires, true) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <router-link class="yc-more" to="/console/vps">管理全部实例 <ChevronRightIcon /></router-link>
+      </section>
+      <div class="yc-stack">
+        <section class="yc-card">
+          <div class="yc-title">
+            <h2>近期工单</h2>
+            <router-link to="/console/tickets">全部 <ChevronRightIcon /></router-link>
+          </div>
+          <router-link
+            class="yc-record"
+            v-for="t in [...db.tickets]
+              .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+              .slice(0, 3)"
+            :key="t.id"
+            :to="'/console/tickets/' + t.id"
+            ><span>{{ t.subject }}</span
+            ><span class="yc-status" :class="t.status">{{ labels[t.status] || t.status }}</span></router-link
           >
-            <div class="expiring-icon" :style="{ background: getExpireBgColor(item.expire_at || item.ExpireAt) }">
-              <CloudServerOutlined />
-            </div>
-            <div class="expiring-info">
-              <div class="expiring-name">{{ item.name || item.Name }}</div>
-              <div class="expiring-meta">
-                <span class="expiring-id">ID: {{ item.id || item.ID }}</span>
-                <StatusLabel :color="getExpireTagColor(item.expire_at || item.ExpireAt)" size="small">
-                  {{ getExpireLabel(item.expire_at || item.ExpireAt) }}
-                </StatusLabel>
-              </div>
-            </div>
-            <div class="expiring-time">{{ formatExpireTime(item.expire_at || item.ExpireAt) }}</div>
-          </div>
-        </div>
+        </section>
+        <section class="yc-card">
+          <div class="yc-title"><h2>帮助与支持</h2></div>
+          <router-link
+            class="yc-support"
+            v-for="[i, t, url] in [
+              [2, '云服务器入门', '/docs/start'],
+              [1, '远程连接教程', '/tutorials/connect'],
+              [3, '提交新工单', '/console/tickets?new=1'],
+            ]"
+            :key="url"
+            :to="url"
+            ><i class="sprite" :style="{ '--col': i }" />{{ t }}<ChevronRightIcon
+          /></router-link>
+        </section>
       </div>
     </div>
   </div>
 </template>
-
-<script setup>
-import { computed, ref, onMounted } from "vue";
-import { useRouter } from "vue-router";
-import { useAuthStore } from "@/stores/auth";
-import { useDashboardStore } from "@/stores/dashboard";
-import { RefreshIcon as ReloadOutlined, WalletIcon as WalletOutlined, ServerIcon as CloudServerOutlined, File1Icon as FileTextOutlined, CreditcardIcon as CreditCardOutlined, TimeIcon as ClockCircleOutlined, SecuredIcon as SafetyOutlined, CartIcon as ShoppingCartOutlined, ChartLineIcon as LineChartOutlined, ChartPieIcon as PieChartOutlined, ChevronRightIcon as RightOutlined, CheckCircleIcon as CheckCircleOutlined } from "tdesign-icons-vue-next";
-
-import LineChart from "@/components/Charts/LineChart.vue";
-import PieChart from "@/components/Charts/PieChart.vue";
-
-const router = useRouter();
-const auth = useAuthStore();
-const store = useDashboardStore();
-const loading = ref(false);
-
-
-const formatMoney = (amount, currency = "CNY") => {
-  const value = Number(amount ?? 0);
-  if (Number.isNaN(value)) return "-";
-  return `¥${value.toFixed(2)}`;
-};
-
-const mainStats = computed(() => {
-  const balance = store.metrics.balance ?? 0;
-  const currency = store.metrics.currency || "CNY";
-
-  return [
-    {
-      key: "balance",
-      label: "账户余额",
-      value: formatMoney(balance, currency),
-      color: "#0066FF",
-      icon: WalletOutlined,
-      route: "/console/billing"
-    },
-    {
-      key: "vps",
-      label: "云服务器",
-      value: `${store.metrics.vps_total || 0} 台`,
-      color: "#059669",
-      icon: CloudServerOutlined,
-      route: "/console/vps"
-    },
-    {
-      key: "orders",
-      label: "全部订单",
-      value: `${store.metrics.orders_total || 0} 单`,
-      color: "#8b5cf6",
-      icon: FileTextOutlined,
-      route: "/console/orders"
-    },
-    {
-      key: "spend",
-      label: "近30天消费",
-      value: formatMoney(store.metrics.spend_30d, currency),
-      color: "#f59e0b",
-      icon: CreditCardOutlined,
-      route: "/console/orders"
-    }
-  ];
-});
-
-const quickActions = computed(() => {
-  const realnameStatus = store.metrics.realname_status;
-  const realnameLabels = {
-    verified: "已认证",
-    failed: "未通过",
-    pending: "审核中",
-    disabled: "未启用",
-    unverified: "未认证"
-  };
-
-  return [
-    {
-      key: "realname",
-      label: "实名认证",
-      value: realnameLabels[realnameStatus] || "未认证",
-      icon: SafetyOutlined,
-      color: realnameStatus === "verified" ? "#059669" : "#f59e0b",
-      route: "/console/realname"
-    },
-    {
-      key: "expiring",
-      label: "即将到期",
-      value: `${store.metrics.expiring || 0} 台`,
-      icon: ClockCircleOutlined,
-      color: store.metrics.expiring > 0 ? "#ef4444" : "#94a3b8",
-      route: "/console/vps"
-    },
-    {
-      key: "cart",
-      label: "购物车",
-      value: `${store.metrics.cart_items || 0} 件`,
-      icon: ShoppingCartOutlined,
-      color: "#0066FF",
-      route: "/console/cart"
-    },
-    {
-      key: "pending",
-      label: "待处理",
-      value: `${(store.metrics.pending_orders || 0) + (store.metrics.pending_payment || 0)} 单`,
-      icon: FileTextOutlined,
-      color: "#ec4899",
-      route: "/console/orders"
-    }
-  ];
-});
-
-const charts = computed(() => ({
-  spendTrend: store.charts.spendTrend || { labels: [], values: [] },
-  orderStatus: store.charts.orderStatus || []
-}));
-
-const expiring = computed(() => store.charts.expiringList || []);
-
-const formatExpireTime = (value) => {
-  if (!value) return "-";
-  const dt = new Date(value);
-  if (Number.isNaN(dt.getTime())) return value;
-  return dt.toLocaleString("zh-CN", {
-    hour12: false,
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-};
-
-const isCritical = (value) => {
-  if (!value) return false;
-  const daysLeft = Math.ceil((new Date(value).getTime() - Date.now()) / (24 * 3600 * 1000));
-  return daysLeft <= 1;
-};
-
-const getExpireLabel = (value) => {
-  if (!value) return "-";
-  const daysLeft = Math.ceil((new Date(value).getTime() - Date.now()) / (24 * 3600 * 1000));
-  if (daysLeft <= 0) return "已到期";
-  if (daysLeft === 1) return "今天到期";
-  if (daysLeft <= 3) return `${daysLeft}天后`;
-  return `${daysLeft}天后`;
-};
-
-const getExpireTagColor = (value) => {
-  if (!value) return "default";
-  const daysLeft = Math.ceil((new Date(value).getTime() - Date.now()) / (24 * 3600 * 1000));
-  if (daysLeft <= 0) return "error";
-  if (daysLeft === 1) return "error";
-  if (daysLeft <= 3) return "warning";
-  return "default";
-};
-
-const getExpireBgColor = (value) => {
-  if (!value) return "#94a3b8";
-  const daysLeft = Math.ceil((new Date(value).getTime() - Date.now()) / (24 * 3600 * 1000));
-  if (daysLeft <= 1) return "#ef4444";
-  if (daysLeft <= 3) return "#f59e0b";
-  return "#0066FF";
-};
-
-const refreshDashboard = async () => {
-  loading.value = true;
-  try {
-    await store.fetchUserDashboard();
-  } finally {
-    loading.value = false;
-  }
-};
-
-onMounted(() => {
-  store.fetchUserDashboard();
-});
-</script>
-
-<style scoped>
-.dashboard-page {
-  padding: 0;
-}
-
-/* Page Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 32px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.page-header-left {
-  flex: 1;
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 6px 0;
-  letter-spacing: -0.01em;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.page-header-actions {
-  display: flex;
-  gap: 12px;
-}
-
-/* Section */
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 16px;
-}
-
-/* Stats Section */
-.stats-section {
-  margin-bottom: 32px;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  text-decoration: none;
-  transition: all 0.2s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--stat-color, var(--primary));
-  transform: scaleY(0);
-  transition: transform 0.2s ease;
-}
-
-.stat-card:hover {
-  border-color: var(--primary);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-
-.stat-card:hover::before {
-  transform: scaleY(1);
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  flex-shrink: 0;
-}
-
-.stat-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.stat-value {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-  margin-bottom: 2px;
-}
-
-.stat-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.stat-arrow {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  transition: all 0.2s ease;
-}
-
-.stat-card:hover .stat-arrow {
-  color: var(--primary);
-  transform: translateX(4px);
-}
-
-/* Status Section */
-.status-section {
-  margin-bottom: 32px;
-}
-
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.status-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-
-.status-card:hover {
-  border-color: var(--primary);
-  box-shadow: var(--shadow-sm);
-  transform: translateX(4px);
-}
-
-.status-icon {
-  font-size: 18px;
-  flex-shrink: 0;
-}
-
-.status-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.status-label {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin-bottom: 2px;
-}
-
-.status-value {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-/* Content Grid */
-.content-grid {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 16px;
-  margin-bottom: 32px;
-}
-
-.content-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.card-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.card-title .t-icon {
-  font-size: 16px;
-  color: var(--primary);
-}
-
-.chart-wrapper {
-  padding: 20px;
-  height: 280px;
-}
-
-.chart-wrapper-pie {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Expiring Section */
-.expiring-section {
-  margin-bottom: 32px;
-}
-
-.expiring-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.expiring-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.expiring-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.expiring-title .t-icon {
-  font-size: 16px;
-  color: var(--primary);
-}
-
-.expiring-empty {
-  padding: 60px 20px;
-}
-
-.empty-state {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--success);
-  font-size: 14px;
-}
-
-.empty-state .t-icon {
-  font-size: 16px;
-}
-
-.expiring-list {
-  padding: 12px;
-}
-
-.expiring-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  background: var(--bg-secondary);
-  border-radius: 10px;
-  margin-bottom: 8px;
-  border: 1px solid transparent;
-  transition: all 0.15s ease;
-  cursor: pointer;
-}
-
-.expiring-item:last-child {
-  margin-bottom: 0;
-}
-
-.expiring-item:hover {
-  background: var(--card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-sm);
-}
-
-.expiring-item.expiring-critical {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.2);
-}
-
-.expiring-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.expiring-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.expiring-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 4px;
-}
-
-.expiring-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.expiring-id {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  font-family: 'Consolas', 'Monaco', monospace;
-}
-
-.expiring-time {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-/* Responsive */
-@media (max-width: 1200px) {
-  .stats-grid,
-  .status-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .page-header {
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .stats-grid,
-  .status-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-title {
-    font-size: 20px;
-  }
-
-  .chart-wrapper {
-    height: 240px;
-    padding: 16px;
-  }
-
-  .expiring-item {
-    flex-wrap: wrap;
-  }
-
-  .expiring-time {
-    width: 100%;
-    margin-top: 8px;
-  }
-}
-</style>

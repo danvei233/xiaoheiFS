@@ -62,7 +62,7 @@ func (r *GormRepo) GetPaymentByIdempotencyKey(ctx context.Context, orderID int64
 
 func (r *GormRepo) UpdatePaymentStatus(ctx context.Context, id int64, status domain.PaymentStatus, reviewedBy *int64, reason string) error {
 
-	return r.gdb.WithContext(ctx).Model(&orderPaymentRow{}).Where("id = ?", id).Updates(map[string]any{
+	return r.gdb.WithContext(ctx).Model(&orderPaymentRow{}).Where("id = ? AND (review_reason IS NULL OR review_reason <> ?)", id, "channel_closed").Updates(map[string]any{
 		"status":        status,
 		"reviewed_by":   reviewedBy,
 		"review_reason": reason,

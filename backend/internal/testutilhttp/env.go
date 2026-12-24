@@ -29,6 +29,7 @@ import (
 	appreport "xiaoheiplay/internal/app/report"
 	appsecurityticket "xiaoheiplay/internal/app/securityticket"
 	appsettings "xiaoheiplay/internal/app/settings"
+	"xiaoheiplay/internal/app/sysupdate"
 	appticket "xiaoheiplay/internal/app/ticket"
 	appupload "xiaoheiplay/internal/app/upload"
 	appvps "xiaoheiplay/internal/app/vps"
@@ -94,6 +95,7 @@ func NewTestEnv(t *testing.T, withCMS bool) *Env {
 	paymentSvc := apppayment.NewService(repoSQLite, repoSQLite, repoSQLite, paymentReg, repoSQLite, orderSvc, broker)
 	walletSvc := appwallet.NewService(repoSQLite, repoSQLite)
 	walletOrderSvc := appwalletorder.NewService(repoSQLite, repoSQLite, repoSQLite, repoSQLite, repoSQLite, automationResolver, repoSQLite)
+	paymentSvc.SetRechargeApprover(walletOrderSvc)
 	uploadSvc := appupload.NewService(repoSQLite)
 	autoLogSvc := appautomationlog.NewService(repoSQLite)
 	orderEventSvc := apporderevent.NewService(repoSQLite)
@@ -108,6 +110,7 @@ func NewTestEnv(t *testing.T, withCMS bool) *Env {
 
 	jwtSecret := "test-secret"
 	handler := http.NewHandler(http.HandlerDeps{
+		Updates:           sysupdate.New(":8080", func() {}),
 		AuthSvc:           authSvc,
 		CatalogSvc:        catalogSvc,
 		GoodsTypes:        goodsTypeSvc,

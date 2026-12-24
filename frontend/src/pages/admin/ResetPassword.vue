@@ -1,8 +1,22 @@
 <template>
   <AccessLayout title="重置密码" admin>
-    <t-form reset-type="initial" :data="form" label-align="top" @submit="({ validateResult }) => validateResult === true && handleSubmit()">
+    <t-form
+      reset-type="initial"
+      :data="form"
+      :label-width="0"
+      @submit="({ validateResult }) => validateResult === true && handleSubmit()"
+    >
       <t-form-item label="新密码" name="new_password" :rules="[{ required: true, min: 6, message: '密码至少6位' }]">
-        <t-input type="password" v-model="form.new_password" placeholder="请输入新密码" size="large" />
+        <t-input
+          type="password"
+          v-model="form.new_password"
+          placeholder="请输入新密码"
+          size="large"
+          name="new_password"
+          autocomplete="new-password"
+        >
+          <template #prefix-icon><LockOnIcon /></template>
+        </t-input>
       </t-form-item>
       <t-form-item
         label="确认密码"
@@ -12,23 +26,27 @@
           { validator: validationRule(validateConfirmPassword) }
         ]"
       >
-        <t-input type="password" v-model="form.confirm_password" placeholder="请再次输入新密码" size="large" />
+        <t-input
+          type="password"
+          v-model="form.confirm_password"
+          placeholder="请再次输入新密码"
+          size="large"
+          name="confirm_password"
+          autocomplete="new-password"
+        >
+          <template #prefix-icon><LockOnIcon /></template>
+        </t-input>
       </t-form-item>
-      <t-form-item>
-        <TButton theme="primary" type="submit" size="large" :loading="loading" block>
-          重置密码
-        </TButton>
-      </t-form-item>
+      <TButton theme="primary" type="submit" size="large" :loading="loading" block>重置密码</TButton>
     </t-form>
 
-    <div class="auth-footer">
-      <a href="#" @click.prevent="goToLogin">返回登录</a>
-    </div>
+    <router-link class="access-direct" :to="buildAdminUrl('login')">返回登录</router-link>
   </AccessLayout>
 </template>
 
 <script setup>
 import { validationRule } from "@/ui/contracts";
+import { LockOnIcon } from "tdesign-icons-vue-next";
 import AccessLayout from "@/components/AccessLayout.vue";
 import { Button as TButton } from "tdesign-vue-next";
 import { reactive, ref, onMounted } from "vue";
@@ -70,10 +88,6 @@ const handleSubmit = async () => {
   } finally {
     loading.value = false;
   }
-};
-
-const goToLogin = () => {
-  router.push(buildAdminUrl("login"));
 };
 
 onMounted(() => {

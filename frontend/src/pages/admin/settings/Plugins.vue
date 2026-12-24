@@ -1,11 +1,9 @@
 ﻿<template>
   <div class="plugins-page">
     <!-- payment-method toggles are host-managed -->
-    <div class="hero">
-      <div class="hero-left">
-        <div class="hero-subtle">管理支付、短信、实名认证及自动化插件的配置与运行状态</div>
-      </div>
-      <div class="hero-actions">
+    <div class="page-header">
+      <div class="page-title">插件管理<InfoHint label="页面说明" text="管理支付、短信、实名认证及自动化插件的配置与运行状态。" /></div>
+      <div class="page-header-actions">
         <t-button theme="default" variant="outline" @click="fetchData" :loading="loading">刷新</t-button>
         <t-button theme="default" variant="outline" @click="openDiscover" :loading="discoverLoading">发现磁盘插件</t-button>
         <FilePicker :upload-file="onInstallUpload"  accept=".zip,.tar.gz,.tgz">
@@ -17,11 +15,37 @@
     <t-card :bordered="false" class="card">
       <div class="filters">
         <ChoiceBar v-model="category" :options="categoryOptions" />
-        <SearchField v-model="keyword" placeholder="搜索插件名 / plugin_id" style="width: min(260px, 100%)" clearable />
+        <SearchField v-model="keyword" placeholder="搜索插件名或标识" style="width: min(260px, 100%)" clearable />
       </div>
 
-      <RecordTable
-        :scroll="{ x: 1430 }"
+      <div v-if="mobile" class="mobile-list">
+ <t-loading v-if="loading&&!items.length" text="正在读取已安装插件" />
+ <t-empty v-else-if="!filtered.length" description="没有匹配的插件"/>
+ <article v-for="record in filtered" :key="rowKey(record)">
+ <div class="top">
+ <button class="identity" @click="details(record)">
+ <img v-if="catalogItem(record)?.Icon" :src="'data:image/png;base64,'+catalogItem(record)?.Icon" alt=""/>
+ <span v-else class="fallback">{{title(record)?.slice(0,1)}}</span>
+ <span>{{title(record)}}<small>{{categories[record.category]||record.category}} · v{{record.version}} · {{instance(record)}}</small></span>
+ </button>
+ <t-switch :value="!!record.enabled" :loading="busyKey===rowKey(record)" @change="(v:boolean)=>toggleEnabled(record,v)"/>
+ </div>
+ <div class="badges"><StatusLabel :color="signatureColor(record.signature_status)">{{signatureLabel(record.signature_status)}}</StatusLabel>
+ <StatusLabel :color="record.enabled?healthColor(record.health_status):'default'">{{health(record)}}</StatusLabel>
+ <t-link v-if="catalogItem(record)" theme="primary" @click="details(record)">商店详情 ›</t-link></div>
+ <div class="actions">
+ <t-link v-if="record.category !== 'automation'" theme="primary" @click="openConfig(record)">配置</t-link>
+ <t-link v-if="record.category==='payment'" theme="primary" @click="openPaymentMethods(record)">支付方式</t-link>
+ <t-link theme="primary" @click="openManifest(record)">能力详情</t-link>
+ <t-dropdown v-if="canAddInstance(record)" :options="[{content:'添加实例',value:'add'},{content:'卸载',value:'remove'}]" @click="(v:any)=>v.value==='add'?openCreateInstance(record):removeTarget=record"><t-link>更多 ▾</t-link></t-dropdown>
+ <t-link v-else theme="danger" @click="removeTarget=record">卸载</t-link>
+ </div>
+ </article>
+ <t-dialog :visible="!!removeTarget" header="确认卸载插件" width="90vw" @close="removeTarget=null" @confirm="confirmRemove">确认卸载 {{title(removeTarget)}} 吗？</t-dialog>
+ </div>
+ <RecordTable v-else
+        table-layout="fixed"
+        :scroll="{ x: 1390 }"
         :columns="columns"
         :data-source="filtered"
         :loading="loading"
@@ -31,7 +55,11 @@
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'plugin'">
             <div class="plugin-cell">
-              <div class="plugin-name">{{ record.name || record.plugin_id }}</div>
+              <button class="identity" @click="details(record)">
+ <img v-if="catalogItem(record)?.Icon" :src="'data:image/png;base64,'+catalogItem(record)?.Icon" alt=""/>
+ <span v-else class="fallback">{{title(record)?.slice(0,1)}}</span>
+ {{title(record)}} <small v-if="catalogItem(record)">商店详情 ›</small>
+ </button>
               <div class="plugin-meta">
                 <span class="mono" :title="rowKey(record)">{{ record.category }}/{{ record.plugin_id }}/{{ record.instance_id || "default" }}</span>
                 <StatusLabel color="default" class="mono">v{{ record.version || "-" }}</StatusLabel>
@@ -39,14 +67,15 @@
             </div>
           </template>
 
-          <template v-else-if="column.key === 'signature'">
+          <template v-else-if="column.key === 'category'">{{categories[record.category]||record.category}}</template>
+ <template v-else-if="column.key === 'signature'">
             <StatusLabel :color="signatureColor(record.signature_status)">
               {{ signatureLabel(record.signature_status) }}
             </StatusLabel>
           </template>
 
           <template v-else-if="column.key === 'instance_id'">
-            <span class="mono">{{ record.instance_id || "default" }}</span>
+            <span>{{instance(record)}}</span>
           </template>
 
           <template v-else-if="column.key === 'enabled'">
@@ -60,7 +89,7 @@
           <template v-else-if="column.key === 'health'">
             <div class="health-cell">
               <StatusLabel :color="healthColor(record.health_status)">
-                {{ record.health_status || "-" }}
+                {{ health(record) }}
               </StatusLabel>
               <div class="health-subtle">
                 <span v-if="record.last_health_at">最后：{{ formatTime(record.last_health_at) }}</span>
@@ -73,31 +102,29 @@
           <template v-else-if="column.key === 'capabilities'">
             <div class="caps">
               <StatusLabel v-if="record.manifest?.capabilities?.payment" color="blue">
-                payment: {{ (record.manifest.capabilities.payment.methods || []).length }} methods
+                支付方式 {{ (record.manifest.capabilities.payment.methods || []).length }}
               </StatusLabel>
-              <StatusLabel v-if="record.manifest?.capabilities?.sms" color="cyan">sms</StatusLabel>
-              <StatusLabel v-if="record.manifest?.capabilities?.kyc" color="purple">kyc</StatusLabel>
+              <StatusLabel v-if="record.manifest?.capabilities?.sms" color="cyan">短信</StatusLabel>
+              <StatusLabel v-if="record.manifest?.capabilities?.kyc" color="purple">实名认证</StatusLabel>
               <StatusLabel v-if="record.manifest?.capabilities?.automation" color="gold">
-                automation: {{ (record.manifest.capabilities.automation.features || []).length }} features
+                自动化功能 {{ (record.manifest.capabilities.automation.features || []).length }}
               </StatusLabel>
               <t-button theme="primary" variant="text"  size="small" @click="openManifest(record)">详情</t-button>
             </div>
           </template>
 
           <template v-else-if="column.key === 'actions'">
-            <t-space>
-              <t-button theme="primary" variant="text"  size="small" @click="openCreateInstance(record)">Add instance</t-button>
+            <t-space :size="2">
+              <t-button v-if="canAddInstance(record)" theme="primary" variant="text" size="small" @click="openCreateInstance(record)">添加实例</t-button>
               <t-button theme="primary" variant="text"
                 v-if="String(record.category || '') === 'payment'"
 
                 size="small"
                 @click="openPaymentMethods(record)"
               >
-                Methods
+                支付方式
               </t-button>
-              <t-button theme="primary" variant="text"  size="small" @click="openConfig(record)">
-                {{ String(record.category || "") === "automation" ? "商品配置" : "配置" }}
-              </t-button>
+              <t-button v-if="record.category !== 'automation'" theme="primary" variant="text" size="small" @click="openConfig(record)">配置</t-button>
               <t-popconfirm content="确定要卸载该插件吗？" @confirm="uninstall(record)">
                 <t-button theme="danger" variant="text"   size="small">卸载</t-button>
               </t-popconfirm>
@@ -182,16 +209,16 @@
     </t-dialog>
 
     <!-- Create instance -->
-    <t-dialog v-model:visible="instanceOpen" header="Add instance" :confirm-loading="instanceCreating" @confirm="confirmCreateInstance">
+    <t-dialog v-model:visible="instanceOpen" header="添加实例" :confirm-loading="instanceCreating" @confirm="confirmCreateInstance">
       <t-form :data="{ instanceId }" reset-type="initial" label-align="top">
-        <t-form-item label="instance_id (optional)">
-          <t-input v-model="instanceId" placeholder="Leave empty to auto-generate" />
+        <t-form-item label="实例 ID（可选）">
+          <t-input v-model="instanceId" placeholder="留空自动生成" />
         </t-form-item>
       </t-form>
     </t-dialog>
 
     <!-- Config modal -->
-    <t-dialog v-model:visible="configOpen" :header="`配置：${current?.name || current?.plugin_id || ''}`" width="760px" @confirm="saveConfig" :confirm-loading="saving">
+    <t-dialog v-model:visible="configOpen" :header="`配置：${current?.name || current?.plugin_id || ''}`" width="760px" @confirm="saveConfig" :confirm-btn="{ loading: saving, disabled: schemaLoading || !!schemaError || pendingConfirmation }">
       <NoticeBox v-if="schemaError" theme="error"  :title="schemaError" style="margin-bottom: 12px" />
       <t-loading :loading="schemaLoading">
         <JsonSchemaForm v-if="schemaObj" v-model:modelValue="configModel" :schema="schemaObj" :uiSchema="uiObj" />
@@ -205,30 +232,31 @@
     </t-dialog>
 
     <!-- Manifest drawer -->
-    <t-drawer :footer="false" v-model:visible="manifestOpen" header="插件能力" size="520px">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="manifestOpen" header="插件能力" size="min(520px, 96vw)">
       <t-descriptions bordered size="small" :column="1">
-        <t-descriptions-item label="plugin_id">{{ current?.plugin_id }}</t-descriptions-item>
-        <t-descriptions-item label="category">{{ current?.category }}</t-descriptions-item>
-        <t-descriptions-item label="name">{{ current?.name }}</t-descriptions-item>
-        <t-descriptions-item label="version">{{ current?.version }}</t-descriptions-item>
-        <t-descriptions-item label="signature">{{ signatureLabel(current?.signature_status) }}</t-descriptions-item>
+        <t-descriptions-item label="插件标识">{{ current?.plugin_id }}</t-descriptions-item>
+        <t-descriptions-item label="类型">{{ categories[current?.category||""]||current?.category }}</t-descriptions-item>
+        <t-descriptions-item label="名称">{{ title(current) }}</t-descriptions-item>
+        <t-descriptions-item label="版本">{{ current?.version }}</t-descriptions-item>
+        <t-descriptions-item label="签名">{{ signatureLabel(current?.signature_status) }}</t-descriptions-item>
       </t-descriptions>
       <t-divider />
-      <t-typography-title :level="5">Manifest JSON</t-typography-title>
-      <t-textarea :value="prettyManifest" :autosize="{minRows:14,maxRows:Math.max(12,14)}" readonly />
+      <PluginCapabilities :data="current?.manifest?.capabilities"/>
+      <t-link v-if="catalogItem(current)" theme="primary" @click="details(current)">查看商店介绍 ›</t-link>
     </t-drawer>
 
     <!-- Payment methods -->
-    <t-dialog v-model:visible="methodsOpen" header="Payment methods" width="560px" :footer="false">
+    <t-dialog v-model:visible="methodsOpen" header="支付方式" width="560px" :footer="false">
       <NoticeBox
         theme="info"
 
-        title="ListMethods 由插件声明；启用/停用开关由宿主管理。未显式配置时 method 默认启用。"
+        title="这里控制渠道总开关。订单支付和钱包充值可在「平台配置 → 支付设置」分别开关。"
         style="margin-bottom: 12px"
       />
       <t-loading :loading="methodsLoading">
         <RecordTable :scroll="{ x: 680 }" :columns="methodsColumns" :data-source="methodItems" :pagination="false" row-key="method">
           <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'method'">{{ paymentLabel(current?.plugin_id + '.' + record.method, record.method) }}</template>
             <template v-if="column.key === 'enabled'">
               <t-switch
                 :value="!!record.enabled"
@@ -244,11 +272,19 @@
 </template>
 
 <script setup lang="ts">
+import { paymentLabel } from "@/utils/paymentMethod";
+import InfoHint from '@/components/InfoHint.vue';
 import { buildAdminUrl } from "@/services/adminPath";
 import { useRouter } from "vue-router";
-import { computed, ref } from "vue";
+import { categories } from './market'
+import type { Item } from './market'
+import PluginCapabilities from './PluginCapabilities.vue'
+import { forSession } from './pluginCache'
+import { useAdminAuthStore } from '@/stores/adminAuth'
+import { computed, ref, onUnmounted } from "vue";
 import { message } from "@/ui/feedback";
 import type { UploadRequestOption } from "@/ui/contracts";
+import { clearConfirmations, confirmationPending } from "@/utils/automationOptions";
 import JsonSchemaForm from "@/components/forms/JsonSchemaForm.vue";
 import {
   createAdminPluginInstance,
@@ -267,7 +303,22 @@ import {
 } from "@/services/admin";
 import type { PluginDiscoverItem, PluginListItem, PluginPaymentMethodItem } from "@/services/types";
 
+const props=defineProps<{catalog?:Item[]}>()
+const emit=defineEmits<{details:[Item];diskChange:[]}>()
+const cache=forSession(useAdminAuthStore().token)
+const match=window.matchMedia('(max-width: 760px)')
+const mobile=ref(match.matches)
+const resize=()=>mobile.value=match.matches
+match.addEventListener('change',resize)
+onUnmounted(()=>match.removeEventListener('change',resize))
+const catalogItem=(r:any)=>props.catalog?.find(p=>p.plugin_id===r?.plugin_id&&p.Category===r?.category)
+const title=(r:any)=>catalogItem(r)?.Title||r?.name||r?.plugin_id
+function details(r:any){const item=catalogItem(r);if(item)emit('details',item);else openManifest(r)}
+const instance=(r:any)=>!r.instance_id||r.instance_id==='default'?'默认实例':r.instance_id
+const health=(r:any)=>!r.enabled?'已停用':({ok:'运行正常',degraded:'运行异常',error:'故障',unknown:'状态未知'} as Record<string,string>)[String(r.health_status).replace(/^HEALTH_STATUS_/,'').toLowerCase()]||'等待检测'
 const router = useRouter();
+const removeTarget=ref<PluginListItem|null>(null)
+function confirmRemove(){if(removeTarget.value)uninstall(removeTarget.value);removeTarget.value=null}
 const loading = ref(false);
 const installing = ref(false);
 const saving = ref(false);
@@ -278,7 +329,7 @@ const instanceCreating = ref(false);
 const instanceId = ref("");
 const instanceTarget = ref<PluginListItem | null>(null);
 
-const items = ref<PluginListItem[]>([]);
+const items = ref<PluginListItem[]>(cache.installed||[]);
 const category = ref<string>("all");
 const keyword = ref<string>("");
 
@@ -298,9 +349,9 @@ const columns = [
   { title: "实例", dataIndex: "instance_id", key: "instance_id", width: 140 },
   { title: "签名", key: "signature", width: 120 },
   { title: "启用", key: "enabled", width: 90 },
-  { title: "健康", key: "health", width: 220 },
-  { title: "能力", key: "capabilities", width: 240 },
-  { title: "操作", key: "actions", width: 150 }
+  { title: "健康", key: "health", width: 158 },
+  { title: "能力", key: "capabilities", width: 172 },
+  { title: "操作", key: "actions", width: 280, fixed: "right" }
 ];
 
 const filtered = computed(() => {
@@ -308,7 +359,7 @@ const filtered = computed(() => {
   return (items.value || []).filter((it) => {
     if (category.value !== "all" && String(it.category || "") !== category.value) return false;
     if (!kw) return true;
-    const hay = `${it.name || ""} ${it.plugin_id || ""} ${it.category || ""} ${it.instance_id || ""}`.toLowerCase();
+    const hay = `${title(it)} ${it.name || ""} ${it.plugin_id || ""} ${it.category || ""} ${it.instance_id || ""}`.toLowerCase();
     return hay.includes(kw);
   });
 });
@@ -318,18 +369,22 @@ const fetchData = async () => {
   try {
     const res = await listAdminPlugins();
     items.value = (res.data?.items || []) as PluginListItem[];
+    cache.installed=items.value;cache.listed=Date.now()
   } catch (e: any) {
     message.error(e?.response?.data?.error || "加载失败");
   } finally {
     loading.value = false;
   }
 };
-fetchData();
+if(!cache.installed||Date.now()-cache.listed>30000)fetchData();
 
 const signatureLabel = (s: any) => {
-  if (s === "official") return "official";
-  if (s === "unsigned") return "unsigned";
-  if (s === "untrusted") return "untrusted";
+  if (s === "official") return "官方已验证";
+  if (s === "unsigned") return "未签名";
+  if (s === "untrusted") return "未知密钥";
+  if (s === "local") return "开发者签名";
+  if (s === "modified") return "内容被修改";
+  if (s === "invalid") return "签名无效";
   return s || "-";
 };
 const signatureColor = (s: any) => {
@@ -339,7 +394,7 @@ const signatureColor = (s: any) => {
   return "blue";
 };
 const healthColor = (s: any) => {
-  const v = String(s || "").toLowerCase();
+  const v = String(s || "").toLowerCase().replace(/^health_status_/,"");
   if (!v) return "default";
   if (v === "ok") return "green";
   if (v === "degraded") return "orange";
@@ -381,20 +436,22 @@ const toggleEnabled = async (record: any, checked: boolean) => {
   }
 };
 
+const canAddInstance = (record: PluginListItem) => ["sms", "kyc"].includes(record.category || "");
 const openCreateInstance = (record: PluginListItem) => {
+  if (!canAddInstance(record)) return;
   instanceTarget.value = record;
   instanceId.value = "";
   instanceOpen.value = true;
 };
 
 const confirmCreateInstance = async () => {
-  if (!instanceTarget.value) return;
+  if (!instanceTarget.value || !canAddInstance(instanceTarget.value)) return;
   instanceCreating.value = true;
   try {
     await createAdminPluginInstance(String(instanceTarget.value.category || ""), String(instanceTarget.value.plugin_id || ""), {
       instance_id: instanceId.value.trim()
     });
-    message.success("OK");
+    message.success("已保存");
     instanceOpen.value = false;
     await fetchData();
   } catch (e: any) {
@@ -413,7 +470,7 @@ const tryInstall = async (file: File, pwd?: string) => {
   installing.value = true;
   try {
     await installAdminPlugin(file, pwd);
-    message.success("安装成功");
+    message.success("安装成功");emit("diskChange");
     adminPwdOpen.value = false;
     adminPassword.value = "";
     pendingFile.value = null;
@@ -488,7 +545,7 @@ const doImport = async (item: PluginDiscoverItem, pwd?: string) => {
   importing.value = true;
   try {
     await importAdminPluginFromDisk(String(item.category || ""), String(item.plugin_id || ""), pwd);
-    message.success("导入成功");
+    message.success("导入成功");emit("diskChange");
     await openDiscover();
     await fetchData();
   } catch (e: any) {
@@ -532,7 +589,7 @@ const confirmImport = async () => {
 const uninstall = async (record: any) => {
   try {
     await deleteAdminPluginInstance(record.category, record.plugin_id, record.instance_id || "default");
-    message.success("卸载成功");
+    message.success("卸载成功");emit("diskChange");
     fetchData();
   } catch (e: any) {
     message.error(e?.response?.data?.error || "卸载失败");
@@ -565,11 +622,7 @@ const safeJson = (s: string) => {
 };
 
 const openConfig = async (record: PluginListItem) => {
-  if (String(record.category || "") === "automation") {
-    message.info("automation 插件配置已迁移到 商品类型 页面");
-    router.push(buildAdminUrl("catalog"));
-    return;
-  }
+  if (record.category === "automation") return;
   current.value = record;
   configOpen.value = true;
   schemaLoading.value = true;
@@ -591,7 +644,7 @@ const openConfig = async (record: PluginListItem) => {
       schemaObj.value = sj;
       uiObj.value = uj;
     }
-    configModel.value = cfg;
+    configModel.value = clearConfirmations(sj?.properties, cfg);
   } catch (e: any) {
     schemaError.value = e?.response?.data?.error || "加载配置失败";
   } finally {
@@ -599,8 +652,9 @@ const openConfig = async (record: PluginListItem) => {
   }
 };
 
+const pendingConfirmation = computed(() => confirmationPending(schemaObj.value?.properties, configModel.value));
 const saveConfig = async () => {
-  if (!current.value) return;
+  if (!current.value || schemaLoading.value || schemaError.value || pendingConfirmation.value || saving.value) return;
   saving.value = true;
   try {
     const payload = JSON.stringify(configModel.value || {});
@@ -626,14 +680,6 @@ const openManifest = (record: PluginListItem) => {
   current.value = record;
   manifestOpen.value = true;
 };
-const prettyManifest = computed(() => {
-  try {
-    return JSON.stringify(current.value?.manifest || {}, null, 2);
-  } catch {
-    return "";
-  }
-});
-
 // Payment method toggles (host-managed)
 const methodsOpen = ref(false);
 const methodsLoading = ref(false);
@@ -641,8 +687,8 @@ const methodBusyKey = ref("");
 const methodItems = ref<PluginPaymentMethodItem[]>([]);
 
 const methodsColumns = [
-  { title: "method", dataIndex: "method", key: "method" },
-  { title: "enabled", key: "enabled", width: 120 }
+  { title: "支付方式", dataIndex: "method", key: "method" },
+  { title: "启用", key: "enabled", width: 120 }
 ];
 
 const openPaymentMethods = async (record: PluginListItem) => {
@@ -678,7 +724,7 @@ const toggleMethod = async (method: string, enabled: boolean) => {
     });
     const it = methodItems.value.find((x) => x.method === method);
     if (it) it.enabled = enabled;
-    message.success("OK");
+    message.success("已保存");
   } catch (e: any) {
     message.error(e?.response?.data?.error || "failed");
   } finally {
@@ -688,19 +734,21 @@ const toggleMethod = async (method: string, enabled: boolean) => {
 </script>
 
 <style scoped>
-.hero, .filters, .hero-actions {
+.filters {
   display:flex;
   align-items:center;
   gap:10px;
   flex-wrap:wrap;
 }
-.hero,.filters { justify-content:space-between; margin-bottom:16px }
-.hero-subtle { color:#526582 }
+.filters { justify-content:space-between; margin-bottom:16px }
+
 .filters :deep(.t-radio-group) { max-width:100%; overflow-x:auto }
 .plugin-meta span:first-child {
   flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
 .plugin-name { overflow-wrap:anywhere }
+.plugin-cell, .plugin-meta { min-width: 0; max-width: 100% }
+.plugin-meta { font-size: 12px; }
 .plugin-cell {
   display: flex;
   flex-direction: column;
@@ -736,5 +784,24 @@ const toggleMethod = async (method: string, enabled: boolean) => {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.identity{border:0;background:transparent;display:flex;align-items:center;gap:10px;color:inherit;cursor:pointer;text-align:left;font:inherit;font-weight:600;padding:0;overflow-wrap:anywhere}
+.identity img,.fallback{height:36px;width:36px;flex:none}
+.fallback{display:grid;place-items:center;background:var(--td-brand-color-light);color:var(--td-brand-color)}
+.identity small{color:var(--td-brand-color);font-size:12px;font-weight:400;display:block}
+.mobile-list article{padding:16px 0;border-top:1px solid var(--td-component-stroke)}
+.top,.actions,.badges{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.badges,.actions{flex-wrap:wrap;margin-top:12px;justify-content:flex-start}
+.badges :deep(.t-link),.actions :deep(.t-link:last-child){margin-left:auto}
+.mobile-list small{color:var(--td-text-color-secondary);margin-top:4px}
+@media(max-width:760px){
+ .plugins-page .page-header{display:block;margin:0 0 10px}
+ .plugins-page .page-header .page-title{display:none}
+ .plugins-page .page-header-actions{display:flex;flex-wrap:nowrap;gap:6px;justify-content:flex-end}
+ .plugins-page .page-header-actions :deep(.t-button){font-size:13px;padding:0 9px}
+ .filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .filters :deep(.t-radio-group){flex-wrap:nowrap;white-space:nowrap;display:flex}
+ .filters :deep(.t-radio-button){padding:0 7px;flex:1 0 auto;font-size:13px}
+ .plugins-page :deep(.t-card__body){padding:12px 14px 0}
 }
 </style>

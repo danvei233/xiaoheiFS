@@ -1,9 +1,3 @@
-buildscript {
-    dependencies {
-        // google-services disabled for open-source build
-    }
-}
-
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -53,4 +47,3 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
-// google-services plugin disabled for open-source build

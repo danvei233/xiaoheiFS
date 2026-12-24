@@ -1,218 +1,128 @@
-﻿<template>
-  <div class="order-detail-page">
-    <!-- Page Header -->
-    <div class="page-header">
-      <div class="header-left">
-        <t-button theme="default" variant="outline" @click="$router.push('/console/orders')" class="back-btn">
-          <ArrowLeftOutlined />
-          返回列表
-        </t-button>
-        <div class="header-title-section">
-          <div class="title-row">
-            <ShoppingCartOutlined class="title-icon" />
-            <h1 class="page-title">订单详情</h1>
-          </div>
+<template>
+  <div class="yc-stack">
+    <section v-if="order" class="yc-card">
+      <div class="yc-title">
+        <h2>{{ actionLabels[orderItems[0]?.action] || '' }}订单 #{{ id }}</h2>
+        <OrderState :status="order.status" />
+      </div>
+      <div class="yc-overflow">
+        <table class="yc-items">
+          <thead>
+            <tr><th>套餐</th><th>地域 / 线路</th><th>系统镜像</th><th>时长</th><th>数量</th><th>小计</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="x in orderItems" :key="x.id">
+              <td class="order-plan">
+                {{ x.pkg?.name || (x.package_id ? '套餐 #' + x.package_id : actionLabels[x.action]) }}
+                <small v-if="x.specText && x.specText !== '-'">{{ x.specText }}</small>
+                <small>明细 #{{ x.id }}<template v-if="x.pkg">　套餐 #{{ x.package_id }}</template></small>
+              </td>
+              <td>{{ x.region?.name || '—' }} / {{ x.line?.name || '—' }}</td>
+              <td>{{ x.system?.name || (x.system_id ? '系统 #' + x.system_id : '—') }}
+                <small v-if="x.system">系统 #{{ x.system_id }}</small>
+              </td>
+              <td>{{ x.duration }}</td>
+              <td>{{ x.qty }} 台</td>
+              <td>{{ fmtMoney(x.amount) }}<small><OrderState :status="x.status" /></small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="!orderItems.length" class="yc-empty">暂无订单明细</div>
+      <template v-for="x in orderItems" :key="x.id">
+        <small v-for="line in x.specDetail" :key="line">{{ line }}</small>
+      </template>
+      <div class="yc-checkout p-paybar">
+        <div>
+          {{ instanceId ? actionLabels[orderItems[0].action] + '实例 #' + instanceId : '合计' }}
+          <small v-if="balance != null">可用余额 {{ fmtMoney(balance) }}</small>
+          <small v-if="order.coupon_discount">已优惠 {{ fmtMoney(order.coupon_discount) }}</small>
         </div>
+        <strong>{{ fmtMoney(order.total_amount) }}</strong>
+        <button v-if="canCancel" @click="cancelCurrent">取消订单</button>
+        <template v-if="order.status === 'pending_payment'">
+          <router-link v-if="insufficient && hasOtherMethod" class="yc-link" :to="rechargePath">去充值</router-link>
+          <t-button v-if="insufficient && !hasOtherMethod" @click="router.push(rechargePath)">余额不足，去充值</t-button>
+          <t-button v-else :disabled="!providers.length || paying" @click="showPaymentModal">
+            {{ balance != null && !hasOtherMethod ? '余额支付' : '立即支付' }}
+          </t-button>
+        </template>
       </div>
-      <div class="header-actions">
-        <OrderStatusBadge :status="order?.status || ''" />
+      <div v-if="order.status === 'pending_review'" class="yc-notice">等待管理员审核。{{ order.pending_reason }}</div>
+      <div v-else-if="order.status === 'rejected'" class="yc-notice">订单已驳回　{{ order.rejected_reason }}</div>
+      <div v-else-if="order.status === 'active'" class="yc-notice yc-wrap">
+        <CheckCircleIcon /> 订单已完成
+        <router-link v-for="n in instanceIds" :key="n" class="yc-link" :to="'/console/vps/' + n">查看实例 #{{ n }}</router-link>
       </div>
-    </div>
+      <div v-else-if="order.status === 'pending_payment' && !providers.length && !loading" class="yc-notice">
+        暂无可用支付方式，请刷新订单或联系支持。
+      </div>
+      <div class="yc-row yc-muted yc-wrap">
+        <span>订单号 {{ order.order_no || '—' }}</span>
+        <span>创建时间 {{ formatOrderTime(order.created_at) }}</span>
+        <button class="yc-link" :disabled="refreshing" @click="refresh">刷新订单</button>
+      </div>
+    </section>
+    <section v-else class="yc-card">
+      <div v-if="loading" class="yc-empty">正在加载订单…</div>
+      <div v-else class="yc-empty">订单不存在或加载失败　<button class="yc-link" @click="load">重试</button></div>
+    </section>
 
-    <!-- Order Stats Banner -->
-    <div class="stats-banner">
-      <div class="stat-item">
-        <FileTextOutlined class="stat-icon" />
-        <div class="stat-content">
-          <span class="stat-label">订单号</span>
-          <span class="stat-value">{{ order?.order_no || '-' }}</span>
-        </div>
-      </div>
-      <div class="stat-divider"></div>
-      <div class="stat-item">
-        <PayCircleOutlined class="stat-icon amount" />
-        <div class="stat-content">
-          <span class="stat-label">订单金额</span>
-          <span class="stat-value stat-amount">¥{{ order?.total_amount || '-' }}</span>
-        </div>
-      </div>
-      <div class="stat-divider"></div>
-      <div class="stat-item">
-        <ClockCircleOutlined class="stat-icon" />
-        <div class="stat-content">
-          <span class="stat-label">创建时间</span>
-          <span class="stat-value">{{ formatOrderTime(order?.created_at) }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Progress Steps -->
-    <div class="progress-section">
-      <t-steps readonly :layout="screens.md ? 'horizontal' : 'vertical'" :current="stepIndex" size="small" class="order-steps">
-        <t-step-item title="草稿" />
-        <t-step-item title="待支付" />
-        <t-step-item title="待审核" />
-        <t-step-item title="已通过" />
-        <t-step-item title="开通中" />
-        <t-step-item title="已完成" />
+    <section v-if="order" class="yc-card">
+      <div class="yc-title"><h2>开通进度</h2></div>
+      <t-steps v-if="stepIndex >= 0" readonly :layout="screens.md ? 'horizontal' : 'vertical'" :current="stepIndex" size="small">
+        <t-step-item v-for="title in ['草稿','待支付','待审核','已通过','开通中','已完成']" :key="title" :title="title" />
       </t-steps>
-    </div>
-
-    <!-- Main Content Grid -->
-    <div class="content-grid">
-      <!-- Left Column -->
-      <div class="left-column">
-        <!-- Order Items Card -->
-        <div class="section-card">
-          <div class="card-header">
-            <UnorderedListOutlined class="card-icon" />
-            <h3 class="card-title">订单明细</h3>
-            <StatusLabel class="items-count">{{ orderItems.length }} 件商品</StatusLabel>
-          </div>
-          <div class="card-body">
-            <RecordTable
-              :columns="itemColumns"
-              :data-source="orderItems"
-              :pagination="false"
-              :scroll="{ x: 900 }"
-              row-key="id"
-              size="middle"
-              class="items-table"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.key === 'specText'">
-                  <div class="spec-cell">
-                    <ApiOutlined class="spec-icon" />
-                    <div class="spec-content">
-                      <div class="spec-main">{{ record.specText }}</div>
-                      <div v-if="record.specDetail?.length" class="spec-detail">
-                        <div v-for="(line, idx) in record.specDetail" :key="idx" class="spec-line">{{ line }}</div>
-                      </div>
-                    </div>
-                  </div>
-                </template>
-                <template v-else-if="column.key === 'amount'">
-                  <div class="amount-cell">
-                    <span class="amount-symbol">¥</span>
-                    <span class="amount-value">{{ record.amount }}</span>
-                  </div>
-                </template>
-                <template v-else-if="column.key === 'status'">
-                  <StatusTag :status="record.status" :text-map="{ pending: '待处理' }" />
-                </template>
-              </template>
-            </RecordTable>
-          </div>
+      <OrderState v-else :status="order.status" />
+      <details v-if="events.length" class="yc-muted" :open="isProvisioning">
+        <summary>开通事件（{{ events.length }}）</summary>
+        <div class="order-events">
+          <div v-for="(ev, index) in events" :key="index">{{ ev }}</div>
         </div>
-
-        <!-- Payment Card -->
-        <div class="section-card">
-          <div class="card-header">
-            <HistoryOutlined class="card-icon" />
-            <h3 class="card-title">历史付款</h3>
-          </div>
-          <div class="card-body">
-            <RecordTable
-              :columns="paymentColumns"
-              :data-source="orderPayments"
-              :pagination="false"
-              :scroll="{ x: 760 }"
-              row-key="id"
-              size="small"
-              class="history-table"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.key === 'method'">
-                  <StatusLabel color="blue">{{ record.method }}</StatusLabel>
-                </template>
-                <template v-else-if="column.key === 'amount'">
-                  <StatusLabel color="green">{{ record.amount }}</StatusLabel>
-                </template>
-                <template v-else-if="column.key === 'status'">
-                  <StatusTag :status="record.status" :text-map="{ pending: '待处理' }" />
-                </template>
-              </template>
-            </RecordTable>
-            <t-empty v-if="!orderPayments.length" description="暂无付款记录" />
-          </div>
+      </details>
+      <div v-if="vpsInfo" class="yc-muted">
+        <div class="yc-title">
+          <h2>VPS 信息</h2>
+          <button class="yc-link" @click="copyVpsInfo">复制全部</button>
+        </div>
+        <div class="yc-row" v-for="(val, key) in vpsInfo" :key="key">
+          <span>{{ key }}</span><t-typography-text copyable>{{ val }}</t-typography-text>
         </div>
       </div>
+    </section>
 
-      <!-- Right Column -->
-      <div class="right-column">
-        <!-- Progress Card -->
-        <div class="sidebar-card">
-          <div class="card-header">
-            <SyncOutlined class="card-icon" :class="{ spin: events.length > 0 }" />
-            <h3 class="card-title">开通进度</h3>
-            <StatusLabel :color="events.length > 0 ? 'processing' : 'default'">
-              {{ events.length > 0 ? '实时更新' : '等待中' }}
-            </StatusLabel>
-          </div>
-          <div class="card-body">
-            <t-timeline v-if="events.length" class="progress-timeline">
-              <t-timeline-item v-for="(ev, idx) in events" :key="idx" :color="idx === 0 ? 'green' : 'blue'">
-                {{ ev }}
-              </t-timeline-item>
-            </t-timeline>
-            <t-empty v-else description="等待事件推送" />
-          </div>
-        </div>
-
-        <!-- VPS Info Card -->
-        <div v-if="vpsInfo" class="sidebar-card">
-          <div class="card-header">
-            <CloudServerOutlined class="card-icon" />
-            <h3 class="card-title">VPS 信息</h3>
-            <t-button theme="primary" variant="text"  size="small" @click="copyVpsInfo" class="copy-btn">
-              <CopyOutlined />
-            </t-button>
-          </div>
-          <div class="card-body">
-            <t-descriptions :column="1" bordered size="small" class="vps-descriptions">
-              <t-descriptions-item v-for="(val, key) in vpsInfo" :key="key" :label="key">
-                <t-typography-text copyable>{{ val }}</t-typography-text>
-              </t-descriptions-item>
-            </t-descriptions>
-          </div>
-        </div>
-
-        <!-- Action Card -->
-        <div class="action-card">
-          <t-button theme="primary" variant="base"
-            v-if="order?.status === 'pending_payment'"
-
-            size="large"
-            block
-            @click="showPaymentModal"
-            class="action-btn action-btn-primary"
-          >
-            <PayCircleOutlined />
-            立即支付
-          </t-button>
-          <t-button theme="default" variant="outline" @click="refresh" size="large" block class="action-btn">
-            <ReloadOutlined />
-            刷新订单
-          </t-button>
-          <t-button theme="danger" variant="outline" v-if="canCancel"  size="large" block @click="cancelCurrent" class="action-btn">
-            <CloseCircleOutlined />
-            撤销订单
-          </t-button>
-        </div>
+    <section v-if="order" class="yc-card">
+      <div class="yc-title"><h2>历史付款</h2></div>
+      <div v-if="orderPayments.length" class="yc-overflow">
+        <table class="yc-order-table">
+          <thead>
+            <tr><th>方式</th><th>交易号</th><th>金额</th><th>状态</th><th>时间</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="payment in orderPayments" :key="payment.id">
+              <td>{{ paymentLabel(payment.method, providers.find(p => p.key === payment.method)?.name) }}</td>
+              <td>{{ payment.trade_no || '—' }}</td>
+              <td>{{ fmtMoney(payment.amount) }}</td>
+              <td><OrderState :status="payment.status" /></td>
+              <td>{{ formatOrderTime(payment.created_at) }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </div>
+      <div v-else class="yc-dim">暂无付款记录</div>
+    </section>
 
     <!-- Payment Modal -->
     <t-dialog
       v-model:visible="paymentModalVisible"
-      header="发起支付"
+      :header="'发起支付　' + fmtMoney(order?.total_amount)"
       :width="540"
       @close="closePaymentModal"
       :footer="false"
     >
       <t-form reset-type="initial" label-align="top" :data="formModel" ref="paymentFormRef" @submit="({ validateResult }) => validateResult === true && submitPayment()">
         <t-form-item label="付款方式" name="method" :rules="[{ required: true, message: '请选择付款方式' }]">
-          <t-select v-model="formModel.method" placeholder="请选择付款方式" size="large">
+          <t-select v-model="formModel.method" placeholder="请选择付款方式" :disabled="paying">
             <t-option :label="item.name || item.key" v-for="item in providers" :key="item.key" :value="item.key">
               <template #default>
                 <span style="display: inline-flex; align-items: center; gap: 8px;">
@@ -227,7 +137,6 @@
         <NoticeBox
           v-if="selectedProvider?.key === 'balance'"
           theme="info"
-
           class="payment-alert"
           :title="`钱包余额：¥${selectedProvider?.balance ?? '-'}`"
         >
@@ -237,7 +146,6 @@
         <NoticeBox
           v-if="paymentHint"
           theme="success"
-
           class="payment-alert"
           :title="paymentHint"
         >
@@ -247,7 +155,6 @@
         <NoticeBox
           v-if="selectedInstructions"
           theme="warning"
-
           class="payment-alert"
           :title="selectedInstructions"
         >
@@ -261,18 +168,18 @@
             人工付款信息
           </t-divider>
           <t-form-item label="付款金额" name="amount" :rules="[{ required: true, message: '请输入金额' }]">
-            <t-input-number v-model="formModel.amount" :min="0" :decimal-places="2" style="width: 100%" size="large" :label="h(DollarOutlined)" />
+            <t-input-number v-model="formModel.amount" :min="0" :decimal-places="2" style="width: 100%" :label="h(DollarOutlined)" />
           </t-form-item>
           <t-form-item label="交易号">
-            <t-input v-model="formModel.trade_no" placeholder="请输入交易号" size="large" :maxlength="INPUT_LIMITS.PAYMENT_TRADE_NO" />
+            <t-input v-model="formModel.trade_no" placeholder="请输入交易号" :maxlength="INPUT_LIMITS.PAYMENT_TRADE_NO" />
           </t-form-item>
           <t-form-item label="截图 URL">
-            <t-input v-model="formModel.screenshot_url" placeholder="请输入付款截图链接" size="large" :maxlength="INPUT_LIMITS.URL" />
+            <t-input v-model="formModel.screenshot_url" placeholder="请输入付款截图链接" :maxlength="INPUT_LIMITS.URL" />
           </t-form-item>
           <t-form-item label="备注">
-            <t-textarea v-model="formModel.note" :autosize="{minRows:3,maxRows:Math.max(12,3)}" placeholder="请输入备注信息" :maxlength="INPUT_LIMITS.PAYMENT_NOTE" show-limit-number />
+            <t-textarea v-model="formModel.note" :autosize="{minRows:3,maxRows:12}" placeholder="请输入备注信息" :maxlength="INPUT_LIMITS.PAYMENT_NOTE" show-limit-number />
           </t-form-item>
-          <t-button theme="primary" variant="base"  type="submit" :loading="paying" size="large" block class="submit-btn">
+          <t-button theme="primary" variant="base" type="submit" :loading="paying" block class="submit-btn">
             <CheckOutlined />
             提交付款信息
           </t-button>
@@ -294,37 +201,34 @@
                 v-if="field.type === 'text'"
                 v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
-                size="large"
               />
               <t-input type="password"
                 v-else-if="field.type === 'password'"
                 v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
-                size="large"
               />
               <t-input-number
                 v-else-if="field.type === 'number'"
                 v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
                 style="width: 100%"
-                size="large"
               />
               <t-switch v-else-if="field.type === 'boolean'" v-model="formModel[field.key]" />
               <t-textarea
                 v-else-if="field.type === 'textarea'"
                 v-model="formModel[field.key]"
                 :placeholder="field.placeholder"
-                :autosize="{minRows:3,maxRows:Math.max(12,3)}"
+                :autosize="{minRows:3,maxRows:12}"
               />
-              <t-select v-else-if="field.type === 'select'" v-model="formModel[field.key]" :placeholder="field.placeholder" size="large">
+              <t-select v-else-if="field.type === 'select'" v-model="formModel[field.key]" :placeholder="field.placeholder">
                 <t-option :label="String(opt.label)" v-for="opt in field.options || []" :key="opt.value" :value="opt.value">
                   {{ opt.label }}
                 </t-option>
               </t-select>
-              <t-input v-else v-model="formModel[field.key]" :placeholder="field.placeholder" size="large" />
+              <t-input v-else v-model="formModel[field.key]" :placeholder="field.placeholder" />
             </t-form-item>
           </template>
-          <t-button theme="primary" variant="base"  type="submit" :loading="paying" size="large" block class="submit-btn">
+          <t-button theme="primary" variant="base" type="submit" :loading="paying" block class="submit-btn">
             <PayCircleOutlined />
             发起支付
           </t-button>
@@ -332,52 +236,36 @@
       </t-form>
     </t-dialog>
 
-    <!-- WeChat QR Code Modal (wechat_native) -->
-    <t-dialog v-model:visible="wechatQrOpen" header="微信扫码支付" :footer="false" :width="420">
-      <div style="display:flex; flex-direction:column; align-items:center; gap: 12px;">
-        <t-loading :loading="wechatQrLoading">
-          <img v-if="wechatQrDataUrl" :src="wechatQrDataUrl" alt="wechat-qrcode" style="width: 260px; height: 260px;" />
-        </t-loading>
-        <div style="color: rgba(0,0,0,0.65); font-size: 12px; text-align:center;">
-          请使用微信扫描二维码完成支付；支付完成后返回此页点击“刷新订单”。
-        </div>
-        <t-typography-text v-if="wechatQrUrl" copyable>{{ wechatQrUrl }}</t-typography-text>
-      </div>
-    </t-dialog>
-
-    <!-- WeChat JSAPI Modal (wechat_jsapi) -->
-    <t-dialog v-model:visible="wechatJsapiOpen" header="微信支付（JSAPI）" :footer="false" :width="560">
-      <NoticeBox
-        theme="info"
-
-        title="JSAPI 仅在微信内置浏览器可直接调起；如果你在普通浏览器中，请复制参数并在微信内打开页面发起支付。"
-        style="margin-bottom: 12px"
-      />
-      <t-button theme="primary" variant="base"  :disabled="!wechatJsapiParams" @click="invokeWeChatJsapi" style="margin-bottom: 12px;">
-        在微信内调起支付
-      </t-button>
-      <t-textarea :value="wechatJsapiParamsJson" :autosize="{minRows:10,maxRows:Math.max(12,10)}" readonly />
-    </t-dialog>
+    <ProviderPayment ref="providerPayment" @settled="store.fetchOrderDetail(id)" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, reactive, ref, watch, h } from "vue";
+import { paymentLabel } from "@/utils/paymentMethod";
+import { computed, inject, onMounted, onBeforeUnmount, reactive, ref, watch, h } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useOrdersStore } from "@/stores/orders";
 import { useCatalogStore } from "@/stores/catalog";
 import { useAuthStore } from "@/stores/auth";
 import { submitOrderPayment, listPaymentProviders, createOrderPayment, cancelOrder, listVps } from "@/services/user";
 import dayjs from "dayjs";
-import StatusTag from "@/components/StatusTag.vue";
+import OrderState from "./OrderState.vue";
 import { message, Modal, useBreakpoints } from "@/ui/feedback";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
-import OrderStatusBadge from "@/components/OrderStatusBadge.vue";
+import ProviderPayment from "./ProviderPayment.vue";
 import { createSseConnection } from "@/services/sse";
-import QRCode from "qrcode";
+import {
+  WalletIcon as PayCircleOutlined, CheckCircleIcon, CreditcardIcon as CreditCardOutlined,
+  WalletIcon as WalletOutlined, InfoCircleIcon as InfoCircleOutlined,
+  NotificationIcon as BellOutlined, MoneyIcon as DollarOutlined, CheckIcon as CheckOutlined
+} from "tdesign-icons-vue-next";
 
-// Icons
-import { CartIcon as ShoppingCartOutlined, File1Icon as FileTextOutlined, WalletIcon as PayCircleOutlined, TimeIcon as ClockCircleOutlined, CheckCircleIcon as CheckCircleOutlined, RefreshIcon as SyncOutlined, ErrorCircleIcon as ExclamationCircleOutlined, RefreshIcon as ReloadOutlined, CreditcardIcon as CreditCardOutlined, WalletIcon as WalletOutlined, InfoCircleIcon as InfoCircleOutlined, NotificationIcon as BellOutlined, MoneyIcon as DollarOutlined, CheckIcon as CheckOutlined, HistoryIcon as HistoryOutlined, CopyIcon as CopyOutlined, ArrowLeftIcon as ArrowLeftOutlined, ViewListIcon as UnorderedListOutlined, ApiIcon as ApiOutlined, ServerIcon as CloudServerOutlined, CloseCircleIcon as CloseCircleOutlined } from "tdesign-icons-vue-next";
+const loading = ref(true);
+const refreshing = ref(false);
+const providerPayment = ref();
+const overview = inject("overview", null);
+const instanceIds = ref([]);
+const actionLabels = { create: "新购", resize: "变配", renew: "续费", emergency_renew: "紧急续费", refund: "退款" };
 
 const route = useRoute();
 const router = useRouter();
@@ -386,15 +274,19 @@ const auth = useAuthStore();
 const catalog = useCatalogStore();
 const id = route.params.id;
 
+const ready = ref(false);
 const order = computed(() => {
+  if (!ready.value) return null;
   const row = store.currentOrder;
-  if (!row) return null;
+  if (!row || String(row.id ?? row.ID) !== String(id)) return null;
   return {
     id: row.id ?? row.ID,
     order_no: row.order_no ?? row.OrderNo,
     status: row.status ?? row.Status,
     total_amount: row.total_amount ?? row.TotalAmount,
-    currency: row.currency ?? row.Currency,
+    coupon_discount: row.coupon_discount ?? row.CouponDiscount,
+    rejected_reason: row.rejected_reason ?? row.RejectedReason,
+    pending_reason: row.pending_reason ?? row.PendingReason,
     created_at: row.created_at ?? row.CreatedAt
   };
 });
@@ -404,21 +296,33 @@ const canCancel = computed(() => {
   return status === "pending_payment" || status === "pending_review";
 });
 
-const orderItems = computed(() =>
-  store.orderItems.map((row) => ({
+const orderItems = computed(() => !order.value ? [] : store.orderItems.map(row => {
+  const raw = row.spec ?? row.Spec;
+  const spec = (typeof raw === "string" ? tryParseJson(raw) : raw) || {};
+  const action = row.action ?? row.Action;
+  const packageId = row.package_id || row.PackageID || spec.target_package_id;
+  const systemId = row.system_id ?? row.SystemID;
+  const pkg = findPackage(packageId);
+  const line = catalog.planGroups.find(g => g.id === pkg?.plan_group_id) ||
+    catalog.lines.find(g => g.id === pkg?.plan_group_id);
+  const region = catalog.regions.find(r => r.id === line?.region_id);
+  const system = catalog.systemImages.find(s => s.id === systemId);
+  const months = spec.duration_months || row.duration_months || row.DurationMonths;
+  const duration = action === "resize" ? "本周期剩余时长" : months ? months + " 个月" :
+    spec.renew_days ? spec.renew_days + " 天" : "—";
+  return {
     id: row.id ?? row.ID,
-    package_id: row.package_id ?? row.PackageID,
-    system_id: row.system_id ?? row.SystemID,
-    action: row.action ?? row.Action,
-    spec: row.spec ?? row.Spec,
-    specText: formatSpec(row.spec ?? row.Spec, row),
-    specDetail: formatSpecDetail(row.spec ?? row.Spec, row),
+    package_id: packageId,
+    system_id: systemId,
+    pkg, line, region, system, action, spec, duration,
+    specText: formatSpec(spec, row),
+    specDetail: formatSpecDetail(spec, row),
     qty: row.qty ?? row.Qty,
     amount: row.amount ?? row.Amount,
-    status: row.status ?? row.Status,
-    duration_months: row.duration_months ?? row.DurationMonths
-  }))
-);
+    status: row.status ?? row.Status
+  };
+}));
+const instanceId = computed(() => orderItems.value[0]?.spec.vps_id);
 
 const orderPayments = computed(() =>
   store.orderPayments.map((row) => ({
@@ -433,24 +337,6 @@ const orderPayments = computed(() =>
 
 const screens = useBreakpoints();
 const formatOrderTime = (raw) => raw && dayjs(raw).isValid() ? dayjs(raw).format("YYYY-MM-DD HH:mm:ss") : raw || "-";
-
-const itemColumns = [
-  { title: "明细 ID", dataIndex: "id", key: "id", width: 90 },
-  { title: "套餐 ID", dataIndex: "package_id", key: "package_id", width: 110 },
-  { title: "系统 ID", dataIndex: "system_id", key: "system_id", width: 110 },
-  { title: "规格", dataIndex: "specText", key: "specText", width: 280 },
-  { title: "数量", dataIndex: "qty", key: "qty", width: 80 },
-  { title: "金额", dataIndex: "amount", key: "amount", width: 110 },
-  { title: "状态", dataIndex: "status", key: "status", width: 120 }
-];
-
-const paymentColumns = [
-  { title: "方式", dataIndex: "method", key: "method", width: 120 },
-  { title: "金额", dataIndex: "amount", key: "amount", width: 120 },
-  { title: "交易号", dataIndex: "trade_no", key: "trade_no", width: 240 },
-  { title: "状态", dataIndex: "status", key: "status", width: 120 },
-  { title: "时间", dataIndex: "created_at", key: "created_at", width: 180 }
-];
 
 const findPackage = (packageId) => {
   if (!packageId) return null;
@@ -491,16 +377,12 @@ const formatSpec = (spec, row) => {
   const totalMem = baseMem + addMem;
   const totalDisk = baseDisk + addDisk;
   const totalBw = baseBw + addBw;
-  const duration = payload?.duration_months ?? row?.duration_months ?? row?.DurationMonths;
   const parts = [];
   if (totalCores || totalMem || totalDisk || totalBw || baseCores || baseMem || baseDisk || baseBw) {
     parts.push(`CPU ${totalCores}`);
     parts.push(`内存 ${totalMem}G`);
     parts.push(`磁盘 ${totalDisk}G`);
     parts.push(`带宽 ${totalBw}M`);
-  }
-  if (duration) {
-    parts.push(`时长 ${duration} 个月`);
   }
   return parts.length ? parts.join(" / ") : "-";
 };
@@ -589,8 +471,7 @@ const tryParseJson = (text) => {
 const stepIndex = computed(() => {
   const status = order.value?.status || "";
   const steps = ["draft", "pending_payment", "pending_review", "approved", "provisioning", "active"];
-  const idx = steps.indexOf(status);
-  return idx === -1 ? 0 : idx;
+  return steps.indexOf(status);
 });
 
 const isProvisioning = computed(() => {
@@ -617,21 +498,10 @@ const paymentHint = ref("");
 const paymentFormRef = ref();
 const paymentModalVisible = ref(false);
 
-// WeChat payment UX helpers (for plugin methods wechatpay_v3.wechat_native / wechat_jsapi)
-const wechatQrOpen = ref(false);
-const wechatQrLoading = ref(false);
-const wechatQrUrl = ref("");
-const wechatQrDataUrl = ref("");
-
-const wechatJsapiOpen = ref(false);
-const wechatJsapiParams = ref(null);
-const wechatJsapiParamsJson = computed(() => {
-  try {
-    return wechatJsapiParams.value ? JSON.stringify(wechatJsapiParams.value, null, 2) : "";
-  } catch {
-    return "";
-  }
-});
+const balance = computed(() => providers.value.find(p => p.key === "balance")?.balance);
+const hasOtherMethod = computed(() => providers.value.some(p => p.key !== "balance"));
+const insufficient = computed(() => balance.value != null && balance.value < order.value?.total_amount);
+const rechargePath = "/console/billing?tab=recharge&order=" + id;
 
 const syncPayAmountFromOrder = () => {
   const raw = order.value?.total_amount ?? order.value?.totalAmount;
@@ -657,60 +527,13 @@ const showPaymentModal = () => {
 const closePaymentModal = () => {
   paymentModalVisible.value = false;
   paymentHint.value = "";
-};
-
-const openWeChatQr = async (codeUrl) => {
-  const url = String(codeUrl || "");
-  if (!url) return;
-  wechatQrOpen.value = true;
-  wechatQrUrl.value = url;
-  wechatQrLoading.value = true;
-  try {
-    wechatQrDataUrl.value = await QRCode.toDataURL(url, { width: 260, margin: 1 });
-  } catch {
-    wechatQrDataUrl.value = "";
-  } finally {
-    wechatQrLoading.value = false;
-  }
-};
-
-const openWeChatJsapi = (paramsJson) => {
-  try {
-    const parsed = JSON.parse(String(paramsJson || ""));
-    wechatJsapiParams.value = parsed;
-  } catch {
-    wechatJsapiParams.value = null;
-  }
-  wechatJsapiOpen.value = true;
-};
-
-const invokeWeChatJsapi = async () => {
-  const params = wechatJsapiParams.value;
-  if (!params) return;
-  const bridge = window.WeixinJSBridge;
-  if (!bridge || typeof bridge.invoke !== "function") {
-    message.warning("当前环境不支持 JSAPI，请在微信内打开此页面");
-    return;
-  }
-  try {
-    await new Promise((resolve, reject) => {
-      bridge.invoke("getBrandWCPayRequest", params, (res) => {
-        const msg = String(res?.err_msg || res?.errMsg || "");
-        if (msg === "get_brand_wcpay_request:ok") return resolve(true);
-        reject(new Error(msg || "pay failed"));
-      });
-    });
-    message.success("已发起支付，请在微信中完成付款");
-    wechatJsapiOpen.value = false;
-  } catch (e) {
-    message.error(e?.message || "微信支付发起失败");
-  }
+  if ("openid" in formModel) formModel.openid = "";
 };
 
 const normalizeSchemaFields = (schemaJson) => {
   if (!schemaJson) return [];
   try {
-    const parsed = JSON.parse(schemaJson);
+    const parsed = typeof schemaJson === "string" ? JSON.parse(schemaJson) : schemaJson;
     if (Array.isArray(parsed)) return parsed;
     if (Array.isArray(parsed.fields)) return parsed.fields;
     if (parsed && typeof parsed === "object") {
@@ -778,13 +601,14 @@ watch(
     // Clean up previous schema fields from formModel
     if (oldVal) {
       const oldProvider = providers.value.find(p => p.key === oldVal);
-      if (oldProvider && oldProvider.schema_json) {
+      if (oldProvider?.schema_json && !["approval", "balance", "custom", "yipay"].includes(oldVal)) {
         const oldFields = normalizeSchemaFields(oldProvider.schema_json);
         oldFields.forEach(field => {
           delete formModel[field.key];
         });
       }
     }
+    if (val === "approval") syncPayAmountFromOrder();
     // Initialize new schema fields
     schemaFields.value.forEach((field) => {
       if (formModel[field.key] === undefined) {
@@ -799,9 +623,14 @@ watch(
 );
 
 const submitPayment = async () => {
+  if (paying.value || order.value?.status !== "pending_payment") return;
+  if (formModel.method === "balance" && insufficient.value) {
+    message.warning("余额不足，请先充值或更换支付方式");
+    return;
+  }
   // Validate form before submission
   try {
-    if (await paymentFormRef.value?.validate() !== true) return;
+    if (await paymentFormRef.value?.validate() !== true || paying.value) return;
   } catch (e) {
     return;
   }
@@ -835,94 +664,40 @@ const submitPayment = async () => {
       await store.fetchOrderDetail(id);
       return;
     }
-    // Extract only schema fields for extra
-    const schemaFieldKeys = schemaFields.value.map(f => f.key);
-    /** @type {Object} */
-    const extra = {};
-    schemaFieldKeys.forEach(key => {
-      if (formModel[key] !== undefined) {
-        extra[key] = formModel[key];
+    const payload = { method: formModel.method, extra: {} };
+    if (schemaFields.value.some(field => field.key === "openid")) {
+      payload.extra.openid = String(formModel.openid || "").trim();
+      if (!payload.extra.openid) {
+        message.warning("请输入微信 OpenID");
+        return;
       }
-    });
-    const payload = {
-      method: formModel.method,
-      extra
-    };
+    }
     const res = await createOrderPayment(id, payload);
     const result = res.data || {};
     if (result.extra?.instructions) {
       paymentHint.value = result.extra.instructions;
     }
 
-    const payKind = String(result.extra?.pay_kind || "");
-    if (payKind === "qr") {
-      const url = String(result.extra?.code_url || result.pay_url || "");
-      if (url) {
-        await openWeChatQr(url);
-        message.info("请扫码完成支付");
-        closePaymentModal();
-        return;
-      }
-    }
-    if (payKind === "jsapi") {
-      const paramsJson = String(result.extra?.jsapi_params_json || "");
-      if (paramsJson) {
-        openWeChatJsapi(paramsJson);
-        closePaymentModal();
-        return;
-      }
-    }
-    if (payKind === "form") {
-      const formHtml = String(result.extra?.form_html || "");
-      if (formHtml) {
-        const w = window.open("", "_blank");
-        if (!w) {
-          message.warning("浏览器拦截了弹窗，请允许弹窗后重试");
-          return;
-        }
-        w.document.open();
-        w.document.write(formHtml);
-        w.document.close();
-        message.info("已打开支付页面，请完成支付");
-        closePaymentModal();
-        return;
-      }
-    }
-    if (payKind === "urlscheme") {
-      const scheme = String(result.extra?.urlscheme || "");
-      if (scheme) {
-        window.location.href = scheme;
-        message.info("正在拉起支付应用，请完成支付");
-        closePaymentModal();
-        return;
-      }
-    }
-    if (payKind === "redirect") {
-      const url = String(result.extra?.pay_url || result.pay_url || "");
-      if (url) {
-        window.open(url, "_blank");
-        message.info("已打开支付页面，请完成支付");
-        closePaymentModal();
-        return;
-      }
-    }
+    if (disposed) return;
     if (result.paid) {
+      if (formModel.method === "balance" && result.balance != null) {
+        selectedProvider.value.balance = result.balance;
+        if (overview) overview.db.balance = result.balance;
+      }
       message.success("支付完成");
       closePaymentModal();
       await store.fetchOrderDetail(id);
-      return;
-    }
-    if (result.pay_url) {
-      window.open(result.pay_url, "_blank");
-      message.info("已打开支付页面，请完成支付");
-      closePaymentModal();
       return;
     }
     if (result.status === "manual") {
       message.info("该方式需要人工处理，请按提示完成支付");
       return;
     }
-    message.success("支付请求已提交");
+    providerPayment.value.open({
+      scene: "order", id, number: order.value.order_no || "#" + id,
+      amount: order.value.total_amount, label: selectedProvider.value?.name || payload.method,
+      renew: async () => (await createOrderPayment(id, payload)).data
+    }, result);
     closePaymentModal();
   } catch (e) {
     message.error(e.response?.data?.error || "发起支付失败");
@@ -932,6 +707,7 @@ const submitPayment = async () => {
 };
 
 const events = ref([]);
+let disposed = false;
 let sse;
 let pollingTimer;
 let vpsRetryTimer;
@@ -940,7 +716,7 @@ const hasAutoNavigated = ref(false);
 const getBase = () => import.meta.env.VITE_API_BASE || "";
 
 const startSse = () => {
-  if (!auth.token) return;
+  if (disposed || !auth.token) return;
   sse?.close();
   sse = createSseConnection(`${getBase()}/api/v1/orders/${id}/events`, {
     headers: { Authorization: `Bearer ${auth.token}` },
@@ -953,6 +729,12 @@ const startSse = () => {
 };
 
 const parseVpsInfo = (text) => {
+  // The event stream contains JSON status updates as well as access details.
+  if (text.trim().startsWith("{")) {
+    const payload = tryParseJson(text);
+    const info = payload?.access_info || payload?.vps_info;
+    return info && typeof info === "object" ? info : null;
+  }
   const info = {};
   const lines = text.split(/\n|\r/).map((line) => line.trim()).filter(Boolean);
   lines.forEach((line) => {
@@ -1043,7 +825,7 @@ const tryAutoNavigateToVps = async () => {
     const items = res.data?.items || [];
     const vps = items.find((row) => String(row.order_item_id) === String(orderItemId));
     const vpsId = vps?.id;
-    if (!vpsId) return;
+    if (!vpsId || disposed) return;
     hasAutoNavigated.value = true;
     stopPolling();
     stopVpsRetry();
@@ -1053,18 +835,28 @@ const tryAutoNavigateToVps = async () => {
   }
 };
 
-onMounted(async () => {
-  const providersRes = await listPaymentProviders();
-  providers.value = providersRes.data?.items || [];
-  if (!formModel.method && providers.value.length) {
-    formModel.method = providers.value[0].key;
+async function loadProviders() {
+  const res = await listPaymentProviders({ scene: "order" });
+  providers.value = (res.data?.items || []).map(p => ({ ...p, name: paymentLabel(p.key, p.name) }));
+  if (!providers.value.some(p => p.key === formModel.method)) {
+    formModel.method = providers.value[0]?.key || "";
   }
-  if (!catalog.packages.length) {
-    await catalog.fetchCatalog();
-  }
-  await store.fetchOrderDetail(id);
-  startSse();
-});
+}
+
+async function load() {
+  loading.value = true;
+  await Promise.allSettled([
+    loadProviders(),
+    catalog.packages.length ? null : catalog.fetchCatalog(),
+    store.fetchOrderDetail(id).then(() => {
+      ready.value = true;
+      startSse();
+    })
+  ]);
+  loading.value = false;
+}
+
+onMounted(load);
 
 watch(
   () => isProvisioning.value,
@@ -1079,9 +871,18 @@ watch(
   () => order.value?.status,
   async (status, prev) => {
     if (hasAutoNavigated.value) return;
+    if (status === "active" && (prev !== "provisioning" || instanceCount.value !== 1)) {
+      if (instanceId.value && orderItems.value[0].action !== "refund") {
+        instanceIds.value = [instanceId.value];
+      } else if (orderItems.value.some(x => x.action === "create")) {
+        const ids = new Set(orderItems.value.map(x => x.id));
+        const res = await listVps().catch(() => null);
+        instanceIds.value = (res?.data?.items || []).filter(x => ids.has(x.order_item_id)).map(x => x.id);
+      }
+    }
     if (prev === "provisioning" && status === "active") {
       await tryAutoNavigateToVps();
-      if (!hasAutoNavigated.value && instanceCount.value === 1) {
+      if (!disposed && !hasAutoNavigated.value && instanceCount.value === 1) {
         stopVpsRetry();
         let attempts = 0;
         vpsRetryTimer = setInterval(async () => {
@@ -1097,7 +898,9 @@ watch(
 );
 
 const refresh = async () => {
-  await store.refreshOrder(id);
+  refreshing.value = true;
+  await Promise.allSettled([store.refreshOrder(id), loadProviders()]);
+  refreshing.value = false;
 };
 
 const cancelCurrent = async () => {
@@ -1116,460 +919,22 @@ const cancelCurrent = async () => {
 };
 
 onBeforeUnmount(() => {
+  disposed = true;
   sse?.close();
   stopPolling();
   stopVpsRetry();
 });
 
-// Helper functions for styling
-const getStatusGradient = (status) => {
-  const gradients = {
-    active: 'background: linear-gradient(135deg, #52c41a 0%, #73d13d 100%);',
-    approved: 'background: linear-gradient(135deg, #1890ff 0%, #40a9ff 100%);',
-    provisioning: 'background: linear-gradient(135deg, #722ed1 0%, #9254de 100%);',
-    pending_review: 'background: linear-gradient(135deg, #faad14 0%, #ffc53d 100%);',
-    pending_payment: 'background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);',
-    failed: 'background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);',
-    canceled: 'background: linear-gradient(135deg, #8c8c8c 0%, #bfbfbf 100%);',
-    rejected: 'background: linear-gradient(135deg, #ff4d4f 0%, #ff7875 100%);'
-  };
-  return gradients[status] || 'background: linear-gradient(135deg, #8c8c8c 0%, #bfbfbf 100%);';
-};
-
-const getItemsCountColor = () => {
-  const count = orderItems.value.length;
-  if (count === 0) return 'default';
-  if (count <= 2) return 'blue';
-  if (count <= 5) return 'cyan';
-  return 'purple';
-};
-
 </script>
 
 <style scoped>
-.order-detail-page {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* Page Header */
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  gap: 16px;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-}
-
-.back-btn {
-  height: 40px;
-  padding: 0 16px;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-.header-title-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.title-icon {
-  font-size: 24px;
-  color: var(--primary);
-}
-
-.page-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.header-actions {
-  flex-shrink: 0;
-}
-
-/* Stats Banner */
-.stats-banner {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 24px 32px;
-  background: var(--primary-gradient);
-  border-radius: var(--radius-lg);
-  margin-bottom: 24px;
-  box-shadow: var(--shadow-lg);
-  color: #fff;
-}
-
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex: 1;
-}
-
-.stat-icon {
-  font-size: 28px;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.stat-icon.amount {
-  font-size: 32px;
-}
-
-.stat-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-value {
-  font-size: 16px;
-  font-weight: 600;
-  color: #fff;
-}
-
-.stat-amount {
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.stat-divider {
-  width: 1px;
-  height: 40px;
-  background: rgba(255, 255, 255, 0.3);
-}
-
-/* Progress Section */
-.progress-section {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 24px 32px;
-  margin-bottom: 24px;
-}
-
-
-.order-steps :deep(.t-steps-item--process .t-steps-item__title),
-.order-steps :deep(.t-steps-item--finish .t-steps-item__title) {
-  color: var(--primary);
-}
-.left-column, .right-column {min-width: 0;}
-/* Content Grid */
-.content-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
-  gap: 24px;
-  align-items: start;
-}
-
-/* Section Cards */
-.section-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  margin-bottom: 24px;
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-secondary);
-}
-
-.card-icon {
-  font-size: 18px;
-  color: var(--primary);
-}
-
-.card-icon.spin {
-  animation: spin 3s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-  flex: 1;
-}
-
-.items-count {
-  font-size: 12px;
-  background: var(--primary-gradient);
-  color: #fff;
-  border: none;
-  padding: 2px 10px;
-}
-
-.card-body {
-  padding: 20px;
-}
-
-/* Items Table */
-.items-table :deep(.t-table) {
-  background: transparent;
-}
-
-.items-table :deep(thead > tr > th) {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
-  padding: 12px 16px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.items-table :deep(tbody > tr > td) {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.items-table :deep(tbody > tr:hover > td) {
-  background: var(--bg-secondary);
-}
-
-.spec-cell {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.spec-icon {
-  font-size: 14px;
-  color: var(--primary);
-  margin-top: 2px;
-}
-
-.spec-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.spec-main {
-  color: var(--text-primary);
-}
-
-.spec-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.spec-line {
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.amount-cell {
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.amount-symbol {
-  font-size: 14px;
-}
-
-.amount-value {
-  font-size: 16px;
-}
-
-/* Payment Alert */
-.payment-alert {
-  margin-bottom: 16px;
-  border-radius: var(--radius-md);
-}
-
-/* Form Divider */
-.form-divider {
-  margin: 20px 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.divider-icon {
-  margin-right: 6px;
-}
-
-/* Submit Button */
-.submit-btn {
-  height: 44px;
-  font-weight: 600;
-}
-
-/* Payment History Table */
-.history-table :deep(.t-table) {
-  background: var(--bg-secondary);
-  border-radius: var(--radius-md);
-}
-
-.history-table :deep(thead > tr > th) {
-  background: transparent;
-  font-weight: 600;
-  font-size: 12px;
-}
-
-.history-table :deep(tbody > tr > td) {
-  padding: 10px 12px;
-  font-size: 13px;
-}
-
-/* Sidebar Cards */
-.sidebar-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  margin-bottom: 20px;
-}
-
-.sidebar-card .card-body {
-  padding: 16px 20px;
-}
-
-.copy-btn {
-  padding: 0;
-  height: auto;
-  color: var(--primary);
-}
-
-.progress-timeline {
-  margin-top: 8px;
-}
-
-/* VPS Descriptions */
-.vps-descriptions :deep(.t-descriptions__label) {
-  font-weight: 500;
-  background: var(--bg-secondary);
-}
-
-.vps-descriptions :deep(.t-descriptions__content) {
-  background: transparent;
-}
-
-/* Action Card */
-.action-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.action-btn {
-  height: 44px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.action-btn-primary {
-  height: 50px;
-  font-size: 16px;
-  background: var(--primary-gradient);
-  border: none;
-  box-shadow: 0 4px 12px rgba(0, 102, 255, 0.3);
-}
-
-.action-btn-primary:hover {
-  background: var(--primary-gradient);
-  box-shadow: 0 6px 16px rgba(0, 102, 255, 0.4);
-  transform: translateY(-1px);
-}
-
-/* Responsive */
-@media (max-width: 1024px) {
-  .content-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .order-detail-page {
-    padding: 16px;
-  }
-
-  .page-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .header-left {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .title-row {
-    flex-wrap: wrap;
-  }
-
-  .page-title {
-    font-size: 18px;
-  }
-
-  .stats-banner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 20px;
-  }
-
-  .stat-divider {
-    display: none;
-  }
-
-  .stat-item {
-    width: 100%;
-  }
-
-  .progress-section {
-    padding: 20px 16px;
-  }
-
-  .order-steps :deep(.t-steps-item) {
-    min-height: 38px;
-  }
+.order-plan { white-space: normal; max-width: 300px; }
+.order-events { max-height: 260px; overflow: auto; white-space: pre-wrap; }
+.order-events > div { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.payment-alert { margin-bottom: 14px; }
+.yc-muted .yc-link { margin-left: auto; }
+@media (max-width: 700px) {
+  .yc-order-table td:nth-child(2) { max-width: 36vw; }
+  .yc-order-table td:last-child { grid-column: 1 / -1; }
 }
 </style>

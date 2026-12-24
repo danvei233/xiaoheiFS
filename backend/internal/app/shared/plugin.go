@@ -13,6 +13,9 @@ type PluginSMSCapability struct {
 }
 
 type PluginPaymentCapability struct {
+	Query   bool     `json:"query"`
+	Close   bool     `json:"close"`
+	Refund  bool     `json:"refund"`
 	Methods []string `json:"methods"`
 }
 

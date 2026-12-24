@@ -48,16 +48,6 @@ func defaultSMSTemplates() []smsTemplateItem {
 	}
 }
 
-func defaultEmailTemplates() []domain.EmailTemplate {
-	return []domain.EmailTemplate{
-		{Name: "register_verify_code", Subject: "注册验证码", Body: "您好，您的注册验证码是：{{code}}，请在有效期内完成验证。", Enabled: true},
-		{Name: "login_ip_change_alert", Subject: "登录提醒", Body: "您的账号于 {{time}} 在 {{city}} 登录（IP：{{ip}}）。如非本人操作请立即修改密码。", Enabled: true},
-		{Name: "password_reset_verify_code", Subject: "找回密码验证码", Body: "您好，您正在进行找回密码操作，验证码：{{code}}，10分钟内有效。", Enabled: true},
-		{Name: "email_bind_verify_code", Subject: "邮箱绑定验证码", Body: "您的邮箱绑定验证码：{{code}}，10分钟内有效。", Enabled: true},
-		{Name: "email_change_alert_old_contact", Subject: "邮箱变更安全提醒", Body: "您的账号邮箱已于 {{time}} 从 {{old_email}} 修改为 {{new_email}}。如非本人操作，请立即修改密码并检查账号安全。", Enabled: true},
-	}
-}
-
 func (h *Handler) saveSMSTemplates(ctx *gin.Context, adminID int64, items []smsTemplateItem) error {
 	for i := range items {
 		items[i].Name = strings.TrimSpace(items[i].Name)

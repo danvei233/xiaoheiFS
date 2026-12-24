@@ -1,7 +1,6 @@
 import { http } from "./http";
 
 let cachedAdminPath: string | null = null;
-let isValidated = false;
 
 function normalizePath(path: string): string {
   return String(path || "").trim().replace(/^\/+|\/+$/g, "");
@@ -27,27 +26,9 @@ function saveAdminPathToStorage(path: string): void {
   }
 }
 
-function isPathValidated(): boolean {
-  try {
-    return localStorage.getItem("admin_path_validated") === "true";
-  } catch {
-    return false;
-  }
-}
-
 export async function checkAdminPath(path: string): Promise<{ isAdmin: boolean; adminPath: string }> {
   const normalized = normalizePath(path);
   const cached = loadAdminPathFromStorage();
-
-  if (isPathValidated() && cached && normalized === cached) {
-    isValidated = true;
-    cachedAdminPath = cached;
-    return { isAdmin: true, adminPath: cached };
-  }
-
-  if (isValidated && cachedAdminPath && normalized === cachedAdminPath) {
-    return { isAdmin: true, adminPath: cachedAdminPath };
-  }
 
   if (!normalized) {
     return { isAdmin: false, adminPath: cached || "admin" };
@@ -58,7 +39,6 @@ export async function checkAdminPath(path: string): Promise<{ isAdmin: boolean; 
     if (res.data?.is_admin) {
       cachedAdminPath = normalized;
       saveAdminPathToStorage(normalized);
-      isValidated = true;
       return { isAdmin: true, adminPath: normalized };
     }
   } catch (error) {
@@ -77,7 +57,6 @@ export function getCachedAdminPath(): string {
 
 export function clearAdminPathCache(): void {
   cachedAdminPath = null;
-  isValidated = false;
   try {
     localStorage.removeItem("admin_path_cache");
     localStorage.removeItem("admin_path_validated");

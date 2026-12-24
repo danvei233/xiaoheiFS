@@ -180,9 +180,9 @@ func (r *GormRepo) CreateProbeStatusEvent(ctx context.Context, ev *domain.ProbeS
 		ProbeID: ev.ProbeID,
 		Status:  string(ev.Status),
 		At:      ev.At,
-		Reason:  ev.Reason,
+		Reason:  logText(ev.Reason, 1024),
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	if err := insertLog(&eventBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	ev.ID = row.ID
@@ -224,12 +224,12 @@ func (r *GormRepo) CreateProbeLogSession(ctx context.Context, session *domain.Pr
 	row := probeLogSessionRow{
 		ProbeID:    session.ProbeID,
 		OperatorID: session.OperatorID,
-		Source:     session.Source,
+		Source:     logText(session.Source, 256),
 		Status:     session.Status,
 		StartedAt:  session.StartedAt,
 		EndedAt:    session.EndedAt,
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	if err := insertLog(&sessionBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	session.ID = row.ID

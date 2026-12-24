@@ -58,7 +58,6 @@ func (s *Service) SetRegionActive(ctx context.Context, id int64, active bool) er
 	return s.catalog.SetRegionActive(ctx, id, active)
 }
 
-
 func (s *Service) GetRegion(ctx context.Context, id int64) (domain.Region, error) {
 	return s.catalog.GetRegion(ctx, id)
 }
@@ -99,15 +98,26 @@ func (s *Service) DeletePlanGroup(ctx context.Context, id int64) error {
 	return s.catalog.DeletePlanGroup(ctx, id)
 }
 
+func validPriceSource(pkg domain.Package) bool {
+	switch pkg.PriceSync {
+	case "", "manual", "inherit":
+		return true
+	case "floor", "follow":
+		return pkg.IntegrationPackageID > 0 && pkg.PricePercent >= 1 && pkg.PricePercent <= 10000
+	default:
+		return false
+	}
+}
+
 func (s *Service) CreatePackage(ctx context.Context, pkg *domain.Package) error {
-	if pkg.PlanGroupID <= 0 {
+	if pkg.PlanGroupID <= 0 || !validPriceSource(*pkg) {
 		return appshared.ErrInvalidInput
 	}
 	return s.catalog.CreatePackage(ctx, pkg)
 }
 
 func (s *Service) UpdatePackage(ctx context.Context, pkg domain.Package) error {
-	if pkg.PlanGroupID <= 0 {
+	if pkg.PlanGroupID <= 0 || !validPriceSource(pkg) {
 		return appshared.ErrInvalidInput
 	}
 	return s.catalog.UpdatePackage(ctx, pkg)

@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">售卖配置</div>
-        <div class="subtle">地区、线路、套餐与计费策略维护</div>
+        <div class="page-title">售卖配置<InfoHint label="页面说明" text="地区、线路、套餐与计费策略维护" /></div>
       </div>
       <div class="page-header-actions" style="justify-content: flex-end">
         <t-space>
@@ -14,7 +13,7 @@
             style="width: 260px"
             clearable
           />
-          <t-button theme="default" variant="outline" :disabled="!goodsTypeId" @click="syncCurrentGoodsType">同步当前类型（merge）</t-button>
+          <t-button theme="default" variant="outline" :disabled="!goodsTypeId" @click="openSync(goodsTypeId)">同步当前类型</t-button>
         </t-space>
       </div>
     </div>
@@ -42,7 +41,7 @@
                     @click="openGoodsTypeManage(record)"
                   >管理</t-button>
                   <t-button theme="default" variant="outline" size="small" @click="openGoodsType(record)">编辑</t-button>
-                  <t-button theme="default" variant="outline" size="small" @click="syncGoodsType(record)">同步</t-button>
+                  <t-button theme="default" variant="outline" size="small" @click="openSync(record.id)">同步</t-button>
                   <t-button theme="danger" variant="outline" size="small"  @click="removeGoodsType(record)">删除</t-button>
                 </t-space>
               </template>
@@ -117,7 +116,8 @@
                 />
               </template>
               <template v-else-if="column.key === 'visible'">
-                <StatusLabel :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</StatusLabel>
+                <StatusLabel v-if="record.upstream_paused" color="orange">上游暂停新购</StatusLabel>
+                <StatusLabel v-else :color="record.visible ? 'green' : 'default'">{{ record.visible ? '可见' : '隐藏' }}</StatusLabel>
               </template>
               <template v-else-if="column.key === 'capacity_remaining'">
                 <StatusLabel :color="capacityTagColor(record.capacity_remaining)">{{ formatCapacity(record.capacity_remaining) }}</StatusLabel>
@@ -174,6 +174,12 @@
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'plan_group_id'">
                 {{ lineNameById(record.plan_group_id) }}
+              </template>
+              <template v-else-if="column.key === 'monthly_price'">
+                <div>{{ Number(record.monthly_price).toFixed(2) }}</div>
+                <small v-if="record.integration_package_id" class="subtle">
+                  {{ priceModeLabel(record.price_sync) }}{{ isAutoPrice(record.price_sync) ? ' · ' + record.price_percent + '%' : '' }}
+                </small>
               </template>
               <template v-else-if="column.key === 'active'">
                 <StatusLabel :color="record.active ? 'green' : 'red'">{{ record.active ? '启用' : '停用' }}</StatusLabel>
@@ -281,31 +287,29 @@
       </t-tab-panel>
     </t-tabs>
 
-    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" :confirm-loading="goodsTypeSaving" @confirm="submitGoodsType">
+    <CatalogSync ref="review" @completed="load" />
+
+    <t-dialog v-model:visible="goodsTypeOpen" header="商品类型" width="min(600px, 96vw)" :confirm-btn="{ disabled: automationConfigLoading || pendingConfirmation || configUnavailable, loading: goodsTypeSaving }" @confirm="submitGoodsType">
       <t-form :data="goodsTypeForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="goodsTypeForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="goodsTypeForm.code" /></t-form-item>
         <t-form-item name="sort_order" label="排序"><t-input-number v-model="goodsTypeForm.sort_order" :min="0" style="width: 100%" /></t-form-item>
-        <t-form-item label="自动化实例">
+        <t-form-item label="自动化插件">
           <t-select
-            v-model="selectedAutomationRef"
+            :value="selectedAutomationRef"
+            @change="changeAutomation"
             :options="automationOptions"
             :loading="automationLoading"
-            placeholder="选择 automation 插件实例"
+            placeholder="请选择自动化插件"
             filterable
 
             clearable
           />
         </t-form-item>
-        <NoticeBox
-          v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id"
-          theme="info"
-
-          :title="`绑定实例: ${goodsTypeForm.automation_plugin_id}/${goodsTypeForm.automation_instance_id}`"
-          style="margin-bottom: 12px"
-        />
-        <t-card v-if="goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id" size="small" title="自动化实例配置（插件模板）">
+        <t-card v-if="goodsTypeForm.automation_plugin_id" size="small" title="本商品类型的连接参数">
+          <div class="muted">仅对当前商品类型生效。编辑时密钥留空可保留原值，更换接口地址请重新填写。</div>
           <t-loading :loading="automationConfigLoading">
+            <NoticeBox v-if="optionsUnavailable" theme="warning" title="未能获取上游选项，可手动填写或稍后重试。" />
             <NoticeBox v-if="automationConfigError" theme="error" :title="automationConfigError"  style="margin-bottom: 10px" />
             <JsonSchemaForm
               v-if="automationConfigSchema"
@@ -317,13 +321,13 @@
         </t-card>
         <t-row :gutter="12">
           <t-col :span="6"><t-form-item name="resize_enabled" label="允许升降配"><t-switch v-model="goodsTypeForm.resize_enabled" /></t-form-item></t-col>
-          <t-col :span="6"><t-form-item name="refund_enabled" label="允许退款"><t-switch v-model="goodsTypeForm.refund_enabled" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="refund_enabled" label="允许退款"><t-switch :value="!financeRefundLocked && goodsTypeForm.refund_enabled" :disabled="financeRefundLocked" @change="(v: boolean) => goodsTypeForm.refund_enabled = v" /></t-form-item></t-col>
         </t-row>
         <t-form-item name="active" label="启用"><t-switch v-model="goodsTypeForm.active" /></t-form-item>
       </t-form>
     </t-dialog>
 
-    <t-drawer :footer="false" v-model:visible="regionOpen" header="地区" size="420px" @close="resetRegion">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="regionOpen" header="地区" size="420px" @close="resetRegion">
       <t-form :data="regionForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="regionForm.name" /></t-form-item>
         <t-form-item name="code" label="代码"><t-input v-model="regionForm.code" /></t-form-item>
@@ -335,7 +339,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="lineOpen" header="线路" size="520px" @close="resetLine">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="lineOpen" header="线路" size="520px" @close="resetLine">
       <t-form :data="lineForm" reset-type="initial" label-align="top">
         <t-form-item label="地区"><t-select v-model="lineForm.region_id">
             <t-option :label="String(region.name)" v-for="region in regions" :key="region.id" :value="region.id">{{ region.name }}</t-option>
@@ -393,7 +397,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="packageOpen" header="套餐" size="536px" destroy-on-close @close="resetPackage">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="packageOpen" header="套餐" size="536px" destroy-on-close @close="resetPackage">
       <t-form ref="packageFormRef" :data="packageForm" :rules="packageRules" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="packageForm.name" /></t-form-item>
         <t-form-item name="plan_group_id" label="线路">
@@ -416,7 +420,22 @@
           <t-col :span="6"><t-form-item name="cpu_model" label="CPU 型号"><t-input v-model="packageForm.cpu_model" /></t-form-item></t-col>
           <t-col :span="6"><t-form-item name="port_num" label="端口数"><t-input-number v-model="packageForm.port_num" :min="0" style="width: 100%" /></t-form-item></t-col>
         </t-row>
-        <t-form-item name="monthly_price" label="月费"><t-input-number v-model="packageForm.monthly_price" :min="0" style="width: 100%" /></t-form-item>
+        <template v-if="packageForm.integration_package_id">
+          <t-form-item v-if="quotaSummary" label="上游套餐配额">
+            <span>{{ quotaSummary }}</span>
+          </t-form-item>
+          <t-form-item name="price_sync" label="月费定价" :help="priceHelp">
+            <t-select v-model="packageForm.price_sync" :options="priceModes" />
+          </t-form-item>
+          <t-form-item v-if="isAutoPrice(packageForm.price_sync)" name="price_percent" label="报价比例 (%)">
+            <t-input-number v-model="packageForm.price_percent" :min="1" :max="10000" :decimal-places="0" style="width: 100%" />
+          </t-form-item>
+        </template>
+        <t-form-item name="monthly_price" :label="isAutoPrice(packageForm.price_sync) ? '当前月费' : '月费'">
+          <t-input-number v-model="packageForm.monthly_price" :min="0" :decimal-places="2"
+            :disabled="isAutoPrice(packageForm.price_sync)" style="width: 100%"
+            @change="onMonthlyEdit" />
+        </t-form-item>
         <t-form-item name="active" label="启用"><t-switch v-model="packageForm.active" /></t-form-item>
         <t-form-item name="visible" label="可见"><t-switch v-model="packageForm.visible" /></t-form-item>
         <t-form-item name="capacity_remaining" label="余量" help="负数表示不限，0 表示售罄">
@@ -429,7 +448,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="imageOpen" header="系统镜像" size="420px" @close="resetImage">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="imageOpen" header="系统镜像" size="420px" @close="resetImage">
       <t-form :data="imageForm" reset-type="initial" label-align="top">
         <t-form-item name="image_id" label="镜像 ID">
           <t-input-number v-model="imageForm.image_id" :min="1" :decimal-places="0" style="width: 100%" />
@@ -446,7 +465,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :footer="false" v-model:visible="cycleOpen" header="计费周期" size="420px" @close="resetCycle">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="cycleOpen" header="计费周期" size="420px" @close="resetCycle">
       <t-form :data="cycleForm" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="cycleForm.name" /></t-form-item>
         <t-form-item name="months" label="月数"><t-input-number v-model="cycleForm.months" :min="1" style="width: 100%" /></t-form-item>
@@ -559,6 +578,9 @@
 </template>
 
 <script setup lang="ts">
+import CatalogSync from './CatalogSync.vue';
+import { clearConfirmations, confirmationPending, connectorDefaults, needsCatalogOptions, parseConfigTemplates, productSelectorOptions } from "@/utils/automationOptions";
+import InfoHint from '@/components/InfoHint.vue';
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import JsonSchemaForm from "@/components/forms/JsonSchemaForm.vue";
@@ -584,14 +606,12 @@ import {
   deleteSystemImage,
   bulkDeleteSystemImages,
   setLineSystemImages,
-  syncSystemImages,
   listBillingCycles,
   createBillingCycle,
   updateBillingCycle,
   deleteBillingCycle,
   bulkDeleteBillingCycles,
   listGoodsTypes,
-  syncGoodsTypeAutomation,
   setRegionActive,
   getGoodsTypeAutomationOptions,
   getGoodsTypeCapabilities,
@@ -600,9 +620,8 @@ import {
   updateGoodsType,
   deleteGoodsType,
   listAdminPlugins,
-  getAdminPluginInstanceConfigSchema,
-  getAdminPluginInstanceConfig,
-  updateAdminPluginInstanceConfig
+  getAdminPluginConfigSchema,
+  getGoodsTypeAutomationConfig
 } from "@/services/admin";
 import { message, Modal } from "@/ui/feedback";
 
@@ -654,11 +673,10 @@ const goodsTypeColumns = [
   { title: "ID", dataIndex: "id", key: "id" },
   { title: "名称", dataIndex: "name", key: "name" },
   { title: "代码", dataIndex: "code", key: "code" },
-  { title: "automation_plugin_id", dataIndex: "automation_plugin_id", key: "automation_plugin_id" },
-  { title: "automation_instance_id", dataIndex: "automation_instance_id", key: "automation_instance_id" },
+  { title: "自动化插件", dataIndex: "automation_plugin_id", key: "automation_plugin_id" },
   { title: "排序", dataIndex: "sort_order", key: "sort_order" },
   { title: "启用", dataIndex: "active", key: "active" },
-  { title: "操作", key: "action" }
+  { title: "操作", key: "action", width: 256 }
 ];
 
 const selectedRegionKeys = ref([]);
@@ -724,9 +742,16 @@ const cycleOpen = ref(false);
 
 const goodsTypeOpen = ref(false);
 const goodsTypeSaving = ref(false);
+const pendingConfirmation = computed(() => confirmationPending(automationConfigSchema.value?.properties, automationConfigModel.value));
+const configUnavailable = computed(() => !goodsTypeForm.automation_plugin_id || !!automationConfigError.value || !automationConfigSchema.value);
+const financeRefundLocked = computed(() => goodsTypeForm.automation_plugin_id === "mofang_openapi" &&
+  (automationConfigModel.value.force_enable_refund !== true || pendingConfirmation.value));
 const automationLoading = ref(false);
 const automationOptions = ref<{ label: string; value: string }[]>([]);
-const selectedAutomationRef = ref<string>("");
+const selectedAutomationRef = computed(() => goodsTypeForm.automation_plugin_id);
+let configRequest = 0;
+let initialConfig = "";
+const optionsUnavailable = ref(false);
 const automationConfigLoading = ref(false);
 const automationConfigError = ref("");
 const automationConfigSchema = ref<any>(null);
@@ -799,6 +824,14 @@ const lineForm = reactive({
   capacity_remaining: -1,
   image_ids: []
 });
+const priceModes = [
+  { value: "inherit", label: "沿用原策略" },
+  { value: "manual", label: "手动定价" },
+  { value: "follow", label: "跟随上游" },
+  { value: "floor", label: "只涨不降" }
+];
+const priceModeLabel = (mode: string) => priceModes.find(item => item.value === mode)?.label;
+const isAutoPrice = (mode: string) => mode === "follow" || mode === "floor";
 const packageForm = reactive({
   id: null,
   name: "",
@@ -810,6 +843,9 @@ const packageForm = reactive({
   cpu_model: "",
   port_num: 30,
   monthly_price: 0,
+  integration_package_id: 0,
+  price_sync: "inherit",
+  price_percent: 100,
   active: true,
   visible: true,
   capacity_remaining: -1
@@ -977,6 +1013,7 @@ const regionColumns = [
   { title: "ID", dataIndex: "id", key: "id", sorter: sortByNumber("id") },
   { title: "名称", dataIndex: "name", key: "name", sorter: sortByString("name") },
   { title: "代码", dataIndex: "code", key: "code", sorter: sortByString("code") },
+  { title: "上游地区 ID", dataIndex: "upstream_id", key: "upstream_id" },
   { title: "线路数量", dataIndex: "line_count", key: "line_count", sorter: sortByNumber("line_count") },
   { title: "状态", dataIndex: "active", key: "active", sorter: sortByNumber("active") },
   { title: "操作", key: "action" }
@@ -1066,6 +1103,7 @@ const load = async () => {
     goods_type_id: row.goods_type_id ?? row.GoodsTypeID,
     name: row.name ?? row.Name,
     code: row.code ?? row.Code,
+    upstream_id: row.upstream_id || "—",
     active: row.active ?? row.Active
   }));
   lines.value = (lineRes.data?.items || []).map((row) => ({
@@ -1074,6 +1112,7 @@ const load = async () => {
     region_id: row.region_id ?? row.RegionID,
     name: row.name ?? row.Name ?? row.line_name ?? row.LineName,
     line_id: row.line_id ?? row.LineID,
+    upstream_paused: row.upstream_paused,
     unit_core: row.unit_core ?? row.UnitCore,
     unit_mem: row.unit_mem ?? row.UnitMem,
     unit_disk: row.unit_disk ?? row.UnitDisk,
@@ -1094,6 +1133,12 @@ const load = async () => {
     visible: row.visible ?? row.Visible,
     capacity_remaining: row.capacity_remaining ?? row.CapacityRemaining
   }));
+  const lineCounts = new Map<number, number>();
+  for (const line of lines.value) {
+    const regionId = Number(line.region_id);
+    lineCounts.set(regionId, (lineCounts.get(regionId) || 0) + 1);
+  }
+  regions.value = regions.value.map((row) => ({ ...row, line_count: lineCounts.get(Number(row.id)) || 0 }));
   packages.value = (packageRes.data?.items || []).map((row) => ({
     id: row.id ?? row.ID,
     name: row.name ?? row.Name,
@@ -1105,7 +1150,11 @@ const load = async () => {
     bandwidth_mbps: row.bandwidth_mbps ?? row.BandwidthMB,
     cpu_model: row.cpu_model ?? row.CPUModel,
     port_num: row.port_num ?? row.PortNum,
+    upstream_quotas: row.upstream_quotas,
     monthly_price: row.monthly_price ?? row.Monthly,
+    integration_package_id: row.integration_package_id ?? row.IntegrationPackageID ?? 0,
+    price_sync: row.price_sync || "inherit",
+    price_percent: row.price_percent || 100,
     active: row.active ?? row.Active,
     visible: row.visible ?? row.Visible,
     capacity_remaining: row.capacity_remaining ?? row.CapacityRemaining
@@ -1146,7 +1195,7 @@ const loadGoodsTypeList = async () => {
   }
 };
 
-const loadAutomationInstances = async () => {
+const loadAutomationPlugins = async () => {
   automationLoading.value = true;
   try {
     const res = await listAdminPlugins();
@@ -1157,13 +1206,16 @@ const loadAutomationInstances = async () => {
         instance_id: String(item.instance_id || "default").trim() || "default"
       }));
     automationPlugins.value = items;
-    automationOptions.value = items.map((item: any) => {
+    const installed = new Map<string, any>();
+    for (const item of items) {
+      if (!installed.has(item.plugin_id) || item.instance_id === "default") installed.set(item.plugin_id, item);
+    }
+    automationOptions.value = [...installed.values()].map((item: any) => {
       const pluginID = String(item.plugin_id || "").trim();
-      const instanceID = String(item.instance_id || "default").trim() || "default";
       const enabled = !!(item.enabled ?? item.Enabled);
       return {
-        value: toAutomationRef(pluginID, instanceID),
-        label: `${pluginID}/${instanceID}${enabled ? "（启用）" : "（未启用）"}`
+        value: pluginID,
+        label: `${pluginID}${enabled ? "（启用）" : "（未启用）"}`
       };
     });
   } catch {
@@ -1177,22 +1229,32 @@ const loadAutomationInstances = async () => {
 };
 
 const loadAutomationConfigTemplate = async () => {
+  const request = ++configRequest;
+  initialConfig = "";
+  optionsUnavailable.value = false;
+  automationConfigLoading.value = false;
   automationConfigSchema.value = null;
   automationConfigUI.value = {};
   automationConfigModel.value = {};
   automationConfigError.value = "";
   const pluginID = String(goodsTypeForm.automation_plugin_id || "").trim();
-  const instanceID = String(goodsTypeForm.automation_instance_id || "").trim();
-  if (!pluginID || !instanceID) return;
+  if (!pluginID) return;
+  const id = Number(goodsTypeForm.id || 0);
+  const samePlugin = id > 0 && goodsTypes.value.some(item => Number(item.id) === id && item.automation_plugin_id === pluginID);
   automationConfigLoading.value = true;
   try {
     const [schemaRes, cfgRes] = await Promise.all([
-      getAdminPluginInstanceConfigSchema("automation", pluginID, instanceID),
-      getAdminPluginInstanceConfig("automation", pluginID, instanceID)
+      getAdminPluginConfigSchema("automation", pluginID),
+      samePlugin ? getGoodsTypeAutomationConfig(id) : null
     ]);
+    if (request !== configRequest) return;
     const schemaObj = safeJson(schemaRes.data?.json_schema || "{}");
     const uiObj = safeJson(schemaRes.data?.ui_schema || "{}") || {};
-    const cfgObj = safeJson(cfgRes.data?.config_json || "{}") || {};
+    if (cfgRes && cfgRes.data.plugin_id !== pluginID) {
+      automationConfigError.value = "商品类型已被修改，请刷新后重试";
+      return;
+    }
+    const cfgObj = safeJson(cfgRes?.data?.config_json || "{}") || {};
     if (!schemaObj || String(schemaObj.type || "") !== "object") {
       automationConfigError.value = "插件未返回有效 object schema";
       return;
@@ -1224,7 +1286,10 @@ const loadAutomationConfigTemplate = async () => {
       };
     }
     const currentGoodsTypeID = Number(goodsTypeForm.id || 0);
-    if (Number.isFinite(currentGoodsTypeID) && currentGoodsTypeID > 0) {
+    const saved = goodsTypes.value.find(item => Number(item.id) === currentGoodsTypeID);
+    if (saved && currentGoodsTypeID > 0 &&
+        saved.automation_plugin_id === selectedAutomationRef.value &&
+        needsCatalogOptions(properties, isXiaoheiProxy)) {
       try {
         const optionsRes = await getGoodsTypeAutomationOptions(currentGoodsTypeID);
         const lineItems = optionsRes.data?.line_items || [];
@@ -1265,7 +1330,8 @@ const loadAutomationConfigTemplate = async () => {
             const id = toOptionValue(it?.id);
             if (id === "" || id === null || id === undefined) return null;
             const lineID = toOptionValue(it?.line_id);
-            const linePrefix = lineID !== "" && lineID !== null && lineID !== undefined ? `Line ${lineID} / ` : "";
+            const linePrefix = pluginIDNorm === "mofang_openapi" ? "PID " :
+              lineID !== "" && lineID !== null && lineID !== undefined ? `Line ${lineID} / ` : "";
             return { value: id, label: `${linePrefix}${id} - ${String(it?.name || "").trim() || "Product"}` };
           })
           .filter(Boolean) as Array<{ value: any; label: string }>;
@@ -1288,37 +1354,40 @@ const loadAutomationConfigTemplate = async () => {
 
         applyEnumOptions(schemaObj, uiObj, "line_id", lineOptions);
         applyEnumOptions(schemaObj, uiObj, "product_type_id", productTypeOptions);
-        applyEnumOptions(schemaObj, uiObj, "goods_type_id", productTypeOptions);
+        if (!isXiaoheiProxy) applyEnumOptions(schemaObj, uiObj, "goods_type_id", productTypeOptions);
         applyEnumOptions(schemaObj, uiObj, "upstream_goods_type_id", productTypeOptions);
         applyEnumOptions(schemaObj, uiObj, "package_id", packageOptions);
-        applyEnumOptions(schemaObj, uiObj, "product_id", productOptions);
+        applyEnumOptions(schemaObj, uiObj, "product_id", productSelectorOptions(pluginIDNorm, cfgObj.product_id, productOptions));
         applyEnumOptions(schemaObj, uiObj, "billing_cycle", billingCycleOptions);
         applyEnumOptions(schemaObj, uiObj, "cancel_type", cancelTypeOptions);
       } catch {
-        // Keep manual input available when dynamic options cannot be loaded.
+        if (request === configRequest) optionsUnavailable.value = true;
       }
     }
+    if (request !== configRequest) return;
+    const model = clearConfirmations(properties, connectorDefaults(pluginIDNorm, properties, cfgObj));
+    initialConfig = JSON.stringify(model);
     automationConfigSchema.value = schemaObj;
     automationConfigUI.value = uiObj;
-    automationConfigModel.value = cfgObj;
+    automationConfigModel.value = model;
   } catch (e: any) {
+    if (request !== configRequest) return;
     const data = e?.response?.data || {};
     const missing = Array.isArray(data?.missing_fields) ? data.missing_fields.filter(Boolean) : [];
     if (String(data?.code || "") === "missing_required_config" && missing.length > 0) {
-      automationConfigError.value = `${String(data?.error || "自动化实例配置不完整")}。缺少: ${missing.join(", ")}`;
+      automationConfigError.value = `${String(data?.error || "本商品类型的连接参数不完整")}。缺少: ${missing.join(", ")}`;
     } else {
-      automationConfigError.value = data?.error || "加载自动化实例配置模板失败";
+      automationConfigError.value = data?.error || "加载本商品类型的连接参数模板失败";
     }
   } finally {
-    automationConfigLoading.value = false;
+    if (request === configRequest) automationConfigLoading.value = false;
   }
 };
 
-const syncCurrentGoodsType = async () => {
-  if (!goodsTypeId.value) return;
-  await syncGoodsTypeAutomation(goodsTypeId.value, "merge");
-  message.success("OK");
-  await load();
+const review = ref<InstanceType<typeof CatalogSync>>();
+const openSync = (id: number, line = 0) => {
+  const target = goodsTypes.value.find((item) => Number(item.id) === Number(id));
+  if (target) review.value?.open(Number(id), target.name, line);
 };
 
 const openGoodsType = async (record?: any) => {
@@ -1340,26 +1409,36 @@ const openGoodsType = async (record?: any) => {
       name: "",
       active: true,
       sort_order: 0,
-      automation_plugin_id: "lightboat",
+      automation_plugin_id: "",
       automation_instance_id: "default",
       resize_enabled: true,
       refund_enabled: true
     });
   }
-  selectedAutomationRef.value = goodsTypeForm.automation_plugin_id && goodsTypeForm.automation_instance_id
-    ? `${goodsTypeForm.automation_plugin_id}:${goodsTypeForm.automation_instance_id}`
-    : "";
-  loadAutomationInstances();
+  loadAutomationPlugins();
   loadAutomationConfigTemplate();
   goodsTypeOpen.value = true;
 };
 
 const submitGoodsType = async () => {
+  if (goodsTypeSaving.value || automationConfigLoading.value || pendingConfirmation.value || configUnavailable.value) return;
+  let draft: Record<string, any>;
+  try {
+    draft = parseConfigTemplates(automationConfigSchema.value?.properties || {}, automationConfigModel.value);
+  } catch (error) {
+    message.error((error as Error).message);
+    return;
+  }
+  const config = JSON.stringify(draft);
+  const saved = goodsTypes.value.find(item => Number(item.id) === Number(goodsTypeForm.id));
+  const saveConfig = !saved || saved.automation_plugin_id !== selectedAutomationRef.value || config !== initialConfig;
   goodsTypeSaving.value = true;
   try {
     const payload = { ...goodsTypeForm } as Record<string, any>;
     const resizeEnabled = !!goodsTypeForm.resize_enabled;
-    const refundEnabled = !!goodsTypeForm.refund_enabled;
+    const refundEnabled = !financeRefundLocked.value && !!goodsTypeForm.refund_enabled;
+    delete payload.automation_instance_id;
+    if (saveConfig) payload.automation_config_json = config;
     delete payload.resize_enabled;
     delete payload.refund_enabled;
     let currentGoodsTypeID = Number(payload.id || 0);
@@ -1375,15 +1454,7 @@ const submitGoodsType = async () => {
         refund_enabled: refundEnabled
       });
     }
-    if (automationConfigSchema.value && payload.automation_plugin_id && payload.automation_instance_id) {
-      await updateAdminPluginInstanceConfig(
-        "automation",
-        String(payload.automation_plugin_id),
-        String(payload.automation_instance_id),
-        JSON.stringify(automationConfigModel.value || {})
-      );
-    }
-    message.success("OK");
+    message.success("商品类型已保存");
     goodsTypeOpen.value = false;
     await loadGoodsTypeList();
   } finally {
@@ -1400,12 +1471,6 @@ const removeGoodsType = (record: any) => {
       await loadGoodsTypeList();
     }
   });
-};
-
-const syncGoodsType = async (record: any) => {
-  await syncGoodsTypeAutomation(record.id, "merge");
-  message.success("OK");
-  await load();
 };
 
 const isOpenIDCPlugin = (record: any): boolean => !!record?.plugin_base_url;
@@ -1425,23 +1490,12 @@ watch(imageLineId, async () => {
   await loadScopedImages();
 });
 
-watch(selectedAutomationRef, async (value) => {
+const changeAutomation = (value: unknown) => {
   const raw = String(value || "").trim();
-  if (!raw) {
-    goodsTypeForm.automation_plugin_id = "";
-    goodsTypeForm.automation_instance_id = "";
-    automationConfigSchema.value = null;
-    automationConfigUI.value = {};
-    automationConfigModel.value = {};
-    automationConfigError.value = "";
-    return;
-  }
-  const idx = raw.indexOf(":");
-  if (idx <= 0) return;
-  goodsTypeForm.automation_plugin_id = raw.slice(0, idx);
-  goodsTypeForm.automation_instance_id = raw.slice(idx + 1);
-  await loadAutomationConfigTemplate();
-});
+  if (raw === selectedAutomationRef.value) return;
+  goodsTypeForm.automation_plugin_id = raw;
+  loadAutomationConfigTemplate();
+};
 
 const openRegion = (record) => {
   if (record) Object.assign(regionForm, record);
@@ -1643,8 +1697,34 @@ const bulkRemoveLines = () => {
   });
 };
 
+const priceHelp = computed(() => {
+  if (packageForm.price_sync === "manual") return "库存与目录同步都会保留手动月费。";
+  if (packageForm.price_sync === "inherit") return "按原目录策略同步，直接改价会切换为手动定价。";
+  const policy = packageForm.price_sync === "floor" ? "只在计算结果高于当前月费时更新。" : "月费可上调或下调。";
+  return `下次同步时按插件报价 × ${packageForm.price_percent || 100}% 更新。${policy}`;
+});
+const onMonthlyEdit = () => {
+  if (packageForm.integration_package_id && packageForm.price_sync === "inherit") packageForm.price_sync = "manual";
+};
+
+const quotaSummary = computed(() => {
+  const q = packages.value.find(item => item.id === packageForm.id)?.upstream_quotas;
+  if (!q) return "";
+  return [
+    q.snapshot_num != null && `快照 ${q.snapshot_num} 个`,
+    q.backup_num != null && `备份 ${q.backup_num} 个`,
+    q.traffic != null && `流量 ${q.traffic} GB`,
+    q.ipnum != null && `IP ${q.ipnum} 个`,
+    q.nat_domain_num != null && `域名 ${q.nat_domain_num} 个`,
+    q.is_nat === 1 && "NAT"
+  ].filter(Boolean).join(" · ");
+});
+
 const openPackage = async (record) => {
-  if (record) Object.assign(packageForm, record);
+  if (record) {
+    const { upstream_quotas, ...editable } = record;
+    Object.assign(packageForm, editable);
+  }
   else {
     resetPackage();
     if (packageLineId.value && packageLineId.value !== "all") {
@@ -1666,6 +1746,9 @@ const resetPackage = () =>
     cpu_model: "",
     port_num: 30,
     monthly_price: 0,
+    integration_package_id: 0,
+    price_sync: "inherit",
+    price_percent: 100,
     active: true,
     visible: true,
     capacity_remaining: -1
@@ -1682,10 +1765,24 @@ const packageRules = {
 };
 const submitPackage = async () => {
   if (packageSaving.value || await packageFormRef.value?.validate() !== true) return;
+  if (isAutoPrice(packageForm.price_sync) && (!Number.isInteger(packageForm.price_percent) || packageForm.price_percent < 1 || packageForm.price_percent > 10000)) {
+    message.error("报价比例请填 1 到 10000 的整数");
+    return;
+  }
   packageSaving.value = true;
   try {
     if (packageForm.id) {
-      await updatePackage(packageForm.id, packageForm);
+      // Binding belongs to the selected upstream package. Never overwrite a
+      // concurrent rebind or a freshly synchronized price with drawer state.
+      const { integration_package_id, ...changes } = packageForm;
+      const payload: Record<string, unknown> = { ...changes };
+      if (!integration_package_id) {
+        delete payload.price_sync;
+        delete payload.price_percent;
+      } else if (isAutoPrice(changes.price_sync)) {
+        delete payload.monthly_price;
+      }
+      await updatePackage(packageForm.id, payload);
     } else {
       await createPackage(packageForm);
     }
@@ -1836,9 +1933,7 @@ const syncImages = async () => {
     message.error("无法解析线路 ID");
     return;
   }
-  await syncSystemImages({ line_id: cloudLineId, plan_group_id: imageLineId.value });
-  message.success("已触发同步");
-  await load();
+  openSync(Number(goodsTypeId.value), Number(cloudLineId));
 };
 
 const batchForm = reactive({
@@ -2066,9 +2161,12 @@ const bulkRemoveCycles = () => {
 };
 
 onMounted(async () => {
-  // loadAutomationInstances is best-effort: don't block catalog if plugin API fails
-  loadAutomationInstances();
+  // loadAutomationPlugins is best-effort: don't block catalog if plugin API fails
+  loadAutomationPlugins();
   await loadGoodsTypeList();
   await load();
 });
 </script>
+
+<style scoped>
+</style>

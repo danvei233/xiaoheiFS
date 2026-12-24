@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from "@/components/HelpLink.vue";
 import { Layout as TLayout, Header as THeader, Aside as TAside, Content as TContent } from 'tdesign-vue-next';
 import { MenuFoldIcon, MenuUnfoldIcon, BookOpenIcon } from 'tdesign-icons-vue-next';
 import { useRoute } from 'vue-router';
@@ -31,7 +32,7 @@ const route = useRoute();
       <TContent class="xh-main">
         <div class="xh-title">
           <strong>{{ title }}</strong
-          ><router-link to="/docs"><BookOpenIcon /> 帮助文档</router-link>
+          ><HelpLink :admin="admin"><BookOpenIcon /> 帮助文档</HelpLink>
         </div>
         <div class="xh-scroll" :key="route.path">
           <div class="xh-page"><slot /></div>

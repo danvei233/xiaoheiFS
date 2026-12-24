@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">管理员管理</div>
-        <div class="subtle">管理系统管理员账号与权限</div>
+        <div class="page-title">管理员管理<InfoHint label="页面说明" text="管理系统管理员账号与权限" /></div>
       </div>
       <div class="page-header-actions">
         <t-button theme="primary" variant="base"  @click="openCreate">创建管理员</t-button>
@@ -19,9 +18,7 @@
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'avatar'">
-          <t-avatar :src="getAvatarUrl(record.qq)" size="40px">
-            {{ record.username?.charAt(0)?.toUpperCase() }}
-          </t-avatar>
+          <AccountAvatar :account="record" size="40px" />
         </template>
         <template v-else-if="column.key === 'permission_group'">
           <StatusLabel color="blue">{{ record.permission_group_name || '-' }}</StatusLabel>
@@ -73,6 +70,8 @@
 </template>
 
 <script setup>
+import AccountAvatar from '@/components/AccountAvatar.vue';
+import InfoHint from '@/components/InfoHint.vue';
 import { validationRule } from "@/ui/contracts";
 import { reactive, ref, onMounted, computed, watch } from "vue";
 import ProTable from "@/components/ProTable.vue";
@@ -164,17 +163,12 @@ const normalize = (row) => {
     username: row.username ?? row.Username,
     email: row.email ?? row.Email,
     qq: row.qq ?? row.QQ,
-    avatar: row.avatar ?? row.Avatar,
+    avatar: row.avatar_url || row.avatar || row.AvatarURL || row.Avatar,
     status: row.status ?? row.Status,
     permission_group_id: permissionGroupId,
     permission_group_name: permissionGroupName,
     created_at: row.created_at ?? row.CreatedAt
   };
-};
-
-const getAvatarUrl = (qq) => {
-  if (!qq) return "";
-  return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=100`;
 };
 
 const fetchData = async () => {

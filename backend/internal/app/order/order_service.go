@@ -2,6 +2,8 @@ package order
 
 import (
 	"context"
+	crand "crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 
 	appcoupon "xiaoheiplay/internal/app/coupon"
 	appshared "xiaoheiplay/internal/app/shared"
+	appvps "xiaoheiplay/internal/app/vps"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -22,6 +25,13 @@ const (
 	defaultOrderRenewDays      = 30
 	defaultWalletOrderPageSize = 50
 )
+
+// Keep the numeric suffix accepted by payment gateways without relying on clock resolution.
+func newOrderNumber(prefix string, userID int64) string {
+	var b [8]byte
+	crand.Read(b[:])
+	return fmt.Sprintf("%s-%d-%d", prefix, userID, binary.BigEndian.Uint64(b[:])>>1)
+}
 
 type OrderService struct {
 	orders      OrderRepository
@@ -81,6 +91,18 @@ type userTierAutoApprover interface {
 	TryAutoApproveForUser(ctx context.Context, userID int64, reason string) error
 }
 
+type couponCheckout interface {
+	CreateCouponOrderAtomic(context.Context, domain.Order, []domain.OrderItem, bool, domain.Coupon, domain.CouponProductGroup) (domain.Order, []domain.OrderItem, error)
+}
+
+func (s *OrderService) checkoutCoupon(ctx context.Context, order domain.Order, items []domain.OrderItem, cart bool, quote *appcoupon.ApplyResult) (domain.Order, []domain.OrderItem, error) {
+	repo, ok := s.orders.(couponCheckout)
+	if !ok {
+		return domain.Order{}, nil, domain.ErrNotSupported
+	}
+	return repo.CreateCouponOrderAtomic(ctx, order, items, cart, quote.Coupon, quote.Group)
+}
+
 type couponEngine interface {
 	PreviewDiscount(ctx context.Context, userID int64, code string, items []appcoupon.QuoteItem) (appcoupon.ApplyResult, error)
 	CreateRedemption(ctx context.Context, redemption *domain.CouponRedemption) error
@@ -126,10 +148,18 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 	if len(items) == 0 {
 		return domain.Order{}, nil, ErrInvalidInput
 	}
+	remaining := domain.MaxPurchaseUnits
+	for _, entry := range items {
+		qty := max(entry.Qty, 1)
+		if qty > remaining {
+			return domain.Order{}, nil, domain.ErrPurchaseSize
+		}
+		remaining -= qty
+	}
 	if currency == "" {
 		currency = "CNY"
 	}
-	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("ORD", userID)
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -156,6 +186,9 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 			return domain.Order{}, nil, err
 		}
 		plan, err := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
+		if plan.UpstreamPaused {
+			return domain.Order{}, nil, domain.ErrCatalogPaused
+		}
 		if err != nil {
 			return domain.Order{}, nil, err
 		}
@@ -256,7 +289,13 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 	type orderFromCartAtomicCreator interface {
 		CreateOrderFromCartAtomic(ctx context.Context, order domain.Order, items []domain.OrderItem) (domain.Order, []domain.OrderItem, error)
 	}
-	if atomic, ok := s.orders.(orderFromCartAtomicCreator); ok {
+	if couponResult != nil {
+		created, items, e := s.checkoutCoupon(ctx, order, orderItems, true, couponResult)
+		if e != nil {
+			return domain.Order{}, nil, e
+		}
+		order, orderItems = created, items
+	} else if atomic, ok := s.orders.(orderFromCartAtomicCreator); ok {
 		createdOrder, createdItems, err := atomic.CreateOrderFromCartAtomic(ctx, order, orderItems)
 		if err != nil {
 			return domain.Order{}, nil, err
@@ -274,18 +313,6 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 			return domain.Order{}, nil, err
 		}
 		if err := s.cart.ClearCart(ctx, userID); err != nil {
-			return domain.Order{}, nil, err
-		}
-	}
-	if couponResult != nil && order.CouponID != nil && s.coupon != nil {
-		if err := s.coupon.CreateRedemption(ctx, &domain.CouponRedemption{
-			CouponID:       *order.CouponID,
-			OrderID:        order.ID,
-			UserID:         order.UserID,
-			Status:         domain.CouponRedemptionStatusApplied,
-			DiscountAmount: order.CouponDiscount,
-		}); err != nil {
-			_ = s.orders.DeleteOrder(ctx, order.ID)
 			return domain.Order{}, nil, err
 		}
 	}
@@ -313,6 +340,14 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			return existing, items, nil
 		}
 	}
+	remaining := domain.MaxPurchaseUnits
+	for _, entry := range inputs {
+		qty := max(entry.Qty, 1)
+		if qty > remaining {
+			return domain.Order{}, nil, domain.ErrPurchaseSize
+		}
+		remaining -= qty
+	}
 	if currency == "" {
 		currency = "CNY"
 	}
@@ -338,6 +373,9 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			return domain.Order{}, nil, err
 		}
 		plan, err := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
+		if plan.UpstreamPaused {
+			return domain.Order{}, nil, domain.ErrCatalogPaused
+		}
 		if err != nil {
 			return domain.Order{}, nil, err
 		}
@@ -422,7 +460,7 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			})
 		}
 	}
-	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("ORD", userID)
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -441,24 +479,28 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 		}
 		order.TotalAmount -= order.CouponDiscount
 	}
-	if err := s.orders.CreateOrder(ctx, &order); err != nil {
-		return domain.Order{}, nil, err
-	}
-	for i := range orderItems {
-		orderItems[i].OrderID = order.ID
-	}
-	if err := s.items.CreateOrderItems(ctx, orderItems); err != nil {
-		return domain.Order{}, nil, err
-	}
-	if couponResult != nil && order.CouponID != nil && s.coupon != nil {
-		if err := s.coupon.CreateRedemption(ctx, &domain.CouponRedemption{
-			CouponID:       *order.CouponID,
-			OrderID:        order.ID,
-			UserID:         order.UserID,
-			Status:         domain.CouponRedemptionStatusApplied,
-			DiscountAmount: order.CouponDiscount,
-		}); err != nil {
-			_ = s.orders.DeleteOrder(ctx, order.ID)
+	if couponResult != nil {
+		created, items, e := s.checkoutCoupon(ctx, order, orderItems, false, couponResult)
+		if e != nil {
+			return domain.Order{}, nil, e
+		}
+		order, orderItems = created, items
+	} else if repo, ok := s.orders.(interface {
+		CreatePurchaseAtomic(context.Context, domain.Order, []domain.OrderItem, bool) (domain.Order, []domain.OrderItem, error)
+	}); ok {
+		created, items, e := repo.CreatePurchaseAtomic(ctx, order, orderItems, false)
+		if e != nil {
+			return domain.Order{}, nil, e
+		}
+		order, orderItems = created, items
+	} else {
+		if err := s.orders.CreateOrder(ctx, &order); err != nil {
+			return domain.Order{}, nil, err
+		}
+		for i := range orderItems {
+			orderItems[i].OrderID = order.ID
+		}
+		if err := s.items.CreateOrderItems(ctx, orderItems); err != nil {
 			return domain.Order{}, nil, err
 		}
 	}
@@ -666,6 +708,12 @@ func (s *OrderService) SubmitPayment(ctx context.Context, userID int64, orderID 
 			return existing, nil
 		}
 	}
+	if order.Status != domain.OrderStatusPendingPayment {
+		return domain.OrderPayment{}, ErrConflict
+	}
+	if order.PurchaseExpired(time.Now()) {
+		return domain.OrderPayment{}, domain.ErrOrderExpired
+	}
 	if input.Amount <= 0 {
 		return domain.OrderPayment{}, ErrInvalidInput
 	}
@@ -690,17 +738,28 @@ func (s *OrderService) SubmitPayment(ctx context.Context, userID int64, orderID 
 		Status:         domain.PaymentStatusPendingReview,
 		IdempotencyKey: idemKey,
 	}
-	if err := s.payments.CreatePayment(ctx, &payment); err != nil {
-		return domain.OrderPayment{}, err
-	}
 	order.Status = domain.OrderStatusPendingReview
 	order.PendingReason = ""
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
-		return domain.OrderPayment{}, err
+	repo, atomic := s.orders.(interface {
+		SubmitOrderProof(context.Context, *domain.OrderPayment) error
+	})
+	if atomic {
+		if err := repo.SubmitOrderProof(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+	} else {
+		if err := s.payments.CreatePayment(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+		if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+			return domain.OrderPayment{}, err
+		}
 	}
 	items, _ := s.items.ListOrderItems(ctx, order.ID)
-	for _, item := range items {
-		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+	if !atomic {
+		for _, item := range items {
+			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+		}
 	}
 	if s.events != nil {
 		_, _ = s.events.Publish(ctx, order.ID, "order.pending_review", map[string]any{
@@ -742,8 +801,9 @@ func (s *OrderService) CancelOrder(ctx context.Context, userID int64, orderID in
 	if order.Status != domain.OrderStatusPendingPayment && order.Status != domain.OrderStatusPendingReview {
 		return ErrConflict
 	}
+	expected := order.Status
 	order.Status = domain.OrderStatusCanceled
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+	if err := s.transitionOrder(ctx, order, expected); err != nil {
 		return err
 	}
 	items, _ := s.items.ListOrderItems(ctx, order.ID)
@@ -813,16 +873,25 @@ func (s *OrderService) MarkPaid(ctx context.Context, adminID int64, orderID int6
 		ScreenshotURL: input.ScreenshotURL,
 		Status:        domain.PaymentStatusPendingReview,
 	}
-	if err := s.payments.CreatePayment(ctx, &payment); err != nil {
-		return domain.OrderPayment{}, err
-	}
 	order.Status = domain.OrderStatusPendingReview
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
-		return domain.OrderPayment{}, err
-	}
-	items, _ := s.items.ListOrderItems(ctx, order.ID)
-	for _, item := range items {
-		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+	if repo, ok := s.orders.(interface {
+		SubmitOrderProof(context.Context, *domain.OrderPayment) error
+	}); ok {
+		if err := repo.SubmitOrderProof(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+	} else {
+		if err := s.payments.CreatePayment(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+		order.Status = domain.OrderStatusPendingReview
+		if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+			return domain.OrderPayment{}, err
+		}
+		items, _ := s.items.ListOrderItems(ctx, order.ID)
+		for _, item := range items {
+			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+		}
 	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "order.mark_paid", TargetType: "order", TargetID: fmt.Sprintf("%d", order.ID), DetailJSON: mustJSON(map[string]any{"amount": input.Amount})})
@@ -915,13 +984,38 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 		return ErrConflict
 	}
 	now := time.Now()
+	expected := order.Status
 	order.Status = domain.OrderStatusApproved
 	order.ApprovedAt = &now
 	if adminID > 0 {
 		order.ApprovedBy = &adminID
 	}
 	order.RejectedReason = ""
-	items, _ := s.items.ListOrderItems(ctx, order.ID)
+	items, err := s.items.ListOrderItems(ctx, order.ID)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.Action != "refund" {
+			continue
+		}
+		var spec struct {
+			VPSID int64 `json:"vps_id"`
+		}
+		if json.Unmarshal([]byte(item.SpecJSON), &spec) != nil || spec.VPSID <= 0 || s.vps == nil {
+			return ErrInvalidInput
+		}
+		inst, err := s.vps.GetInstance(ctx, spec.VPSID)
+		if err != nil {
+			return err
+		}
+		if inst.UserID != order.UserID {
+			return ErrForbidden
+		}
+		if err := appshared.CheckVPSRefund(ctx, s.automation, s.capabilityPolicyGoodsTypeID(ctx, inst)); err != nil {
+			return err
+		}
+	}
 	hasResize := false
 	hasNonResize := false
 	var resizeTasks []*domain.ResizeTask
@@ -964,11 +1058,11 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 
 	if hasResize && s.resizeTasks != nil {
 		if approver, ok := s.orders.(resizeOrderAtomicApprover); ok {
-			if err := approver.ApproveResizeOrderWithTasks(ctx, order, items, resizeTasks); err != nil {
+			if err := approver.ApproveResizeOrderWithTasks(ctx, order, items, resizeTasks, expected); err != nil {
 				return err
 			}
 		} else {
-			if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+			if err := s.transitionOrder(ctx, order, expected); err != nil {
 				return err
 			}
 			for _, item := range items {
@@ -981,19 +1075,11 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 			}
 		}
 	} else {
-		if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+		if err := s.transitionOrder(ctx, order, expected); err != nil {
 			return err
 		}
 		for _, item := range items {
 			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusApproved)
-		}
-	}
-	for _, item := range items {
-		if item.Action != "resize" {
-			continue
-		}
-		if err := s.creditResizeRefundOnApprove(ctx, item); err != nil {
-			return err
 		}
 	}
 	if s.payments != nil {
@@ -1031,8 +1117,17 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 	return nil
 }
 
+func (s *OrderService) transitionOrder(ctx context.Context, o domain.Order, expected domain.OrderStatus) error {
+	if repo, ok := s.orders.(interface {
+		TransitionOrder(context.Context, domain.Order, domain.OrderStatus) error
+	}); ok {
+		return repo.TransitionOrder(ctx, o, expected)
+	}
+	return s.orders.UpdateOrderMeta(ctx, o)
+}
+
 type resizeOrderAtomicApprover interface {
-	ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask) error
+	ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask, expected domain.OrderStatus) error
 }
 
 func (s *OrderService) RetryProvision(orderID int64) error {
@@ -1040,6 +1135,31 @@ func (s *OrderService) RetryProvision(orderID int64) error {
 	order, err := s.orders.GetOrder(ctx, orderID)
 	if err != nil {
 		return err
+	}
+	if (s.resizeTasks != nil || s.provision != nil) && s.items != nil {
+		items, err := s.items.ListOrderItems(ctx, order.ID)
+		if err != nil {
+			return err
+		}
+		for _, item := range items {
+			if item.Action == "create" {
+				if repo, ok := s.provision.(interface {
+					HasOpenProvision(context.Context, int64) (bool, error)
+				}); ok {
+					active, e := repo.HasOpenProvision(ctx, item.ID)
+					if e != nil {
+						return e
+					}
+					if active {
+						return ErrConflict
+					}
+				}
+			}
+			// RetryProvision must not submit a second resize, including after a timeout.
+			if item.Action == "resize" && item.Status != domain.OrderItemStatusActive {
+				return ErrConflict
+			}
+		}
 	}
 	if order.Status == domain.OrderStatusFailed && s.items != nil {
 		items, err := s.items.ListOrderItems(ctx, order.ID)
@@ -1086,10 +1206,11 @@ func (s *OrderService) RejectOrder(ctx context.Context, adminID int64, orderID i
 		order.Status != domain.OrderStatusRejected {
 		return ErrConflict
 	}
+	expected := order.Status
 	order.Status = domain.OrderStatusRejected
 	order.RejectedReason = normalizedReason
 	order.PendingReason = ""
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+	if err := s.transitionOrder(ctx, order, expected); err != nil {
 		return err
 	}
 	items, _ := s.items.ListOrderItems(ctx, order.ID)
@@ -1207,8 +1328,13 @@ func (s *OrderService) provisionOrder(orderID int64) {
 				_, _ = s.events.Publish(ctx, order.ID, "order.item.active", map[string]any{"item_id": item.ID})
 			}
 		case "resize":
+			if s.resizeTasks != nil {
+				allActive = false
+				anyProvisioning = true
+				continue
+			}
 			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusProvisioning)
-			if err := s.handleResize(ctx, item); err != nil {
+			if err := s.handleResize(ctx, item, nil, true); err != nil {
 				allActive = false
 				anyFailed = true
 				_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusFailed)
@@ -1288,7 +1414,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	bw := pkg.BandwidthMB + spec.AddBWMbps
 
 	portNum := pkg.PortNum
-	if portNum <= 0 {
+	if portNum <= 0 && (pkg.Quotas == nil || !pkg.Quotas.PortSpecified) {
 		portNum = defaultPortNum
 	}
 
@@ -1302,18 +1428,48 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	expireAt := time.Now().AddDate(0, months, 0)
 	req := AutomationCreateHostRequest{
 		LineID:     plan.LineID,
+		PackageID:  pkg.IntegrationPackageID,
+		ImageID:    img.ImageID,
 		OS:         img.Name,
 		CPU:        cpu,
 		MemoryGB:   mem,
 		DiskGB:     disk,
 		Bandwidth:  bw,
 		PortNum:    portNum,
+		Quotas:     pkg.Quotas,
 		ExpireTime: expireAt,
 		HostName:   hostName,
 		SysPwd:     sysPwd,
 		VNCPwd:     vncPwd,
 	}
-	res, err := cli.CreateHost(ctx, req)
+	intent := domain.ProvisionJob{RequestID: appshared.NewRequestID(), Controller: appshared.Controller(cli), OrderID: order.ID, OrderItemID: item.ID, HostName: hostName, NextRunAt: time.Now().Add(2 * time.Minute)}
+	if repo, ok := s.provision.(interface {
+		BeginProvision(context.Context, *domain.ProvisionJob) (bool, error)
+	}); ok {
+		won, e := repo.BeginProvision(ctx, &intent)
+		if e != nil {
+			return domain.VPSInstance{}, e
+		}
+		if !won {
+			return domain.VPSInstance{}, ErrProvisioning
+		}
+	}
+	call, receipt := appshared.CaptureReceipt(appshared.WithRequest(ctx, intent.RequestID))
+	res, err := cli.CreateHost(call, req)
+	intent.UpstreamTaskID = receipt.ID
+	if intent.ID > 0 && err != nil {
+		if appshared.UncertainDelivery(err) {
+			intent.Status = "unknown"
+			if intent.Controller != "" {
+				intent.Status = provisionJobStatusRetry
+				intent.NextRunAt = time.Now().Add(5 * time.Second)
+			}
+			intent.LastError = "missing host id"
+			_ = s.provision.UpdateProvisionJob(context.WithoutCancel(ctx), intent)
+			return domain.VPSInstance{}, ErrProvisioning
+		}
+		s.finishProvisionJob(ctx, intent, "rejected")
+	}
 	if err != nil {
 		s.logAutomation(ctx, order.ID, item.ID, "create_host", req, map[string]any{"error": err.Error()}, false, err.Error())
 		return domain.VPSInstance{}, err
@@ -1321,7 +1477,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	var hostID int64
 	if res.HostID > 0 {
 		hostID = res.HostID
-	} else {
+	} else if receipt.ID == "" && intent.Controller == "" {
 		hosts, _ := cli.ListHostSimple(ctx, hostName)
 		for _, h := range hosts {
 			if h.HostName == hostName {
@@ -1332,16 +1488,52 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	}
 	if hostID == 0 {
 		s.logAutomation(ctx, order.ID, item.ID, "create_host", req, res.Raw, false, "host id not found")
+		if intent.ID > 0 {
+			intent.Status = "unknown"
+			if intent.Controller != "" {
+				intent.Status = provisionJobStatusRetry
+				intent.NextRunAt = time.Now().Add(5 * time.Second)
+			}
+			intent.LastError = "missing host id"
+			_ = s.provision.UpdateProvisionJob(ctx, intent)
+			return domain.VPSInstance{}, ErrProvisioning
+		}
 		return domain.VPSInstance{}, domain.ErrHostIDNotFound
 	}
-	info, err := s.waitHostActive(ctx, cli, hostID, 5, 6*time.Second)
+	intent.HostID = hostID
+	if intent.ID > 0 {
+		if e := s.provision.UpdateProvisionJob(ctx, intent); e != nil {
+			return domain.VPSInstance{}, ErrProvisioning
+		}
+	}
+	var info AutomationHostInfo
+	if receipt.Status == "failed" && receipt.ID == "" {
+		if intent.ID > 0 {
+			s.finishProvisionJob(ctx, intent, "state=11")
+		}
+		return domain.VPSInstance{}, domain.ErrAutomationTaskFailed
+	}
+	if s.provision != nil {
+		if receipt.ID != "" {
+			err = ErrProvisioning
+		} else {
+			info, err = cli.GetHostInfo(ctx, hostID)
+			if err != nil || !isReadyState(info.State) || info.HostID != hostID {
+				err = ErrProvisioning
+			}
+		}
+	} else {
+		info, err = s.waitHostActive(ctx, cli, hostID, 5, 6*time.Second)
+	}
 	if err != nil {
 		if errors.Is(err, ErrProvisioning) {
 			if err := s.ensureProvisioningInstance(ctx, order, item, hostID, hostName, sysPwd, vncPwd, expireAt); err != nil {
 				return domain.VPSInstance{}, err
 			}
 			_ = s.items.UpdateOrderItemAutomation(ctx, item.ID, fmt.Sprintf("%d", hostID))
-			s.enqueueProvisionJob(ctx, order.ID, item.ID, hostID, hostName)
+			if e := s.enqueueProvisionJob(ctx, order.ID, item.ID, hostID, hostName, intent); e != nil {
+				return domain.VPSInstance{}, e
+			}
 			return domain.VPSInstance{}, ErrProvisioning
 		}
 		s.logAutomation(ctx, order.ID, item.ID, "hostinfo", map[string]any{"host_id": hostID}, map[string]any{"error": err.Error()}, false, err.Error())
@@ -1386,7 +1578,13 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		AccessInfoJSON:       accessInfo,
 	}
 	if err := s.vps.CreateInstance(ctx, &inst); err != nil {
+		if intent.ID > 0 {
+			return domain.VPSInstance{}, ErrProvisioning
+		}
 		return domain.VPSInstance{}, err
+	}
+	if intent.ID > 0 {
+		s.finishProvisionJob(ctx, intent, "")
 	}
 	s.logAutomation(ctx, order.ID, item.ID, "create_host", req, res.Raw, true, "ok")
 	return inst, nil
@@ -1430,14 +1628,10 @@ func (s *OrderService) handleRenew(ctx context.Context, item domain.OrderItem) e
 	if inst.ExpireAt != nil && inst.ExpireAt.After(time.Now()) {
 		next = inst.ExpireAt.Add(time.Duration(payload.RenewDays) * 24 * time.Hour)
 	}
-	if err := cli.RenewHost(ctx, hostID, next); err != nil {
+	if err := appvps.Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		s.logAutomation(ctx, item.OrderID, item.ID, "renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"error": err.Error()}, false, err.Error())
 		return err
 	}
-	if inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked {
-		_ = cli.UnlockHost(ctx, hostID)
-	}
-	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, setCurrentPeriod(inst.SpecJSON, time.Now(), next))
 	s.logAutomation(ctx, item.OrderID, item.ID, "renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"status": "ok"}, true, "ok")
 	return nil
@@ -1493,26 +1687,23 @@ func (s *OrderService) handleEmergencyRenew(ctx context.Context, item domain.Ord
 	if inst.ExpireAt != nil && inst.ExpireAt.After(time.Now()) {
 		next = inst.ExpireAt.Add(time.Duration(renewDays) * 24 * time.Hour)
 	}
-	if err := cli.RenewHost(ctx, hostID, next); err != nil {
+	if err := appvps.Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		s.logAutomation(ctx, item.OrderID, item.ID, "emergency_renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"error": err.Error()}, false, err.Error())
 		return err
 	}
-	if inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked {
-		_ = cli.UnlockHost(ctx, hostID)
-	}
-	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, setCurrentPeriod(inst.SpecJSON, time.Now(), next))
 	_ = s.vps.UpdateInstanceEmergencyRenewAt(ctx, inst.ID, time.Now())
 	s.logAutomation(ctx, item.OrderID, item.ID, "emergency_renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"status": "ok"}, true, "ok")
 	return nil
 }
 
-func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) error {
+func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, task *domain.ResizeTask, submit bool) error {
 	ctx = WithAutomationLogContext(ctx, item.OrderID, item.ID)
 	var payload struct {
 		VPSID           int64    `json:"vps_id"`
 		Spec            CartSpec `json:"spec"`
 		TargetPackageID int64    `json:"target_package_id"`
+		TargetMonthly   *int64   `json:"target_monthly"`
 		TargetCPU       int      `json:"target_cpu"`
 		TargetMemGB     int      `json:"target_mem_gb"`
 		TargetDiskGB    int      `json:"target_disk_gb"`
@@ -1529,7 +1720,7 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) 
 		return err
 	}
 	hostID := parseHostID(inst.AutomationInstanceID)
-	if hostID == 0 {
+	if hostID == 0 || task != nil && (task.HostID != hostID || task.VPSID != inst.ID) {
 		return ErrInvalidInput
 	}
 	cli, err := s.client(ctx, inst.GoodsTypeID)
@@ -1540,7 +1731,7 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) 
 	mem := payload.TargetMemGB
 	disk := payload.TargetDiskGB
 	bw := payload.TargetBWMbps
-	if disk > 0 && inst.DiskGB > 0 && disk < inst.DiskGB {
+	if cpu <= 0 || mem <= 0 || bw <= 0 || disk <= 0 || (submit && disk < inst.DiskGB) {
 		return ErrInvalidInput
 	}
 	req := AutomationElasticUpdateRequest{HostID: hostID}
@@ -1556,63 +1747,52 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem) 
 	if bw > 0 {
 		req.Bandwidth = &bw
 	}
-	if err := cli.ElasticUpdate(ctx, req); err != nil {
-		s.logAutomation(ctx, item.OrderID, item.ID, "elastic_update", req, map[string]any{"error": err.Error()}, false, err.Error())
-		return err
-	}
 	targetPkgID := inst.PackageID
 	if payload.TargetPackageID > 0 {
 		targetPkgID = payload.TargetPackageID
 	}
-	if pkg, err := s.catalog.GetPackage(ctx, targetPkgID); err == nil {
-		if pkg.GoodsTypeID > 0 && inst.GoodsTypeID > 0 && pkg.GoodsTypeID != inst.GoodsTypeID {
-			return ErrInvalidInput
-		}
-		plan, _ := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
-		inst.PackageID = pkg.ID
-		inst.PackageName = pkg.Name
-		inst.CPU = cpu
-		inst.MemoryGB = mem
-		inst.DiskGB = disk
-		inst.BandwidthMB = bw
-		inst.PortNum = pkg.PortNum
-		inst.MonthlyPrice = pkg.Monthly
-		if plan.ID > 0 {
-			inst.MonthlyPrice += int64(payload.Spec.AddCores)*plan.UnitCore +
-				int64(payload.Spec.AddMemGB)*plan.UnitMem +
-				int64(payload.Spec.AddDiskGB)*plan.UnitDisk +
-				int64(payload.Spec.AddBWMbps)*plan.UnitBW
-		}
-		inst.SpecJSON = mergeSpecJSON(inst.SpecJSON, payload.Spec)
-		_ = s.vps.UpdateInstanceLocal(ctx, inst)
-	} else {
-		_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, mergeSpecJSON(inst.SpecJSON, payload.Spec))
+	pkg, err := s.catalog.GetPackage(ctx, targetPkgID)
+	if err != nil {
+		return err
 	}
-	if payload.RefundAmount > 0 && payload.RefundToWallet && s.wallets != nil {
-		refType := "resize_refund"
-		exists, err := s.wallets.HasWalletTransaction(ctx, inst.UserID, refType, item.OrderID)
-		if err != nil {
-			return err
-		}
-		if !exists {
-			if _, err := s.wallets.AdjustWalletBalance(ctx, inst.UserID, payload.RefundAmount, "credit", refType, item.OrderID, fmt.Sprintf("resize refund order %d", item.OrderID)); err != nil {
-				return err
-			}
-		}
+	if pkg.GoodsTypeID > 0 && inst.GoodsTypeID > 0 && pkg.GoodsTypeID != inst.GoodsTypeID {
+		return ErrInvalidInput
 	}
-	if info, err := cli.GetHostInfo(ctx, hostID); err == nil {
-		status := MapAutomationState(info.State)
-		_ = s.vps.UpdateInstanceStatus(ctx, inst.ID, status, info.State)
-		if info.RemoteIP != "" || info.PanelPassword != "" || info.VNCPassword != "" || info.OSPassword != "" {
-			_ = s.vps.UpdateInstanceAccessInfo(ctx, inst.ID, mergeAccessInfo(inst.AccessInfoJSON, info))
-		}
-		if info.CPU > 0 || info.MemoryGB > 0 || info.DiskGB > 0 || info.Bandwidth > 0 {
-			if merged := mergeSpecInfo(inst.SpecJSON, info); merged != "" {
-				_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, merged)
-			}
-		}
+	if err := s.verifyResize(ctx, task, cli, req, submit); err != nil {
+		return err
 	}
-	s.logAutomation(ctx, item.OrderID, item.ID, "elastic_update", req, map[string]any{"status": "ok"}, true, "ok")
+	plan, _ := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
+	inst.PackageID = pkg.ID
+	inst.PackageName = pkg.Name
+	inst.CPU = cpu
+	inst.MemoryGB = mem
+	inst.DiskGB = disk
+	inst.BandwidthMB = bw
+	inst.PortNum = pkg.PortNum
+	inst.MonthlyPrice = pkg.Monthly
+	if plan.ID > 0 {
+		inst.MonthlyPrice += int64(payload.Spec.AddCores)*plan.UnitCore +
+			int64(payload.Spec.AddMemGB)*plan.UnitMem +
+			int64(payload.Spec.AddDiskGB)*plan.UnitDisk +
+			int64(payload.Spec.AddBWMbps)*plan.UnitBW
+	}
+	inst.SpecJSON = mergeSpecJSON(inst.SpecJSON, payload.Spec)
+	if payload.TargetMonthly != nil {
+		inst.MonthlyPrice = *payload.TargetMonthly
+	}
+	save := s.vps.UpdateInstanceLocal
+	if repo, ok := s.vps.(interface {
+		SaveVerifiedResize(context.Context, domain.VPSInstance) error
+	}); ok {
+		save = repo.SaveVerifiedResize
+	}
+	if err := save(ctx, inst); err != nil {
+		return ErrProvisioning
+	}
+	if err := s.creditVerifiedResizeRefund(ctx, item); err != nil {
+		return ErrProvisioning
+	}
+	s.logAutomation(ctx, item.OrderID, item.ID, "elastic_update", req, map[string]any{"status": "verified"}, true, "verified")
 	return nil
 }
 
@@ -1667,6 +1847,9 @@ func (s *OrderService) handleRefund(ctx context.Context, item domain.OrderItem) 
 	if err != nil {
 		return err
 	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, s.capabilityPolicyGoodsTypeID(ctx, inst)); err != nil {
+		return err
+	}
 	meta := map[string]any{
 		"vps_id":            inst.ID,
 		"order_id":          item.OrderID,
@@ -1697,10 +1880,8 @@ func (s *OrderService) deleteVPSForRefund(ctx context.Context, inst domain.VPSIn
 	if err != nil {
 		return err
 	}
-	if err := cli.DeleteHost(ctx, hostID); err != nil {
-		return err
-	}
-	return s.vps.DeleteInstance(ctx, inst.ID)
+	_, err = appvps.SubmitDelete(ctx, s.vps, cli, inst, nil, nil, func(call context.Context) error { return cli.DeleteHost(call, hostID) })
+	return err
 }
 
 func (s *OrderService) createAndApproveWalletRefund(ctx context.Context, userID int64, amount int64, note string, meta map[string]any, txRefType string, txRefID int64) error {
@@ -1783,7 +1964,7 @@ func (s *OrderService) promoteRefundWalletOrderIfNeeded(ctx context.Context, wal
 	}
 }
 
-func (s *OrderService) creditResizeRefundOnApprove(ctx context.Context, item domain.OrderItem) error {
+func (s *OrderService) creditVerifiedResizeRefund(ctx context.Context, item domain.OrderItem) error {
 	var payload struct {
 		VPSID          int64 `json:"vps_id"`
 		ChargeAmount   int64 `json:"charge_amount"`
@@ -1797,8 +1978,8 @@ func (s *OrderService) creditResizeRefundOnApprove(ctx context.Context, item dom
 		return err
 	}
 	refundAmount := payload.RefundAmount
-	if refundAmount <= 0 && payload.ChargeAmount < 0 {
-		refundAmount = -payload.ChargeAmount
+	if !payload.RefundToWallet {
+		return nil
 	}
 	if payload.VPSID == 0 || refundAmount <= 0 {
 		return nil
@@ -1817,50 +1998,12 @@ func (s *OrderService) creditResizeRefundOnApprove(ctx context.Context, item dom
 		"refund_amount":    refundAmount,
 		"refund_to_wallet": true,
 	}
+	if atomic, ok := s.wallets.(interface {
+		CreditResizeRefund(context.Context, int64, domain.WalletOrder) error
+	}); ok {
+		return atomic.CreditResizeRefund(ctx, item.OrderID, domain.WalletOrder{UserID: inst.UserID, Type: domain.WalletOrderRefund, Amount: refundAmount, Currency: "CNY", Status: domain.WalletOrderPendingReview, Note: "resize refund", MetaJSON: mustJSON(meta)})
+	}
 	return s.createAndApproveWalletRefund(ctx, inst.UserID, refundAmount, "resize refund", meta, "resize_refund", item.OrderID)
-}
-
-func (s *OrderService) executeResizeTask(ctx context.Context, task domain.ResizeTask) error {
-	if s.resizeTasks == nil || s.items == nil || s.vps == nil || s.automation == nil || s.catalog == nil {
-		return ErrInvalidInput
-	}
-	now := time.Now()
-	task.Status = domain.ResizeTaskStatusRunning
-	task.StartedAt = &now
-	if err := s.resizeTasks.UpdateResizeTask(ctx, task); err != nil {
-		return err
-	}
-	item, err := s.items.GetOrderItem(ctx, task.OrderItemID)
-	if err != nil {
-		task.Status = domain.ResizeTaskStatusFailed
-		finished := time.Now()
-		task.FinishedAt = &finished
-		_ = s.resizeTasks.UpdateResizeTask(ctx, task)
-		return err
-	}
-	_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusProvisioning)
-	if err := s.handleResize(ctx, item); err != nil {
-		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusFailed)
-		if s.events != nil {
-			_, _ = s.events.Publish(ctx, task.OrderID, "order.item.failed", map[string]any{"item_id": item.ID, "reason": err.Error()})
-		}
-		task.Status = domain.ResizeTaskStatusFailed
-		finished := time.Now()
-		task.FinishedAt = &finished
-		_ = s.resizeTasks.UpdateResizeTask(ctx, task)
-		s.refreshOrderStatus(ctx, task.OrderID)
-		return err
-	}
-	_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusActive)
-	if s.events != nil {
-		_, _ = s.events.Publish(ctx, task.OrderID, "order.item.active", map[string]any{"item_id": item.ID})
-	}
-	task.Status = domain.ResizeTaskStatusDone
-	finished := time.Now()
-	task.FinishedAt = &finished
-	_ = s.resizeTasks.UpdateResizeTask(ctx, task)
-	s.refreshOrderStatus(ctx, task.OrderID)
-	return nil
 }
 
 func (s *OrderService) buildRobotItems(ctx context.Context, items []domain.OrderItem) []RobotOrderItem {
@@ -1911,6 +2054,7 @@ func (s *OrderService) notifyOrderActive(ctx context.Context, userID int64, orde
 			"no": orderNo,
 		},
 	}
+	data["site_name"] = appshared.MailSiteName(ctx, s.settings)
 	subject = RenderTemplate(subject, data, false)
 	body = RenderTemplate(body, data, IsHTMLContent(body))
 	_ = s.email.Send(ctx, user.Email, subject, body)
@@ -1950,6 +2094,7 @@ func (s *OrderService) notifyOrderDecision(ctx context.Context, userID int64, or
 		},
 		"message": message,
 	}
+	data["site_name"] = appshared.MailSiteName(ctx, s.settings)
 	subject = RenderTemplate(subject, data, false)
 	body = RenderTemplate(body, data, IsHTMLContent(body))
 	_ = s.email.Send(ctx, user.Email, subject, body)
@@ -1985,13 +2130,15 @@ func (s *OrderService) priceBreakdownForPackage(ctx context.Context, userID int6
 	unitDisk := plan.UnitDisk
 	unitBW := plan.UnitBW
 	if s.pricer != nil && userID > 0 {
-		if pricing, _, err := s.pricer.ResolvePackagePricing(ctx, userID, pkg.ID); err == nil {
-			baseMonthly = pricing.MonthlyPrice
-			unitCore = pricing.UnitCore
-			unitMem = pricing.UnitMem
-			unitDisk = pricing.UnitDisk
-			unitBW = pricing.UnitBW
+		pricing, _, err := s.pricer.ResolvePackagePricing(ctx, userID, pkg.ID)
+		if err != nil {
+			return 0, 0, 0, 0, 0, 0, 0, err
 		}
+		baseMonthly = pricing.MonthlyPrice
+		unitCore = pricing.UnitCore
+		unitMem = pricing.UnitMem
+		unitDisk = pricing.UnitDisk
+		unitBW = pricing.UnitBW
 	}
 	coreMonthly := int64(spec.AddCores) * unitCore
 	memMonthly := int64(spec.AddMemGB) * unitMem
@@ -2190,11 +2337,8 @@ func (s *OrderService) ensureProvisioningInstance(ctx context.Context, order dom
 	return s.vps.CreateInstance(ctx, &inst)
 }
 
-func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderItemID, hostID int64, hostName string) {
-	if s.provision == nil {
-		return
-	}
-	job := domain.ProvisionJob{
+func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderItemID, hostID int64, hostName string, intent domain.ProvisionJob) error {
+	job := domain.ProvisionJob{UpstreamTaskID: intent.UpstreamTaskID, RequestID: intent.RequestID, Controller: intent.Controller,
 		OrderID:     orderID,
 		OrderItemID: orderItemID,
 		HostID:      hostID,
@@ -2203,7 +2347,7 @@ func (s *OrderService) enqueueProvisionJob(ctx context.Context, orderID, orderIt
 		Attempts:    0,
 		NextRunAt:   time.Now(),
 	}
-	_ = s.provision.CreateOrUpdateProvisionJob(ctx, &job)
+	return s.provision.CreateOrUpdateProvisionJob(ctx, &job)
 }
 
 func (s *OrderService) logAutomation(ctx context.Context, orderID, orderItemID int64, action string, req any, resp any, success bool, message string) {
@@ -2362,7 +2506,7 @@ func (s *OrderService) CreateRenewOrder(ctx context.Context, userID int64, vpsID
 	if renewDays <= 0 {
 		renewDays = defaultOrderRenewDays
 	}
-	orderNo := fmt.Sprintf("REN-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("REN", userID)
 	status := domain.OrderStatusPendingPayment
 	itemStatus := domain.OrderItemStatusPendingPayment
 	if amount == 0 {
@@ -2444,7 +2588,7 @@ func (s *OrderService) CreateEmergencyRenewOrder(ctx context.Context, userID int
 			return domain.Order{}, ErrConflict
 		}
 	}
-	orderNo := fmt.Sprintf("EMR-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("EMR", userID)
 	order := domain.Order{
 		UserID:      userID,
 		OrderNo:     orderNo,
@@ -2545,7 +2689,7 @@ func (s *OrderService) CreateResizeOrder(ctx context.Context, userID int64, vpsI
 		return domain.Order{}, ResizeQuote{}, err
 	}
 	amount := quote.ChargeAmount
-	orderNo := fmt.Sprintf("UPG-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("UPG", userID)
 	status := domain.OrderStatusPendingPayment
 	itemStatus := domain.OrderItemStatusPendingPayment
 	if amount <= 0 {
@@ -2619,11 +2763,14 @@ func (s *OrderService) CreateRefundOrder(ctx context.Context, userID int64, vpsI
 	if pkgPolicy.RefundEnabled != nil {
 		refundDefault = *pkgPolicy.RefundEnabled
 	}
-	if !isRefundAllowed(inst, refundDefault) {
+	if !refundDefault || !isRefundAllowed(inst, refundDefault) {
 		return domain.Order{}, 0, ErrForbidden
 	}
 	if inst.UserID != userID {
 		return domain.Order{}, 0, ErrForbidden
+	}
+	if err := appshared.CheckVPSRefund(ctx, s.automation, s.capabilityPolicyGoodsTypeID(ctx, inst)); err != nil {
+		return domain.Order{}, 0, err
 	}
 	if pending, err := s.items.HasPendingResizeOrder(ctx, userID, vpsID); err != nil {
 		return domain.Order{}, 0, err
@@ -2650,7 +2797,7 @@ func (s *OrderService) CreateRefundOrder(ctx context.Context, userID int64, vpsI
 	if amount <= 0 {
 		return domain.Order{}, 0, ErrForbidden
 	}
-	orderNo := fmt.Sprintf("REF-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("REF", userID)
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -2768,4 +2915,23 @@ func (s *OrderService) QuoteResizeOrder(ctx context.Context, userID int64, vpsID
 		return ResizeQuote{}, CartSpec{}, ErrForbidden
 	}
 	return s.quoteResize(ctx, inst, spec, targetPackageID, resetAddons)
+}
+
+func (s *OrderService) ExpireUnpaidPurchases(ctx context.Context, limit int) (int, error) {
+	repo, ok := s.orders.(interface {
+		ExpireUnpaidPurchases(context.Context, time.Time, int) ([]int64, error)
+	})
+	if !ok {
+		return 0, domain.ErrNotSupported
+	}
+	ids, err := repo.ExpireUnpaidPurchases(ctx, time.Now().Add(-domain.PurchaseLifetime), limit)
+	if err != nil {
+		return 0, err
+	}
+	if s.events != nil {
+		for _, id := range ids {
+			_, _ = s.events.Publish(ctx, id, "order.canceled", map[string]any{"status": domain.OrderStatusCanceled, "reason": "payment_timeout"})
+		}
+	}
+	return len(ids), nil
 }

@@ -11,19 +11,21 @@ type Region struct {
 }
 
 type GoodsType struct {
-	ID                   int64
-	Code                 string
-	Name                 string
-	Active               bool
-	SortOrder            int
-	AutomationCategory   string
-	AutomationPluginID   string
-	AutomationInstanceID string
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                     int64
+	Code                   string
+	Name                   string
+	Active                 bool
+	SortOrder              int
+	AutomationCategory     string
+	AutomationPluginID     string
+	AutomationInstanceID   string
+	AutomationConfigCipher string `json:"-"`
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }
 
 type PlanGroup struct {
+	UpstreamPaused    bool
 	ID                int64
 	GoodsTypeID       int64
 	RegionID          int64
@@ -51,12 +53,26 @@ type PlanGroup struct {
 	SortOrder         int
 }
 
+// PackageQuotas records the limits advertised at import. Missing and zero differ.
+type PackageQuotas struct {
+	PortSpecified bool   `json:"port_specified,omitempty"`
+	Snapshot      *int32 `json:"snapshot_num,omitempty"`
+	Backups       *int32 `json:"backup_num,omitempty"`
+	TrafficGB     *int64 `json:"traffic,omitempty"`
+	IPCount       *int32 `json:"ipnum,omitempty"`
+	DomainCount   *int32 `json:"nat_domain_num,omitempty"`
+	IsNAT         *int32 `json:"is_nat,omitempty"`
+}
+
 type Package struct {
+	Quotas               *PackageQuotas
 	ID                   int64
 	GoodsTypeID          int64
 	PlanGroupID          int64
 	ProductID            int64
 	IntegrationPackageID int64
+	PriceSync            string
+	PricePercent         int
 	Name                 string
 	Cores                int
 	MemoryGB             int

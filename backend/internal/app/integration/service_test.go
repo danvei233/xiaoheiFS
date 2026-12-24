@@ -205,6 +205,20 @@ func TestIntegrationService_SyncAutomationImagesForLine(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("expected 2 line images, got %d", len(items))
 	}
+	auto.images[10] = nil
+	if e := svc.SyncLineImages(ctx); e != nil {
+		t.Fatal(e)
+	}
+	if got, e := repo.ListSystemImages(ctx, 10); e != nil || len(got) != 2 {
+		t.Fatal("empty report cleared the line", e)
+	}
+	auto.images[10] = []appshared.AutomationImage{{ImageID: 32430, Name: "Debian 12.5", Type: "linux"}}
+	if e := svc.SyncLineImages(ctx); e != nil {
+		t.Fatal(e)
+	}
+	if got, e := repo.ListSystemImages(ctx, 10); e != nil || len(got) != 1 || got[0].ImageID != 32430 {
+		t.Fatal("stale image catalog", e)
+	}
 }
 
 func TestIntegrationService_SyncAutomationImagesForLine_PlanGroupIDFallback(t *testing.T) {
@@ -303,3 +317,297 @@ func TestIntegrationService_ListAutomationCatalogOptions(t *testing.T) {
 }
 
 var _ appshared.AutomationClient = (*fakeAutomationSync)(nil)
+
+func TestFinanceSyncPreservesManualSpecs(t *testing.T) {
+	ctx := context.Background()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "supplier", Name: "Finance", Active: true, AutomationCategory: "automation", AutomationPluginID: "mofang_openapi"}
+	if err := repo.CreateGoodsType(ctx, &gt); err != nil {
+		t.Fatal(err)
+	}
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 20000000001, Name: "Group", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 20000000007, Name: "KVM", AreaID: 20000000001, State: 1}},
+		products: map[int64][]appshared.AutomationProduct{20000000007: {{ID: 7, Name: "KVM", Price: 500, CPU: 2, CapacityRemaining: 2}}},
+		images:   map[int64][]appshared.AutomationImage{20000000007: {{ImageID: 20000000005, Name: "Debian", Type: "linux"}}},
+	}
+	s := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	sync := func() domain.Package {
+		if _, e := s.SyncAutomationForGoodsType(ctx, gt.ID, "merge"); e != nil {
+			t.Fatal(e)
+		}
+		pkgs, e := repo.ListPackages(ctx)
+		if e != nil || len(pkgs) != 1 {
+			t.Fatal(pkgs, e)
+		}
+		return pkgs[0]
+	}
+	pkg := sync()
+	if pkg.Active || pkg.Visible {
+		t.Fatal("incomplete specifications are on sale")
+	}
+	pkg.MemoryGB = 4
+	pkg.DiskGB = 40
+	pkg.BandwidthMB = 10
+	pkg.Visible = true
+	pkg.Active = true
+	if e := repo.UpdatePackage(ctx, pkg); e != nil {
+		t.Fatal(e)
+	}
+	pkg = sync()
+	if !pkg.Active || !pkg.Visible || pkg.MemoryGB != 4 || pkg.DiskGB != 40 || pkg.BandwidthMB != 10 {
+		t.Fatal(pkg)
+	}
+}
+
+func TestPriceSyncAndStableBindings(t *testing.T) {
+	ctx := t.Context()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "provider", Name: "Provider", AutomationInstanceID: "default", Active: true, AutomationPluginID: "mofang_openapi", AutomationCategory: "automation"}
+	if e := repo.CreateGoodsType(ctx, &gt); e != nil {
+		t.Fatal(e)
+	}
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 3, Name: "Same", State: 1}, {ID: 4, Name: "Same", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 10, AreaID: 3, Name: "A", State: 1}, {ID: 11, AreaID: 4, Name: "B", State: 1}},
+		products: map[int64][]appshared.AutomationProduct{10: {{ID: 20, Name: "KVM", Price: 1234, CapacityRemaining: 2}, {ID: 21, Name: "KVM", Price: 2345, CapacityRemaining: 1}}},
+	}
+	s := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	full := func(mode string) {
+		t.Helper()
+		if _, e := s.SyncAutomationForGoodsType(ctx, gt.ID, mode); e != nil {
+			t.Fatal(e)
+		}
+	}
+	full("merge")
+	packages, e := repo.ListPackages(ctx)
+	if e != nil || len(packages) != 2 {
+		t.Fatal("confused identical names", packages, e)
+	}
+	plans, e := repo.ListPlanGroups(ctx)
+	if e != nil || len(plans) != 2 || plans[0].RegionID == plans[1].RegionID {
+		t.Fatal(plans, e)
+	}
+	pkg := packages[0]
+	if pkg.IntegrationPackageID != 20 {
+		pkg = packages[1]
+	}
+	if pkg.Monthly != 1234 {
+		t.Fatal(pkg)
+	}
+	read := func() domain.Package {
+		t.Helper()
+		p, e := repo.GetPackage(ctx, pkg.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return p
+	}
+	save := func(p domain.Package) {
+		t.Helper()
+		if e := repo.UpdatePackage(ctx, p); e != nil {
+			t.Fatal(e)
+		}
+	}
+	tick := func(want int64) {
+		t.Helper()
+		if _, e := s.SyncAutomationInventoryForGoodsType(ctx, gt.ID); e != nil {
+			t.Fatal(e)
+		}
+		if p := read(); p.Monthly != want || p.IntegrationPackageID != 20 {
+			t.Fatalf("want %d got %+v", want, p)
+		}
+	}
+	parent := &auto.products[10][0]
+	parent.Price = 2101
+	tick(1234)
+	full("merge")
+	if read().Monthly != 1234 {
+		t.Fatal("old installations must retain local prices")
+	}
+	pkg.PriceSync = "follow"
+	pkg.PricePercent = 125
+	save(pkg)
+	tick(2626)
+	parent.Price = 1002
+	tick(1253)
+	pkg = read()
+	pkg.PriceSync = "floor"
+	save(pkg)
+	parent.Price = 500
+	tick(1253)
+	parent.Price = 2000
+	parent.CapacityRemaining = -2
+	tick(2500)
+	before := read()
+	if before.CapacityRemaining != 2 {
+		t.Fatal(before)
+	}
+	pkg = before
+	pkg.Monthly = 100
+	pkg.PriceSync = "manual"
+	save(pkg)
+	if e := repo.UpsertSetting(ctx, domain.Setting{Key: "integration_price_policy", ValueJSON: "overwrite_if_local_below_upstream"}); e != nil {
+		t.Fatal(e)
+	}
+	parent.Price = 3000
+	parent.CapacityRemaining = 0
+	full("override")
+	tick(100)
+	if read().CapacityRemaining != 0 {
+		t.Fatal("manual price blocked inventory")
+	}
+	stale := before
+	stale.Monthly = 5000
+	if changed, e := repo.UpdateSyncedPackage(ctx, before, stale); e != nil || changed || read().Monthly != 100 {
+		t.Fatal("concurrent override lost", changed, e)
+	}
+	pkg = read()
+	pkg.PriceSync = "follow"
+	save(pkg)
+	parent.Price = 0
+	tick(100)
+	parent.Price = 1234
+	full("merge")
+	tick(1543)
+	// A failed provider must not stop the scheduled job before healthy suppliers.
+	broken := domain.GoodsType{Code: "down", Name: "Offline", SortOrder: -10, Active: true, AutomationPluginID: "offline", AutomationInstanceID: "default"}
+	if e := repo.CreateGoodsType(ctx, &broken); e != nil {
+		t.Fatal(e)
+	}
+	partial := appintegration.NewService(repo, repo, repo, repo, selectiveProvider{down: broken.ID, client: auto}, repo)
+	parent.Price = 2400
+	n, e := partial.SyncAutomationInventoryForGoodsType(ctx, 0)
+	if e == nil || n < 1 || read().Monthly != 3000 {
+		t.Fatalf("failed provider blocked valid prices: %v %d %d", e, n, read().Monthly)
+	}
+}
+
+type selectiveProvider struct {
+	down   int64
+	client appshared.AutomationClient
+}
+
+func (r selectiveProvider) ClientForGoodsType(ctx context.Context, id int64) (appshared.AutomationClient, error) {
+	if id == r.down {
+		return nil, appshared.ErrInvalidInput
+	}
+	return r.client, nil
+}
+
+func TestSelectiveCatalogSync(t *testing.T) {
+	ctx := t.Context()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "lightboat", Name: "轻舟", Active: true, AutomationPluginID: "lightboat"}
+	if err := repo.CreateGoodsType(ctx, &gt); err != nil {
+		t.Fatal(err)
+	}
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 1, Name: "山西", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 68, AreaID: 1, Name: "原线路", State: 1}},
+		products: map[int64][]appshared.AutomationProduct{68: {{ID: 1981, Name: "默认开通模板", Price: 0}, {ID: 2, Name: "本地套餐", CPU: 2, Price: 1234, CapacityRemaining: 10}}},
+		images:   map[int64][]appshared.AutomationImage{68: {{ImageID: 99, Name: "Debian"}}},
+	}
+	s := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	run := func(scope ...string) appintegration.SyncResult {
+		t.Helper()
+		r, e := s.SyncAutomationForGoodsType(ctx, gt.ID, "merge", scope...)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	if _, e := s.SyncAutomationForGoodsType(ctx, gt.ID, "merge", "invalid"); e == nil {
+		t.Fatal("invalid scope accepted")
+	}
+	if r := run("lines"); r.SkippedLines != 1 {
+		t.Fatal(r)
+	}
+	if r := run("regions"); r.Regions != 1 || r.Lines != 0 {
+		t.Fatal(r)
+	}
+	if r := run("lines"); r.Lines != 1 {
+		t.Fatal(r)
+	}
+	pkgs, _ := repo.ListPackages(ctx)
+	imgs, _ := repo.ListAllSystemImages(ctx)
+	if len(pkgs)+len(imgs) != 0 {
+		t.Fatal("unexpected side effects")
+	}
+	if r := run("images"); r.Images != 1 {
+		t.Fatal(r)
+	}
+	if r := run("products"); r.Products != 1 || r.SkippedPrice != 1 {
+		t.Fatal(r)
+	}
+	pkgs, _ = repo.ListPackages(ctx)
+	if len(pkgs) != 1 || pkgs[0].Name != "本地套餐" {
+		t.Fatal(pkgs)
+	}
+	before := pkgs[0]
+	auto.products[68][1].Price = 9900
+	auto.products[68][1].Name = "changed"
+	auto.products[68][1].CPU = 9
+	auto.products[68][1].CapacityRemaining = 1
+	auto.lines[0].AreaID = 986
+	auto.lines[0].Name = "new name"
+	auto.areas[0] = appshared.AutomationArea{ID: 986, Name: "Area 986", State: 1}
+	auto.lines = append(auto.lines, appshared.AutomationLine{ID: 395, AreaID: 986, Name: "新线路", State: 1})
+	s = appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	if r := run(); r.Products != 0 || r.KeptProducts != 1 || r.Lines != 1 {
+		t.Fatal(r)
+	}
+	regions, _ := repo.ListRegions(ctx)
+	plans, _ := repo.ListPlanGroups(ctx)
+	if len(regions) != 1 || regions[0].Name != "山西" || len(plans) != 2 {
+		t.Fatal(regions, plans)
+	}
+	for _, p := range plans {
+		if p.RegionID != regions[0].ID || p.LineID == 68 && p.Name != "原线路" {
+			t.Fatal(p)
+		}
+	}
+	pkgs, _ = repo.ListPackages(ctx)
+	if len(pkgs) != 1 || pkgs[0] != before {
+		t.Fatal("existing package overwritten", pkgs)
+	}
+	if r := run(); r.Regions+r.Lines+r.Products+r.Images != 0 {
+		t.Fatal(r)
+	}
+}
+
+func TestSyncedPackageKeepsExplicitZeroAndQuotas(t *testing.T) {
+	ctx := t.Context()
+	_, repo := testutil.NewTestDB(t, false)
+	gt := domain.GoodsType{Code: "lb", Name: "LB", Active: true, AutomationPluginID: "lightboat"}
+	if e := repo.CreateGoodsType(ctx, &gt); e != nil {
+		t.Fatal(e)
+	}
+	zero, two := int32(0), int32(2)
+	auto := fakeAutomationSync{
+		areas:    []appshared.AutomationArea{{ID: 986, Name: "晋中", State: 1}},
+		lines:    []appshared.AutomationLine{{ID: 68, Name: "A", AreaID: 986, State: 1}},
+		products: map[int64][]appshared.AutomationProduct{68: {{ID: 1, Price: 0}, {ID: 2, Name: "new", Price: 1990, CapacityRemaining: -1, Quotas: &domain.PackageQuotas{Snapshot: &zero, Backups: &two, PortSpecified: true}}, {ID: 3, Name: "legacy", Price: 1, CapacityRemaining: -1}}}}
+	svc := appintegration.NewService(repo, repo, repo, repo, &testutil.FakeAutomationResolver{Client: auto}, repo)
+	res, e := svc.SyncAutomationForGoodsType(ctx, gt.ID, "merge", "regions", "lines", "products")
+	if e != nil || res.Products != 2 || res.SkippedPrice != 1 {
+		t.Fatal(res, e)
+	}
+	rows, e := repo.ListPackages(ctx)
+	if e != nil || len(rows) != 2 || rows[0].PortNum != 0 || rows[1].PortNum != 30 || rows[1].Quotas != nil {
+		t.Fatal(rows, e)
+	}
+	p := rows[0]
+	p.Monthly = 4990
+	p.Quotas = nil
+	if e := repo.UpdatePackage(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := svc.SyncAutomationForGoodsType(ctx, gt.ID, "merge", "products"); e != nil {
+		t.Fatal(e)
+	}
+	p, e = repo.GetPackage(ctx, p.ID)
+	if e != nil || p.Monthly != 4990 || p.Quotas == nil || p.Quotas.Snapshot == nil || *p.Quotas.Snapshot != 0 || p.Quotas.Backups == nil || *p.Quotas.Backups != 2 {
+		t.Fatal(p, e)
+	}
+}

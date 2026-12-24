@@ -1,7 +1,7 @@
 {
   "plugin_id": "duanxinbao",
   "name": "Duanxinbao SMS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "短信宝短信发送插件（国内短信 API）。",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",

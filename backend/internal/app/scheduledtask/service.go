@@ -279,9 +279,23 @@ func (s *Service) executeTask(ctx context.Context, cfg ScheduledTaskConfig) {
 					_, _ = s.orders.ReconcileProvisioningOrders(ctx, 50)
 				}
 			}
+		case "order_pending_cleanup":
+			if svc, ok := s.orders.(interface {
+				ExpireUnpaidPurchases(context.Context, int) (int, error)
+			}); ok {
+				_, runErr = svc.ExpireUnpaidPurchases(ctx, 100)
+			} else {
+				runErr = domain.ErrNotSupported
+			}
 		case "order_provision_watchdog":
 			if s.orders != nil {
 				runErr = s.orders.ProcessProvisionJobs(ctx, 50)
+			}
+		case "automation_task_runner":
+			if svc, ok := s.vps.(interface {
+				ProcessAutomationTasks(context.Context, int) error
+			}); ok {
+				runErr = svc.ProcessAutomationTasks(ctx, 30)
 			}
 		case "resize_task_runner":
 			if s.orders != nil {
@@ -306,6 +320,10 @@ func (s *Service) executeTask(ctx context.Context, cfg ScheduledTaskConfig) {
 		case "user_tier_expire_reconcile":
 			if s.userTier != nil {
 				_, runErr = s.userTier.ReconcileExpired(ctx, 500)
+			}
+		case "integration_image_sync":
+			if svc, ok := s.integration.(interface{ SyncLineImages(context.Context) error }); ok {
+				runErr = svc.SyncLineImages(ctx)
 			}
 		case "integration_inventory_sync":
 			if s.integration != nil {
@@ -469,6 +487,7 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 300,
 		},
+		"order_pending_cleanup": {Key: "order_pending_cleanup", Name: "清理超时订单", Description: "取消超过 24 小时且无付款记录的购买订单，释放优惠码名额。", Enabled: true, Strategy: TaskStrategyInterval, IntervalSec: 600},
 		"order_provision_watchdog": {
 			Key:         "order_provision_watchdog",
 			Name:        "Order Provision Watchdog",
@@ -477,6 +496,7 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 5,
 		},
+		"automation_task_runner": {Key: "automation_task_runner", Name: "实例操作核对", Description: "核对已提交的实例操作，不重复提交。", Enabled: true, Strategy: TaskStrategyInterval, IntervalSec: 15},
 		"resize_task_runner": {
 			Key:         "resize_task_runner",
 			Name:        "Resize Task Runner",
@@ -525,10 +545,11 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 60,
 		},
+		"integration_image_sync": {Key: "integration_image_sync", Name: "线路镜像同步", Description: "同步启用线路的镜像关联，保留历史镜像和在售套餐。", Enabled: false, Strategy: TaskStrategyInterval, IntervalSec: 3600},
 		"integration_inventory_sync": {
 			Key:         "integration_inventory_sync",
 			Name:        "Integration Inventory Sync",
-			Description: "Sync package inventory only, without touching structure or pricing.",
+			Description: "同步库存，只有选择跟价或只涨不降的套餐才更新月费。",
 			Enabled:     false,
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 300,

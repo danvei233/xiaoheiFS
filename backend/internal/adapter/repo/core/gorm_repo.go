@@ -41,7 +41,7 @@ func isReadyVPSStatus(status domain.VPSStatus) bool {
 }
 
 func isFailedVPSStatus(status domain.VPSStatus) bool {
-	return status == domain.VPSStatusReinstallFailed
+	return status == domain.VPSStatusFailed || status == domain.VPSStatusReinstallFailed
 }
 
 func recomputeOrderStatusByItemsGorm(ctx context.Context, tx *gorm.DB, orderID int64) error {

@@ -1,0 +1,25 @@
+{
+  "id": "xiaohei.mangzhu_realname",
+  "category": "kyc",
+  "plugin_id": "mangzhu_realname",
+  "title": "芒竹云实名认证",
+  "summary": "对接芒竹云实名服务，配置应用接口后核对核验结果及计费。",
+  "license": "GPL-3.0-only",
+  "source": "open",
+  "pricing": "free",
+  "external_cost": "外部服务可能收费，请以签约价格为准。",
+  "keywords": [
+    "MZ",
+    "Mangzhu Realname",
+    "mangzhu_realname"
+  ],
+  "protocol": 1,
+  "config_version": 1,
+  "host": ">=0.4.2-0",
+  "permissions": [
+    "网络访问",
+    "读取本实例配置",
+    "本机原生执行"
+  ],
+  "redistribute": true
+}

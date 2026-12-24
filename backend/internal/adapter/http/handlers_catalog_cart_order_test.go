@@ -243,3 +243,60 @@ func TestHandlers_WalletPaymentNotify_MatchByDerivedOrderNo(t *testing.T) {
 		t.Fatalf("expected approved status, got=%s", updated.Status)
 	}
 }
+
+// These checks go through the same signed-in routes as the two cashier pages.
+func TestChannelCheckoutHTTP(t *testing.T) {
+	env := testutilhttp.NewTestEnv(t, false)
+	ctx := t.Context()
+	user := testutil.CreateUser(t, env.Repo, "pay-http", "pay-http@example.test", "pass")
+	token := testutil.IssueJWT(t, env.JWTSecret, user.ID, "user", time.Hour)
+	fake := &testutil.FakePaymentProvider{KeyVal: "wechatpay_v3.wechat_jsapi", Schema: `{"properties":{"openid":{"type":"string"}}}`, CreateRes: shared.PaymentCreateResult{Extra: map[string]string{"pay_type": "jsapi"}}}
+	env.PaymentReg.RegisterProvider(fake, true, `{"mch_key":"PRIVATE_VALUE"}`)
+	req := func(method, path string, payload any, code int) []byte {
+		r := testutil.DoJSON(t, env.Router, method, "/api/v1"+path, payload, token)
+		if r.Code != code {
+			t.Fatalf("%s %s got %d, want %d: %s", method, path, r.Code, code, r.Body.String())
+		}
+		return r.Body.Bytes()
+	}
+	data := req("GET", "/payments/providers?scene=order", nil, 200)
+	if !bytes.Contains(data, []byte("openid")) || bytes.Contains(data, []byte("PRIVATE_VALUE")) {
+		t.Fatal("missing public JSAPI input or leaked private configuration")
+	}
+	w := req("POST", "/wallet/recharge", map[string]any{"method": fake.Key(), "amount": 12, "meta": map[string]any{"payment_order_no": "injected"}, "extra": map[string]string{"openid": "subscriber"}}, 200)
+	var start struct {
+		Order struct {
+			ID int64 `json:"id"`
+		} `json:"order"`
+		Payment struct {
+			No      string `json:"merchant_no"`
+			Expires int64  `json:"expires_at"`
+		} `json:"payment"`
+	}
+	if err := json.Unmarshal(w, &start); err != nil || start.Payment.No == "" || start.Payment.No == "injected" || start.Payment.Expires <= time.Now().Unix() {
+		t.Fatalf("invalid recharge checkout %s", w)
+	}
+	statusURL := fmt.Sprintf("/payments/wallet/%d/status", start.Order.ID)
+	req("GET", statusURL, nil, 200)
+	fake.VerifyRes = shared.PaymentNotifyResult{Paid: true, OrderNo: start.Payment.No, TradeNo: "wechat-id", Amount: 1200, AckBody: `{"code":"SUCCESS"}`}
+	for i := 0; i < 2; i++ {
+		ack := req("POST", "/wallet/payments/notify/"+fake.Key(), nil, 200)
+		if string(ack) != fake.VerifyRes.AckBody {
+			t.Fatalf("ACK changed: %s", ack)
+		}
+	}
+	if got := req("GET", statusURL, nil, 200); !bytes.Contains(got, []byte(`"paid":true`)) {
+		t.Fatalf("not confirmed %s", got)
+	}
+	balance, err := env.Repo.GetWallet(ctx, user.ID)
+	if err != nil || balance.Balance != 1200 {
+		t.Fatal(err, balance.Balance)
+	}
+	o := domain.Order{UserID: user.ID, OrderNo: "parent-proof", Status: domain.OrderStatusPendingPayment, TotalAmount: 1200, Currency: "CNY"}
+	if err = env.Repo.CreateOrder(ctx, &o); err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/orders/%d", o.ID)
+	req("POST", path+"/pay", map[string]any{"method": fake.Key(), "extra": map[string]string{"openid": "subscriber"}}, 200)
+	req("POST", path+"/payments", map[string]any{"method": "approval", "amount": 12}, 409)
+}

@@ -2,10 +2,12 @@ package http
 
 import (
 	"github.com/gin-gonic/gin"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -29,7 +31,16 @@ func securityHeadersMiddleware() gin.HandlerFunc {
 }
 
 func NewServer(handler *Handler, middleware *Middleware) *Server {
-	r := gin.Default()
+	// Polling endpoints can produce millions of access lines. Keep recovery
+	// and log server failures by route only, without query strings or tokens.
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		if status := c.Writer.Status(); status >= 500 {
+			log.Printf("[HTTP] %d %s %s %s", status, c.Request.Method, c.FullPath(), time.Since(start))
+		}
+	}, gin.Recovery())
 	r.Use(securityHeadersMiddleware())
 	r.Use(corsMiddleware())
 	r.Static("/uploads", "./uploads")
@@ -99,7 +110,7 @@ func isAllowedLocalOrigin(origin string) bool {
 
 func installGateMiddleware(handler *Handler) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if handler == nil || handler.IsInstalled() {
+		if handler == nil || (handler.installed == nil && handler.IsInstalled()) {
 			c.Next()
 			return
 		}
@@ -169,6 +180,9 @@ func spaStaticFileMiddleware(
 			return
 		}
 
+		if serveBundle(c, rel) {
+			return
+		}
 		target := filepath.Join(selectedDir, filepath.FromSlash(rel))
 		targetAbs, err := filepath.Abs(target)
 		if err != nil {
@@ -232,6 +246,9 @@ func spaIndexFallbackHandler(
 		}
 
 		selectedDir, _ := resolveSPATarget(reqPath, publicStaticDir, adminStaticDir, adminPathResolver)
+		if serveBundle(c, "index.html") {
+			return
+		}
 		indexPath := filepath.Join(selectedDir, "index.html")
 
 		if _, err := os.Stat(indexPath); err == nil {
@@ -250,6 +267,9 @@ func resolveSPATarget(
 	adminPathResolver func() string,
 ) (string, string) {
 	if isInstallerSPAPrefix(reqPath) && dirExists(adminStaticDir) {
+		if _, err := os.Stat(filepath.Join(publicStaticDir, "index.html")); err == nil {
+			return publicStaticDir, trimInstallerSPAPrefix(reqPath)
+		}
 		return adminStaticDir, trimInstallerSPAPrefix(reqPath)
 	}
 

@@ -1,0 +1,70 @@
+name: Publish illustrated manual
+on:
+  push:
+    branches: [main, feat/058-tdesign-workflows]
+    paths:
+      - 'guide/**'
+      - '.github/workflows/guide-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xiaoheifs-pages-guide
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: guide/package-lock.json
+      - run: npm ci
+        working-directory: guide
+      - run: npm run build
+        working-directory: guide
+        env:
+          DOCS_BASE: /xiaoheiFS/guide/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual
+          path: guide/.vitepress/dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    permissions:
+      contents: write
+      pages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: manual
+          path: ${{ runner.temp }}/manual
+      - name: Update the guide only and keep the existing preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f "$RUNNER_TEMP/manual/index.html"
+          test ! -L guide
+          mkdir -p guide
+          rsync -a --delete "$RUNNER_TEMP/manual/" guide/
+          git add -A guide
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish manual from $GITHUB_SHA"
+          git push origin HEAD:gh-pages
+          # A GITHUB_TOKEN push alone does not trigger a legacy Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

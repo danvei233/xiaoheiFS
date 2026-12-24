@@ -2,13 +2,12 @@
   <div class="page admin-page">
     <div class="page-header">
       <div>
-        <div class="page-title">收入统计</div>
-        <div class="subtle">企业经营视角：分层下钻、趋势洞察、用户贡献与明细复盘</div>
+        <div class="page-title">收入统计<InfoHint label="统计口径" text="按订单确认收入统计，可按商品、地区和用户查看明细。" /></div>
       </div>
       <t-space>
-        <StatusLabel color="processing">口径：订单确认收入</StatusLabel>
-        <t-button theme="default" variant="outline" :loading="exporting" @click="onExportAudit">导出审计CSV</t-button>
-        <t-button theme="default" variant="outline" :loading="store.loading || userRankLoading" @click="reloadAll">刷新数据</t-button>
+        <StatusLabel v-if="viewport.md" color="processing">口径：订单确认收入</StatusLabel>
+        <t-button theme="default" variant="outline" :loading="exporting" @click="onExportAudit">{{ viewport.md ? "导出审计 CSV" : "导出 CSV" }}</t-button>
+        <t-button theme="default" variant="outline" :loading="store.loading || userRankLoading" @click="reloadAll"><template #icon><RefreshIcon /></template>刷新</t-button>
       </t-space>
     </div>
 
@@ -24,7 +23,7 @@
       <t-card :bordered="false" class="filter-card">
         <t-row :gutter="[12, 12]" align="middle">
           <t-col flex="auto">
-            <t-space wrap>
+            <t-space wrap class="revenue-filters">
               <t-select
                 v-model="query.goods_type_id"
                 style="width: 180px"
@@ -73,7 +72,7 @@
               />
 
               <t-input-number
-                v-model="query.user_id"
+                v-model="query.user_id" theme="normal"
                 style="width: 160px"
                 :min="1"
                 :decimal-places="0"
@@ -247,7 +246,7 @@
                     <t-list-item class="drill-item" @click="openUserFinance(item.user_id)">
                       <div class="top-item-left">
                         <StatusLabel :color="item.rank <= 3 ? 'gold' : 'default'">#{{ item.rank }}</StatusLabel>
-                        <t-avatar size="22px" :src="userAvatar(item.user_id)">{{ String(item.user_id || "").slice(-2) }}</t-avatar>
+                        <AccountAvatar size="22px" :account="userMetaMap[Number(item.user_id)]" />
                         <span>{{ formatUserLabel(item.user_id) }}</span>
                       </div>
                       <div class="top-item-right">
@@ -278,7 +277,7 @@
                 </template>
                 <template v-else-if="column.key === 'user_id'">
                   <t-space size="small">
-                    <t-avatar size="22px" :src="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</t-avatar>
+                    <AccountAvatar size="22px" :account="userMetaMap[Number(text || 0)]" />
                     <t-button theme="primary" variant="text"  size="small" @click="openUserFinance(Number(text || 0))">{{ formatUserLabel(Number(text || 0)) }}</t-button>
                   </t-space>
                 </template>
@@ -299,17 +298,17 @@
         </t-col>
       </t-row>
 
-      <t-drawer :footer="false"
+      <t-drawer v-if="userFinanceOpen" :close-btn="true" :footer="false"
         v-model:visible="userFinanceOpen"
         size="760px"
         :header="`用户财务详情 #${selectedUserId || '-'}`"
         @close="onCloseUserFinance"
       >
         <t-loading :loading="userFinanceLoading">
-          <t-descriptions :column="2" bordered size="small">
+          <t-descriptions :column="viewport.md ? 2 : 1" bordered size="small">
             <t-descriptions-item label="用户">
               <t-space size="small">
-                <t-avatar size="24px" :src="userAvatar(selectedUserId)">{{ String(selectedUserId || "").slice(-2) }}</t-avatar>
+                <AccountAvatar size="24px" :account="userMetaMap[Number(selectedUserId)]" />
                 <span>{{ formatUserLabel(selectedUserId) }}</span>
               </t-space>
             </t-descriptions-item>
@@ -342,7 +341,7 @@
               </template>
               <template v-else-if="column.key === 'user_id'">
                 <t-space size="small">
-                  <t-avatar size="20px" :src="userAvatar(Number(text || 0))">{{ String(text || "").slice(-2) }}</t-avatar>
+                  <AccountAvatar size="20px" :account="userMetaMap[Number(text || 0)]" />
                   <span>{{ formatUserLabel(Number(text || 0)) }}</span>
                 </t-space>
               </template>
@@ -366,11 +365,13 @@
 </template>
 
 <script setup lang="ts">
+import AccountAvatar from '@/components/AccountAvatar.vue';
 import { computed, onMounted, ref, watch } from "vue";
 import dayjs, { Dayjs } from "dayjs";
-import { message } from "@/ui/feedback";
+import { message, useBreakpoints } from "@/ui/feedback";
 import type { TablePaginationConfig } from "@/ui/contracts";
-import { ArrowDownIcon as ArrowDownOutlined, ArrowUpIcon as ArrowUpOutlined, InfoCircleIcon as InfoCircleOutlined, MinusIcon as MinusOutlined } from "tdesign-icons-vue-next";
+import InfoHint from "@/components/InfoHint.vue";
+import { RefreshIcon, ArrowDownIcon as ArrowDownOutlined, ArrowUpIcon as ArrowUpOutlined, InfoCircleIcon as InfoCircleOutlined, MinusIcon as MinusOutlined } from "tdesign-icons-vue-next";
 import PieChart from "@/components/Charts/PieChart.vue";
 import LineChart from "@/components/Charts/LineChart.vue";
 import { useRevenueAnalyticsStore } from "@/stores/revenueAnalytics";
@@ -378,6 +379,7 @@ import { useAdminAuthStore } from "@/stores/adminAuth";
 import {
   exportRevenueAnalyticsAudit,
   getAdminUserDetail,
+  listUserIdentities,
   getRevenueAnalyticsDetails,
   listGoodsTypes,
   listPackages,
@@ -386,6 +388,7 @@ import {
 } from "@/services/admin";
 import type { Line, Package, RevenueAnalyticsDetailRecord, RevenueAnalyticsLevel, RevenueAnalyticsQuery } from "@/services/types";
 
+const viewport = useBreakpoints();
 const store = useRevenueAnalyticsStore();
 const adminAuth = useAdminAuthStore();
 
@@ -609,35 +612,28 @@ const setUserMeta = (id: number, payload: any) => {
   const existing = userMetaMap.value[id] || {};
   userMetaMap.value[id] = {
     username: String(payload?.username || payload?.Username || existing.username || "").trim(),
-    avatar: String(payload?.avatar || payload?.avatar_url || payload?.AvatarURL || existing.avatar || "").trim(),
+    avatar: String(payload?.avatar_url || payload?.AvatarURL || payload?.avatar || existing.avatar || "").trim(),
     email: String(payload?.email || payload?.Email || existing.email || "").trim()
   };
 };
 const ensureUserMeta = async (ids: number[]) => {
   const unique = Array.from(new Set(ids.map((v) => Number(v || 0)).filter((v) => v > 0)));
   const missing = unique.filter((id) => !userMetaMap.value[id]?.username && !userMetaMap.value[id]?.avatar);
-  if (!missing.length) return;
-  await Promise.all(
-    missing.map(async (id) => {
-      try {
-        const res = await getAdminUserDetail(id);
-        setUserMeta(id, res.data || {});
-      } catch {
-        // ignore single user fetch failure
-      }
-    })
-  );
+  if (!hasPermission("user.list")) return;
+  for (let i = 0; i < missing.length; i += 100) {
+    try {
+      const { data } = await listUserIdentities(missing.slice(i, i + 100));
+      data.items.forEach(user => setUserMeta(Number(user.id), user));
+    } catch {
+      // Keep the financial totals available when a lookup fails.
+    }
+  }
 };
 const formatUserLabel = (id?: number) => {
   const uid = Number(id || 0);
   if (!uid) return "未知用户";
   const username = userMetaMap.value[uid]?.username;
-  return username || "未知用户";
-};
-const userAvatar = (id?: number) => {
-  const uid = Number(id || 0);
-  if (!uid) return "";
-  return userMetaMap.value[uid]?.avatar || "";
+  return username || `ID ${uid}`;
 };
 const statusMeta = (status: string) => {
   const s = String(status || "").toLowerCase();
@@ -1171,7 +1167,7 @@ watch(
 .kpi-card {
   min-height: 192px;
   border: 1px solid #f0f3f8;
-  border-radius: 12px;
+  border-radius: 0;
 }
 .kpi-card-revenue {
   background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 58%);
@@ -1189,14 +1185,14 @@ watch(
 .chart-card {
   min-height: 388px;
   border: 1px solid #f0f3f8;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .top-card,
 .detail-card {
   min-height: 420px;
   border: 1px solid #f0f3f8;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .kpi-card :deep(.t-card__body) {
@@ -1225,7 +1221,7 @@ watch(
   padding: 10px 12px;
   background: #fafcff;
   border: 1px solid #eef3fb;
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .leader-title {
@@ -1259,6 +1255,18 @@ watch(
 }
 
 @media (max-width: 768px) {
+  .filter-card :deep(.t-card__body) { padding: 12px; }
+  .filter-card :deep(.revenue-filters) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+  }
+  .revenue-filters :deep(.t-space-item:nth-last-child(-n+2)) {
+    grid-column: 1 / -1;
+  }
+  .revenue-filters :deep(.t-space-item > *) { width: 100% !important; min-width: 0; }
+
   .kpi {
     font-size: 24px;
   }

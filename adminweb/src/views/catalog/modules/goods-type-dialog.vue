@@ -13,12 +13,12 @@
       <ElFormItem label="代码">
         <ElInput v-model.trim="localForm.code" maxlength="80" placeholder="请输入代码" />
       </ElFormItem>
-      <ElFormItem label="自动化实例">
+      <ElFormItem label="自动化插件">
         <ElSelect
           v-model="selectedAutomationRef"
           clearable
           filterable
-          placeholder="选择 automation 插件实例"
+          placeholder="请选择自动化插件"
           class="full-width"
           @change="handleAutomationRefChange"
         >
@@ -30,24 +30,6 @@
           />
         </ElSelect>
       </ElFormItem>
-      <ElRow :gutter="12">
-        <ElCol :span="12">
-          <ElFormItem label="Plugin ID">
-            <ElInput
-              v-model.trim="localForm.automation_plugin_id"
-              placeholder="automation plugin id"
-            />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="Instance ID">
-            <ElInput
-              v-model.trim="localForm.automation_instance_id"
-              placeholder="automation instance id"
-            />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
       <ElRow :gutter="12">
         <ElCol :span="12">
           <ElFormItem label="排序">
@@ -74,7 +56,7 @@
       </ElRow>
 
       <template v-if="showConfigSection">
-        <ElDivider content-position="left">自动化实例配置</ElDivider>
+        <ElDivider content-position="left">本商品类型的连接参数</ElDivider>
 
         <ElAlert
           v-if="configError"
@@ -106,7 +88,7 @@
               :rows="12"
               placeholder='{"key":"value"}'
             />
-            <div class="config-tip">插件配置以 JSON 保存，提交时由后端校验。</div>
+            <div class="config-tip">仅对当前商品类型生效。更换地址请重新填写密钥。</div>
           </ElCard>
         </div>
       </template>

@@ -27,6 +27,7 @@ import type {
   PermissionItem,
   PermissionGroup,
   PaymentProvider,
+  PaymentException,
   RealNameConfig,
   RealNameProvider,
   RealNameRecordListResponse,
@@ -63,6 +64,10 @@ import type {
 } from "./types";
 
 export const adminLogin = (payload: Record<string, unknown>) => http.post("/admin/api/v1/auth/login", payload);
+export const startAdminApproval = (unlock: boolean, payload: { admin_path: string; method: string }) =>
+  http.post("/admin/api/v1/auth/approval/" + (unlock ? "request" : "qr"), payload);
+export const pollAdminApproval = (payload: { id: string; poll_token: string; cancel?: boolean }) =>
+  http.post("/admin/api/v1/auth/approval/result", payload, { timeout: 6000 });
 export const admin2FAUnlock = (payload: { totp_code: string }) => http.post("/admin/api/v1/auth/2fa/unlock", payload);
 export const adminSetupTwoFA = (payload: { password?: string; current_code?: string }) =>
   http.post("/admin/api/v1/auth/2fa/setup", payload);
@@ -225,6 +230,13 @@ export const updateApiKeyStatus = (id: number | string, payload: Record<string, 
 export const listSettings = () => http.get<ApiList<SettingItem>>("/admin/api/v1/settings");
 export const updateSetting = (payload: Record<string, unknown>) => http.patch("/admin/api/v1/settings", payload);
 
+/** List disputed provider receipts separately from order and wallet refunds. */
+export const listPaymentExceptions = (params: { limit: number; offset: number }) =>
+  http.get<ApiList<PaymentException>>("/admin/api/v1/payments/exceptions", { params });
+/** Request one manually confirmed refund of an exceptional payment. */
+export const refundPaymentException = (id: number, confirm_trade_no: string) =>
+  http.post(`/admin/api/v1/payments/exceptions/${id}/refund`, { confirm_trade_no });
+
 export const listAdminPaymentProviders = (params?: { include_disabled?: boolean; include_legacy?: boolean; scene?: "order" | "wallet" }) =>
   http.get<ApiList<PaymentProvider>>("/admin/api/v1/payments/providers", { params });
 export const updateAdminPaymentProvider = (key: string, payload: Record<string, unknown>) =>
@@ -236,6 +248,8 @@ export const updateEmailTemplate = (id: number | string, payload: Record<string,
   http.patch(`/admin/api/v1/email-templates/${id}`, payload);
 export const deleteEmailTemplate = (id: number | string) => http.delete(`/admin/api/v1/email-templates/${id}`);
 
+export const listAutomationTasks = (params: Record<string, unknown>) => http.get<ApiList<Record<string, unknown>>>("/admin/api/v1/automation-tasks", { params });
+export const recheckAutomationTask = (kind: string, id: number) => http.post(`/admin/api/v1/automation-tasks/${kind}/${id}/recheck`);
 export const listAuditLogs = (params?: Record<string, unknown>) => http.get<ApiList<Record<string, unknown>>>("/admin/api/v1/audit-logs", { params });
 
 export const getDebugStatus = () => http.get<DebugStatusResponse>("/admin/api/v1/debug/status");
@@ -474,8 +488,15 @@ export const createGoodsType = (payload: Record<string, unknown>) => http.post<G
 export const updateGoodsType = (id: number | string, payload: Record<string, unknown>) =>
   http.put(`/admin/api/v1/goods-types/${id}`, payload);
 export const deleteGoodsType = (id: number | string) => http.delete(`/admin/api/v1/goods-types/${id}`);
-export const syncGoodsTypeAutomation = (id: number | string, mode?: string) =>
-  http.post(`/admin/api/v1/goods-types/${id}/sync-automation`, null, { params: { mode: mode || "merge" } });
+export type CatalogScope = "regions" | "lines" | "products" | "images";
+export const syncGoodsTypeAutomation = (id: number | string, scopes: CatalogScope[]) => {
+  if (!scopes.length) throw new Error("请至少选择一项同步内容");
+  const params = new URLSearchParams({ mode: "merge" });
+  scopes.forEach((scope) => params.append("scope", scope));
+  return http.post(`/admin/api/v1/goods-types/${id}/sync-automation`, null, { params });
+};
+export const getGoodsTypeAutomationConfig = (id: number) =>
+  http.get<{plugin_id:string; config_json:string}>(`/admin/api/v1/goods-types/${id}/automation-config`);
 export const getGoodsTypeAutomationOptions = (id: number | string) =>
   http.get<{
     line_items?: Array<{ id?: number; name?: string; area_id?: number; state?: number }>;
@@ -493,3 +514,18 @@ export const updateGoodsTypeCapabilities = (id: number | string, payload: { resi
 // 地区启用/禁用开关（不受 catalog_readonly 影响）
 export const setRegionActive = (id: number | string, active: boolean) =>
   http.patch<{ id: number; active: boolean }>(`/admin/api/v1/regions/${id}/active`, { active });
+export function listUserIdentities(ids: number[]) {
+  const params = new URLSearchParams();
+  ids.forEach(id => params.append("identity_id", String(id)));
+  return http.get<ApiList<Pick<User, "id" | "username" | "avatar_url">>>("/admin/api/v1/users", { params });
+}
+
+export interface CatalogChange {
+  key:string; region:string; line?:string; product?:string; field:string;
+  before:string; after:string; checked:boolean; disabled?:boolean; reason?:string; requires?:string[]
+}
+export interface CatalogReview {
+  revision:string; changes:CatalogChange[]; applied:number; undo?:string
+}
+export const reviewCatalog = (id:number, payload:Record<string,unknown>) =>
+  http.post<CatalogReview>(`/admin/api/v1/goods-types/${id}/sync-automation?review=1`,payload,{timeout:120000})

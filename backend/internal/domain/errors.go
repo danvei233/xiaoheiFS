@@ -1,6 +1,29 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
+
+func MissingBeianNumber(index int) error {
+	return fmt.Errorf("备案信息 %d 的备案号不能为空", index)
+}
+
+var (
+	ErrPluginInstanceCreationDisabled = errors.New("该插件不支持手动添加实例")
+	ErrUseGoodsConfig                 = errors.New("请在售卖目录中按商品类型配置自动化连接")
+	ErrGoodsConfigChanged             = errors.New("商品类型的对接配置已变更，请刷新后重试")
+)
+
+var (
+	ErrCopyrightRequired = errors.New("版权信息不能为空")
+	ErrCopyrightTooLong  = errors.New("版权信息不能超过200字")
+)
+
+var (
+	ErrApprovalExpired  = errors.New("approval expired or cancelled")
+	ErrApprovalResolved = errors.New("approval already resolved")
+)
 
 var (
 	ErrNotFound                                           = errors.New("not found")
@@ -14,6 +37,8 @@ var (
 	ErrResizeSamePlan                                     = errors.New("resize target matches current plan")
 	ErrResizeDisabled                                     = errors.New("resize disabled")
 	ErrResizeInProgress                                   = errors.New("resize already in progress")
+	ErrDeletionUnconfirmed                                = errors.New("上游尚未确认销毁，请稍后核对后再审核退款")
+	ErrAutomationTaskFailed                               = errors.New("upstream automation task failed")
 	ErrCaptchaFailed                                      = errors.New("captcha failed")
 	ErrInsufficientBalance                                = errors.New("insufficient balance")
 	ErrRealNameRequired                                   = errors.New("real name required")
@@ -22,6 +47,7 @@ var (
 	ErrInvalidOldPassword                                 = errors.New("invalid old password")
 	ErrTokenUsed                                          = errors.New("token already used")
 	ErrTokenExpired                                       = errors.New("token expired")
+	ErrUpstreamHostMissing                                = errors.New("upstream host does not exist")
 	ErrHostIDNotFound                                     = errors.New("host id not found")
 	ErrPluginsDisabled                                    = errors.New("plugins disabled")
 	ErrPaymentMethodRepoMissing                           = errors.New("payment method repo missing")
@@ -96,7 +122,9 @@ var (
 	ErrCurrentPasswordInvalid                             = errors.New("current password invalid")
 	ErrDbDsnRequiredForMysql                              = errors.New("db.dsn required for mysql")
 	ErrDbPathRequiredForSqlite                            = errors.New("db.path required for sqlite")
-	ErrDbTypeNotSupportedYetPostgresqlDisabledTemporarily = errors.New("db type not supported yet (postgresql disabled temporarily)")
+	ErrInstallConfig = errors.New("无法保存安装配置，请检查配置文件及目录权限")
+ ErrInstallDB = errors.New("数据库连接失败，请核对地址、账号、数据库及连接权限")
+ ErrInstallSetting = errors.New("无法写入站点设置")
 	ErrDbTypeRequired                                     = errors.New("db.type required")
 	ErrDebugDisabled                                      = errors.New("debug disabled")
 	ErrEmailAlreadyExists                                 = errors.New("email already exists")
@@ -250,3 +278,37 @@ var (
 	ErrServiceUnavailable                                 = errors.New("service unavailable")
 	ErrAccountDisabled                                    = errors.New("account disabled")
 )
+
+var (
+	ErrPaymentUnconfirmed = errors.New("原支付单状态尚未确认，请稍后查单，勿重复付款")
+	ErrPaymentReview      = errors.New("该笔交易需要人工核对，请联系管理员")
+	ErrCheckoutRejected   = errors.New("支付参数不完整，请检查站点地址和渠道配置")
+)
+
+var (
+	ErrRelease         = errors.New("没有可用的签名发行包")
+	ErrUpdateSource    = errors.New("更新源不可用")
+	ErrUpdateSignature = errors.New("发布签名或文件校验失败")
+	ErrUpdateArchive   = errors.New("安装包内容不符合安全要求")
+	ErrUpdating        = errors.New("已有更新或回滚正在进行")
+	ErrUpdateBlocked   = errors.New("当前环境不允许自更新")
+	ErrUpdateRestart   = errors.New("重启或健康检查失败")
+)
+
+var (
+	ErrCatalogStale       = errors.New("本地或上游目录已变化，请重新计算差异")
+	ErrCatalogSelection   = errors.New("所选变更无效，请核对勾选的上级地区和线路")
+	ErrCatalogUnavailable = errors.New("上游目录为空或编号异常，未执行同步")
+	ErrCatalogPaused      = errors.New("上游线路暂停销售，请选择其他线路")
+)
+
+var ErrCatalogSource = errors.New("商品类型的对接已更换，请核对上游绑定，不能跨上游套用旧编号")
+
+var (
+	ErrPendingOrderLimit = errors.New("待支付或待审核的订单已达上限，请先处理已有订单")
+	ErrOrderWriteRate    = errors.New("订单操作过于频繁，请稍后再试")
+	ErrOrderExpired      = errors.New("订单已超过付款时限，请核实支付记录后重新下单")
+	ErrPurchaseSize      = errors.New("单笔订单最多购买 100 台")
+)
+
+var ErrDeleteRefund = errors.New("实例已销毁，自动退款处理失败，请核对钱包记录，勿重复退款")

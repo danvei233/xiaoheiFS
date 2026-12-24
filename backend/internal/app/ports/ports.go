@@ -9,6 +9,7 @@ import (
 )
 
 type UserRepository interface {
+	ListUserIdentities(ctx context.Context, ids []int64) ([]domain.User, error)
 	CreateUser(ctx context.Context, user *domain.User) error
 	GetUserByID(ctx context.Context, id int64) (domain.User, error)
 	GetUserByUsernameOrEmail(ctx context.Context, usernameOrEmail string) (domain.User, error)
@@ -185,6 +186,7 @@ type SettingsRepository interface {
 }
 
 type PluginInstallationRepository interface {
+	UpdatePluginSignatureStatus(ctx context.Context, category, pluginID string, status domain.PluginSignatureStatus) error
 	UpsertPluginInstallation(ctx context.Context, inst *domain.PluginInstallation) error
 	GetPluginInstallation(ctx context.Context, category, pluginID, instanceID string) (domain.PluginInstallation, error)
 	ListPluginInstallations(ctx context.Context) ([]domain.PluginInstallation, error)

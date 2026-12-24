@@ -196,7 +196,7 @@ func TestOrderService_CreateRefundOrder_UsesInstanceMonthlyPrice(t *testing.T) {
 		t.Fatalf("create instance: %v", err)
 	}
 
-	svc := apporder.NewService(repo, repo, repo, repo, repo, repo, repo, repo, repo, nil, nil, nil, repo, repo, nil, repo, repo, repo, nil, nil, nil)
+	svc := apporder.NewService(repo, repo, repo, repo, repo, repo, repo, repo, repo, nil, &testutil.FakeAutomationResolver{Client: &testutil.FakeAutomationClient{}}, nil, repo, repo, nil, repo, repo, repo, nil, nil, nil)
 	refundOrder, amount, err := svc.CreateRefundOrder(context.Background(), user.ID, inst.ID, "test")
 	if err != nil {
 		t.Fatalf("create refund order: %v", err)

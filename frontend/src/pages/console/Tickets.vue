@@ -1,510 +1,426 @@
-<template>
-  <div class="tickets-page">
-    <nav aria-label="工单状态" class="ticket-stats">
-      <button
-        type="button"
-        v-for="item in tabOptions"
-        :key="item.value"
-        :aria-pressed="activeTab === item.value"
-        @click="handleTabChange(item.value)"
-      >
-        <strong>{{ counts[item.value] ?? '—' }}</strong>
-        {{ item.label }}
-      </button>
-    </nav>
-    <section class="ticket-panel">
-      <div class="ticket-toolbar">
-        <TButton theme="primary" @click="showCreateModal"
-          ><template #icon><PlusIcon /></template>提交工单</TButton
-        >
-        <TButton variant="outline" theme="default" :loading="loading" @click="refreshList"
-          ><template #icon><RefreshIcon /></template>刷新</TButton
-        >
-      </div>
-      <TTable v-if="!mobile" row-key="id" :columns="columns" :data="tickets" :loading="loading" hover>
-        <template #id="{ row }">#{{ row.id }}</template>
-        <template #subject="{ row }"
-          ><router-link :to="'/console/tickets/' + row.id">{{ row.subject }}</router-link></template
-        >
-        <template #status="{ row }"
-          ><span class="ticket-status" :data-status="row.status">{{ statusText(row.status) }}</span></template
-        >
-        <template #resources="{ row }">{{ row.resource_count || '—' }}</template>
-        <template #created_at="{ row }">{{ formatDate(row.created_at) }}</template>
-        <template #updated_at="{ row }">{{ formatDate(row.last_reply_at || row.updated_at) }}</template>
-        <template #action="{ row }"
-          ><router-link :to="'/console/tickets/' + row.id">查看详情</router-link></template
-        >
-      </TTable>
-      <div v-else>
-        <t-skeleton v-if="loading" animation="gradient" />
-        <t-empty v-else-if="!tickets.length" description="暂无工单" />
-        <router-link
-          v-else
-          class="ticket-item"
-          v-for="row in tickets"
-          :key="row.id"
-          :to="'/console/tickets/' + row.id"
-        >
-          <div>
-            #{{ row.id }} <span class="ticket-status" :data-status="row.status">{{ statusText(row.status) }}</span>
-          </div>
-          <b>{{ row.subject }}</b>
-          <small>最近更新　{{ formatDate(row.last_reply_at || row.updated_at) }}</small>
-        </router-link>
-      </div>
-      <div class="ticket-footer">
-        <span>共 {{ pagination.total }} 条记录</span>
-        <t-pagination
-          v-if="pagination.total > pagination.pageSize || pagination.pageSize > 10"
-          :current="pagination.current"
-          :total="pagination.total"
-          :page-size="pagination.pageSize"
-          :theme="mobile ? 'simple' : 'default'" :total-content="false"
-          :show-page-size="!mobile"
-          @change="handleTableChange"
-        />
-      </div>
-    </section>
-
-    <!-- Create Modal -->
-    <t-dialog
-      v-model:visible="createModalVisible"
-      header="新建工单"
-      :confirm-loading="creating"
-      @confirm="handleCreate"
-      @close="resetForm"
-      width="540px"
-    >
-      <t-form reset-type="initial" ref="formRef" :data="form" label-align="top">
-        <t-form-item label="标题" name="subject" :rules="[{ required: true, message: '请输入工单标题' }]">
-          <t-input
-            v-model="form.subject"
-            placeholder="简要描述您的问题"
-            size="large"
-            :maxlength="INPUT_LIMITS.TICKET_SUBJECT"
-            show-limit-number
-          />
-        </t-form-item>
-
-        <t-form-item label="描述" name="content" :rules="[{ required: true, message: '请输入问题描述' }]">
-          <t-textarea
-            v-model="form.content"
-            placeholder="详细描述您的问题"
-            :autosize="{minRows:5,maxRows:Math.max(12,5)}"
-            :maxlength="INPUT_LIMITS.TICKET_CONTENT"
-            show-limit-number
-          />
-        </t-form-item>
-
-        <t-form-item label="关联资源" name="resources">
-          <t-select
-            v-model="form.resources"
-            multiple
-            placeholder="选择相关 VPS 实例"
-            :filter="filterOption"
-            filterable
-            clearable
-            size="large"
-          >
-            <t-option v-for="{label, region, cpu, memory, disk, bandwidth, value} in vpsOptions" :key="value" :value="value" :label="label" style="height:auto;line-height:22px">
-              <div class="vps-option">
-                <div class="vps-option-header">
-                  <span class="vps-option-name">{{ label }}</span>
-                  <StatusLabel size="small">{{ region }}</StatusLabel>
-                </div>
-                <div class="vps-option-specs">
-                  <span>{{ cpu }}核</span>
-                  <span>{{ memory }}GB</span>
-                  <span>{{ disk }}GB</span>
-                  <span>{{ bandwidth }}Mbps</span>
-                </div>
-              </div>
-            </t-option>
-          </t-select>
-        </t-form-item>
-      </t-form>
-    </t-dialog>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
-import { message, useBreakpoints } from "@/ui/feedback";
-import { Button as TButton, Table as TTable } from 'tdesign-vue-next';
-import { PlusIcon, RefreshIcon } from 'tdesign-icons-vue-next';
-import { listTickets, createTicket, listVps } from '@/services/user';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import dayjs from 'dayjs';
+import { FilterIcon, SearchIcon, AddIcon, RefreshIcon } from 'tdesign-icons-vue-next';
+import { listTickets, getTicketDetail, listVps, createTicket } from '@/services/user';
+import type { Ticket, VPSInstance } from '@/services/types';
 import { INPUT_LIMITS } from '@/constants/inputLimits';
+import { message } from '@/ui/feedback';
+import { vpsSpec } from '@/utils/vpsSpec';
 
+const route = useRoute();
 const router = useRouter();
-const formRef = ref();
-
+const labels: Record<string, string> = {
+  open: '已提交',
+  waiting_user: '待我回复',
+  waiting_admin: '待客服回复',
+  closed: '已关闭',
+};
+const stats = [['', '全部工单'], ...Object.entries(labels)];
+const ranges = [
+  [1, '今天'],
+  [7, '近 7 天'],
+  [30, '近 30 天'],
+  [0, '全部'],
+] as const;
+const tickets = ref<Ticket[]>([]);
 const loading = ref(false);
-const creating = ref(false);
-const createModalVisible = ref(false);
-const activeTab = ref('all');
+const failed = ref(false);
+const keyword = ref('');
+const status = ref('');
+const filters = ref(false);
+const duration = ref(0);
+const start = ref('');
+const end = ref('');
+const index = ref(1);
+const pageSize = ref(10);
+const resourceNames = ref<Record<number, string>>({});
+const date = (time?: string, short = false) =>
+  time ? dayjs(time).format(short ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm') : '—';
 
-const tickets = ref<any[]>([]);
-const vpsList = ref<any[]>([]);
-
-const pagination = reactive({
-  current: 1,
-  pageSize: 10,
-  total: 0,
+const candidates = computed(() =>
+  tickets.value.filter((ticket) => {
+    const day = date(ticket.created_at, true);
+    return (
+      (!status.value ||
+        (status.value === 'active' ? ticket.status !== 'closed' : ticket.status === status.value)) &&
+      (!start.value || day >= start.value) &&
+      (!end.value || day <= end.value)
+    );
+  }),
+);
+const filtered = computed(() => {
+  const q = keyword.value.trim().toLowerCase();
+  if (!q) return candidates.value;
+  return candidates.value.filter((t) =>
+    [`#${t.id}`, t.subject, resourceNames.value[t.id]].join(' ').toLowerCase().includes(q),
+  );
 });
-
-const form = ref({
-  subject: '',
-  content: '',
-  resources: [] as number[],
+const visible = computed(() =>
+  filtered.value.slice((index.value - 1) * pageSize.value, index.value * pageSize.value),
+);
+watch([keyword, status, start, end, pageSize], () => {
+  index.value = 1;
 });
+function setRange(n: number) {
+  duration.value = n;
+  start.value = n
+    ? dayjs()
+        .subtract(n - 1, 'day')
+        .format('YYYY-MM-DD')
+    : '';
+  end.value = n ? dayjs().format('YYYY-MM-DD') : '';
+}
+function reset() {
+  setRange(0);
+  status.value = '';
+  keyword.value = '';
+}
 
-const screens = useBreakpoints();
-const mobile = computed(() => !screens.value?.md);
-const columns = [
-  { colKey: 'id', title: '工单号', width: 95 },
-  { colKey: 'subject', title: '问题描述', minWidth: 175, ellipsis: true },
-  { colKey: 'status', title: '状态', width: 120 },
-  { colKey: 'resources', title: '关联资源数', width: 108 },
-  { colKey: 'created_at', title: '提交时间', width: 162 },
-  { colKey: 'updated_at', title: '最近更新', width: 162 },
-  { colKey: 'actions', title: '操作', width: 94 },
-];
-const tabOptions = [
-  { label: '全部工单', value: 'all' },
-  { label: '已提交', value: 'open' },
-  { label: '待我回复', value: 'waiting_user' },
-  { label: '待客服回复', value: 'waiting_admin' },
-  { label: '已关闭', value: 'closed' },
-];
-const counts = reactive<Record<string, number>>({});
-const statusText = (status: string) => tabOptions.find((item) => item.value === status)?.label || status;
+// User ticket lists support status and pagination only. Apply date and text filters across all pages.
+let generation = 0;
+onBeforeUnmount(() => {
+  generation++;
+});
+async function refresh() {
+  const id = ++generation;
+  loading.value = true;
+  failed.value = false;
+  const rows: Ticket[] = [];
+  try {
+    while (id === generation) {
+      const { data } = await listTickets({ limit: 100, offset: rows.length });
+      if (!data.items?.length) break;
+      rows.push(...data.items);
+      if (rows.length >= (data.total ?? rows.length)) break;
+    }
+    if (id !== generation) return;
+    index.value = 1;
+    resourceNames.value = {};
+    tickets.value = rows;
+  } catch {
+    if (id === generation) failed.value = true;
+  } finally {
+    if (id === generation) loading.value = false;
+  }
+}
+onMounted(refresh);
 
-const vpsOptions = computed(() =>
-  vpsList.value.map((v) => ({
-    label: v.name,
-    value: v.id,
-    region: v.region || '-',
-    cpu: v.cpu || 0,
-    memory: v.memory_gb || 0,
-    disk: v.disk_gb || 0,
-    bandwidth: v.bandwidth_mbps || 0,
-  })),
+// The list returns resource counts. Read names only for linked tickets on screen or included in a search.
+const searching = ref(false);
+const incomplete = ref(false);
+watch(
+  () => (keyword.value.trim() ? candidates.value : visible.value),
+  async (rows, _, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
+    const queue = rows.filter((t) => t.resource_count && resourceNames.value[t.id] === undefined);
+    searching.value = !!keyword.value.trim() && !!queue.length;
+    incomplete.value = false;
+    async function loadNames() {
+      while (!cancelled && queue.length) {
+        const row = queue.shift();
+        try {
+          const { data } = await getTicketDetail(row.id);
+          if (!cancelled)
+            resourceNames.value[row.id] = (data.resources || [])
+              .map((r) => r.resource_name || `VPS-${r.resource_id}`)
+              .join('、');
+        } catch {
+          if (!cancelled) incomplete.value = true;
+        }
+      }
+    }
+    await Promise.all([loadNames(), loadNames(), loadNames()]);
+    if (!cancelled) searching.value = false;
+  },
 );
 
-const filterOption = (input: string, option: any) => {
-  const searchText = input.toLowerCase();
-  option = vpsOptions.value.find(item=>item.value===option.value) || option;
-  return option.label?.toLowerCase().includes(searchText) || option.region?.toLowerCase().includes(searchText);
-};
-
-const formatDate = (date: string) => {
-  if (!date) return '-';
-  return new Date(date).toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-let requestId = 0;
-const fetchTickets = async () => {
-  const id = ++requestId;
-  const status = activeTab.value;
-  loading.value = true;
+const opened = ref(false);
+const creating = ref(false);
+const subject = ref('');
+const content = ref('');
+const selected = ref<number[]>([]);
+const servers = ref<VPSInstance[]>([]);
+const serverFilter = ref('');
+const loadingServers = ref(false);
+const serversFailed = ref(false);
+const options = computed(() =>
+  servers.value.map((v) => {
+    const access = v.access_info || {};
+    const ip = access.remote_ip || access.ip || access.public_ip || access.ipv4 || access.Ip || '';
+    const { cpu, memory_gb, disk_gb, bandwidth_mbps } = vpsSpec({ ...v });
+    const specs = [
+      v.region,
+      cpu && cpu + '核',
+      memory_gb && memory_gb + 'GB 内存',
+      disk_gb && disk_gb + 'GB 硬盘',
+      bandwidth_mbps && bandwidth_mbps + 'Mbps',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return { id: v.id, name: v.name || `VPS-${v.id}`, ip, specs };
+  }),
+);
+const serverMatches = computed(() =>
+  options.value.filter((v) =>
+    [v.name, v.id, v.ip, v.specs].join(' ').toLowerCase().includes(serverFilter.value.trim().toLowerCase()),
+  ),
+);
+let serverRequest = 0;
+async function showCreate() {
+  const id = ++serverRequest;
+  opened.value = true;
+  loadingServers.value = true;
+  serversFailed.value = false;
+  servers.value = [];
+  selected.value = [];
   try {
-    const res = await listTickets({
-      limit: pagination.pageSize,
-      offset: (pagination.current - 1) * pagination.pageSize,
-      status: status === 'all' ? undefined : status,
-    });
-    if (id !== requestId) return;
-    tickets.value = res.data?.items || [];
-    pagination.total = res.data?.total || 0;
-    counts[status] = pagination.total;
+    const { data } = await listVps();
+    if (id !== serverRequest) return;
+    servers.value = data.items || [];
+    const vpsId = Number(route.query.vps);
+    selected.value = servers.value.some((v) => v.id === vpsId) ? [vpsId] : [];
   } catch {
-    if (id === requestId) {
-      tickets.value = [];
-      pagination.total = 0;
-      message.error('获取工单失败，请刷新重试');
-    }
+    if (id === serverRequest) serversFailed.value = true;
   } finally {
-    if (id === requestId) loading.value = false;
+    if (id === serverRequest) loadingServers.value = false;
   }
-};
-// The API returns a per-filter total. Do not infer this from one page of tickets.
-let refreshId = 0;
-const refreshList = () => {
-  const id = ++refreshId;
-  const active = activeTab.value;
-  fetchTickets();
-  for (const { value } of tabOptions) {
-    if (value === active) continue;
-    delete counts[value];
-    listTickets({ status: value === 'all' ? undefined : value, limit: 1, offset: 0 })
-      .then(({ data }) => {
-        if (id === refreshId && activeTab.value !== value) counts[value] = data.total;
-      })
-      .catch(() => {
-        /* unknown counts stay blank; the list remains usable */
-      });
+}
+watch(
+  () => route.query.status,
+  (value) => {
+    status.value =
+      typeof value === 'string' && (value === 'active' || Object.keys(labels).includes(value)) ? value : '';
+  },
+  { immediate: true },
+);
+watch(
+  [() => route.query.new, () => route.query.vps],
+  ([create, vps]) => {
+    if (create || vps) showCreate();
+    else if (opened.value && !creating.value) dismiss();
+  },
+  { immediate: true },
+);
+function dismiss() {
+  serverRequest++;
+  opened.value = false;
+  subject.value = content.value = serverFilter.value = '';
+  selected.value = [];
+  if (route.query.new || route.query.vps) {
+    const { new: _, vps, ...query } = route.query;
+    router.replace({ path: '/console/tickets', query });
   }
-};
-const fetchVps = async () => {
-  try {
-    const res = await listVps();
-    vpsList.value = res.data?.items || [];
-  } catch (error) {
-    console.error('Failed to fetch VPS list:', error);
-  }
-};
-
-const handleTabChange = (value: string) => {
-  activeTab.value = value;
-  pagination.current = 1;
-  fetchTickets();
-};
-
-const handleTableChange = (pag: any) => {
-  pagination.current = pag.current;
-  pagination.pageSize = pag.pageSize;
-  fetchTickets();
-};
-
-const showCreateModal = () => {
-  fetchVps();
-  createModalVisible.value = true;
-};
-
-const resetForm = () => {
-  form.value = { subject: '', content: '', resources: [] };
-  formRef.value?.reset();
-};
-
-const handleCreate = async () => {
-  try {
-    if (await formRef.value?.validate() !== true) return;
-  } catch {
-    return;
-  }
-
+}
+async function create() {
+  if (creating.value || loadingServers.value || !subject.value.trim() || !content.value.trim()) return;
   creating.value = true;
   try {
-    if (String(form.value.subject || '').length > INPUT_LIMITS.TICKET_SUBJECT) {
-      message.error(`工单标题长度不能超过 ${INPUT_LIMITS.TICKET_SUBJECT} 个字符`);
-      return;
-    }
-    if (String(form.value.content || '').length > INPUT_LIMITS.TICKET_CONTENT) {
-      message.error(`工单内容长度不能超过 ${INPUT_LIMITS.TICKET_CONTENT} 个字符`);
-      return;
-    }
-    const payload: any = {
-      subject: form.value.subject,
-      content: form.value.content,
-    };
-    if (form.value.resources.length > 0) {
-      const nameMap = new Map(vpsList.value.map((item: any) => [item.id, item.name]));
-      payload.resources = form.value.resources.map((id) => ({
-        resource_type: 'vps',
-        resource_id: id,
-        resource_name: nameMap.get(id) || `VPS-${id}`,
-      }));
-    }
-    const res = await createTicket(payload);
-    message.success('工单创建成功');
-    createModalVisible.value = false;
-    resetForm();
-    router.push(`/console/tickets/${res.data.ticket.id}`);
-  } catch (error: any) {
-    message.error(error.response?.data?.error || '创建失败');
+    const resources = options.value
+      .filter((v) => selected.value.includes(v.id))
+      .map((v) => ({ resource_type: 'vps', resource_id: v.id, resource_name: v.name }));
+    const { data } = await createTicket({
+      subject: subject.value.trim(),
+      content: content.value.trim(),
+      resources,
+    });
+    opened.value = false;
+    message.success('工单已提交');
+    const path = '/console/tickets/' + data.ticket.id;
+    if (route.query.new || route.query.vps) await router.replace(path);
+    else await router.push(path);
+  } catch {
+    // The HTTP interceptor reports the error. Keep the draft for a retry.
   } finally {
     creating.value = false;
   }
-};
-
-onMounted(refreshList);
+}
 </script>
+<template>
+  <div class="yc-stack case-list">
+    <div class="yc-stats yc-card" aria-label="工单状态">
+      <button
+        v-for="[s, t] in stats"
+        :key="s"
+        :class="{ on: s === status }"
+        :aria-pressed="s === status"
+        @click="status = s"
+      >
+        <strong>{{ loading || failed ? '—' : tickets.filter((x) => !s || x.status === s).length }}</strong
+        >{{ t }}
+      </button>
+    </div>
+    <section class="yc-card">
+      <div class="yc-tools case-filter" :class="{ expanded: filters }">
+        <button
+          class="p-only p-filter"
+          :class="{ applied: status || start || end }"
+          :aria-expanded="filters"
+          @click="filters = !filters"
+        >
+          <FilterIcon />{{ filters ? '收起' : '筛选' }}
+        </button>
+        <div class="yc-options">
+          <button v-for="[n, t] in ranges" :key="n" :class="{ on: duration === n }" @click="setRange(n)">
+            {{ t }}
+          </button>
+        </div>
+        <div class="yc-row">
+          <input type="date" aria-label="开始日期" :max="end" v-model="start" @change="duration = -1" />
+          至
+          <input type="date" aria-label="结束日期" :min="start" v-model="end" @change="duration = -1" />
+        </div>
 
+        <TButton @click="showCreate"><AddIcon /> 提交工单</TButton
+        ><select v-model="status" aria-label="工单状态">
+          <option v-for="[s, t] in [...stats, ['active', '未结工单']]" :key="s" :value="s">
+            {{ t }}
+          </option></select
+        ><TInput clearable v-model="keyword" placeholder="工单号、标题或关联实例"
+          ><template #prefix-icon><SearchIcon /></template></TInput
+        ><button class="yc-link" @click="reset">重置</button>
+      </div>
+      <div class="yc-overflow">
+        <table class="yc-ticket-table">
+          <thead>
+            <tr>
+              <th>工单号</th>
+              <th>问题描述</th>
+              <th>状态</th>
+              <th>关联实例</th>
+              <th>提交时间</th>
+              <th>最近更新</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="t in visible" :key="t.id" @click="router.push('/console/tickets/' + t.id)">
+              <td>#{{ t.id }}</td>
+              <td class="yc-limit">
+                <router-link @click.stop :to="'/console/tickets/' + t.id">{{ t.subject }}</router-link>
+              </td>
+              <td>
+                <span class="yc-status" :class="t.status">{{ labels[t.status] || t.status }}</span>
+              </td>
+              <td class="yc-limit" :title="resourceNames[t.id]">
+                {{ resourceNames[t.id] || (t.resource_count ? t.resource_count + ' 个实例' : '—') }}
+              </td>
+              <td>{{ date(t.created_at) }}</td>
+              <td>{{ date(t.updated_at) }}</td>
+              <td>
+                <router-link @click.stop class="yc-link" :to="'/console/tickets/' + t.id"
+                  >查看详情</router-link
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="loading || searching" role="status" class="yc-empty">
+        正在加载{{ searching ? '关联实例' : '工单' }}…
+      </div>
+      <div v-else-if="failed || incomplete" role="alert" class="yc-empty">
+        {{ failed ? '获取工单失败' : '部分关联实例未能加载' }}　<button class="yc-link" @click="refresh">
+          重试
+        </button>
+      </div>
+      <div class="yc-empty" v-else-if="!filtered.length">
+        没有匹配的工单　<button class="yc-link" @click="reset">清空筛选</button>
+      </div>
+      <div class="yc-record">
+        <small
+          >共 {{ filtered.length }} 条记录　<button
+            class="yc-link"
+            aria-label="刷新"
+            title="刷新"
+            :disabled="loading"
+            @click="refresh"
+          >
+            <RefreshIcon /></button
+        ></small>
+        <div v-if="filtered.length > 10" class="yc-row">
+          <select v-model.number="pageSize" aria-label="每页条数">
+            <option v-for="size in [10, 20, 50, 100]" :value="size" :key="size">{{ size }} 条/页</option>
+          </select>
+          <button :disabled="index === 1" class="yc-link" @click="index--">上一页</button>{{ index }} /
+          {{ Math.ceil(filtered.length / pageSize)
+          }}<button class="yc-link" :disabled="index * pageSize >= filtered.length" @click="index++">
+            下一页
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <TDialog
+    v-model:visible="opened"
+    header="提交工单"
+    :confirm-btn="{ content: '提交工单', disabled: !subject.trim() || !content.trim() || loadingServers }"
+    :confirm-loading="creating"
+    :close-btn="!creating"
+    :cancel-btn="{ content: '取消', disabled: creating }"
+    :close-on-esc-keydown="!creating"
+    :close-on-overlay-click="false"
+    @confirm="create"
+    @close="dismiss"
+  >
+    <div class="yc-form">
+      <label
+        >问题标题
+        <TInput
+          v-model="subject"
+          :disabled="creating"
+          :maxlength="INPUT_LIMITS.TICKET_SUBJECT"
+          placeholder="请简要描述遇到的问题"
+        />
+      </label>
+      <label
+        >问题描述
+        <textarea
+          v-model="content"
+          :disabled="creating"
+          rows="5"
+          :maxlength="INPUT_LIMITS.TICKET_CONTENT"
+          placeholder="请描述问题发生的时间、现象与操作步骤，请勿发送密码或密钥"
+        ></textarea>
+      </label>
+      <div>
+        关联云服务器（选填）<small v-if="selected.length"> 已选 {{ selected.length }} 台</small>
+      </div>
+      <div v-if="loadingServers">正在加载实例…</div>
+      <div v-else-if="serversFailed">
+        实例加载失败　<button class="yc-link" @click="showCreate">重试</button>
+      </div>
+      <div v-else-if="!options.length">暂无可关联的实例</div>
+      <template v-else>
+        <TInput v-model="serverFilter" clearable placeholder="搜索实例名称、IP 或地域" />
+        <div class="yc-checks">
+          <label v-for="v in serverMatches" :key="v.id">
+            <input type="checkbox" :disabled="creating" :value="v.id" v-model="selected" />{{ v.name }}　{{
+              v.ip
+            }}
+            <small v-if="v.specs">{{ v.specs }}</small>
+          </label>
+          <span v-if="!serverMatches.length">没有匹配的实例</span>
+        </div>
+      </template>
+    </div>
+  </TDialog>
+</template>
 <style scoped>
-.ticket-stats,
-.ticket-panel {
-  background: var(--xh-surface);
-  border-radius: 3px;
-}
-.ticket-stats {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-bottom: 16px;
-}
-.ticket-stats button {
-  font: inherit;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  padding: 19px 0;
-  background: transparent;
-  color: var(--xh-text);
-  cursor: pointer;
-  position: relative;
-}
-.ticket-stats button + button:before {
-  content: '';
-  position: absolute;
-  top: 24%;
-  height: 52%;
-  left: 0;
-  border-left: 1px solid var(--xh-line);
-}
-.ticket-stats button:hover,
-.ticket-stats button[aria-pressed='true'] {
-  color: #1268ee;
-  background: linear-gradient(transparent, #1268ee09);
-}
-.ticket-stats button[aria-pressed='true'] {
-  border-color: #1268ee;
-}
-.ticket-stats button[aria-pressed='true']:after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: calc(50% - 5px);
-  border: 5px solid transparent;
-  border-bottom-color: #1268ee;
-}
-.ticket-stats strong {
-  display: block;
-  font:
-    bold 28px/1.5 Arial,
-    sans-serif;
-}
-.ticket-panel {
-  padding: 22px;
-  --td-bg-color-container: var(--xh-surface);
-  --td-text-color-primary: var(--xh-text);
-  --td-bg-color-secondarycontainer: var(--xh-bg);
-  --td-border-level-1-color: var(--xh-line);
-}
-.ticket-panel :deep(.t-table th) {
-  background: var(--xh-bg);
-  color: var(--xh-text);
-}
-.ticket-panel :deep(.t-table td) {
-  height: 48px;
-}
-.ticket-panel a {
-  color: #005ddd;
-}
-.ticket-toolbar,
-.ticket-footer,
-.ticket-item div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-}
-.ticket-toolbar {
-  margin-bottom: 18px;
-}
-.ticket-footer {
-  margin-top: 14px;
-  font-size: 13px;
-  opacity: 0.8;
-  flex-wrap: wrap;
-}
-.ticket-status {
-  color: #1268ee;
-}
-.ticket-status:before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  background: currentColor;
-  border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: 2px;
-}
-.ticket-status[data-status='waiting_user'] {
-  color: #d56b00;
-}
-.ticket-status[data-status='closed'] {
-  color: #8591a5;
-}
-.ticket-panel .ticket-item {
-  display: block;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--xh-line);
-  color: var(--xh-text);
-  font-size: 13px;
-}
-.ticket-item b {
-  display: block;
-  font-size: 15px;
-  margin: 7px 0;
+.yc-checks label {
   overflow-wrap: anywhere;
 }
-.ticket-item small {
-  font-size: 12px;
-  opacity: 0.72;
+.yc-checks small {
+  display: block;
+  padding-left: 21px;
+  color: var(--td-text-color-secondary);
 }
-@media (max-width: 650px) {
-  .ticket-stats button {
-    font-size: 12px;
-    padding: 12px 0;
-  }
-  .ticket-stats strong {
-    font-size: 21px;
-  }
-  .ticket-panel {
-    padding: 14px;
-  }
-  .ticket-toolbar {
-    margin-bottom: 4px;
-  }
-  .ticket-stats {
-    margin-bottom: 10px;
-    overflow-x: auto;
-    grid-template-columns: repeat(5, minmax(64px, 1fr));
-  }
+.yc-record, .yc-record .yc-row {
+  flex-wrap: wrap;
+  row-gap: 8px;
 }
-.vps-option {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 4px 0;
-}
-
-.vps-option-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.vps-option-name {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: 14px;
-}
-
-.vps-option-specs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-/* Modal Form */
-:deep(.t-form__item) {
-  margin-bottom: 20px;
-}
-
-:deep(.t-form__label > label) {
-  font-weight: 500;
-}
-
-/* Responsive */
 </style>

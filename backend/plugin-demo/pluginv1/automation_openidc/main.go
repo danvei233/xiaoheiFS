@@ -17,18 +17,8 @@ import (
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
-// pluginLog 插件日志，写入当前目录下的 plugin.log 文件
-var pluginLog *log.Logger
-
-func initLogger() {
-	f, err := os.OpenFile("plugin.log", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
-	if err != nil {
-		// 如果无法写文件，回退到 stderr
-		pluginLog = log.New(os.Stderr, "[openidc] ", log.LstdFlags)
-		return
-	}
-	pluginLog = log.New(f, "[openidc] ", log.LstdFlags)
-}
+// Let the host supervise output. Never append unbounded plugin.log files.
+var pluginLog = log.New(os.Stderr, "[openidc] ", log.LstdFlags)
 
 // ---- 配置 ----
 
@@ -157,7 +147,7 @@ func (s *coreServer) GetManifest(_ context.Context, _ *pluginv1.Empty) (*pluginv
 	return &pluginv1.Manifest{
 		PluginId:    "openidc_default",
 		Name:        "OpenIDCS Automation (Built-in)",
-		Version:     "0.1.0",
+		Version:     "0.1.3",
 		Description: "Built-in OpenIDCS-Client automation plugin (catalog + lifecycle + port_mapping + backup + catalog_writeback).",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{
@@ -227,7 +217,6 @@ func (s *coreServer) ValidateConfig(_ context.Context, req *pluginv1.ValidateCon
 }
 
 func (s *coreServer) Init(_ context.Context, req *pluginv1.InitRequest) (*pluginv1.InitResponse, error) {
-	pluginLog.Printf("Init called, instance_id=%q, config_json=%s", req.GetInstanceId(), req.GetConfigJson())
 	if strings.TrimSpace(req.GetConfigJson()) != "" {
 		var cfg config
 		if err := json.Unmarshal([]byte(req.GetConfigJson()), &cfg); err != nil {
@@ -235,8 +224,6 @@ func (s *coreServer) Init(_ context.Context, req *pluginv1.InitRequest) (*plugin
 			return &pluginv1.InitResponse{Ok: false, Error: "invalid config"}, nil
 		}
 		s.cfg = cfg
-		pluginLog.Printf("Init: config loaded, base_url=%q, api_key_len=%d, dry_run=%v",
-			cfg.BaseURL, len(cfg.APIKey), cfg.DryRun)
 	} else {
 		pluginLog.Printf("Init: config_json is empty, using existing config")
 	}
@@ -246,7 +233,6 @@ func (s *coreServer) Init(_ context.Context, req *pluginv1.InitRequest) (*plugin
 }
 
 func (s *coreServer) ReloadConfig(_ context.Context, req *pluginv1.ReloadConfigRequest) (*pluginv1.ReloadConfigResponse, error) {
-	pluginLog.Printf("ReloadConfig called, config_json=%s", req.GetConfigJson())
 	var cfg config
 	if err := json.Unmarshal([]byte(req.GetConfigJson()), &cfg); err != nil {
 		pluginLog.Printf("ReloadConfig: unmarshal failed: %v", err)
@@ -254,8 +240,6 @@ func (s *coreServer) ReloadConfig(_ context.Context, req *pluginv1.ReloadConfigR
 	}
 	s.cfg = cfg
 	s.updatedAt = time.Now()
-	pluginLog.Printf("ReloadConfig: config reloaded, base_url=%q, api_key_len=%d, dry_run=%v",
-		cfg.BaseURL, len(cfg.APIKey), cfg.DryRun)
 	return &pluginv1.ReloadConfigResponse{Ok: true}, nil
 }
 
@@ -275,7 +259,6 @@ func (s *coreServer) Health(_ context.Context, req *pluginv1.HealthCheckRequest)
 
 // newClient 创建 HTTP 客户端
 func (s *coreServer) newClient() (*Client, error) {
-	pluginLog.Printf("newClient: base_url=%q, api_key_len=%d", s.cfg.BaseURL, len(s.cfg.APIKey))
 	if strings.TrimSpace(s.cfg.BaseURL) == "" || strings.TrimSpace(s.cfg.APIKey) == "" {
 		pluginLog.Printf("newClient: ERROR - base_url or api_key is empty!")
 		return nil, fmt.Errorf("missing config: base_url/api_key required")
@@ -1782,7 +1765,6 @@ func parseTimeToUnix(s string) int64 {
 // ---- main ----
 
 func main() {
-	initLogger()
 	pluginLog.Printf("plugin starting, pid=%d", os.Getpid())
 	ids := newIDStore()
 	core := &coreServer{ids: ids}

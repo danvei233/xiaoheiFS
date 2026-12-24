@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	appshared "xiaoheiplay/internal/app/shared"
 )
 
 type Manifest struct {
@@ -18,10 +20,8 @@ type Manifest struct {
 		SMS *struct {
 			Send bool `json:"send"`
 		} `json:"sms,omitempty"`
-		Payment *struct {
-			Methods []string `json:"methods"`
-		} `json:"payment,omitempty"`
-		KYC *struct {
+		Payment *appshared.PluginPaymentCapability `json:"payment,omitempty"`
+		KYC     *struct {
 			Start       bool `json:"start"`
 			QueryResult bool `json:"query_result"`
 		} `json:"kyc,omitempty"`

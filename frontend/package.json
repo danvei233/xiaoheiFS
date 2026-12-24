@@ -9,7 +9,6 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@ant-design/icons-vue": "^7.0.0",
     "@ckeditor/ckeditor5-vue": "^7.3.0",
     "@tinymce/tinymce-vue": "^6.3.0",
     "@tiptap/extension-image": "3.35.2",
@@ -17,12 +16,12 @@
     "@tiptap/starter-kit": "3.35.2",
     "@tiptap/vue-3": "3.35.2",
     "@vueup/vue-quill": "^1.2.0",
-    "ant-design-vue": "^4.2.1",
     "axios": "^1.13.5",
     "ckeditor5": "^47.3.0",
     "dayjs": "^1.11.10",
     "dompurify": "3.5.1",
     "echarts": "^5.5.0",
+    "marked": "15.0.12",
     "pinia": "^2.1.7",
     "qrcode": "^1.5.4",
     "quill": "^2.0.3",

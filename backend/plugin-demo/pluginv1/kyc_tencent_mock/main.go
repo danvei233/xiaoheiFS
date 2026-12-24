@@ -37,7 +37,7 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	return &pluginv1.Manifest{
 		PluginId:    "tencent_kyc",
 		Name:        "Tencent Cloud FaceID",
-		Version:     "1.0.0",
+		Version:     "1.0.1",
 		Description: "Tencent Cloud FaceID DetectAuth/GetDetectInfo flow (H5).",
 		Kyc:         &pluginv1.KycCapability{Start: true, QueryResult: true},
 	}, nil

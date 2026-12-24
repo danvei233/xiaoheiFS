@@ -1,0 +1,21 @@
+{
+ "title":"魔方云主控",
+ "type":"object",
+ "properties":{
+ "api_mode":{"type":"string","enum":["dcims","legacy"],"title":"接口模式","default":"dcims"},
+ "catalog_namespace":{"type":"integer","title":"目录编号空间","description":"不同上游使用不同编号。0 保留历史 ID，同步后请勿变更。","minimum":0,"maximum":9999,"default":0},
+    "base_url":{"type":"string","title":"主控地址（不含 /api/v1 或 /v1）"},
+ "account":{"type":"string","title":"AppID 或旧版用户名"},
+ "secret":{"type":"string","format":"password","title":"AppSecret 或旧版密码"},
+ "server_group_id":{"type":"integer","title":"DCIMS 服务器分组 ID","minimum":0},
+ "line_name":{"type":"string","title":"DCIMS 分组名称","default":"魔方云"},
+ "client_id":{"type":"integer","title":"旧版上游客户 ID","minimum":0},
+ "agent_account":{"type":"boolean","title":"旧版代理账号","default":false},
+ "ip_group":{"type":"integer","title":"IP 分组","minimum":0,"default":0},
+ "ip_num":{"type":"integer","title":"IPv4 数量","minimum":0,"default":1},
+ "remote_port":{"type":"integer","title":"远程端口","default":22,"minimum":1,"maximum":65535},
+ "local_billing":{"type":"boolean","title":"仅由小黑管理到期时间（主控须无独立到期策略）","default":false},
+ "timeout_sec":{"type":"integer","title":"单次请求超时（秒）","default":15,"minimum":1,"maximum":90}
+ },
+ "required":["api_mode","base_url","account","secret"]
+}

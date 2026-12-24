@@ -22,6 +22,7 @@ import (
 )
 
 type Middleware struct {
+	orderLimiter  rateLimiter
 	jwtSecret     []byte
 	apiKeys       *appapikey.Service
 	userAPIKeys   *appuserapikey.Service
@@ -34,6 +35,7 @@ type Middleware struct {
 
 func NewMiddleware(jwtSecret string, apiKeys *appapikey.Service, userAPIKeys *appuserapikey.Service, permissionSvc *apppermission.Service, authSvc AuthService, settingsSvc SettingsService) *Middleware {
 	return &Middleware{
+
 		jwtSecret:     []byte(jwtSecret),
 		apiKeys:       apiKeys,
 		userAPIKeys:   userAPIKeys,
@@ -298,6 +300,7 @@ func (m *Middleware) RequireUserAPIKeySigned() gin.HandlerFunc {
 		c.Set("user_id", key.UserID)
 		c.Set("role", "user")
 		c.Set("user_api_key_id", key.ID)
+		c.Set("panel_scope_denied", !appuserapikey.AllowsPanel(key))
 		c.Set("actor_mode", string(domain.RequestActorModeUserAPIKey))
 		c.Set("request_actor", domain.RequestActor{
 			Mode:         domain.RequestActorModeUserAPIKey,
@@ -576,5 +579,22 @@ func isAdminSelfPass(c *gin.Context, permission string, userID int64) bool {
 		return parsed == userID
 	default:
 		return false
+	}
+}
+
+// The authenticated user ID is shared by browser, app and signed reseller requests.
+func (m *Middleware) LimitOrderWrites(group string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		limit := 5
+		if group == "pay" {
+			limit = 10
+		}
+		if !m.orderLimiter.Allow(group+":"+strconv.FormatInt(getUserID(c), 10), limit, time.Minute) {
+			c.Header("Retry-After", "60")
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": domain.ErrOrderWriteRate.Error()})
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+		c.Next()
 	}
 }

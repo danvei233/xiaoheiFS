@@ -54,6 +54,32 @@ func TestAdminFlow_E2E(t *testing.T) {
 
 	planGroupID := createPlanGroup(t, env, token, regionID)
 	pkgID := createPackage(t, env, token, planGroupID)
+	pkgPath := "/admin/api/v1/packages/" + testutil.Itoa(pkgID)
+	for _, tc := range []struct {
+		payload map[string]any
+		code    int
+		mode    string
+	}{
+		{map[string]any{"price_sync": "bad"}, 400, ""},
+		{map[string]any{"price_sync": "follow", "price_percent": 125}, 400, ""},
+		{map[string]any{"integration_package_id": 20, "price_sync": "follow", "price_percent": 125}, 200, "follow"},
+		{map[string]any{"price_percent": -1}, 400, ""},
+		{map[string]any{"monthly_price": 10.51}, 200, "manual"},
+	} {
+		resp := testutil.DoJSON(t, env.Router, http.MethodPatch, pkgPath, tc.payload, token)
+		if resp.Code != tc.code {
+			t.Fatalf("package pricing %v: %d %s", tc.payload, resp.Code, resp.Body)
+		}
+		if tc.code == 200 {
+			var result struct {
+				Mode    string `json:"price_sync"`
+				Percent int    `json:"price_percent"`
+			}
+			if json.Unmarshal(resp.Body.Bytes(), &result) != nil || result.Mode != tc.mode || result.Percent != 125 {
+				t.Fatal(result)
+			}
+		}
+	}
 	if pkgID == 0 {
 		t.Fatalf("package id missing")
 	}

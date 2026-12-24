@@ -13,15 +13,21 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
+	"xiaoheiplay/internal/domain"
 )
 
 type Client struct {
+	dryRun      bool
+	catalog     *catalog
+	lastStatus  int
+	taskID      string
 	baseURL     string
 	openAKID    string
 	openSecret  string
@@ -54,7 +60,7 @@ func NewClient(baseURL, openAKID, openSecret, adminAPIKey string, priceRate floa
 		adminAPIKey: strings.TrimSpace(adminAPIKey),
 		priceRate:   priceRate,
 		goodsTypeID: goodsTypeID,
-		http:        &http.Client{Timeout: timeout},
+		http:        &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 }
 
@@ -105,9 +111,12 @@ type imageDTO struct {
 }
 
 type vpsDTO struct {
+	OrderItemID          int64          `json:"order_item_id"`
+	GoodsTypeID          int64          `json:"goods_type_id"`
 	ID                   int64          `json:"id"`
 	Name                 string         `json:"name"`
 	Status               string         `json:"status"`
+	AdminStatus          string         `json:"admin_status"`
 	AutomationState      int            `json:"automation_state"`
 	CPU                  int            `json:"cpu"`
 	MemoryGB             int            `json:"memory_gb"`
@@ -121,6 +130,11 @@ type vpsDTO struct {
 	ExpireAt             *time.Time     `json:"expire_at"`
 	AccessInfo           map[string]any `json:"access_info"`
 	CreatedAt            time.Time      `json:"created_at"`
+	Capabilities         struct {
+		Automation struct {
+			Features []string `json:"features"`
+		} `json:"automation"`
+	} `json:"capabilities"`
 }
 
 func (c *Client) ListAreas(ctx context.Context) ([]appshared.AutomationArea, error) {
@@ -160,18 +174,12 @@ func (c *Client) ListLines(ctx context.Context) ([]appshared.AutomationLine, err
 }
 
 func (c *Client) ListImages(ctx context.Context, lineID int64) ([]appshared.AutomationImage, error) {
-	q := map[string]string{}
-	if lineID > 0 {
-		q["line_id"] = strconv.FormatInt(lineID, 10)
-	}
-	var resp struct {
-		Items []imageDTO `json:"items"`
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/system-images", q, nil, &resp); err != nil {
+	images, err := c.images(ctx, lineID)
+	if err != nil {
 		return nil, err
 	}
-	out := make([]appshared.AutomationImage, 0, len(resp.Items))
-	for _, it := range resp.Items {
+	out := make([]appshared.AutomationImage, 0, len(images))
+	for _, it := range images {
 		if !it.Enabled {
 			continue
 		}
@@ -203,18 +211,12 @@ func (c *Client) ListProducts(ctx context.Context, lineID int64) ([]appshared.Au
 		planByID[pid] = p
 		planIDs[pid] = struct{}{}
 	}
-	var resp struct {
-		Items []packageDTO `json:"items"`
-	}
-	query := map[string]string{}
-	if c.goodsTypeID > 0 {
-		query["goods_type_id"] = strconv.FormatInt(c.goodsTypeID, 10)
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/packages", query, nil, &resp); err != nil {
+	data, err := c.loadCatalog(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]appshared.AutomationProduct, 0)
-	for _, pkg := range resp.Items {
+	for _, pkg := range data.Packages {
 		if _, ok := planIDs[pkg.PlanGroupID]; !ok {
 			continue
 		}
@@ -249,42 +251,41 @@ func (c *Client) CreateHost(ctx context.Context, req appshared.AutomationCreateH
 	if err != nil {
 		return appshared.AutomationCreateHostResult{}, err
 	}
-	systemID, err := c.pickSystemID(ctx, req.LineID, req.OS)
+	systemID, err := c.pickSystemID(ctx, req.LineID, req.ImageID, req.OS)
 	if err != nil {
 		return appshared.AutomationCreateHostResult{}, err
 	}
-	months := 1
-	if req.ExpireTime.After(time.Now()) {
-		months = int(math.Ceil(req.ExpireTime.Sub(time.Now()).Hours() / 24.0 / 30.0))
-		if months <= 0 {
-			months = 1
-		}
+	months := monthsBetween(time.Now(), req.ExpireTime)
+	cycleID, qty, err := c.billing(months)
+	if err != nil {
+		return appshared.AutomationCreateHostResult{}, err
 	}
 	body := map[string]any{
 		"items": []map[string]any{{
 			"package_id": pkg.ID,
 			"system_id":  systemID,
 			"spec": map[string]any{
-				"add_cores":       spec.AddCores,
-				"add_mem_gb":      spec.AddMemGB,
-				"add_disk_gb":     spec.AddDiskGB,
-				"add_bw_mbps":     spec.AddBWMbps,
-				"duration_months": months,
+				"add_cores":        spec.AddCores,
+				"add_mem_gb":       spec.AddMemGB,
+				"add_disk_gb":      spec.AddDiskGB,
+				"add_bw_mbps":      spec.AddBWMbps,
+				"billing_cycle_id": cycleID, "cycle_qty": qty, "duration_months": months,
 			},
 			"qty": 1,
 		}},
 	}
-	var createResp map[string]any
-	if err := c.openJSON(ctx, http.MethodPost, "/api/v1/open/orders/instant/create", nil, body, &createResp); err != nil {
+	var created orderResult
+	if err := c.openJSON(ctx, "POST", "/api/v1/open/orders/instant/create", nil, body, &created); err != nil {
 		return appshared.AutomationCreateHostResult{}, err
 	}
-	inst, err := c.findNewestVPS(ctx, pkg.ID, systemID, req.HostName)
-	if err != nil {
-		return appshared.AutomationCreateHostResult{}, err
+	if created.Order.ID <= 0 || len(created.Items) != 1 || created.Items[0].ID <= 0 || created.Items[0].PackageID != pkg.ID || created.Items[0].SystemID != systemID {
+		return appshared.AutomationCreateHostResult{}, fmt.Errorf("开通结果未知，订单明细不匹配")
 	}
-	return appshared.AutomationCreateHostResult{HostID: inst.ID, Raw: createResp}, nil
+	item := created.Items[0].ID
+	c.taskID = fmt.Sprintf("xh-create:%d:%d", created.Order.ID, item)
+	host, _ := c.findItem(ctx, item)
+	return appshared.AutomationCreateHostResult{HostID: host}, nil
 }
-
 func (c *Client) GetHostInfo(ctx context.Context, hostID int64) (appshared.AutomationHostInfo, error) {
 	inst, err := c.getVPS(ctx, hostID)
 	if err != nil {
@@ -304,6 +305,8 @@ func (c *Client) GetHostInfo(ctx context.Context, hostID int64) (appshared.Autom
 		VNCPassword:   toString(inst.AccessInfo["vnc_password"]),
 		OSPassword:    toString(inst.AccessInfo["os_password"]),
 		ExpireAt:      inst.ExpireAt,
+
+		UpstreamPanelAvailable: !c.dryRun && inst.panelAvailable(),
 	}
 	return info, nil
 }
@@ -345,12 +348,26 @@ func (c *Client) ResetOSPassword(ctx context.Context, hostID int64, password str
 	return c.openJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/open/vps/%d/reset-os-password", hostID), nil, body, nil)
 }
 func (c *Client) RenewHost(ctx context.Context, hostID int64, nextDueDate time.Time) error {
-	months := int(math.Ceil(nextDueDate.Sub(time.Now()).Hours() / 24.0 / 30.0))
+	inst, err := c.getVPS(ctx, hostID)
+	if err != nil {
+		return err
+	}
+	if inst.ExpireAt == nil {
+		return fmt.Errorf("missing upstream expiry")
+	}
+	start := *inst.ExpireAt
+	if !nextDueDate.After(start) {
+		return nil
+	}
+	if now := time.Now(); start.Before(now) {
+		start = now
+	}
+	months := monthsBetween(start, nextDueDate)
 	if months <= 0 {
-		months = 1
+		return fmt.Errorf("invalid renewal date")
 	}
 	body := map[string]any{"vps_id": hostID, "duration_months": months}
-	return c.openJSON(ctx, http.MethodPost, "/api/v1/open/orders/instant/renew", nil, body, nil)
+	return c.submitOrder(ctx, "renew", body)
 }
 
 func (c *Client) ElasticUpdate(ctx context.Context, req appshared.AutomationElasticUpdateRequest) error {
@@ -378,6 +395,9 @@ func (c *Client) ElasticUpdate(ctx context.Context, req appshared.AutomationElas
 	if req.Bandwidth != nil {
 		targetBW = *req.Bandwidth
 	}
+	if targetCPU < pkg.Cores || targetMem < pkg.MemoryGB || targetDisk < pkg.DiskGB || targetBW < pkg.BandwidthMbps || req.PortNum != nil && *req.PortNum != inst.PortNum {
+		return fmt.Errorf("target below package minimum or unsupported port change")
+	}
 	spec := map[string]any{
 		"add_cores":   maxInt(targetCPU-pkg.Cores, 0),
 		"add_mem_gb":  maxInt(targetMem-pkg.MemoryGB, 0),
@@ -390,48 +410,66 @@ func (c *Client) ElasticUpdate(ctx context.Context, req appshared.AutomationElas
 		"target_package_id": pkg.ID,
 		"reset_addons":      false,
 	}
-	return c.openJSON(ctx, http.MethodPost, "/api/v1/open/orders/instant/resize", nil, body, nil)
+	return c.submitOrder(ctx, "resize", body)
 }
 
 func (c *Client) LockHost(ctx context.Context, hostID int64) error {
 	if strings.TrimSpace(c.adminAPIKey) != "" {
+		if _, err := c.getVPS(ctx, hostID); err != nil {
+			return err
+		}
 		return c.adminJSON(ctx, http.MethodPost, fmt.Sprintf("/admin/api/v1/vps/%d/lock", hostID), nil, nil, nil)
 	}
-	return c.ShutdownHost(ctx, hostID)
+	return fmt.Errorf("admin_api_key required for lock")
 }
 
 func (c *Client) UnlockHost(ctx context.Context, hostID int64) error {
 	if strings.TrimSpace(c.adminAPIKey) != "" {
+		if _, err := c.getVPS(ctx, hostID); err != nil {
+			return err
+		}
 		return c.adminJSON(ctx, http.MethodPost, fmt.Sprintf("/admin/api/v1/vps/%d/unlock", hostID), nil, nil, nil)
 	}
-	return c.StartHost(ctx, hostID)
+	return fmt.Errorf("admin_api_key required for unlock")
 }
 
 func (c *Client) DeleteHost(ctx context.Context, hostID int64) error {
 	if strings.TrimSpace(c.adminAPIKey) == "" {
 		return fmt.Errorf("admin_api_key required for delete")
 	}
+	if _, err := c.getVPS(ctx, hostID); err != nil {
+		return err
+	}
 	return c.adminJSON(ctx, http.MethodPost, fmt.Sprintf("/admin/api/v1/vps/%d/delete", hostID), nil, nil, nil)
 }
 
-func (c *Client) GetPanelURL(ctx context.Context, hostName string, panelPassword string) (string, error) {
-	_ = panelPassword
-	items, err := c.listVPS(ctx)
+func (inst vpsDTO) panelAvailable() bool {
+	return inst.Status != "locked" && inst.Status != "expired_locked" && inst.AdminStatus != "locked" &&
+		inst.AutomationState != 10 && slices.Contains(inst.Capabilities.Automation.Features, "panel_login")
+}
+
+// GetBoundPanelURL rechecks the immediate upstream binding and capabilities on
+// each click. The upstream resolves its own provider without sharing credentials.
+func (c *Client) GetBoundPanelURL(ctx context.Context, hostID int64) (string, error) {
+	if c.dryRun || c.goodsTypeID <= 0 || hostID <= 0 {
+		return "", appshared.ErrNotSupported
+	}
+	inst, err := c.getVPS(ctx, hostID)
 	if err != nil {
-		return "", err
+		return "", domain.ErrServiceUnavailable
 	}
-	name := strings.TrimSpace(hostName)
-	var hostID int64
-	for _, it := range items {
-		if strings.EqualFold(strings.TrimSpace(it.Name), name) {
-			hostID = it.ID
-			break
-		}
+	if !inst.panelAvailable() {
+		return "", appshared.ErrNotSupported
 	}
-	if hostID == 0 {
-		return "", fmt.Errorf("instance not found by name: %s", hostName)
+	link, err := c.openRedirect(ctx, http.MethodGet, fmt.Sprintf("/api/v1/open/vps/%d/panel", hostID), map[string]string{"format": "json"})
+	if err != nil {
+		return "", domain.ErrServiceUnavailable
 	}
-	return c.openRedirect(ctx, http.MethodGet, fmt.Sprintf("/api/v1/open/vps/%d/panel", hostID), nil)
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsAny(link, "\\\r\n\t ") {
+		return "", appshared.ErrInvalidInput
+	}
+	return link, nil
 }
 
 func (c *Client) GetVNCURL(ctx context.Context, hostID int64) (string, error) {
@@ -446,6 +484,9 @@ func (c *Client) GetMonitor(ctx context.Context, hostID int64) (appshared.Automa
 	var resp map[string]any
 	if err := c.openJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/open/vps/%d/monitor", hostID), nil, nil, &resp); err != nil {
 		return appshared.AutomationMonitor{}, err
+	}
+	if resp["monitor_error"] != nil {
+		return appshared.AutomationMonitor{}, fmt.Errorf("upstream monitoring unavailable")
 	}
 	return appshared.AutomationMonitor{
 		CPUPercent:     int(toInt64(resp["cpu"])),
@@ -565,33 +606,19 @@ func (c *Client) DeleteFirewallRule(ctx context.Context, hostID int64, ruleID in
 }
 
 func (c *Client) listRegions(ctx context.Context) ([]regionDTO, error) {
-	var resp struct {
-		Items []regionDTO `json:"items"`
+	d, e := c.loadCatalog(ctx)
+	if e != nil {
+		return nil, e
 	}
-	query := map[string]string{}
-	if c.goodsTypeID > 0 {
-		query["goods_type_id"] = strconv.FormatInt(c.goodsTypeID, 10)
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/regions", query, nil, &resp); err != nil {
-		return nil, err
-	}
-	return resp.Items, nil
+	return d.Regions, nil
 }
-
 func (c *Client) listPlanGroups(ctx context.Context) ([]planGroupDTO, error) {
-	var resp struct {
-		Items []planGroupDTO `json:"items"`
+	d, e := c.loadCatalog(ctx)
+	if e != nil {
+		return nil, e
 	}
-	query := map[string]string{}
-	if c.goodsTypeID > 0 {
-		query["goods_type_id"] = strconv.FormatInt(c.goodsTypeID, 10)
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/plan-groups", query, nil, &resp); err != nil {
-		return nil, err
-	}
-	return resp.Items, nil
+	return d.Plans, nil
 }
-
 func (c *Client) listVPS(ctx context.Context) ([]vpsDTO, error) {
 	var resp struct {
 		Items []vpsDTO `json:"items"`
@@ -599,7 +626,13 @@ func (c *Client) listVPS(ctx context.Context) ([]vpsDTO, error) {
 	if err := c.openJSON(ctx, http.MethodGet, "/api/v1/open/vps", nil, nil, &resp); err != nil {
 		return nil, err
 	}
-	return resp.Items, nil
+	items := resp.Items[:0]
+	for _, v := range resp.Items {
+		if v.GoodsTypeID == c.goodsTypeID {
+			items = append(items, v)
+		}
+	}
+	return items, nil
 }
 
 func (c *Client) getVPS(ctx context.Context, id int64) (vpsDTO, error) {
@@ -607,42 +640,18 @@ func (c *Client) getVPS(ctx context.Context, id int64) (vpsDTO, error) {
 	if err := c.openJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/open/vps/%d", id), nil, nil, &out); err != nil {
 		return vpsDTO{}, err
 	}
+	if out.ID != id || c.goodsTypeID > 0 && out.GoodsTypeID != c.goodsTypeID {
+		return vpsDTO{}, fmt.Errorf("upstream VPS identity mismatch")
+	}
 	return out, nil
 }
 
-func (c *Client) findNewestVPS(ctx context.Context, packageID, systemID int64, preferredName string) (vpsDTO, error) {
-	items, err := c.listVPS(ctx)
-	if err != nil {
-		return vpsDTO{}, err
-	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].CreatedAt.After(items[j].CreatedAt) })
-	for _, it := range items {
-		if packageID > 0 && it.PackageID != packageID {
-			continue
-		}
-		if systemID > 0 && it.SystemID != systemID {
-			continue
-		}
-		if preferredName != "" && strings.EqualFold(it.Name, preferredName) {
-			return it, nil
-		}
-		return it, nil
-	}
-	return vpsDTO{}, fmt.Errorf("no upstream vps found after order")
-}
-
 func (c *Client) findPackageByID(ctx context.Context, id int64) (packageDTO, error) {
-	var resp struct {
-		Items []packageDTO `json:"items"`
-	}
-	query := map[string]string{}
-	if c.goodsTypeID > 0 {
-		query["goods_type_id"] = strconv.FormatInt(c.goodsTypeID, 10)
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/packages", query, nil, &resp); err != nil {
+	data, err := c.loadCatalog(ctx)
+	if err != nil {
 		return packageDTO{}, err
 	}
-	for _, it := range resp.Items {
+	for _, it := range data.Packages {
 		if it.ID == id {
 			return it, nil
 		}
@@ -669,24 +678,32 @@ func (c *Client) pickPackageForRequest(ctx context.Context, req appshared.Automa
 		}
 		planIDs[p.ID] = struct{}{}
 	}
-	var resp struct {
-		Items []packageDTO `json:"items"`
-	}
-	query := map[string]string{}
-	if c.goodsTypeID > 0 {
-		query["goods_type_id"] = strconv.FormatInt(c.goodsTypeID, 10)
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/packages", query, nil, &resp); err != nil {
+	data, err := c.loadCatalog(ctx)
+	if err != nil {
 		return packageDTO{}, appshared.CartSpec{}, err
 	}
+	ambiguous := false
 	bestIdx := -1
 	bestScore := int(^uint(0) >> 1)
 	bestSpec := appshared.CartSpec{}
-	for i, p := range resp.Items {
+	for i, p := range data.Packages {
 		if _, ok := planIDs[p.PlanGroupID]; !ok {
 			continue
 		}
 		if !p.Active || !p.Visible {
+			continue
+		}
+		external := p.IntegrationPackageID
+		if external == 0 {
+			external = p.ProductID
+		}
+		if external == 0 {
+			external = p.ID
+		}
+		if req.PackageID > 0 && req.PackageID != external {
+			continue
+		}
+		if p.CapacityRemaining == 0 {
 			continue
 		}
 		addCore := req.CPU - p.Cores
@@ -697,65 +714,51 @@ func (c *Client) pickPackageForRequest(ctx context.Context, req appshared.Automa
 			continue
 		}
 		score := addCore + addMem + addDisk + addBW
+		if score == bestScore && bestIdx >= 0 {
+			ambiguous = true
+		}
 		if score < bestScore {
+			ambiguous = false
 			bestScore = score
 			bestIdx = i
 			bestSpec = appshared.CartSpec{AddCores: addCore, AddMemGB: addMem, AddDiskGB: addDisk, AddBWMbps: addBW}
 		}
 	}
+	if ambiguous {
+		return packageDTO{}, appshared.CartSpec{}, fmt.Errorf("ambiguous package selection")
+	}
 	if bestIdx < 0 {
 		return packageDTO{}, appshared.CartSpec{}, fmt.Errorf("no upstream package can satisfy requested spec")
 	}
-	return resp.Items[bestIdx], bestSpec, nil
+	return data.Packages[bestIdx], bestSpec, nil
 }
 
-func (c *Client) pickSystemID(ctx context.Context, lineID int64, osName string) (int64, error) {
-	q := map[string]string{}
-	if lineID > 0 {
-		q["line_id"] = strconv.FormatInt(lineID, 10)
-	}
-	var resp struct {
-		Items []imageDTO `json:"items"`
-	}
-	if err := c.adminJSON(ctx, http.MethodGet, "/admin/api/v1/system-images", q, nil, &resp); err != nil {
+func (c *Client) pickSystemID(ctx context.Context, lineID, imageID int64, osName string) (int64, error) {
+	images, err := c.images(ctx, lineID)
+	if err != nil {
 		return 0, err
 	}
-	name := strings.ToLower(strings.TrimSpace(osName))
-	for _, it := range resp.Items {
-		if !it.Enabled {
+	var selected int64
+	for _, i := range images {
+		if !i.Enabled || i.ID <= 0 {
 			continue
 		}
-		if name != "" && strings.EqualFold(strings.TrimSpace(it.Name), osName) {
-			if it.ID > 0 {
-				return it.ID, nil
-			}
-			return it.ImageID, nil
-		}
-	}
-	for _, it := range resp.Items {
-		if !it.Enabled {
+		if imageID > 0 && imageID != i.ImageID && !(i.ImageID == 0 && i.ID == imageID) {
 			continue
 		}
-		if name != "" && strings.Contains(strings.ToLower(it.Name), name) {
-			if it.ID > 0 {
-				return it.ID, nil
-			}
-			return it.ImageID, nil
+		if imageID == 0 && !strings.EqualFold(strings.TrimSpace(osName), strings.TrimSpace(i.Name)) {
+			continue
 		}
-	}
-	for _, it := range resp.Items {
-		if it.Enabled {
-			if it.ID > 0 {
-				return it.ID, nil
-			}
-			if it.ImageID > 0 {
-				return it.ImageID, nil
-			}
+		if selected > 0 {
+			return 0, fmt.Errorf("ambiguous system image")
 		}
+		selected = i.ID
 	}
-	return 0, fmt.Errorf("no upstream image available")
+	if selected == 0 {
+		return 0, fmt.Errorf("requested image not available on upstream line")
+	}
+	return selected, nil
 }
-
 func (c *Client) openAction(ctx context.Context, hostID int64, action string) error {
 	return c.openJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/open/vps/%d/%s", hostID, action), nil, nil, nil)
 }
@@ -781,9 +784,20 @@ func (c *Client) openRedirect(ctx context.Context, method, path string, query ma
 		return "", err
 	}
 	defer resp.Body.Close()
+	// Updated nodes return JSON. Older nodes may still send a redirect.
+	// Both are handled in this single request without following the Location.
+	if resp.StatusCode == http.StatusOK && query["format"] == "json" {
+		var result struct {
+			URL string `json:"url"`
+		}
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if err != nil || json.Unmarshal(body, &result) != nil {
+			return "", appshared.ErrInvalidInput
+		}
+		return result.URL, nil
+	}
 	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusTemporaryRedirect {
-		b, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("unexpected redirect status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return "", fmt.Errorf("unexpected redirect status %d", resp.StatusCode)
 	}
 	loc := strings.TrimSpace(resp.Header.Get("Location"))
 	if loc == "" {
@@ -804,6 +818,7 @@ func (c *Client) openJSON(ctx context.Context, method, path string, query map[st
 }
 
 func (c *Client) doJSON(ctx context.Context, method, path string, query map[string]string, body any, signed bool, out any) error {
+	c.lastStatus = 0
 	var bodyBytes []byte
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -819,6 +834,9 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query map[stri
 	}
 	if len(bodyBytes) > 0 {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if path == "/api/v1/open/orders/instant/create" {
+		setCreateKey(ctx, req)
 	}
 	if signed {
 		ts := time.Now().UTC().Format(time.RFC3339)
@@ -838,22 +856,33 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query map[stri
 		return err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(resp.Body)
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		c.emitLog(ctx, method+" "+path, req, resp, nil, time.Since(start), err)
 		return err
 	}
 	c.emitLog(ctx, method+" "+path, req, resp, b, time.Since(start), nil)
-	if resp.StatusCode >= 400 {
-		return fmt.Errorf("http %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	c.lastStatus = resp.StatusCode
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if method != "GET" && resp.StatusCode >= 500 {
+			return fmt.Errorf("结果未知: upstream HTTP %d", resp.StatusCode)
+		}
+		var rejected struct{ Error string }
+		if json.Unmarshal(b, &rejected) == nil && rejected.Error != "" && len(rejected.Error) < 120 && !strings.ContainsAny(rejected.Error, "{}\n") {
+			return fmt.Errorf("upstream HTTP %d: %s", resp.StatusCode, rejected.Error)
+		}
+		return fmt.Errorf("upstream HTTP %d", resp.StatusCode)
 	}
 	if out == nil {
 		return nil
 	}
-	if len(bytes.TrimSpace(b)) == 0 {
-		return nil
+	if err := json.Unmarshal(b, out); err != nil {
+		if method != "GET" {
+			return fmt.Errorf("结果未知: invalid upstream response")
+		}
+		return err
 	}
-	return json.Unmarshal(b, out)
+	return nil
 }
 
 func (c *Client) buildURL(path string, query map[string]string) string {
@@ -991,38 +1020,9 @@ func (c *Client) emitLog(ctx context.Context, action string, req *http.Request, 
 	if c.logFn == nil {
 		return
 	}
-	headers := map[string]string{}
-	if req != nil {
-		for k, v := range req.Header {
-			headers[k] = strings.Join(v, ",")
-		}
-	}
-	respHeaders := map[string]string{}
 	status := 0
 	if resp != nil {
 		status = resp.StatusCode
-		for k, v := range resp.Header {
-			respHeaders[k] = strings.Join(v, ",")
-		}
 	}
-	message := "ok"
-	if err != nil {
-		message = err.Error()
-	}
-	c.logFn(ctx, HTTPLogEntry{
-		Action: action,
-		Request: map[string]any{
-			"method":  req.Method,
-			"url":     req.URL.String(),
-			"headers": headers,
-		},
-		Response: map[string]any{
-			"status":      status,
-			"headers":     respHeaders,
-			"body":        string(body),
-			"duration_ms": duration.Milliseconds(),
-		},
-		Success: err == nil,
-		Message: message,
-	})
+	c.logFn(ctx, HTTPLogEntry{Action: action, Response: map[string]any{"status": status, "duration_ms": duration.Milliseconds()}, Success: err == nil && status >= 200 && status < 300})
 }

@@ -10,6 +10,7 @@ const props = defineProps({
   rowKey: { type: [String, Function], default: 'id' },
   rowSelection: Object,
   scroll: Object,
+  tableLayout: { type: String, default: 'auto' },
   size: String,
   bordered: Boolean,
 });
@@ -115,7 +116,7 @@ const dataRows = computed(() =>
       :loading="loading"
       :bordered="bordered"
       hover
-      table-layout="auto"
+      :table-layout="tableLayout"
       :class="{ 'table-small': size === 'small' }"
       :max-height="scroll?.y"
       :size="size === 'small' ? 'small' : 'medium'"
@@ -125,7 +126,9 @@ const dataRows = computed(() =>
       @select-change="choose"
     />
     <t-loading v-else :loading="loading">
-      <t-empty v-if="!data.length" :description="slots.emptyText || '暂无数据'" />
+      <t-empty v-if="!data.length">
+        <template #title><slot name="emptyText">暂无数据</slot></template>
+      </t-empty>
       <div class="mobile-record" v-for="(row, i) in data" :key="rowId(row, i)">
         <t-checkbox v-if="rowSelection" :checked="selected.includes(rowId(row, i))" @change="(v) => select(row, i, v)"
           >选择</t-checkbox

@@ -3,17 +3,25 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	appshared "xiaoheiplay/internal/app/shared"
-	"xiaoheiplay/pkg/pluginsdk"
+	"xiaoheiplay/plugin-demo/upstream"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
 type config struct {
+	appshared.FinanceRefundConsent
+	EnableDCIMNAT    bool   `json:"enable_dcimcloud_nat"`
+	ExpectedClientID int64  `json:"expected_client_id"`
+	MaxOrderCents    int64  `json:"max_order_cents"`
+	Profile          string `json:"zjmf_profile"`
+	Mode             string `json:"api_mode"`
 	BaseURL          string `json:"base_url"`
 	Account          string `json:"account"`
 	APIPassword      string `json:"api_password"`
@@ -28,10 +36,12 @@ type config struct {
 	Retry            int    `json:"retry"`
 	DryRun           bool   `json:"dry_run"`
 	EnableCatalog    bool   `json:"enable_catalog_sync"`
-	EnableCreateHost bool   `json:"enable_create_host"`
+	EnableCreateHost *bool  `json:"enable_create_host"`
 }
 
 type coreServer struct {
+	mu      sync.Mutex
+	session *session
 	pluginv1.UnimplementedCoreServiceServer
 
 	cfg       config
@@ -43,19 +53,19 @@ func (s *coreServer) GetManifest(ctx context.Context, _ *pluginv1.Empty) (*plugi
 	_ = ctx
 	return &pluginv1.Manifest{
 		PluginId:    "mofang_openapi",
-		Name:        "Mofang OpenAPI Automation",
-		Version:     "0.1.0",
+		Name:        "魔方财务 · ZJMF / OpenAPI",
+		Version:     "0.2.1",
 		Description: "Mofang (ZJMF) OpenAPI automation plugin with JWT auth.",
 		Automation: &pluginv1.AutomationCapability{
 			Features: []pluginv1.AutomationFeature{
 				pluginv1.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC,
 				pluginv1.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE,
+				pluginv1.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING,
 			},
 			NotSupportedReasons: map[int32]string{
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING): "mofang openapi has no unified NAT mapping interface",
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_BACKUP):       "mofang openapi has no unified backup interface",
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT):     "mofang openapi has no unified snapshot interface",
-				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_FIREWALL):     "mofang openapi has no unified firewall interface",
+				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "mofang openapi has no unified backup interface",
+				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT): "mofang openapi has no unified snapshot interface",
+				int32(pluginv1.AutomationFeature_AUTOMATION_FEATURE_FIREWALL): "mofang openapi has no unified firewall interface",
 			},
 		},
 	}, nil
@@ -65,24 +75,32 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
 	_ = ctx
 	return &pluginv1.ConfigSchema{
 		JsonSchema: `{
-  "title": "Mofang OpenAPI Automation",
+  "title": "魔方财务 · ZJMF / OpenAPI",
   "type": "object",
   "properties": {
-    "base_url": { "type": "string", "title": "Base URL", "description": "e.g. https://mofang.example.com" },
-    "account": { "type": "string", "title": "OpenAPI Account", "description": "email or phone enabled for API login" },
-    "api_password": { "type": "string", "title": "OpenAPI Password", "format": "password", "description": "used for /v1/login_api" },
-    "product_id": { "type": "integer", "title": "Default Product ID", "description": "used by create-host flow", "default": 0, "minimum": 0 },
-    "billing_cycle": { "type": "string", "title": "Default Billing Cycle", "default": "monthly" },
-    "cancel_type": { "type": "string", "title": "Cancel Type", "default": "Immediate", "enum": ["Immediate", "Endofbilling"] },
-    "cancel_reason": { "type": "string", "title": "Cancel Reason", "default": "automation cancel request" },
-    "configoption_template": { "type": "object", "title": "ConfigOption Template", "description": "cart/products 的 configoption 模板，支持 {{cpu}}/{{memory_gb}}/{{disk_gb}}/{{bandwidth}}/{{host_name}}/{{sys_pwd}}" },
-    "customfield_template": { "type": "object", "title": "CustomField Template", "description": "cart/products 的 customfield 模板，支持同上占位符" },
-    "os_template": { "type": "object", "title": "OS Template", "description": "cart/products 的 os 模板，支持 {{os}}" },
-    "enable_catalog_sync": { "type": "boolean", "title": "Enable Catalog Sync", "default": true },
-    "enable_create_host": { "type": "boolean", "title": "Enable Create Host", "default": true },
-    "timeout_sec": { "type": "integer", "title": "Timeout (sec)", "default": 12, "minimum": 1, "maximum": 60 },
-    "retry": { "type": "integer", "title": "Retry", "default": 1, "minimum": 0, "maximum": 5 },
-    "dry_run": { "type": "boolean", "title": "Dry Run", "default": false }
+    "api_mode":{"type":"string","title":"接口模式（魔方财务选 zjmf）","enum":["v1","zjmf"],"default":"v1"},
+    "zjmf_profile":{"type":"string","title":"魔方财务接口（仅 zjmf）","enum":["module","module_v1","dcim"],"default":"dcim","description":"module 走通用模块。module_v1 用于提供 /v1 配置升级的旧站。dcim 保留机房接口。"},
+    "catalog_namespace":{"type":"integer","title":"目录编号空间","description":"不同上游使用不同编号。0 保留历史 ID，同步后请勿变更。","minimum":0,"maximum":9999,"default":0},
+    "base_url": { "type": "string", "title": "上游接口根地址", "description": "例如 https://finance.example.com，保留接口前缀，不填登录页" },
+    "account": { "type": "string", "title": "上游 API 账号", "description": "填写 API 管理页中启用的登录账号，例如邮箱或手机号" },
+    "api_password": { "type": "string", "title": "上游 API 密码", "format": "password", "description": "独立 API 密码" },
+    "force_enable_refund": {"type":"boolean","title":"强制开启魔方退款","description":"默认关闭。上游停用和退款可能不同步。开关影响共享本自动化实例的所有商品，仍须允许商品类型退款。","default":false},
+    "refund_confirmation": {"type":"string","title":"退款风险确认","x-confirm-for":"force_enable_refund","x-confirm-text":"我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"},
+    "enable_dcimcloud_nat": {"type":"boolean","title":"魔方云 NAT 转发（TCP）","description":"仅适用于 zjmf 的 module 或 module_v1，且实例提供 dcimcloud NAT 模块。外部端口留空时自动分配。","default":false},
+    "expected_client_id": {"type":"integer","title":"校验上游客户 ID","description":"仅 zjmf，填写后连接检查同时核对客户编号并查询余额。0 表示关闭。","default":0,"minimum":0},
+    "max_order_cents": {"type":"integer","title":"新购单笔上限（人民币分）","description":"仅 module_v1，须指定客户及商品编号。启用后核对购物车、报价及账单，0 使用原有下单流程。","default":0,"minimum":0},
+    "product_id": { "type": "integer", "title": "上游商品 PID", "description": "填最末级商品 PID。例：一级 1、二级 9、商品 35，填 35。0 同步全部可见商品，单笔限额须指定一个 PID。", "default": 0, "minimum": 0 },
+    "billing_cycle": { "type": "string", "title": "默认付款周期", "default": "monthly" },
+    "cancel_type": { "type": "string", "title": "申请停用时间", "default": "Immediate", "enum": ["Immediate", "Endofbilling"] },
+    "cancel_reason": { "type": "string", "title": "停用原因", "default": "automation cancel request" },
+    "configoption_template": { "type": "object", "title": "可配置选项模板", "description": "按商品填写 JSON 对象。键填配置项 ID，单选填子项 ID，数量可填 {{cpu}}、{{memory_gb}}、{{disk_gb}} 或 {{bandwidth}}。自动匹配时留空。" },
+    "customfield_template": { "type": "object", "title": "自定义字段模板", "description": "按上游要求填写字段 ID 和值，可用 {{host_name}}。无额外字段时留空。" },
+    "os_template": { "type": "object", "title": "系统镜像模板", "description": "已选择镜像时使用上游镜像子项 ID。仅无镜像 ID 时按需填写，支持 {{os}}。" },
+    "enable_catalog_sync": { "type": "boolean", "title": "允许目录同步", "default": true },
+    "enable_create_host": { "type": "boolean", "title": "允许自动下单开通", "description": "启用前请核对上游专用账号、购物车和计费选项。", "default": false },
+    "timeout_sec": { "type": "integer", "title": "单次请求超时（秒）", "default": 30, "minimum": 1, "maximum": 60 },
+    "retry": { "type": "integer", "title": "可重试操作的重试次数", "default": 1, "minimum": 0, "maximum": 5 },
+    "dry_run": { "type": "boolean", "title": "模拟执行（仅供测试）", "default": false }
   },
   "required": ["base_url","account","api_password"]
 }`,
@@ -94,12 +112,20 @@ func (s *coreServer) GetConfigSchema(ctx context.Context, _ *pluginv1.Empty) (*p
 
 func (s *coreServer) ValidateConfig(ctx context.Context, req *pluginv1.ValidateConfigRequest) (*pluginv1.ValidateConfigResponse, error) {
 	_ = ctx
-	var cfg config
-	if err := json.Unmarshal([]byte(req.GetConfigJson()), &cfg); err != nil {
-		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "invalid json"}, nil
+	cfg, err := parseConfigWithDefaults(req.GetConfigJson())
+	if err != nil {
+		return &pluginv1.ValidateConfigResponse{Ok: false, Error: err.Error()}, nil
 	}
 	if strings.TrimSpace(cfg.BaseURL) == "" || strings.TrimSpace(cfg.Account) == "" || strings.TrimSpace(cfg.APIPassword) == "" {
 		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "base_url/account/api_password required"}, nil
+	}
+	if cfg.ProductID < 0 || cfg.CancelType != "" && cfg.CancelType != "Immediate" && cfg.CancelType != "Endofbilling" {
+		return &pluginv1.ValidateConfigResponse{Error: "商品编号或取消策略无效"}, nil
+	}
+	for _, tmpl := range []any{cfg.ConfigOptionTmpl, cfg.CustomFieldTmpl, cfg.OSTmpl} {
+		if _, ok := tmpl.(map[string]any); !ok && tmpl != nil {
+			return &pluginv1.ValidateConfigResponse{Error: "配置模板必须是 JSON 对象"}, nil
+		}
 	}
 	if cfg.TimeoutSec < 0 || cfg.TimeoutSec > 60 {
 		return &pluginv1.ValidateConfigResponse{Ok: false, Error: "timeout_sec out of range"}, nil
@@ -110,13 +136,41 @@ func (s *coreServer) ValidateConfig(ctx context.Context, req *pluginv1.ValidateC
 	return &pluginv1.ValidateConfigResponse{Ok: true}, nil
 }
 
+func parseConfigWithDefaults(raw string) (config, error) {
+	cfg := config{EnableCatalog: true, Mode: "v1"}
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return cfg, err
+	}
+	switch cfg.Profile {
+	case "", "module", "module_v1", "dcim":
+	default:
+		return cfg, fmt.Errorf("invalid zjmf_profile")
+	}
+	if cfg.Mode != "" && cfg.Mode != "v1" && cfg.Mode != "zjmf" {
+		return cfg, fmt.Errorf("invalid api_mode")
+	}
+	if cfg.ForceEnableRefund && !cfg.Confirmed() {
+		return cfg, fmt.Errorf("请逐字输入完整的魔方退款风险确认声明")
+	}
+	if cfg.EnableDCIMNAT && (cfg.Mode != "zjmf" || (cfg.Profile != "module" && cfg.Profile != "module_v1")) {
+		return cfg, fmt.Errorf("魔方云 NAT 转发需要 zjmf 的 module 或 module_v1 模式")
+	}
+	if cfg.MaxOrderCents < 0 || cfg.ExpectedClientID < 0 || cfg.ExpectedClientID > 0 && cfg.Mode != "zjmf" || cfg.MaxOrderCents > 0 && (cfg.ExpectedClientID == 0 || cfg.ProductID <= 0 || cfg.Profile != "module_v1") {
+		return cfg, fmt.Errorf("限额下单需要 module_v1、客户编号及商品编号")
+	}
+	return cfg, nil
+}
 func (s *coreServer) Init(ctx context.Context, req *pluginv1.InitRequest) (*pluginv1.InitResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	if strings.TrimSpace(req.GetConfigJson()) != "" {
 		cfg, err := parseConfigWithDefaults(req.GetConfigJson())
 		if err != nil {
 			return &pluginv1.InitResponse{Ok: false, Error: "invalid config"}, nil
 		}
 		s.cfg = cfg
+		s.session = newSession()
 	}
 	s.instance = req.GetInstanceId()
 	s.updatedAt = time.Now()
@@ -124,36 +178,65 @@ func (s *coreServer) Init(ctx context.Context, req *pluginv1.InitRequest) (*plug
 }
 
 func (s *coreServer) ReloadConfig(ctx context.Context, req *pluginv1.ReloadConfigRequest) (*pluginv1.ReloadConfigResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	_ = ctx
 	cfg, err := parseConfigWithDefaults(req.GetConfigJson())
 	if err != nil {
 		return &pluginv1.ReloadConfigResponse{Ok: false, Error: "invalid config"}, nil
 	}
 	s.cfg = cfg
+	s.session = newSession()
 	s.updatedAt = time.Now()
 	return &pluginv1.ReloadConfigResponse{Ok: true}, nil
 }
 
 func (s *coreServer) Health(ctx context.Context, req *pluginv1.HealthCheckRequest) (*pluginv1.HealthCheckResponse, error) {
-	_ = ctx
-	msg := "ok"
-	if req.GetInstanceId() == "" || s.instance == "" {
-		msg = "not initialized"
+	s.mu.Lock()
+	initialized := req.GetInstanceId() != "" && s.instance != ""
+	verify := s.cfg.Mode == "zjmf" && s.cfg.ExpectedClientID > 0
+	s.mu.Unlock()
+	res := &pluginv1.HealthCheckResponse{Status: pluginv1.HealthStatus_HEALTH_STATUS_OK, Message: "ok", UnixMillis: time.Now().UnixMilli()}
+	if verify {
+		c, err := s.newClient()
+		if err != nil {
+			return nil, err
+		}
+		b, err := c.financeBalance(ctx)
+		if err != nil {
+			res.Status = pluginv1.HealthStatus_HEALTH_STATUS_ERROR
+			res.Message = err.Error()
+		} else {
+			res.Message = fmt.Sprintf("客户 %d · 余额 %s %d.%02d", c.expectedClientID, b.code, b.cents/100, b.cents%100)
+		}
+	} else if !initialized {
+		res.Message = "not initialized"
 	}
-	return &pluginv1.HealthCheckResponse{
-		Status:     pluginv1.HealthStatus_HEALTH_STATUS_OK,
-		Message:    msg,
-		UnixMillis: time.Now().UnixMilli(),
-	}, nil
+	return res, nil
 }
 
 func (s *coreServer) newClient() (*Client, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.session == nil {
+		s.session = newSession()
+	}
 	cfg := s.cfg
 	if strings.TrimSpace(cfg.BaseURL) == "" || strings.TrimSpace(cfg.Account) == "" || strings.TrimSpace(cfg.APIPassword) == "" {
 		return nil, fmt.Errorf("missing config")
 	}
 	timeout := time.Duration(cfg.TimeoutSec) * time.Second
-	return NewClient(
+	if timeout == 0 && cfg.Mode == "zjmf" {
+		timeout = 30 * time.Second
+	}
+	// Existing v1 instances defaulted to checkout enabled. ZJMF clears the
+	// dedicated cart and debits credit, so new integrations must opt in.
+	checkout := cfg.Mode != "zjmf"
+	if cfg.EnableCreateHost != nil {
+		checkout = *cfg.EnableCreateHost
+	}
+	c := NewClient(
 		cfg.BaseURL,
 		cfg.Account,
 		cfg.APIPassword,
@@ -165,9 +248,17 @@ func (s *coreServer) newClient() (*Client, error) {
 		cfg.CustomFieldTmpl,
 		cfg.OSTmpl,
 		cfg.EnableCatalog,
-		cfg.EnableCreateHost,
+		checkout,
 		timeout,
-	), nil
+	)
+	c.finance = cfg.Mode == "zjmf"
+	c.expectedClientID = cfg.ExpectedClientID
+	c.maxOrderCents = cfg.MaxOrderCents
+	c.profile = cfg.Profile
+	c.dcimNAT = cfg.EnableDCIMNAT && c.finance && (cfg.Profile == "module" || cfg.Profile == "module_v1")
+	c.session = s.session
+	c.dryRun = cfg.DryRun
+	return c, nil
 }
 
 func (s *coreServer) newClientWithTrace() (*Client, *HTTPLogEntry, error) {
@@ -183,76 +274,25 @@ func (s *coreServer) newClientWithTrace() (*Client, *HTTPLogEntry, error) {
 }
 
 func (s *coreServer) retry(fn func() error) error {
-	if s.cfg.Retry < 0 {
+	s.mu.Lock()
+	retries := s.cfg.Retry
+	s.mu.Unlock()
+	if retries < 0 {
 		return fn()
 	}
 	var err error
-	for i := 0; i <= s.cfg.Retry; i++ {
+	for i := 0; i <= retries; i++ {
 		err = fn()
-		if err == nil {
-			return nil
+		if err == nil || errors.Is(err, errFinanceAuth) {
+			return err
 		}
 	}
 	return err
 }
 
-func wrapHTTPTraceErr(err error, last *HTTPLogEntry) error {
-	if err == nil {
-		return nil
-	}
-	if last == nil || strings.TrimSpace(last.Action) == "" {
-		return err
-	}
-	trace := map[string]any{
-		"action":   last.Action,
-		"request":  last.Request,
-		"response": last.Response,
-		"success":  last.Success,
-		"message":  last.Message,
-	}
-	msg := extractTraceMessage(trace)
-	if strings.TrimSpace(msg) == "" {
-		msg = err.Error()
-	}
-	raw, marshalErr := json.Marshal(trace)
-	if marshalErr != nil {
-		return fmt.Errorf("%s", msg)
-	}
-	return fmt.Errorf("%s | http_trace=%s", msg, string(raw))
-}
-
-func extractTraceMessage(trace map[string]any) string {
-	if trace == nil {
-		return ""
-	}
-	if resp, ok := trace["response"].(map[string]any); ok {
-		if bodyJSON, ok := resp["body_json"].(map[string]any); ok {
-			if msg, ok := bodyJSON["msg"].(string); ok && strings.TrimSpace(msg) != "" {
-				return msg
-			}
-		}
-	}
-	if msg, ok := trace["message"].(string); ok {
-		return strings.TrimSpace(msg)
-	}
-	return ""
-}
-
-func parseConfigWithDefaults(raw string) (config, error) {
-	var cfg config
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return cfg, err
-	}
-	var present map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &present); err == nil {
-		if _, ok := present["enable_catalog_sync"]; !ok {
-			cfg.EnableCatalog = true
-		}
-		if _, ok := present["enable_create_host"]; !ok {
-			cfg.EnableCreateHost = true
-		}
-	}
-	return cfg, nil
+func wrapHTTPTraceErr(err error, _ *HTTPLogEntry) error {
+	// Never embed upstream response bodies, keys or session headers in RPC errors.
+	return err
 }
 
 type automationServer struct {
@@ -362,7 +402,7 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.CreateInstanceResponse{InstanceId: time.Now().Unix()}, nil
 	}
 	expire := time.Now().AddDate(0, 1, 0)
@@ -370,7 +410,7 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 		expire = time.Unix(req.GetExpireAtUnix(), 0)
 	}
 	r := appshared.AutomationCreateHostRequest{
-		LineID:     req.GetLineId(),
+		LineID: req.GetLineId(), PackageID: req.GetPackageId(), ImageID: req.GetImageId(),
 		OS:         req.GetOs(),
 		CPU:        int(req.GetCpu()),
 		MemoryGB:   int(req.GetMemoryGb()),
@@ -385,6 +425,9 @@ func (a *automationServer) CreateInstance(ctx context.Context, req *pluginv1.Cre
 	res, err := c.CreateHost(ctx, r)
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
+	}
+	if c.invoiceID > 0 {
+		return &pluginv1.CreateInstanceResponse{TaskId: fmt.Sprintf("zjmf-invoice:%d", c.invoiceID), TaskStatus: "pending"}, nil
 	}
 	return &pluginv1.CreateInstanceResponse{InstanceId: res.HostID}, nil
 }
@@ -409,18 +452,19 @@ func (a *automationServer) GetInstance(ctx context.Context, req *pluginv1.GetIns
 	}
 	return &pluginv1.GetInstanceResponse{
 		Instance: &pluginv1.AutomationInstance{
-			Id:            info.HostID,
-			Name:          info.HostName,
-			State:         int32(info.State),
-			Cpu:           int32(info.CPU),
-			MemoryGb:      int32(info.MemoryGB),
-			DiskGb:        int32(info.DiskGB),
-			BandwidthMbps: int32(info.Bandwidth),
-			RemoteIp:      info.RemoteIP,
-			PanelPassword: info.PanelPassword,
-			VncPassword:   info.VNCPassword,
-			OsPassword:    info.OSPassword,
-			ExpireAtUnix:  expire,
+			Id:                     info.HostID,
+			Name:                   info.HostName,
+			State:                  int32(info.State),
+			Cpu:                    int32(info.CPU),
+			MemoryGb:               int32(info.MemoryGB),
+			DiskGb:                 int32(info.DiskGB),
+			BandwidthMbps:          int32(info.Bandwidth),
+			RemoteIp:               info.RemoteIP,
+			PanelPassword:          info.PanelPassword,
+			VncPassword:            info.VNCPassword,
+			OsPassword:             info.OSPassword,
+			UpstreamPanelAvailable: info.UpstreamPanelAvailable,
+			ExpireAtUnix:           expire,
 		},
 	}, nil
 }
@@ -451,7 +495,7 @@ func (a *automationServer) Start(ctx context.Context, req *pluginv1.StartRequest
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.StartHost(ctx, req.GetInstanceId())
@@ -466,7 +510,7 @@ func (a *automationServer) Shutdown(ctx context.Context, req *pluginv1.ShutdownR
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.ShutdownHost(ctx, req.GetInstanceId())
@@ -481,7 +525,7 @@ func (a *automationServer) Reboot(ctx context.Context, req *pluginv1.RebootReque
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.RebootHost(ctx, req.GetInstanceId())
@@ -496,7 +540,7 @@ func (a *automationServer) Rebuild(ctx context.Context, req *pluginv1.RebuildReq
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.ResetOS(ctx, req.GetInstanceId(), req.GetImageId(), req.GetPassword())
@@ -511,7 +555,7 @@ func (a *automationServer) ResetPassword(ctx context.Context, req *pluginv1.Rese
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.ResetOSPassword(ctx, req.GetInstanceId(), req.GetPassword())
@@ -526,7 +570,7 @@ func (a *automationServer) ElasticUpdate(ctx context.Context, req *pluginv1.Elas
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	r := appshared.AutomationElasticUpdateRequest{HostID: req.GetInstanceId()}
@@ -562,7 +606,7 @@ func (a *automationServer) Lock(ctx context.Context, req *pluginv1.LockRequest) 
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.LockHost(ctx, req.GetInstanceId())
@@ -577,7 +621,7 @@ func (a *automationServer) Unlock(ctx context.Context, req *pluginv1.UnlockReque
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.UnlockHost(ctx, req.GetInstanceId())
@@ -592,7 +636,7 @@ func (a *automationServer) Renew(ctx context.Context, req *pluginv1.RenewRequest
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	next := time.Unix(req.GetNextDueAtUnix(), 0)
@@ -608,29 +652,34 @@ func (a *automationServer) Destroy(ctx context.Context, req *pluginv1.DestroyReq
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
-	err = c.DeleteHost(ctx, req.GetInstanceId())
+	id := req.GetInstanceId()
+	if id <= 0 {
+		return nil, fmt.Errorf("无效主机编号")
+	}
+	err = c.DeleteHost(ctx, id)
 	if err != nil {
 		return nil, wrapHTTPTraceErr(err, last)
+	}
+	if c.finance {
+		return &pluginv1.OperationResult{
+			Ok: true, HostId: id, Action: "delete",
+			TaskId: fmt.Sprintf("zjmf-cancel:%d", id), TaskStatus: "pending",
+		}, nil
 	}
 	return &pluginv1.OperationResult{Ok: true}, nil
 }
 
 func (a *automationServer) GetPanelURL(ctx context.Context, req *pluginv1.GetPanelURLRequest) (*pluginv1.GetPanelURLResponse, error) {
-	c, last, err := a.core.newClientWithTrace()
+	c, err := a.core.newClient()
 	if err != nil {
 		return nil, err
 	}
-	var url string
-	err = a.core.retry(func() error {
-		var callErr error
-		url, callErr = c.GetPanelURL(ctx, req.GetInstanceName(), req.GetPanelPassword())
-		return callErr
-	})
+	url, err := c.financePanelURL(ctx, req.GetInstanceId())
 	if err != nil {
-		return nil, wrapHTTPTraceErr(err, last)
+		return nil, err
 	}
 	return &pluginv1.GetPanelURLResponse{Url: url}, nil
 }
@@ -714,7 +763,7 @@ func (a *automationServer) AddPortMapping(ctx context.Context, req *pluginv1.Add
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.AddPortMapping(ctx, appshared.AutomationPortMappingCreate{
@@ -734,7 +783,7 @@ func (a *automationServer) DeletePortMapping(ctx context.Context, req *pluginv1.
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeletePortMapping(ctx, req.GetInstanceId(), req.GetMappingId())
@@ -792,7 +841,7 @@ func (a *automationServer) CreateBackup(ctx context.Context, req *pluginv1.Creat
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.CreateBackup(ctx, req.GetInstanceId())
@@ -807,7 +856,7 @@ func (a *automationServer) DeleteBackup(ctx context.Context, req *pluginv1.Delet
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteBackup(ctx, req.GetInstanceId(), req.GetBackupId())
@@ -822,7 +871,7 @@ func (a *automationServer) RestoreBackup(ctx context.Context, req *pluginv1.Rest
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.RestoreBackup(ctx, req.GetInstanceId(), req.GetBackupId())
@@ -863,7 +912,7 @@ func (a *automationServer) CreateSnapshot(ctx context.Context, req *pluginv1.Cre
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.CreateSnapshot(ctx, req.GetInstanceId())
@@ -878,7 +927,7 @@ func (a *automationServer) DeleteSnapshot(ctx context.Context, req *pluginv1.Del
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteSnapshot(ctx, req.GetInstanceId(), req.GetSnapshotId())
@@ -893,7 +942,7 @@ func (a *automationServer) RestoreSnapshot(ctx context.Context, req *pluginv1.Re
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.RestoreSnapshot(ctx, req.GetInstanceId(), req.GetSnapshotId())
@@ -937,7 +986,7 @@ func (a *automationServer) AddFirewallRule(ctx context.Context, req *pluginv1.Ad
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.AddFirewallRule(ctx, appshared.AutomationFirewallRuleCreate{
@@ -960,7 +1009,7 @@ func (a *automationServer) DeleteFirewallRule(ctx context.Context, req *pluginv1
 	if err != nil {
 		return nil, err
 	}
-	if a.core.cfg.DryRun {
+	if c.dryRun {
 		return &pluginv1.OperationResult{Ok: true}, nil
 	}
 	err = c.DeleteFirewallRule(ctx, req.GetInstanceId(), req.GetRuleId())
@@ -1003,8 +1052,5 @@ func toTimeUnix(v1 any, v2 any) int64 {
 func main() {
 	core := &coreServer{}
 	auto := &automationServer{core: core}
-	pluginsdk.Serve(map[string]pluginsdk.Plugin{
-		pluginsdk.PluginKeyCore:       &pluginsdk.CoreGRPCPlugin{Impl: core},
-		pluginsdk.PluginKeyAutomation: &pluginsdk.AutomationGRPCPlugin{Impl: auto},
-	})
+	upstream.Serve(core, auto)
 }

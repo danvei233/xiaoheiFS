@@ -3,6 +3,25 @@
   --td-brand-color: #0052d9;
   --td-brand-color-hover: #266fe8;
   --td-radius-default: 3px;
+  --xh-button-radius: 0;
+}
+.t-card,
+.t-dialog,
+.t-table,
+.t-drawer {
+  --td-radius-medium: 0;
+  --td-radius-large: 0;
+}
+.t-input,
+.t-textarea,
+.t-input-number,
+.t-select-input {
+  --td-radius-default: 0;
+}
+/* Keep the TDesign shape and grouped-button rules intact across breakpoints. */
+.t-button,
+.t-radio-group {
+  --td-radius-default: var(--xh-button-radius);
 }
 :where(body) {
   margin: 0;
@@ -23,7 +42,7 @@
   min-width: 0;
 }
 .xh-page .t-card {
-  border-radius: 4px;
+  border-radius: 0;
   box-shadow: none;
 }
 .xh-page .t-card__title {
@@ -97,7 +116,18 @@
 .t-form .t-input-number {
   width: 100%;
 }
-.t-form .t-input-number .t-input__suffix {
+.t-input-number {
+  max-width: 100%;
+  min-width: 0;
+}
+.t-input-number > .t-input__wrap {
+  min-width: 0;
+}
+.t-input-number .t-button--icon-only {
+  flex-shrink: 0;
+  padding: 0;
+}
+.t-input-number .t-input__suffix {
   white-space: nowrap;
 }
 .xh-list-meta {
@@ -150,7 +180,7 @@
   padding: 0 9px;
 }
 :is(.xh-side, .xh-drawer) .t-menu__item {
-  border-radius: 3px;
+  border-radius: 0;
   height: 40px;
   margin: 2px 0;
   color: #d6deec;

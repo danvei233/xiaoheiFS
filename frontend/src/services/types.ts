@@ -236,7 +236,11 @@ export interface Product {
   capacity_remaining?: number;
 }
 
-export interface Package extends Product {}
+export interface Package extends Product {
+  integration_package_id?: number;
+  price_sync?: "inherit" | "manual" | "floor" | "follow";
+  price_percent?: number;
+}
 
 export interface PackageCapabilities {
   package_id?: number;
@@ -392,6 +396,7 @@ export interface PaymentRequest {
 }
 
 export interface PaymentProvider {
+  channel_enabled?: boolean;
   key?: string;
   name?: string;
   enabled?: boolean;
@@ -402,7 +407,28 @@ export interface PaymentProvider {
   balance?: number;
 }
 
+/** A provider receipt requiring reconciliation, independent of business refunds. */
+export interface PaymentException {
+  id: number;
+  scene: "wallet" | "order";
+  target_id: number;
+  method: string;
+  merchant_no: string;
+  trade_no: string;
+  amount_cents: number;
+  reason: string;
+  status: "manual" | "refunding" | "refunded" | "refund_unknown";
+  refund_no?: string;
+  admin_id?: number;
+  created_at: number;
+  can_refund: boolean;
+}
+
 export interface PaymentCreateResult {
+  merchant_no?: string;
+  method?: string;
+  expires_at?: number;
+  message?: string;
   status?: string;
   pay_url?: string;
   trade_no?: string;

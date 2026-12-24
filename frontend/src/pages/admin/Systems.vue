@@ -2,8 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <div class="page-title">系统镜像</div>
-        <div class="subtle">镜像库维护与同步</div>
+        <div class="page-title">系统镜像<InfoHint label="页面说明" text="镜像库维护与同步" /></div>
       </div>
       <div class="page-header-actions">
         <t-space>
@@ -15,15 +14,17 @@
       </div>
     </div>
     <div class="subtle" style="margin-bottom: 12px">
-      同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系
+      先预览线路镜像差异，再勾选需要应用的变更。
     </div>
 
     <FilterBar
-      v-model:filters="filters"
+      :filters="filters"
+      @update:filters="value => Object.assign(filters, value)"
+      :show-range="false"
       :status-options="statusOptions"
-      @search="fetchData"
+      @search="pagination.current = 1; fetchData()"
       @refresh="fetchData"
-      @reset="fetchData"
+      @reset="pagination.current = 1; fetchData()"
       :show-export="false"
     />
     <ProTable
@@ -32,6 +33,7 @@
       :loading="loading"
       :pagination="pagination"
       :row-selection="rowSelection"
+      @change="pager => Object.assign(pagination, pager)"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'type'">
@@ -86,7 +88,8 @@
       </t-form>
     </t-dialog>
 
-    <t-dialog v-model:visible="syncOpen" header="同步镜像" @confirm="submitSync">
+    <CatalogSync ref="review" @completed="reloadCatalog" />
+    <t-dialog v-model:visible="syncOpen" header="同步镜像" :confirm-btn="{ loading: syncing }" @confirm="submitSync">
       <t-form :data="{ syncLineId }" reset-type="initial" label-align="top">
         <t-form-item label="线路">
           <t-select v-model="syncLineId" placeholder="选择线路">
@@ -95,20 +98,22 @@
             </t-option>
           </t-select>
         </t-form-item>
-        <div class="subtle">同步会调用自动化 /mirror_image?line_id=... 并更新该线路启用的镜像关系</div>
+        <div class="subtle">先预览线路镜像差异，再勾选需要应用的变更。</div>
       </t-form>
     </t-dialog>
   </div>
 </template>
 
 <script setup>
+import CatalogSync from './CatalogSync.vue';
+import InfoHint from '@/components/InfoHint.vue';
+import { matchesRecord } from "@/components/admin/filters";
 import { computed, reactive, ref, watch } from "vue";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import { CodeIcon as CodeOutlined, LogoWindowsIcon as WindowsOutlined } from "tdesign-icons-vue-next";
 import {
   listSystemImages,
-  syncSystemImages,
   createSystemImage,
   updateSystemImage,
   deleteSystemImage,
@@ -194,7 +199,9 @@ const fetchData = async () => {
   try {
     const res = await listSystemImages();
     const payload = res.data || {};
-    dataSource.value = (payload.items || []).map(normalize);
+    dataSource.value = (payload.items || []).map(normalize).filter(item =>
+      matchesRecord(filters, [item.id, item.image_id, item.name, item.type])
+    );
     if (filters.status) {
       dataSource.value = dataSource.value.filter((item) => (filters.status === "enabled" ? item.enabled : !item.enabled));
     }
@@ -208,7 +215,9 @@ const openSync = () => {
   syncOpen.value = true;
 };
 
+const syncing = ref(false);
 const submitSync = async () => {
+  if (syncing.value) return;
   if (!syncLineId.value) {
     message.error("请先选择线路再同步镜像");
     return;
@@ -218,11 +227,13 @@ const submitSync = async () => {
     message.error("无法解析线路 ID");
     return;
   }
-  await syncSystemImages({ line_id: cloudLineId });
-  message.success("已触发同步");
-  syncOpen.value = false;
-  fetchData();
+  const line=lines.value.find(v=>Number(v.id)===Number(syncLineId.value));
+  if (!line?.goods_type_id) return message.error("请先绑定商品类型");
+  syncOpen.value=false;
+  review.value?.open(Number(line.goods_type_id),line.name,Number(cloudLineId));
 };
+const review=ref();
+const reloadCatalog=()=>Promise.all([fetchData(),loadLineImageCounts()]);
 
 const openCreate = () => {
   Object.assign(form, { id: null, image_id: null, name: "", type: "linux", enabled: true });
@@ -365,6 +376,7 @@ const loadLines = async () => {
   lines.value = (res.data?.items || []).map((row) => ({
     id: row.id ?? row.ID,
     name: row.name ?? row.Name ?? row.line_name ?? row.LineName,
+    goods_type_id: row.goods_type_id ?? row.GoodsTypeID,
     line_id: row.line_id ?? row.LineID
   }));
   await loadLineImageCounts();

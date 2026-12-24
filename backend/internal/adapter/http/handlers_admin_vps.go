@@ -1,11 +1,13 @@
 package http
 
 import (
+	"errors"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"strings"
 	"time"
 	appshared "xiaoheiplay/internal/app/shared"
+	appvps "xiaoheiplay/internal/app/vps"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -319,18 +321,23 @@ func (h *Handler) AdminVPSDelete(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		Reason string `json:"reason"`
+		Reason string `json:"reason" binding:"max=1000"`
 	}
 	if err := bindJSONOptional(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
-	if err := h.adminVPS.Delete(c, getUserID(c), uri.ID); err != nil {
+	var r appvps.AdminDeleteRefunder
+	if h.walletOrder != nil {
+		r = h.walletOrder
+	}
+	if err := h.adminVPS.DeleteWithRefund(c.Request.Context(), getUserID(c), uri.ID, payload.Reason, r); err != nil {
+		if errors.Is(err, domain.ErrDeleteRefund) {
+			c.JSON(http.StatusConflict, gin.H{"deleted": true, "error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
-	}
-	if h.walletOrder != nil {
-		_, _, _ = h.walletOrder.AutoRefundOnAdminDelete(c, getUserID(c), uri.ID, payload.Reason)
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

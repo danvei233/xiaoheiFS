@@ -11,13 +11,13 @@ func (r *GormRepo) CreateAutomationLog(ctx context.Context, log *domain.Automati
 	row := automationLogRow{
 		OrderID:      log.OrderID,
 		OrderItemID:  log.OrderItemID,
-		Action:       log.Action,
-		RequestJSON:  log.RequestJSON,
-		ResponseJSON: log.ResponseJSON,
+		Action:       logText(log.Action, 256),
+		RequestJSON:  logJSON(log.RequestJSON),
+		ResponseJSON: logJSON(log.ResponseJSON),
 		Success:      boolToInt(log.Success),
-		Message:      log.Message,
+		Message:      logText(log.Message, 1024),
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	if err := insertLog(&automationBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	log.ID = row.ID
@@ -67,6 +67,7 @@ func (r *GormRepo) PurgeAutomationLogs(ctx context.Context, before time.Time) er
 func (r *GormRepo) CreateOrUpdateProvisionJob(ctx context.Context, job *domain.ProvisionJob) error {
 	now := time.Now()
 	m := provisionJobRow{
+		RequestID: job.RequestID, Controller: job.Controller, UpstreamTaskID: job.UpstreamTaskID,
 		ID:          job.ID,
 		OrderID:     job.OrderID,
 		OrderItemID: job.OrderItemID,
@@ -83,7 +84,7 @@ func (r *GormRepo) CreateOrUpdateProvisionJob(ctx context.Context, job *domain.P
 		Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "order_item_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
-				"host_id", "host_name", "status", "attempts", "next_run_at", "last_error", "updated_at",
+				"host_id", "host_name", "controller", "request_id", "upstream_task_id", "status", "attempts", "next_run_at", "last_error", "updated_at",
 			}),
 		}).
 		Create(&m).Error; err != nil {
@@ -108,7 +109,7 @@ func (r *GormRepo) ListDueProvisionJobs(ctx context.Context, limit int) ([]domai
 
 	var rows []provisionJobRow
 	if err := r.gdb.WithContext(ctx).
-		Where("status IN ?", []string{"pending", "retry", "running"}).
+		Where("status IN ? AND next_run_at<=?", []string{"pending", "retry", "running"}, now).
 		Order("id ASC").
 		Limit(fetchLimit).
 		Find(&rows).Error; err != nil {
@@ -120,6 +121,7 @@ func (r *GormRepo) ListDueProvisionJobs(ctx context.Context, limit int) ([]domai
 			continue
 		}
 		out = append(out, domain.ProvisionJob{
+			RequestID: row.RequestID, Controller: row.Controller, UpstreamTaskID: row.UpstreamTaskID,
 			ID:          row.ID,
 			OrderID:     row.OrderID,
 			OrderItemID: row.OrderItemID,
@@ -141,7 +143,7 @@ func (r *GormRepo) ListDueProvisionJobs(ctx context.Context, limit int) ([]domai
 
 func (r *GormRepo) UpdateProvisionJob(ctx context.Context, job domain.ProvisionJob) error {
 	return r.gdb.WithContext(ctx).Model(&provisionJobRow{}).Where("id = ?", job.ID).Updates(map[string]any{
-		"status":      job.Status,
+		"host_id": job.HostID, "upstream_task_id": job.UpstreamTaskID, "status": job.Status,
 		"attempts":    job.Attempts,
 		"next_run_at": job.NextRunAt,
 		"last_error":  job.LastError,
@@ -157,9 +159,9 @@ func (r *GormRepo) CreateTaskRun(ctx context.Context, run *domain.ScheduledTaskR
 		StartedAt:   run.StartedAt,
 		FinishedAt:  run.FinishedAt,
 		DurationSec: run.DurationSec,
-		Message:     run.Message,
+		Message:     logText(run.Message, 2048),
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	if err := insertLog(&taskBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	run.ID = row.ID
@@ -174,7 +176,7 @@ func (r *GormRepo) UpdateTaskRun(ctx context.Context, run domain.ScheduledTaskRu
 		"status":       run.Status,
 		"finished_at":  run.FinishedAt,
 		"duration_sec": run.DurationSec,
-		"message":      run.Message,
+		"message":      logText(run.Message, 2048),
 	}).Error
 
 }
@@ -244,6 +246,11 @@ func (r *GormRepo) GetResizeTask(ctx context.Context, id int64) (domain.ResizeTa
 		OrderID:     row.OrderID,
 		OrderItemID: row.OrderItemID,
 		Status:      domain.ResizeTaskStatus(row.Status),
+		HostID:      row.HostID,
+		Attempts:    row.Attempts,
+		NextCheckAt: row.NextCheckAt,
+		LastError:   row.LastError,
+		RequestID:   row.RequestID, Controller: row.Controller, UpstreamTaskID: row.UpstreamTaskID,
 		ScheduledAt: row.ScheduledAt,
 		StartedAt:   row.StartedAt,
 		FinishedAt:  row.FinishedAt,
@@ -255,7 +262,8 @@ func (r *GormRepo) GetResizeTask(ctx context.Context, id int64) (domain.ResizeTa
 
 func (r *GormRepo) UpdateResizeTask(ctx context.Context, task domain.ResizeTask) error {
 
-	return r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("id = ?", task.ID).Updates(map[string]any{
+	return r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("id = ? AND attempts = ?", task.ID, task.Attempts).Updates(map[string]any{
+		"host_id": task.HostID, "upstream_task_id": task.UpstreamTaskID, "last_error": task.LastError, "next_check_at": task.NextCheckAt,
 		"status":       task.Status,
 		"scheduled_at": task.ScheduledAt,
 		"started_at":   task.StartedAt,
@@ -272,7 +280,7 @@ func (r *GormRepo) ListDueResizeTasks(ctx context.Context, limit int) ([]domain.
 	}
 	var rows []resizeTaskRow
 	if err := r.gdb.WithContext(ctx).
-		Where("status = ? AND (scheduled_at IS NULL OR scheduled_at <= CURRENT_TIMESTAMP)", domain.ResizeTaskStatusPending).
+		Where("status IN ? AND (scheduled_at IS NULL OR scheduled_at <= ?) AND (next_check_at IS NULL OR next_check_at <= ?)", []string{"pending", "running", "verifying"}, time.Now(), time.Now()).
 		Order("scheduled_at ASC, id ASC").
 		Limit(limit).
 		Find(&rows).Error; err != nil {
@@ -286,6 +294,11 @@ func (r *GormRepo) ListDueResizeTasks(ctx context.Context, limit int) ([]domain.
 			OrderID:     row.OrderID,
 			OrderItemID: row.OrderItemID,
 			Status:      domain.ResizeTaskStatus(row.Status),
+			HostID:      row.HostID,
+			Attempts:    row.Attempts,
+			NextCheckAt: row.NextCheckAt,
+			LastError:   row.LastError,
+			RequestID:   row.RequestID, Controller: row.Controller, UpstreamTaskID: row.UpstreamTaskID,
 			ScheduledAt: row.ScheduledAt,
 			StartedAt:   row.StartedAt,
 			FinishedAt:  row.FinishedAt,
@@ -302,8 +315,57 @@ func (r *GormRepo) HasPendingResizeTask(ctx context.Context, vpsID int64) (bool,
 		return false, nil
 	}
 	var total int64
-	if err := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("vps_id = ? AND status IN ?", vpsID, []string{string(domain.ResizeTaskStatusPending), string(domain.ResizeTaskStatusRunning)}).Count(&total).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).Where("vps_id = ? AND status IN ?", vpsID, activeResizeStates).Count(&total).Error; err != nil {
 		return false, err
 	}
 	return total > 0, nil
+}
+
+var activeResizeStates = []string{"pending", "running", "verifying", "unknown"}
+
+// ClaimResizeTask fences the approval goroutine and the periodic runner. A lost
+// lease permits read-only verification, never a second ElasticUpdate.
+func (r *GormRepo) ClaimResizeTask(ctx context.Context, t *domain.ResizeTask) (bool, error) {
+	now := time.Now()
+	if t.StartedAt == nil {
+		t.StartedAt = &now
+	}
+	lease := now.Add(2 * time.Minute)
+	res := r.gdb.WithContext(ctx).Model(&resizeTaskRow{}).
+		Where("id=? AND status=? AND attempts=? AND (next_check_at IS NULL OR next_check_at<=?) AND (scheduled_at IS NULL OR scheduled_at<=?)", t.ID, t.Status, t.Attempts, now, now).
+		Updates(map[string]any{"status": "running", "attempts": t.Attempts + 1, "started_at": t.StartedAt, "request_id": t.RequestID, "controller": t.Controller, "host_id": t.HostID, "next_check_at": lease})
+	if res.RowsAffected == 1 {
+		t.Attempts++
+		t.NextCheckAt = &lease
+	}
+	return res.RowsAffected == 1, res.Error
+}
+
+// BeginProvision records the unique hostname before the first request. Only a
+// previously confirmed rejection can be explicitly retried for the same item.
+func (r *GormRepo) BeginProvision(ctx context.Context, j *domain.ProvisionJob) (bool, error) {
+	db := r.gdb.WithContext(ctx)
+	row := provisionJobRow{RequestID: j.RequestID, Controller: j.Controller, OrderItemID: j.OrderItemID, OrderID: j.OrderID, HostName: j.HostName, Status: "running", NextRunAt: j.NextRunAt}
+	q := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
+	if q.Error != nil {
+		return false, q.Error
+	}
+	if q.RowsAffected == 0 {
+		q = db.Model(&provisionJobRow{}).Where("order_item_id=? AND order_id=? AND status='done' AND last_error IN ?", j.OrderItemID, j.OrderID, []string{"rejected", "state=11", "state=5"}).Updates(map[string]any{
+			"request_id": j.RequestID, "controller": j.Controller, "host_id": 0, "host_name": j.HostName, "upstream_task_id": "", "last_error": "", "attempts": 0, "status": "running", "next_run_at": j.NextRunAt, "created_at": time.Now(),
+		})
+		if q.Error != nil || q.RowsAffected != 1 {
+			return false, q.Error
+		}
+		if e := db.Where("order_item_id=?", j.OrderItemID).First(&row).Error; e != nil {
+			return false, e
+		}
+	}
+	j.ID = row.ID
+	j.Status = "running"
+	return true, nil
+}
+func (r *GormRepo) ClaimProvisionCheck(ctx context.Context, j domain.ProvisionJob) (bool, error) {
+	q := r.gdb.WithContext(ctx).Model(&provisionJobRow{}).Where("id=? AND status=? AND attempts=? AND next_run_at<=?", j.ID, j.Status, j.Attempts, time.Now()).Updates(map[string]any{"status": "running", "attempts": j.Attempts + 1, "next_run_at": time.Now().Add(2 * time.Minute)})
+	return q.RowsAffected == 1, q.Error
 }

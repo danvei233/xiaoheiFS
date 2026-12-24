@@ -50,6 +50,9 @@ func (s *Service) Add(ctx context.Context, userID int64, packageID int64, system
 	if err != nil {
 		return domain.CartItem{}, err
 	}
+	if plan.UpstreamPaused {
+		return domain.CartItem{}, domain.ErrCatalogPaused
+	}
 	if err := validateAddonSpec(spec, plan); err != nil {
 		return domain.CartItem{}, err
 	}
@@ -117,6 +120,9 @@ func (s *Service) Update(ctx context.Context, userID int64, itemID int64, spec C
 	plan, err := s.catalog.GetPlanGroup(ctx, pkg.PlanGroupID)
 	if err != nil {
 		return domain.CartItem{}, err
+	}
+	if plan.UpstreamPaused {
+		return domain.CartItem{}, domain.ErrCatalogPaused
 	}
 	if err := validateAddonSpec(spec, plan); err != nil {
 		return domain.CartItem{}, err

@@ -1,377 +1,179 @@
 name: Build & Upload Release Assets
-
 on:
+  push:
+    branches: [main, feat/058-tdesign-workflows]
+    paths:
+      - '.github/workflows/release-build.yml'
+      - 'script/release/**'
+      - 'script/build-linux.sh'
+      - 'script/build-win.bat'
+      - 'backend/cmd/release-sign/**'
+      - 'backend/internal/pkg/upgrader/**'
+      - 'backend/internal/pkg/release/**'
+      - 'backend/internal/app/sysupdate/**'
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to upload assets to (e.g. v1.2.3)"
+        description: Existing GitHub release tag
         required: true
         type: string
 
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || 'v0.0.0-beta.0' }}
+  UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+
 jobs:
-  # ========== 准备阶段：解析版本号 ==========
   prepare:
-    name: Prepare
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.tag.outputs.value }}
+      beta: ${{ steps.tag.outputs.beta }}
     steps:
-      - name: Resolve tag
-        id: tag
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.14'
+          cache-dependency-path: backend/go.sum
+      - id: tag
+        working-directory: backend
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            echo "value=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != push && -n "$UPDATE_PUBLIC_KEY" ]]; then
+            test "$UPDATE_PUBLIC_KEY" = "$(cat ../script/release/publisher.pub)"
           fi
-
-  # ========== Windows 构建任务 ==========
-  build-windows:
-    name: Build (Windows)
-    runs-on: windows-latest
-    needs: prepare
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
+          beta=$(go run ./cmd/release-sign channel)
+          echo "beta=$beta" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      # --- 阶段 1: 构建主程序 ---
-      - name: Build main program
-        shell: pwsh
-        run: |
-          Write-Host "[1/3] Build frontend and backend..."
-          cmd /c script\build-win.bat
-
-      # --- 阶段 2: 构建插件 ---
-      - name: Build plugins
-        shell: pwsh
-        run: |
-          Write-Host "[2/3] Build built-in plugins..."
-          Push-Location backend
-          
-          $pluginList = @(
-            "payment/ezpay",
-            "payment/wechatpay_v3",
-            "payment/alipay_open",
-            "sms/alisms",
-            "sms/tencent_sms",
-            "sms/duanxinbao",
-            "kyc/aliyun_kyc",
-            "kyc/tencent_kyc",
-            "kyc/mangzhu_realname",
-            "automation/lightboat",
-            "automation/xiaohei_proxy",
-            "automation/mofang_openapi"
-          )
-          
-          $env:CGO_ENABLED = "0"
-          $env:GOOS = "windows"
-          $env:GOARCH = "amd64"
-          
-          foreach ($id in $pluginList) {
-            $pkg = "./plugin-demo/pluginv1/$($id -replace '/', '_')"
-            $outDir = Join-Path "plugins/$id" "bin/windows_amd64"
-            New-Item -ItemType Directory -Force $outDir | Out-Null
-            $outFile = Join-Path $outDir "plugin.exe"
-            Write-Host "  Building $id..."
-            go build -o $outFile $pkg
-          }
-          Pop-Location
-
-      # --- 阶段 3: 整理插件目录 ---
-      - name: Organize plugins
-        shell: pwsh
-        run: |
-          Write-Host "[3/3] Organize plugins directory..."
-          Remove-Item -Recurse -Force build\windows\plugins -ErrorAction SilentlyContinue
-          Copy-Item -Path backend\plugins -Destination build\windows\plugins -Recurse -Force
-
-      # --- 打包 ---
-      - name: Package
-        shell: pwsh
-        run: |
-          $tag = "${{ needs.prepare.outputs.tag }}"
-          Write-Host "Packaging for Windows (tag: $tag)..."
-          
-          New-Item -ItemType Directory -Force dist | Out-Null
-          $zip = "dist/xiaohei-$tag-windows-amd64.zip"
-          if (Test-Path $zip) { Remove-Item -Force $zip }
-          
-          Push-Location build\windows
-          $repoRoot = (Resolve-Path ../..).Path
-          $dest = Join-Path $repoRoot $zip
-          
-          Compress-Archive -Path server.exe, static, plugins -DestinationPath $dest -Force
-          Pop-Location
-          
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          $name = Split-Path $zip -Leaf
-          echo "$hash  $name" | Set-Content "$zip.sha256" -NoNewline
-          
-          Write-Host "Package created: $zip"
-
-      # --- 上传产物 ---
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      - working-directory: frontend
+        run: npm ci --replace-registry-host=always --no-audit --no-fund && npm run build
+      - uses: actions/upload-artifact@v4
         with:
-          name: windows-release
-          path: dist/*
-          retention-days: 1
+          name: vue
+          path: frontend/dist/
+          if-no-files-found: error
 
-  # ========== Linux 构建任务 ==========
-  build-linux:
-    name: Build (Linux)
-    runs-on: ubuntu-latest
-    needs: prepare
+  native-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
         with:
-          go-version-file: backend/go.mod
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.14'
           cache-dependency-path: backend/go.sum
+      - working-directory: backend
+        run: go test ./cmd/release-sign ./internal/pkg/release ./internal/pkg/upgrader ./internal/app/sysupdate
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      # --- 阶段 1: 构建主程序 ---
-      - name: Build main program
-        shell: bash
-        run: |
-          echo "[1/3] Build frontend and backend..."
-          chmod +x script/build-linux.sh
-          ./script/build-linux.sh
-
-      # --- 阶段 2: 构建插件 ---
-      - name: Build plugins
-        shell: bash
-        run: |
-          echo "[2/3] Build built-in plugins..."
-          cd backend
-          
-          go env -w CGO_ENABLED=0
-          go env -w GOOS=linu
-          go env -w GOARCH=amd64
-          
-          PLUGIN_LIST=(
-            "payment/ezpay"
-            "payment/wechatpay_v3"
-            "payment/alipay_open"
-            "sms/alisms"
-            "sms/tencent_sms"
-            "sms/duanxinbao"
-            "kyc/aliyun_kyc"
-            "kyc/tencent_kyc"
-            "kyc/mangzhu_realname"
-            "automation/lightboat"
-            "automation/xiaohei_proxy"
-            "automation/mofang_openapi"
-          )
-          
-          for id in "${PLUGIN_LIST[@]}"; do
-            pkg="./plugin-demo/pluginv1/${id//\//_}"
-            out_dir="plugins/$id/bin/linux_amd64"
-            mkdir -p "$out_dir"
-            echo "  Building $id..."
-            go build -o "$out_dir/plugin" "$pkg"
-          done
-          cd ..
-
-      # --- 阶段 3: 整理插件目录 ---
-      - name: Organize plugins
-        shell: bash
-        run: |
-          echo "[3/3] Organize plugins directory..."
-          rm -rf build/linux/plugins
-          cp -a backend/plugins build/linux/
-
-      # --- 打包 ---
-      - name: Package
-        shell: bash
-        run: |
-          tag="${{ needs.prepare.outputs.tag }}"
-          echo "Packaging for Linux (tag: $tag)..."
-          
-          mkdir -p dist
-          out="dist/xiaohei-$tag-linux-amd64.tar.gz"
-          tar -C build/linux -czf "$out" server static plugins
-          
-          hash="$(sha256sum "$out" | cut -d' ' -f1)"
-          echo "$hash  $(basename "$out")" > "$out.sha256"
-          
-          echo "Package created: $out"
-
-      # --- 上传产物 ---
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux-release
-          path: dist/*
-          retention-days: 1
-
-  # ========== FreeBSD 构建任务 (交叉编译) ==========
-  build-freebsd:
-    name: Build (FreeBSD - Cross)
-    runs-on: ubuntu-latest
+  build:
     needs: prepare
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      # --- 阶段 1: 构建主程序 (前端复用 Linux 构建，后端交叉编译) ---
-      - name: Build main program
-        shell: bash
-        run: |
-          echo "[1/3] Build frontend and backend (FreeBSD cross)..."
-          # 构建前端 (静态资源，所有平台通用)
-          chmod +x script/build-linux.sh
-          ./script/build-linux.sh
-          
-          # 交叉编译后端
-          echo "  Cross-compiling backend for FreeBSD..."
-          cd backend
-          go env -w CGO_ENABLED=0
-          go env -w GOOS=freebsd
-          go env -w GOARCH=amd64
-          go build -o ../build/freebsd/server ./cmd/server
-          cd ..
-
-      # --- 阶段 2: 构建插件 (交叉编译) ---
-      - name: Build plugins
-        shell: bash
-        run: |
-          echo "[2/3] Build built-in plugins (FreeBSD cross)..."
-          cd backend
-          
-          go env -w CGO_ENABLED=0
-          go env -w GOOS=freebsd
-          go env -w GOARCH=amd64
-          
-          PLUGIN_LIST=(
-            "payment/ezpay"
-            "payment/wechatpay_v3"
-            "payment/alipay_open"
-            "sms/alisms"
-            "sms/tencent_sms"
-            "sms/duanxinbao"
-            "kyc/aliyun_kyc"
-            "kyc/tencent_kyc"
-            "kyc/mangzhu_realname"
-            "automation/lightboat"
-            "automation/xiaohei_proxy"
-            "automation/mofang_openapi"
-          )
-          
-          for id in "${PLUGIN_LIST[@]}"; do
-            pkg="./plugin-demo/pluginv1/${id//\//_}"
-            out_dir="plugins/$id/bin/freebsd_amd64"
-            mkdir -p "$out_dir"
-            echo "  Building $id..."
-            go build -o "$out_dir/plugin" "$pkg"
-          done
-          cd ..
-
-      # --- 阶段 3: 整理插件目录 ---
-      - name: Organize plugins
-        shell: bash
-        run: |
-          echo "[3/3] Organize plugins directory..."
-          rm -rf build/freebsd/plugins
-          cp -a backend/plugins build/freebsd/
-
-      # --- 打包 ---
-      - name: Package
-        shell: bash
-        run: |
-          tag="${{ needs.prepare.outputs.tag }}"
-          echo "Packaging for FreeBSD (tag: $tag)..."
-          
-          mkdir -p dist
-          out="dist/xiaohei-$tag-freebsd-amd64.tar.gz"
-          tar -C build/freebsd -czf "$out" server static plugins
-          
-          hash="$(sha256sum "$out" | cut -d' ' -f1)"
-          echo "$hash  $(basename "$out")" > "$out.sha256"
-          
-          echo "Package created: $out"
-
-      # --- 上传产物 ---
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: freebsd-release
-          path: dist/*
-          retention-days: 1
-
-  # ========== 发布阶段：上传到 Release ==========
-  release:
-    name: Upload to Release
     runs-on: ubuntu-latest
-    needs: [prepare, build-windows, build-linux, build-freebsd]
+    strategy:
+      matrix:
+        target: [linux_amd64, linux_arm64, windows_amd64, windows_arm64, freebsd_amd64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
+          # Signed plugin versions use the SDK snapshot from their original commit.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.14'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/download-artifact@v4
+        with:
+          name: vue
+          path: backend/internal/adapter/http/bundle
+      - name: Generate ephemeral key for branch verification
+        if: github.event_name == 'push'
+        working-directory: backend
+        run: |
+          public=$(go run ./cmd/release-sign generate "$RUNNER_TEMP/test-key")
+          echo "UPDATE_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+      - run: python3 -m pip install cryptography
+      - run: python3 script/release/build.py --ci-stage
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Verify test package without publishing it
+        if: github.event_name == 'push'
+        working-directory: backend
+        run: |
+          go build -o "$RUNNER_TEMP/sign" ./cmd/release-sign
+          UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/test-key")" "$RUNNER_TEMP/sign" ../dist/*.zip
+          "$RUNNER_TEMP/sign" verify ../dist/*.zip
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
+        with:
+          name: native-${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name != 'push'
+    needs: [prepare, build, native-test]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      PRERELEASE: ${{ needs.prepare.outputs.beta }}
+      NOTES_FILE: ${{ github.workspace }}/notes.md
     steps:
-      - name: Download Windows artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: windows-release
-          path: dist
-
-      - name: Download Linux artifacts
-        uses: actions/download-artifact@v4
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', env.RELEASE_TAG) }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
         with:
-          name: linux-release
-          path: dist
-
-      - name: Download FreeBSD artifacts
-        uses: actions/download-artifact@v4
+          go-version: '1.25.14'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-python@v5
         with:
-          name: freebsd-release
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          merge-multiple: true
           path: dist
-
-      - name: List artifacts
-        shell: bash
+      - run: |
+          python -m pip install requests
+          cd backend
+          go build -o ../sign ./cmd/release-sign
+      - name: Sign one shared set of artifacts
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          echo "Uploading the following files to release ${{ needs.prepare.outputs.tag }}:"
-          ls -la dist/
-
-      - name: Upload to release
+          set -euo pipefail
+          export UPDATE_PUBLIC_KEY="$(cat script/release/publisher.pub)"
+          ./sign dist/*.zip
+          for package in dist/*.zip; do ./sign verify "$package"; done
+      - name: Upload GitHub release and capture its release notes
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
-          gh release upload "${{ needs.prepare.outputs.tag }}" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --json body --repo "$GITHUB_REPOSITORY" | jq -jr '.body // ""' > "$NOTES_FILE"
+          gh release edit "$RELEASE_TAG" --prerelease="$PRERELEASE" --repo "$GITHUB_REPOSITORY"
+          gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Publish the identical bytes and verify anonymous CNB downloads
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: python script/release/cnb.py dist/*

@@ -163,10 +163,13 @@ func (s *Service) BatchGenerate(ctx context.Context, adminID int64, input BatchG
 	if input.Length > 32 {
 		return nil, appshared.ErrInvalidInput
 	}
-	if err := s.validateCoupon(ctx, input.Coupon); err != nil {
+	if err := s.validateTerms(ctx, input.Coupon); err != nil {
 		return nil, err
 	}
 	prefix := strings.ToUpper(strings.TrimSpace(input.Prefix))
+	if len(prefix)+input.Length > 128 {
+		return nil, appshared.ErrInvalidInput
+	}
 	out := make([]domain.Coupon, 0, input.Count)
 	exists := map[string]struct{}{}
 	maxTry := input.Count * 20
@@ -301,9 +304,13 @@ func (s *Service) MarkOrderConfirmed(ctx context.Context, orderID int64) error {
 }
 
 func (s *Service) validateCoupon(ctx context.Context, coupon domain.Coupon) error {
-	if normalizeCode(coupon.Code) == "" {
+	if normalizeCode(coupon.Code) == "" || len(normalizeCode(coupon.Code)) > 128 {
 		return appshared.ErrInvalidInput
 	}
+	return s.validateTerms(ctx, coupon)
+}
+
+func (s *Service) validateTerms(ctx context.Context, coupon domain.Coupon) error {
 	if coupon.DiscountPermille <= 0 || coupon.DiscountPermille > 1000 {
 		return appshared.ErrInvalidInput
 	}

@@ -9,7 +9,7 @@
     />
     <template v-else>
       <JsonSchemaField
-        v-for="key in orderedKeys"
+        v-for="key in visibleKeys"
         :key="key"
         :schema="schema.properties[key]"
         :path="[key]"
@@ -73,6 +73,10 @@ watch(
   localModel,
   () => {
     if (syncingFromParent) return;
+    for (const [key, field] of Object.entries<any>(props.schema?.properties || {})) {
+      const toggle = field["x-confirm-for"];
+      if (toggle && localModel[toggle] !== true) delete localModel[key];
+    }
     const next = safeParse(localModel);
     const nextSnapshot = snapshotOf(next);
     if (nextSnapshot === lastSnapshot) return;
@@ -100,6 +104,10 @@ const orderedKeys = computed(() => {
   for (const k of keys) if (!out.includes(k)) out.push(k);
   return out;
 });
+const visibleKeys = computed(() => orderedKeys.value.filter((key: string) => {
+  const toggle = props.schema.properties[key]["x-confirm-for"];
+  return !toggle || localModel[toggle] === true;
+}));
 </script>
 
 <style scoped>
