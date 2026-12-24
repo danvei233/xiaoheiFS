@@ -208,7 +208,7 @@
             <router-link
               v-for="item in resources"
               :key="item.resource_id"
-              :to="`/admin/vps?id=${item.resource_id}`"
+              :to="buildAdminUrl(`vps?id=${item.resource_id}`)"
               class="resource-link"
             >
               <div class="resource-icon">
@@ -228,6 +228,8 @@
 </template>
 
 <script setup lang="ts">
+import { adminPage } from "@/router/adminPage";
+import { buildAdminUrl } from "@/services/adminPath";
 import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -328,13 +330,13 @@ const getUserAvatar = (msg: any) => {
 };
 
 const goBack = () => {
-  router.push("/admin/tickets");
+  router.push(buildAdminUrl("tickets"));
 };
 
 const fetchData = async () => {
   loading.value = true;
   try {
-    const id = route.params.id as string;
+    const id = adminPage(route.path).id;
     const res = await getAdminTicketDetail(id);
     ticket.value = res.data.ticket;
     messages.value = res.data.messages || [];
@@ -343,7 +345,7 @@ const fetchData = async () => {
   } catch (error: any) {
     if (error?.response?.status === 404) {
       message.error("工单不存在或已被删除");
-      router.push("/admin/tickets");
+      router.push(buildAdminUrl("tickets"));
     } else {
       message.error(error?.response?.data?.error || "加载工单失败");
     }
@@ -360,7 +362,7 @@ const reopenTicket = async () => {
 
   replying.value = true;
   try {
-    await updateAdminTicket(route.params.id as string, { status: "open" });
+    await updateAdminTicket(adminPage(route.path).id, { status: "open" });
     message.success("工单已重新打开");
     await fetchData();
   } catch (error: any) {
@@ -386,11 +388,11 @@ const handleReply = async () => {
 
   replying.value = true;
   try {
-    await addAdminTicketMessage(route.params.id as string, { content: replyContent.value });
+    await addAdminTicketMessage(adminPage(route.path).id, { content: replyContent.value });
 
     // Update status if changed
     if (newStatus.value !== ticket.value.status) {
-      await updateAdminTicket(route.params.id as string, { status: newStatus.value });
+      await updateAdminTicket(adminPage(route.path).id, { status: newStatus.value });
     }
 
     message.success("回复成功");
