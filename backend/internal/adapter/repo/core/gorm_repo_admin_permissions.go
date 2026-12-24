@@ -15,13 +15,13 @@ import (
 
 func (r *GormRepo) AddAuditLog(ctx context.Context, log domain.AdminAuditLog) error {
 
-	return r.gdb.WithContext(ctx).Create(&adminAuditLogRow{
+	return insertLog(&auditBudget, r.gdb.WithContext(ctx), &adminAuditLogRow{
 		AdminID:    log.AdminID,
 		Action:     log.Action,
 		TargetType: log.TargetType,
 		TargetID:   log.TargetID,
-		DetailJSON: log.DetailJSON,
-	}).Error
+		DetailJSON: logJSON(log.DetailJSON),
+	})
 
 }
 

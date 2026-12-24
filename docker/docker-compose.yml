@@ -1,8 +1,15 @@
 version: '3.8'
 
+x-log-defaults: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   mysql:
     image: mysql:8.4
+    logging: *bounded-logs
     container_name: xiaohei-mysql
     environment:
       - MYSQL_ROOT_PASSWORD=Xiaohei123$%^
@@ -27,6 +34,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    logging: *bounded-logs
     container_name: xiaohei-app-debian
     depends_on:
       mysql:

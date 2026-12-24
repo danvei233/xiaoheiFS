@@ -11,13 +11,13 @@ func (r *GormRepo) CreateAutomationLog(ctx context.Context, log *domain.Automati
 	row := automationLogRow{
 		OrderID:      log.OrderID,
 		OrderItemID:  log.OrderItemID,
-		Action:       log.Action,
-		RequestJSON:  log.RequestJSON,
-		ResponseJSON: log.ResponseJSON,
+		Action:       logText(log.Action, 256),
+		RequestJSON:  logJSON(log.RequestJSON),
+		ResponseJSON: logJSON(log.ResponseJSON),
 		Success:      boolToInt(log.Success),
-		Message:      log.Message,
+		Message:      logText(log.Message, 1024),
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	if err := insertLog(&automationBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	log.ID = row.ID
@@ -159,9 +159,9 @@ func (r *GormRepo) CreateTaskRun(ctx context.Context, run *domain.ScheduledTaskR
 		StartedAt:   run.StartedAt,
 		FinishedAt:  run.FinishedAt,
 		DurationSec: run.DurationSec,
-		Message:     run.Message,
+		Message:     logText(run.Message, 2048),
 	}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	if err := insertLog(&taskBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	run.ID = row.ID
@@ -176,7 +176,7 @@ func (r *GormRepo) UpdateTaskRun(ctx context.Context, run domain.ScheduledTaskRu
 		"status":       run.Status,
 		"finished_at":  run.FinishedAt,
 		"duration_sec": run.DurationSec,
-		"message":      run.Message,
+		"message":      logText(run.Message, 2048),
 	}).Error
 
 }

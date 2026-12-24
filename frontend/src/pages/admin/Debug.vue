@@ -30,6 +30,7 @@
     </t-card>
 
     <t-card :bordered="false" title="日志保留策略（天）" style="margin-top: 16px">
+      <p class="log-limits">默认每天 03:30 清理到期记录。高频写入时还会分批清理最早的记录，每类约保留 8,192 条，审计日志约 20,000 条。超长内容会省略或截短。</p>
       <t-form :data="{ retention }" reset-type="initial" label-align="top">
         <t-row :gutter="12">
           <t-col :xs="12" :md="4">

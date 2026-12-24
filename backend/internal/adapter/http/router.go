@@ -2,10 +2,12 @@ package http
 
 import (
 	"github.com/gin-gonic/gin"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"xiaoheiplay/internal/domain"
 )
 
@@ -29,7 +31,16 @@ func securityHeadersMiddleware() gin.HandlerFunc {
 }
 
 func NewServer(handler *Handler, middleware *Middleware) *Server {
-	r := gin.Default()
+	// Polling endpoints can produce millions of access lines. Keep recovery
+	// and log server failures by route only, without query strings or tokens.
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		if status := c.Writer.Status(); status >= 500 {
+			log.Printf("[HTTP] %d %s %s %s", status, c.Request.Method, c.FullPath(), time.Since(start))
+		}
+	}, gin.Recovery())
 	r.Use(securityHeadersMiddleware())
 	r.Use(corsMiddleware())
 	r.Static("/uploads", "./uploads")

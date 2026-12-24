@@ -59,7 +59,7 @@ func (r *GormRepo) UpsertSetting(ctx context.Context, setting domain.Setting) er
 func (r *GormRepo) ListSettings(ctx context.Context) ([]domain.Setting, error) {
 
 	var models []settingModel
-	if err := r.gdb.WithContext(ctx).Order(clause.OrderByColumn{Column:clause.Column{Name:"key"}}).Find(&models).Error; err != nil {
+	if err := r.gdb.WithContext(ctx).Order(clause.OrderByColumn{Column: clause.Column{Name: "key"}}).Find(&models).Error; err != nil {
 		return nil, err
 	}
 	out := make([]domain.Setting, 0, len(models))
@@ -490,7 +490,7 @@ func (r *GormRepo) upsertTaskSetting(ctx context.Context, taskKey string, raw st
 		}).Create(&row).Error; err != nil {
 			return err
 		}
-		return tx.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Delete(&settingModel{}).Error
+		return tx.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Delete(&settingModel{}).Error
 	})
 }
 
@@ -790,8 +790,8 @@ func (r *GormRepo) DeleteEmailTemplate(ctx context.Context, id int64) error {
 
 func (r *GormRepo) CreateSyncLog(ctx context.Context, log *domain.IntegrationSyncLog) error {
 
-	row := integrationSyncLogRow{Target: log.Target, Mode: log.Mode, Status: log.Status, Message: log.Message}
-	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
+	row := integrationSyncLogRow{Target: log.Target, Mode: log.Mode, Status: log.Status, Message: logText(log.Message, 2048)}
+	if err := insertLog(&syncBudget, r.gdb.WithContext(ctx), &row); err != nil {
 		return err
 	}
 	log.ID = row.ID
