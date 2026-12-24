@@ -140,7 +140,7 @@ func (r *GormRepo) UpdateOrderMeta(ctx context.Context, order domain.Order) erro
 
 }
 
-func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask) error {
+func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask, expected domain.OrderStatus) error {
 
 	return r.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, task := range tasks {
@@ -162,14 +162,7 @@ func (r *GormRepo) ApproveResizeOrderWithTasks(ctx context.Context, order domain
 			}
 		}
 
-		if err := tx.Model(&orderRow{}).Where("id = ?", order.ID).Updates(map[string]any{
-			"status":          order.Status,
-			"pending_reason":  order.PendingReason,
-			"approved_by":     order.ApprovedBy,
-			"approved_at":     order.ApprovedAt,
-			"rejected_reason": order.RejectedReason,
-			"updated_at":      time.Now(),
-		}).Error; err != nil {
+		if err := NewGormRepo(tx).TransitionOrder(ctx, order, expected); err != nil {
 			return err
 		}
 
@@ -393,4 +386,16 @@ func (r *GormRepo) UpdateOrderItemAutomation(ctx context.Context, id int64, auto
 		"updated_at":             time.Now(),
 	}).Error
 
+}
+
+func (r *GormRepo) TransitionOrder(ctx context.Context, order domain.Order, expected domain.OrderStatus) error {
+	tx := r.gdb
+	return checkedUpdate(tx.WithContext(ctx).Model(&orderRow{}).Where("id = ? AND status = ?", order.ID, expected).Updates(map[string]any{
+		"status":          order.Status,
+		"pending_reason":  order.PendingReason,
+		"approved_by":     order.ApprovedBy,
+		"approved_at":     order.ApprovedAt,
+		"rejected_reason": order.RejectedReason,
+		"updated_at":      time.Now(),
+	}))
 }

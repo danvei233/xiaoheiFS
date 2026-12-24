@@ -76,3 +76,44 @@ func TestOrderGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestConcurrentOrderDecisionsAndEvents(t *testing.T) {
+	ctx := t.Context()
+	_, r := testutil.NewTestDB(t, false)
+	o := domain.Order{OrderNo: "ORD-cas", UserID: 1, Status: domain.OrderStatusPendingReview, Currency: "CNY"}
+	if err := r.CreateOrder(ctx, &o); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan error, 32)
+	for _, status := range []domain.OrderStatus{domain.OrderStatusApproved, domain.OrderStatusCanceled, domain.OrderStatusRejected} {
+		go func(next domain.Order) { next.Status = status; results <- r.TransitionOrder(ctx, next, o.Status) }(o)
+	}
+	won := 0
+	for range 3 {
+		if err := <-results; err == nil {
+			won++
+		} else if !errors.Is(err, domain.ErrConflict) {
+			t.Fatal(err)
+		}
+	}
+	if won != 1 {
+		t.Fatal("winning transitions", won)
+	}
+	for range 24 {
+		go func() { _, err := r.AppendEvent(ctx, o.ID, "test", "{}"); results <- err }()
+	}
+	for range 24 {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err := r.ListEventsAfter(ctx, o.ID, 0, 30)
+	if err != nil || len(events) != 24 {
+		t.Fatal(len(events), err)
+	}
+	for idx, e := range events {
+		if e.Seq != int64(idx+1) {
+			t.Fatal(e.Seq)
+		}
+	}
+}

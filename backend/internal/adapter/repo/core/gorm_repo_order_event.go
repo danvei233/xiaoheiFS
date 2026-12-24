@@ -4,14 +4,34 @@ import (
 	"context"
 	"errors"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"sync"
 	"xiaoheiplay/internal/domain"
 )
 
+var sqliteEventWriter sync.Mutex
+
 func (r *GormRepo) AppendEvent(ctx context.Context, orderID int64, eventType string, dataJSON string) (domain.OrderEvent, error) {
 
+	sqlite := r.gdb.Dialector.Name() == "sqlite"
+	if sqlite {
+		sqliteEventWriter.Lock()
+		defer sqliteEventWriter.Unlock()
+	}
 	tx := r.gdb.WithContext(ctx).Begin()
 	if tx.Error != nil {
 		return domain.OrderEvent{}, tx.Error
+	}
+	// Serialize MAX(seq)+1 on the parent, including the first event.
+	var lock *gorm.DB
+	if sqlite {
+		lock = tx.Model(&orderRow{}).Where("id=?", orderID).UpdateColumn("id", gorm.Expr("id"))
+	} else {
+		lock = tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id=?", orderID).Find(&orderRow{})
+	}
+	if lock.Error != nil {
+		tx.Rollback()
+		return domain.OrderEvent{}, lock.Error
 	}
 	var seq int64
 	if err := tx.Model(&orderEventRow{}).Where("order_id = ?", orderID).Select("COALESCE(MAX(seq),0)").Take(&seq).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {

@@ -2,6 +2,8 @@ package order
 
 import (
 	"context"
+	crand "crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +25,13 @@ const (
 	defaultOrderRenewDays      = 30
 	defaultWalletOrderPageSize = 50
 )
+
+// Keep the numeric suffix accepted by payment gateways without relying on clock resolution.
+func newOrderNumber(prefix string, userID int64) string {
+	var b [8]byte
+	crand.Read(b[:])
+	return fmt.Sprintf("%s-%d-%d", prefix, userID, binary.BigEndian.Uint64(b[:])>>1)
+}
 
 type OrderService struct {
 	orders      OrderRepository
@@ -150,7 +159,7 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 	if currency == "" {
 		currency = "CNY"
 	}
-	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().UnixNano())
+	orderNo := newOrderNumber("ORD", userID)
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -451,7 +460,7 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			})
 		}
 	}
-	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().UnixNano())
+	orderNo := newOrderNumber("ORD", userID)
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -792,8 +801,9 @@ func (s *OrderService) CancelOrder(ctx context.Context, userID int64, orderID in
 	if order.Status != domain.OrderStatusPendingPayment && order.Status != domain.OrderStatusPendingReview {
 		return ErrConflict
 	}
+	expected := order.Status
 	order.Status = domain.OrderStatusCanceled
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+	if err := s.transitionOrder(ctx, order, expected); err != nil {
 		return err
 	}
 	items, _ := s.items.ListOrderItems(ctx, order.ID)
@@ -863,16 +873,25 @@ func (s *OrderService) MarkPaid(ctx context.Context, adminID int64, orderID int6
 		ScreenshotURL: input.ScreenshotURL,
 		Status:        domain.PaymentStatusPendingReview,
 	}
-	if err := s.payments.CreatePayment(ctx, &payment); err != nil {
-		return domain.OrderPayment{}, err
-	}
 	order.Status = domain.OrderStatusPendingReview
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
-		return domain.OrderPayment{}, err
-	}
-	items, _ := s.items.ListOrderItems(ctx, order.ID)
-	for _, item := range items {
-		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+	if repo, ok := s.orders.(interface {
+		SubmitOrderProof(context.Context, *domain.OrderPayment) error
+	}); ok {
+		if err := repo.SubmitOrderProof(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+	} else {
+		if err := s.payments.CreatePayment(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+		order.Status = domain.OrderStatusPendingReview
+		if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+			return domain.OrderPayment{}, err
+		}
+		items, _ := s.items.ListOrderItems(ctx, order.ID)
+		for _, item := range items {
+			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+		}
 	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "order.mark_paid", TargetType: "order", TargetID: fmt.Sprintf("%d", order.ID), DetailJSON: mustJSON(map[string]any{"amount": input.Amount})})
@@ -965,6 +984,7 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 		return ErrConflict
 	}
 	now := time.Now()
+	expected := order.Status
 	order.Status = domain.OrderStatusApproved
 	order.ApprovedAt = &now
 	if adminID > 0 {
@@ -1038,11 +1058,11 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 
 	if hasResize && s.resizeTasks != nil {
 		if approver, ok := s.orders.(resizeOrderAtomicApprover); ok {
-			if err := approver.ApproveResizeOrderWithTasks(ctx, order, items, resizeTasks); err != nil {
+			if err := approver.ApproveResizeOrderWithTasks(ctx, order, items, resizeTasks, expected); err != nil {
 				return err
 			}
 		} else {
-			if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+			if err := s.transitionOrder(ctx, order, expected); err != nil {
 				return err
 			}
 			for _, item := range items {
@@ -1055,7 +1075,7 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 			}
 		}
 	} else {
-		if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+		if err := s.transitionOrder(ctx, order, expected); err != nil {
 			return err
 		}
 		for _, item := range items {
@@ -1097,8 +1117,17 @@ func (s *OrderService) ApproveOrder(ctx context.Context, adminID int64, orderID 
 	return nil
 }
 
+func (s *OrderService) transitionOrder(ctx context.Context, o domain.Order, expected domain.OrderStatus) error {
+	if repo, ok := s.orders.(interface {
+		TransitionOrder(context.Context, domain.Order, domain.OrderStatus) error
+	}); ok {
+		return repo.TransitionOrder(ctx, o, expected)
+	}
+	return s.orders.UpdateOrderMeta(ctx, o)
+}
+
 type resizeOrderAtomicApprover interface {
-	ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask) error
+	ApproveResizeOrderWithTasks(ctx context.Context, order domain.Order, items []domain.OrderItem, tasks []*domain.ResizeTask, expected domain.OrderStatus) error
 }
 
 func (s *OrderService) RetryProvision(orderID int64) error {
@@ -1177,10 +1206,11 @@ func (s *OrderService) RejectOrder(ctx context.Context, adminID int64, orderID i
 		order.Status != domain.OrderStatusRejected {
 		return ErrConflict
 	}
+	expected := order.Status
 	order.Status = domain.OrderStatusRejected
 	order.RejectedReason = normalizedReason
 	order.PendingReason = ""
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+	if err := s.transitionOrder(ctx, order, expected); err != nil {
 		return err
 	}
 	items, _ := s.items.ListOrderItems(ctx, order.ID)
@@ -2481,7 +2511,7 @@ func (s *OrderService) CreateRenewOrder(ctx context.Context, userID int64, vpsID
 	if renewDays <= 0 {
 		renewDays = defaultOrderRenewDays
 	}
-	orderNo := fmt.Sprintf("REN-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("REN", userID)
 	status := domain.OrderStatusPendingPayment
 	itemStatus := domain.OrderItemStatusPendingPayment
 	if amount == 0 {
@@ -2563,7 +2593,7 @@ func (s *OrderService) CreateEmergencyRenewOrder(ctx context.Context, userID int
 			return domain.Order{}, ErrConflict
 		}
 	}
-	orderNo := fmt.Sprintf("EMR-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("EMR", userID)
 	order := domain.Order{
 		UserID:      userID,
 		OrderNo:     orderNo,
@@ -2664,7 +2694,7 @@ func (s *OrderService) CreateResizeOrder(ctx context.Context, userID int64, vpsI
 		return domain.Order{}, ResizeQuote{}, err
 	}
 	amount := quote.ChargeAmount
-	orderNo := fmt.Sprintf("UPG-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("UPG", userID)
 	status := domain.OrderStatusPendingPayment
 	itemStatus := domain.OrderItemStatusPendingPayment
 	if amount <= 0 {
@@ -2772,7 +2802,7 @@ func (s *OrderService) CreateRefundOrder(ctx context.Context, userID int64, vpsI
 	if amount <= 0 {
 		return domain.Order{}, 0, ErrForbidden
 	}
-	orderNo := fmt.Sprintf("REF-%d-%d", userID, time.Now().Unix())
+	orderNo := newOrderNumber("REF", userID)
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
