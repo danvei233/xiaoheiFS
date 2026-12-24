@@ -3,10 +3,10 @@
   <div class="vps-list-page">
     <div class="instance-toolbar">
       <TButton @click="goBuy"><template #icon><PlusOutlined/></template>新建实例</TButton>
-      <a-radio-group v-model:value="display" button-style="solid" aria-label="实例展示方式">
-        <a-radio-button value="grid">卡片</a-radio-button>
-        <a-radio-button value="list">列表</a-radio-button>
-      </a-radio-group>
+      <t-radio-group v-model="display" variant="outline" aria-label="实例展示方式">
+        <t-radio-button value="grid">卡片</t-radio-button>
+        <t-radio-button value="list">列表</t-radio-button>
+      </t-radio-group>
     </div>
     <div class="stats-container">
       <div class="stat-card stat-running">
@@ -58,14 +58,14 @@
       @export="exportCsv"
     >
       <template #advanced>
-        <a-space direction="vertical" style="width: 260px">
-          <a-input v-model:value="filters.region" placeholder="地区">
-            <template #prefix><GlobalOutlined /></template>
-          </a-input>
-          <a-input v-model:value="filters.expire_days" placeholder="到期天数">
-            <template #prefix><CalendarOutlined /></template>
-          </a-input>
-        </a-space>
+        <t-space direction="vertical" style="width: 260px">
+          <t-input v-model="filters.region" placeholder="地区">
+            <template #prefixIcon><GlobalOutlined /></template>
+          </t-input>
+          <t-input v-model="filters.expire_days" placeholder="到期天数">
+            <template #prefixIcon><CalendarOutlined /></template>
+          </t-input>
+        </t-space>
       </template>
     </FilterBar>
 
@@ -91,10 +91,10 @@
           <span>{{ record.regionLine }}</span>
         </template>
         <template v-else-if="column.key === 'spec'">
-          <a-tag color="blue">{{ record.specText }}</a-tag>
+          <StatusLabel color="blue">{{ record.specText }}</StatusLabel>
         </template>
         <template v-else-if="column.key === 'ip'">
-          <a-typography-text copyable>{{ record.ip }}</a-typography-text>
+          <t-typography-text copyable>{{ record.ip }}</t-typography-text>
         </template>
         <template v-else-if="column.key === 'status'">
           <VpsStatusTag :status="record.status" />
@@ -108,50 +108,50 @@
           </div>
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space :size="4">
-            <a-tooltip title="详情">
-              <a-button type="text" size="small" @click="goDetail(record)">
+          <t-space :size="4">
+            <t-tooltip content="详情">
+              <t-button theme="default" variant="text"  size="small" @click="goDetail(record)">
                 <template #icon><EyeOutlined /></template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip title="控制面板">
-              <a-button type="text" size="small" @click="openPanel(record)">
+              </t-button>
+            </t-tooltip>
+            <t-tooltip content="控制面板">
+              <t-button theme="default" variant="text"  size="small" @click="openPanel(record)">
                 <template #icon><ControlOutlined /></template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip v-if="emergencyRenewEligible(record)" title="紧急续费">
-              <a-button type="primary" size="small" danger class="urgent-renew-btn" @click="submitEmergencyRenew(record)">
+              </t-button>
+            </t-tooltip>
+            <t-tooltip v-if="emergencyRenewEligible(record)" content="紧急续费">
+              <t-button theme="danger" variant="base"  size="small"  class="urgent-renew-btn" @click="submitEmergencyRenew(record)">
                 紧急续费
-              </a-button>
-            </a-tooltip>
-            <a-dropdown>
-              <a-button type="text" size="small">
+              </t-button>
+            </t-tooltip>
+            <ActionMenu>
+              <t-button theme="default" variant="text"  size="small">
                 <template #icon><MoreOutlined /></template>
-              </a-button>
-              <template #overlay>
-                <a-menu>
-                  <a-menu-item key="start" @click="start(record)">开机</a-menu-item>
-                  <a-menu-item key="shutdown" @click="shutdown(record)">关机</a-menu-item>
-                  <a-menu-item key="reboot" @click="reboot(record)">重启</a-menu-item>
-                  <a-menu-divider />
-                  <a-menu-item key="renew" @click="openRenew(record)">续费</a-menu-item>
-                  <a-menu-item v-if="emergencyRenewEligible(record)" key="urgent-renew" @click="submitEmergencyRenew(record)">
+              </t-button>
+              <template #content>
+                <div>
+                  <t-button variant="text" theme="default" key="start" @click="start(record)">开机</t-button>
+                  <t-button variant="text" theme="default" key="shutdown" @click="shutdown(record)">关机</t-button>
+                  <t-button variant="text" theme="default" key="reboot" @click="reboot(record)">重启</t-button>
+                  <t-divider />
+                  <t-button variant="text" theme="default" key="renew" @click="openRenew(record)">续费</t-button>
+                  <t-button variant="text" theme="default" v-if="emergencyRenewEligible(record)" key="urgent-renew" @click="submitEmergencyRenew(record)">
                     紧急续费
-                  </a-menu-item>
-                  <a-menu-item key="resize" :disabled="isExpired(record)" @click="openResize(record)">升降配</a-menu-item>
-                  <a-menu-item key="refresh" @click="refresh(record)">刷新状态</a-menu-item>
-                  <a-menu-divider />
-                  <a-menu-item key="refund" danger @click="openRefund(record)">申请退款</a-menu-item>
-                </a-menu>
+                  </t-button>
+                  <t-button variant="text" theme="default" key="resize" :disabled="isExpired(record)" @click="openResize(record)">升降配</t-button>
+                  <t-button variant="text" theme="default" key="refresh" @click="refresh(record)">刷新状态</t-button>
+                  <t-divider />
+                  <t-button variant="text" theme="danger" key="refund"  @click="openRefund(record)">申请退款</t-button>
+                </div>
               </template>
-            </a-dropdown>
-          </a-space>
+            </ActionMenu>
+          </t-space>
         </template>
       </template>
 
       <template #mobile>
-        <a-skeleton active v-if="loading" />
-        <a-empty v-else-if="!pageItems.length" description="暂无匹配的实例" />
+        <t-skeleton animation="gradient" v-if="loading" />
+        <t-empty v-else-if="!pageItems.length" description="暂无匹配的实例" />
         <div v-else class="vps-mobile-list">
           <div v-for="item in pageItems" :key="item.id" class="vps-mobile-card" tabindex="0" @keydown.enter.self="goDetail(item)" @click="goDetail(item)">
             <div class="vps-card-header">
@@ -181,14 +181,14 @@
                   <ApartmentOutlined class="info-icon" />
                   配置
                 </span>
-                <a-tag size="small" color="blue" class="vps-spec-tag">{{ item.specText }}</a-tag>
+                <StatusLabel size="small" color="blue" class="vps-spec-tag">{{ item.specText }}</StatusLabel>
               </div>
               <div class="vps-info-row">
                 <span class="vps-info-label">
                   <EnvironmentOutlined class="info-icon" />
                   IP
                 </span>
-                <a-typography-text class="vps-info-value" copyable>{{ item.ip }}</a-typography-text>
+                <t-typography-text class="vps-info-value" copyable>{{ item.ip }}</t-typography-text>
               </div>
               <div class="vps-info-row">
                 <span class="vps-info-label">
@@ -207,158 +207,158 @@
               </div>
             </div>
             <div class="vps-card-actions">
-              <a-tooltip title="详情">
+              <t-tooltip content="详情">
                 <div class="vps-action-btn" @click.stop="goDetail(item)">
                   <EyeOutlined />
                 </div>
-              </a-tooltip>
-              <a-tooltip title="控制面板">
+              </t-tooltip>
+              <t-tooltip content="控制面板">
                 <div class="vps-action-btn" @click.stop="openPanel(item)">
                   <ControlOutlined />
                 </div>
-              </a-tooltip>
-              <a-tooltip v-if="emergencyRenewEligible(item)" title="紧急续费">
+              </t-tooltip>
+              <t-tooltip v-if="emergencyRenewEligible(item)" content="紧急续费">
                 <div class="vps-action-btn vps-action-urgent" @click.stop="submitEmergencyRenew(item)">
                   <CalendarOutlined />
                 </div>
-              </a-tooltip>
-              <a-tooltip title="VNC">
+              </t-tooltip>
+              <t-tooltip content="VNC">
                 <div class="vps-action-btn" @click.stop="openVnc(item)">
                   <DesktopOutlined />
                 </div>
-              </a-tooltip>
-              <a-tooltip title="更多操作">
+              </t-tooltip>
+              <t-tooltip content="更多操作">
                 <div class="vps-action-btn vps-action-more" @click.stop="showMobileActions(item)">
                   <MoreOutlined />
                 </div>
-              </a-tooltip>
+              </t-tooltip>
             </div>
           </div>
         </div>
-        <a-pagination class="instance-pagination" v-if="pagination.total>pagination.pageSize"
-          v-model:current="pagination.current" :total="pagination.total" :page-size="pagination.pageSize" :show-size-changer="false" />
+        <t-pagination class="instance-pagination" v-if="pagination.total>pagination.pageSize"
+          v-model:current="pagination.current" :total="pagination.total" :page-size="pagination.pageSize" :show-page-size="false" />
       </template>
     </ProTable>
 
-    <a-modal v-model:open="renewOpen" title="续费 VPS" :width="500" @ok="submitRenew" :confirm-loading="renewing">
-      <a-alert
-        message="续费说明"
+    <t-dialog v-model:visible="renewOpen" header="续费 VPS" :width="500" @confirm="submitRenew" :confirm-loading="renewing">
+      <NoticeBox
+        title="续费说明"
         description="续费将延长 VPS 使用期限，请在到期前完成续费以避免服务中断。"
-        type="info"
-        show-icon
+        theme="info"
+
         style="margin-bottom: 20px"
       />
-      <a-form layout="vertical">
-        <a-form-item label="续费时长">
-          <a-input-number v-model:value="renewForm.months" :min="1" :max="120" style="width: 100%" size="large">
-            <template #addonAfter>个月</template>
-          </a-input-number>
-        </a-form-item>
-        <a-alert
-          message="金额自动计算"
+      <t-form :data="renewForm" reset-type="initial" label-align="top">
+        <t-form-item name="months" label="续费时长">
+          <t-input-number v-model="renewForm.months" :min="1" :max="120" style="width: 100%" size="large">
+            <template #suffix>个月</template>
+          </t-input-number>
+        </t-form-item>
+        <NoticeBox
+          title="金额自动计算"
           :description="`系统将根据月费 ￥${activeRecord?.monthly_price || 0} × ${renewForm.months} 个月自动计算`"
-          type="info"
-          show-icon
-        />
-      </a-form>
-    </a-modal>
+          theme="info"
 
-    <a-modal v-model:open="resizeOpen" title="升降配 VPS" :width="560" @ok="submitResize" :confirm-loading="resizing" :ok-button-props="{ disabled: isExpired(activeRecord) }">
-      <a-form layout="vertical">
-        <a-form-item label="目标套餐">
-          <a-select v-model:value="resizeForm.target_package_id" placeholder="选择套餐" size="large" :disabled="!resizeEnabled">
-              <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
+        />
+      </t-form>
+    </t-dialog>
+
+    <t-dialog v-model:visible="resizeOpen" header="升降配 VPS" :width="560" @confirm="submitResize" :confirm-loading="resizing" :confirm-btn="{ disabled: isExpired(activeRecord) }">
+      <t-form :data="resizeForm" reset-type="initial" label-align="top">
+        <t-form-item label="目标套餐">
+          <t-select v-model="resizeForm.target_package_id" placeholder="选择套餐" size="large" :disabled="!resizeEnabled">
+              <t-option :label="pkg.name" v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
                 {{ pkg.name }} (￥{{ Number(pkg.monthly_price || 0).toFixed(2) }}/月)
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-        <a-alert
+              </t-option>
+            </t-select>
+          </t-form-item>
+        <NoticeBox
           v-if="isSameTargetSelection"
-          type="warning"
-          show-icon
-          message="不能选择当前套餐"
+          theme="warning"
+
+          title="不能选择当前套餐"
           style="margin-bottom: 12px"
         />
-        <a-alert
+        <NoticeBox
           v-if="!resizeEnabled"
-          type="warning"
-          show-icon
-          message="升降配功能已关闭"
+          theme="warning"
+
+          title="升降配功能已关闭"
           style="margin-bottom: 12px"
         />
-        <a-alert
+        <NoticeBox
           v-if="isExpired(activeRecord)"
-          type="warning"
-          show-icon
-          message="已到期实例不支持升降配"
+          theme="warning"
+
+          title="已到期实例不支持升降配"
           style="margin-bottom: 12px"
         />
-        <a-form-item label="执行时间">
-          <a-radio-group v-model:value="resizeForm.schedule_mode">
-            <a-radio value="now">立即执行</a-radio>
-            <a-radio value="later">指定时间</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item v-if="resizeForm.schedule_mode === 'later'" label="指定时间">
-          <a-date-picker v-model:value="resizeForm.scheduled_at" show-time style="width: 100%" placeholder="选择执行时间" />
-        </a-form-item>
-        <a-form-item>
-          <a-switch v-model:checked="resizeForm.reset_addons" />
+        <t-form-item name="schedule_mode" label="执行时间">
+          <t-radio-group v-model="resizeForm.schedule_mode">
+            <t-radio value="now">立即执行</t-radio>
+            <t-radio value="later">指定时间</t-radio>
+          </t-radio-group>
+        </t-form-item>
+        <t-form-item name="scheduled_at" v-if="resizeForm.schedule_mode === 'later'" label="指定时间">
+          <CalendarField v-model="resizeForm.scheduled_at" show-time style="width: 100%" placeholder="选择执行时间" />
+        </t-form-item>
+        <t-form-item>
+          <t-switch v-model="resizeForm.reset_addons" />
           <span style="margin-left: 8px">清零附加项（本单差额直接体现）</span>
-        </a-form-item>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item label="CPU 附加">
-              <a-input-number v-model:value="resizeForm.add_cores" :min="addonMin.add_cores" :max="addonMax.add_cores" :step="addonStep.add_cores" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #addonAfter>核</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="内存 附加">
-              <a-input-number v-model:value="resizeForm.add_mem_gb" :min="addonMin.add_mem_gb" :max="addonMax.add_mem_gb" :step="addonStep.add_mem_gb" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #addonAfter>GB</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item label="磁盘 附加">
-              <a-input-number v-model:value="resizeForm.add_disk_gb" :min="addonMin.add_disk_gb" :max="addonMax.add_disk_gb" :step="addonStep.add_disk_gb" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #addonAfter>GB</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="带宽 附加">
-              <a-input-number v-model:value="resizeForm.add_bw_mbps" :min="addonMin.add_bw_mbps" :max="addonMax.add_bw_mbps" :step="addonStep.add_bw_mbps" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
-                <template #addonAfter>Mbps</template>
-              </a-input-number>
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-alert
+        </t-form-item>
+        <t-row :gutter="16">
+          <t-col :span="6">
+            <t-form-item name="add_cores" label="CPU 附加">
+              <t-input-number v-model="resizeForm.add_cores" :min="addonMin.add_cores" :max="addonMax.add_cores" :step="addonStep.add_cores" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
+                <template #suffix>核</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="add_mem_gb" label="内存 附加">
+              <t-input-number v-model="resizeForm.add_mem_gb" :min="addonMin.add_mem_gb" :max="addonMax.add_mem_gb" :step="addonStep.add_mem_gb" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
+                <template #suffix>GB</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <t-row :gutter="16">
+          <t-col :span="6">
+            <t-form-item name="add_disk_gb" label="磁盘 附加">
+              <t-input-number v-model="resizeForm.add_disk_gb" :min="addonMin.add_disk_gb" :max="addonMax.add_disk_gb" :step="addonStep.add_disk_gb" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
+                <template #suffix>GB</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+          <t-col :span="6">
+            <t-form-item name="add_bw_mbps" label="带宽 附加">
+              <t-input-number v-model="resizeForm.add_bw_mbps" :min="addonMin.add_bw_mbps" :max="addonMax.add_bw_mbps" :step="addonStep.add_bw_mbps" :disabled="resizeForm.reset_addons" style="width: 100%" size="large">
+                <template #suffix>Mbps</template>
+              </t-input-number>
+            </t-form-item>
+          </t-col>
+        </t-row>
+        <NoticeBox
           v-if="resizeQuoteLoading"
-          type="info"
-          show-icon
-          message="正在计算价格..."
+          theme="info"
+
+          title="正在计算价格..."
           style="margin-top: 8px"
         />
-        <a-alert
+        <NoticeBox
           v-else-if="resizeQuoteError"
-          type="error"
-          show-icon
-          :message="resizeQuoteError"
+          theme="error"
+
+          :title="resizeQuoteError"
           style="margin-top: 8px"
         />
-        <a-alert
+        <NoticeBox
           v-else-if="resizeQuote"
-          type="success"
-          show-icon
+          theme="success"
+
           style="margin-top: 8px"
         >
-          <template #message>
+          <template #title>
             <span v-if="resizeQuoteAmount >= 0">
               本周期需支付：￥{{ resizeQuoteAmount.toFixed(2) }}
             </span>
@@ -370,32 +370,32 @@
             <span v-if="resizeQuoteAmount < 0">退款方式以支付渠道为准。</span>
             <span v-else>金额以系统最终计算为准。</span>
           </template>
-        </a-alert>
-      </a-form>
-    </a-modal>
+        </NoticeBox>
+      </t-form>
+    </t-dialog>
 
-    <a-modal v-model:open="refundOpen" title="申请退款" :width="500" @ok="submitRefund" :confirm-loading="refunding">
-      <a-alert
-        message="退款说明"
+    <t-dialog v-model:visible="refundOpen" header="申请退款" :width="500" @confirm="submitRefund" :confirm-loading="refunding">
+      <NoticeBox
+        title="退款说明"
         description="提交退款申请后，管理员将进行审核。审核通过后，退款将退回余额。"
-        type="warning"
-        show-icon
+        theme="warning"
+
         style="margin-bottom: 20px"
       />
-      <a-form layout="vertical">
-        <a-form-item label="退款原因" required>
-          <a-textarea
-            v-model:value="refundReason"
-            :rows="4"
+      <t-form :data="{ refundReason }" reset-type="initial" label-align="top">
+        <t-form-item label="退款原因" required-mark>
+          <t-textarea
+            v-model="refundReason"
+            :autosize="{minRows:4,maxRows:Math.max(12,4)}"
             placeholder="请详细说明退款原因..."
             :maxlength="INPUT_LIMITS.REFUND_REASON"
-            show-count
+            show-limit-number
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
-    <a-drawer v-model:open="mobileActionsOpen" title="操作" placement="bottom" :height="320">
+    <t-drawer :footer="false" v-model:visible="mobileActionsOpen" header="操作" placement="bottom" :size="320">
       <div class="instance-tools">
         <div><div class="action-grid-item" @click="handleMobileAction('detail')"><EyeOutlined class="action-icon" /><span>详情</span></div></div>
         <div><div class="action-grid-item" @click="handleMobileAction('panel')"><ControlOutlined class="action-icon" /><span>面板</span></div></div>
@@ -409,7 +409,7 @@
         <div><div class="action-grid-item" @click="handleMobileAction('refresh')"><SyncOutlined class="action-icon" /><span>刷新</span></div></div>
         <div><div class="action-grid-item danger" @click="handleMobileAction('refund')"><RollbackOutlined class="action-icon" /><span>退款</span></div></div>
       </div>
-    </a-drawer>
+    </t-drawer>
   </div>
 </template>
 <script setup>
@@ -435,29 +435,9 @@ import {
   requestVpsRefund
 } from "@/services/user";
 import { INPUT_LIMITS } from "@/constants/inputLimits";
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from "@/ui/feedback";
 import dayjs from "dayjs";
-import {
-  PlusOutlined,
-  ReloadOutlined,
-  CloudOutlined,
-  CloudServerOutlined,
-  EnvironmentOutlined,
-  GlobalOutlined,
-  CalendarOutlined,
-  EyeOutlined,
-  ControlOutlined,
-  DesktopOutlined,
-  MoreOutlined,
-  PlayCircleOutlined,
-  StopOutlined,
-  ApartmentOutlined,
-  SyncOutlined,
-  RollbackOutlined,
-  ClockCircleOutlined,
-  WarningOutlined,
-  IdcardOutlined
-} from "@ant-design/icons-vue";
+import { PlusIcon as PlusOutlined, RefreshIcon as ReloadOutlined, CloudIcon as CloudOutlined, ServerIcon as CloudServerOutlined, LocationIcon as EnvironmentOutlined, InternetIcon as GlobalOutlined, CalendarIcon as CalendarOutlined, BrowseIcon as EyeOutlined, ControlPlatformIcon as ControlOutlined, DesktopIcon as DesktopOutlined, MoreIcon as MoreOutlined, PlayCircleIcon as PlayCircleOutlined, StopIcon as StopOutlined, RelationIcon as ApartmentOutlined, RefreshIcon as SyncOutlined, RollbackIcon as RollbackOutlined, TimeIcon as ClockCircleOutlined, ErrorTriangleIcon as WarningOutlined, UserBusinessIcon as IdcardOutlined } from "tdesign-icons-vue-next";
 
 const router = useRouter();
 const store = useVpsStore();
@@ -1253,7 +1233,7 @@ if (!catalog.packages.length || !catalog.planGroups.length) {
 </script>
 <style scoped>
 .instance-toolbar,.stats-container{display:flex;gap:12px;align-items:center;margin-bottom:14px;background:var(--xh-surface);padding:16px;border-radius:3px;flex-wrap:wrap}
-.instance-toolbar .ant-radio-group{margin-left:auto}
+.instance-toolbar .t-radio-group{margin-left:auto}
 .instance-pagination{margin-top:14px}
 .stats-container{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .stat-card{display:flex;gap:16px;justify-content:center;align-items:center}
@@ -1269,16 +1249,16 @@ if (!catalog.packages.length || !catalog.planGroups.length) {
 .vps-list-page :deep(.status-tabs){max-width:100%;overflow-x:auto}
 .vps-list-page :deep(.card){margin-bottom:12px}
 /* Table Styles */
-:deep(.ant-table) {
+:deep(.t-table) {
   background: transparent;
 }
 
-:deep(.ant-table-container) {
+:deep(.t-table__content) {
   border-radius: 12px;
   overflow: hidden;
 }
 
-:deep(.ant-table-thead > tr > th) {
+:deep(thead > tr > th) {
   background: linear-gradient(180deg, #fafbfc 0%, #f5f7fa 100%);
   font-weight: 600;
   font-size: 13px;
@@ -1288,16 +1268,16 @@ if (!catalog.packages.length || !catalog.planGroups.length) {
   border-bottom: 2px solid #e8ecf1;
 }
 
-:deep(.ant-table-tbody > tr) {
+:deep(tbody > tr) {
   transition: all 0.2s ease;
 }
 
-:deep(.ant-table-tbody > tr:hover) {
+:deep(tbody > tr:hover) {
   background: #f8fafd !important;
   transform: scale(1.002);
 }
 
-:deep(.ant-table-tbody > tr > td) {
+:deep(tbody > tr > td) {
   padding: 14px 16px;
   border-bottom: 1px solid #f0f2f5;
 }
@@ -1550,28 +1530,28 @@ if (!catalog.packages.length || !catalog.planGroups.length) {
 }
 
 /* Modal Styles */
-:deep(.ant-modal-content) {
+:deep(.t-dialog) {
   border-radius: 16px;
   overflow: hidden;
 }
 
-:deep(.ant-modal-header) {
+:deep(.t-dialog__header) {
   background: linear-gradient(135deg, #f7f8fa 0%, #f0f2f5 100%);
   border-bottom: 1px solid #e8ecf1;
   padding: 20px 24px;
 }
 
-:deep(.ant-modal-title) {
+:deep(.t-dialog__header-content) {
   font-weight: 600;
   font-size: 16px;
   color: var(--text);
 }
 
-:deep(.ant-modal-body) {
+:deep(.t-dialog__body) {
   padding: 24px;
 }
 
-:deep(.ant-modal-footer) {
+:deep(.t-dialog__footer) {
   border-top: 1px solid #f0f2f5;
   padding: 16px 24px;
 }
@@ -1579,7 +1559,7 @@ if (!catalog.packages.length || !catalog.planGroups.length) {
 /* Responsive */
 @media(max-width:767px){
  .instance-toolbar{padding:12px}
- .instance-toolbar .ant-radio-group {display:none}
+ .instance-toolbar .t-radio-group {display:none}
  .stats-container{padding:10px 2px;gap:0}
  .stat-card {text-align:center}
  .stat-icon-wrapper{display:none}

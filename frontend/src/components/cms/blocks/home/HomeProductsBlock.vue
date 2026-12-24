@@ -93,7 +93,7 @@
           </div>
 
           <div v-if="editableProducts.length === 0" class="empty-products">
-            <a-button type="dashed" @click="addProductItem">+ 添加产品</a-button>
+            <t-button theme="default" variant="dashed"  @click="addProductItem">+ 添加产品</t-button>
           </div>
         </template>
 
@@ -132,7 +132,7 @@
 
 <script setup lang="ts">
 import { inject, computed } from "vue";
-import { Button as AButton } from "ant-design-vue";
+
 import InlineEdit from "@/components/InlineEdit.vue";
 
 interface ProductItem {

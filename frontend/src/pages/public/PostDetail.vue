@@ -37,7 +37,7 @@
         </aside>
 
         <!-- Article -->
-        <a-spin :spinning="loading" size="large">
+        <t-loading :loading="loading" size="large">
           <article class="post-article" v-if="post" ref="articleRef">
             <!-- Article Header -->
             <header class="article-header">
@@ -110,12 +110,12 @@
             </footer>
           </article>
 
-          <a-empty v-else-if="!loading" description="文章不存在">
+          <t-empty v-else-if="!loading" description="文章不存在">
             <router-link to="/docs">
-              <a-button type="primary">返回文档中心</a-button>
+              <t-button theme="primary" variant="base" >返回文档中心</t-button>
             </router-link>
-          </a-empty>
-        </a-spin>
+          </t-empty>
+        </t-loading>
       </div>
 
       <!-- Navigation -->
@@ -181,18 +181,8 @@ import DOMPurify from 'dompurify'
 import {getCmsPosts, getCmsPostBySlug} from '@/services/user'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
-import {
-  HomeOutlined,
-  BookOutlined,
-  FileTextOutlined,
-  LinkOutlined,
-  PhoneOutlined,
-  CalendarOutlined,
-  ClockCircleOutlined,
-  EyeOutlined,
-  ShareAltOutlined
-} from '@ant-design/icons-vue'
+import { message } from "@/ui/feedback";
+import { HomeIcon as HomeOutlined, BookIcon as BookOutlined, File1Icon as FileTextOutlined, LinkIcon as LinkOutlined, CallIcon as PhoneOutlined, CalendarIcon as CalendarOutlined, TimeIcon as ClockCircleOutlined, BrowseIcon as EyeOutlined, ShareIcon as ShareAltOutlined } from "tdesign-icons-vue-next";
 
 const route = useRoute()
 const router = useRouter()
@@ -1294,24 +1284,24 @@ onUnmounted(() => {
   color: var(--color-text);
 }
 
-.post-detail-page :deep(.ant-spin) {
+.post-detail-page :deep(.t-loading) {
   color: var(--color-primary);
 }
 
-.post-detail-page :deep(.ant-spin-dot-item) {
+.post-detail-page :deep(.t-loading__gradient) {
   background-color: var(--color-primary);
 }
 
-.post-detail-page :deep(.ant-empty) {
+.post-detail-page :deep(.t-empty) {
   color: var(--color-text-muted);
 }
 
-.post-detail-page :deep(.ant-empty-description) {
+.post-detail-page :deep(.t-empty__description) {
   color: var(--color-text-muted);
   font-size: 15px;
 }
 
-.post-detail-page :deep(.ant-btn) {
+.post-detail-page :deep(.t-button) {
   font-family: 'Space Grotesk', sans-serif;
   font-weight: 600;
   border-radius: 12px;
@@ -1319,19 +1309,19 @@ onUnmounted(() => {
   padding: 0 24px;
 }
 
-.post-detail-page :deep(.ant-btn-primary) {
+.post-detail-page :deep(.t-button--theme-primary) {
   background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%);
   border: none;
   box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
 }
 
-.post-detail-page :deep(.ant-btn-primary:hover) {
+.post-detail-page :deep(.t-button--theme-primary:hover) {
   background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
   box-shadow: 0 6px 20px rgba(56, 189, 248, 0.4);
   transform: translateY(-2px);
 }
 
-.post-detail-page :deep(.ant-btn-link) {
+.post-detail-page :deep(.t-button--variant-text.t-button--theme-primary) {
   color: var(--color-primary);
 }
 </style>

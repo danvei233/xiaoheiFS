@@ -12,17 +12,17 @@
         </div>
       </div>
       <div class="balance-actions">
-        <a-button type="primary" size="large" @click="openRechargeModal">
+        <t-button theme="primary" variant="base"  size="large" @click="openRechargeModal">
           <TransactionOutlined />
           充值
-        </a-button>
-        <a-button size="large" @click="openWithdrawModal">
+        </t-button>
+        <t-button theme="default" variant="outline" size="large" @click="openWithdrawModal">
           <ExportOutlined />
           提现
-        </a-button>
-        <a-button size="large" @click="fetchAll" :loading="loading">
+        </t-button>
+        <t-button theme="default" variant="outline" size="large" @click="fetchAll" :loading="loading">
           <ReloadOutlined />
-        </a-button>
+        </t-button>
       </div>
     </div>
 
@@ -70,22 +70,22 @@
     <div class="table-section">
       <div class="table-header">
         <h3 class="table-title">交易记录</h3>
-        <a-space>
-          <a-select v-model:value="filterStatus" placeholder="状态" style="width: 110px" allow-clear @change="handleFilterChange">
-            <a-select-option value="">全部</a-select-option>
-            <a-select-option value="pending_review">待处理</a-select-option>
-            <a-select-option value="approved">已通过</a-select-option>
-            <a-select-option value="rejected">已拒绝</a-select-option>
-          </a-select>
-          <a-select v-model:value="filterType" placeholder="类型" style="width: 100px" allow-clear @change="handleFilterChange">
-            <a-select-option value="">全部</a-select-option>
-            <a-select-option value="recharge">充值</a-select-option>
-            <a-select-option value="withdraw">提现</a-select-option>
-          </a-select>
-        </a-space>
+        <t-space>
+          <t-select v-model="filterStatus" placeholder="状态" style="width: 110px" clearable @change="handleFilterChange">
+            <t-option label="全部" value="">全部</t-option>
+            <t-option label="待处理" value="pending_review">待处理</t-option>
+            <t-option label="已通过" value="approved">已通过</t-option>
+            <t-option label="已拒绝" value="rejected">已拒绝</t-option>
+          </t-select>
+          <t-select v-model="filterType" placeholder="类型" style="width: 100px" clearable @change="handleFilterChange">
+            <t-option label="全部" value="">全部</t-option>
+            <t-option label="充值" value="recharge">充值</t-option>
+            <t-option label="提现" value="withdraw">提现</t-option>
+          </t-select>
+        </t-space>
       </div>
 
-      <a-table
+      <RecordTable
         :columns="columns"
         :data-source="filteredOrders"
         :loading="loading"
@@ -120,22 +120,22 @@
 
           <!-- Status -->
           <template v-else-if="column.key === 'status'">
-            <a-tag v-if="record.status === 'pending' || record.status === 'pending_review'" color="processing">
+            <StatusLabel v-if="record.status === 'pending' || record.status === 'pending_review'" color="processing">
               <ClockCircleOutlined />
               {{ isPendingPayRecharge(record) ? "待支付" : "待审核" }}
-            </a-tag>
-            <a-tag v-else-if="record.status === 'approved'" color="success">
+            </StatusLabel>
+            <StatusLabel v-else-if="record.status === 'approved'" color="success">
               <CheckCircleFilled />
               已通过
-            </a-tag>
-            <a-tag v-else-if="record.status === 'rejected'" color="error">
+            </StatusLabel>
+            <StatusLabel v-else-if="record.status === 'rejected'" color="error">
               <CloseCircleFilled />
               已拒绝
-            </a-tag>
-            <a-tag v-else>
+            </StatusLabel>
+            <StatusLabel v-else>
               <InfoCircleOutlined />
               {{ record.status }}
-            </a-tag>
+            </StatusLabel>
           </template>
 
           <!-- Note -->
@@ -151,132 +151,120 @@
             </div>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space v-if="isCancelableWalletOrder(record)">
-              <a-button v-if="isPendingPayRecharge(record)" type="link" size="small" @click="continuePay(record)">继续支付</a-button>
-              <a-popconfirm :title="cancelConfirmText(record)" @confirm="cancelPendingOrder(record)">
-                <a-button type="link" size="small" danger>取消</a-button>
-              </a-popconfirm>
-            </a-space>
+            <t-space v-if="isCancelableWalletOrder(record)">
+              <t-button theme="primary" variant="text" v-if="isPendingPayRecharge(record)"  size="small" @click="continuePay(record)">继续支付</t-button>
+              <t-popconfirm :content="cancelConfirmText(record)" @confirm="cancelPendingOrder(record)">
+                <t-button theme="danger" variant="text"  size="small" >取消</t-button>
+              </t-popconfirm>
+            </t-space>
             <span v-else>-</span>
           </template>
         </template>
-      </a-table>
+      </RecordTable>
     </div>
 
     <!-- Recharge Modal -->
-    <a-modal
-      v-model:open="rechargeModalVisible"
-      title="账户充值"
+    <t-dialog
+      v-model:visible="rechargeModalVisible"
+      header="账户充值"
       :width="440"
       :confirm-loading="rechargeLoading"
-      @ok="submitRecharge"
-      @cancel="resetRechargeForm"
+      @confirm="submitRecharge"
+      @close="resetRechargeForm"
     >
-      <a-alert
-        message="充值将在审核通过后到账"
-        type="info"
-        show-icon
+      <NoticeBox
+        title="充值将在审核通过后到账"
+        theme="info"
+
         class="modal-alert"
       />
-      <a-form ref="rechargeFormRef" :model="recharge" layout="vertical" class="modal-form">
-        <a-form-item label="支付方式" name="method" :rules="[{ required: true, message: '请选择支付方式' }]">
-          <a-select
-            v-model:value="recharge.method"
+      <t-form reset-type="initial" ref="rechargeFormRef" :data="recharge" label-align="top" class="modal-form">
+        <t-form-item label="支付方式" name="method" :rules="[{ required: true, message: '请选择支付方式' }]">
+          <t-select
+            v-model="recharge.method"
             placeholder="请选择支付方式"
             size="large"
             style="width: 100%"
             :options="rechargeMethodOptions"
           />
-        </a-form-item>
-        <a-form-item label="充值金额" name="amount" :rules="[{ required: true, message: '请输入充值金额' }]">
-          <a-input-number
-            v-model:value="recharge.amount"
+        </t-form-item>
+        <t-form-item label="充值金额" name="amount" :rules="[{ required: true, message: '请输入充值金额' }]">
+          <t-input-number
+            v-model="recharge.amount"
             :min="0.01"
-            :precision="2"
+            :decimal-places="2"
             :step="100"
             placeholder="请输入充值金额"
             size="large"
             style="width: 100%"
           >
-            <template #prefix>¥</template>
-          </a-input-number>
-        </a-form-item>
-        <a-form-item label="备注" name="note">
-          <a-textarea
-            v-model:value="recharge.note"
+            <template #label>¥</template>
+          </t-input-number>
+        </t-form-item>
+        <t-form-item label="备注" name="note">
+          <t-textarea
+            v-model="recharge.note"
             placeholder="选填，可填写付款信息"
-            :rows="3"
+            :autosize="{minRows:3,maxRows:Math.max(12,3)}"
             :maxlength="200"
-            show-count
+            show-limit-number
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
 
     <!-- Withdraw Modal -->
-    <a-modal
-      v-model:open="withdrawModalVisible"
-      title="申请提现"
+    <t-dialog
+      v-model:visible="withdrawModalVisible"
+      header="申请提现"
       :width="440"
       :confirm-loading="withdrawLoading"
-      @ok="submitWithdraw"
-      @cancel="resetWithdrawForm"
+      @confirm="submitWithdraw"
+      @close="resetWithdrawForm"
     >
-      <a-alert
-        message="提现将在审核通过后打款"
-        type="warning"
-        show-icon
+      <NoticeBox
+        title="提现将在审核通过后打款"
+        theme="warning"
+
         class="modal-alert"
       />
       <div class="balance-info">
         <span>可用余额：</span>
         <span class="balance-amount">{{ formatMoney(wallet.balance) }}</span>
       </div>
-      <a-form ref="withdrawFormRef" :model="withdraw" layout="vertical" class="modal-form">
-        <a-form-item label="提现金额" name="amount" :rules="[{ required: true, message: '请输入提现金额' }]">
-          <a-input-number
-            v-model:value="withdraw.amount"
+      <t-form reset-type="initial" ref="withdrawFormRef" :data="withdraw" label-align="top" class="modal-form">
+        <t-form-item label="提现金额" name="amount" :rules="[{ required: true, message: '请输入提现金额' }]">
+          <t-input-number
+            v-model="withdraw.amount"
             :min="0.01"
             :max="wallet.balance"
-            :precision="2"
+            :decimal-places="2"
             :step="100"
             placeholder="请输入提现金额"
             size="large"
             style="width: 100%"
           >
-            <template #prefix>¥</template>
-          </a-input-number>
-        </a-form-item>
-        <a-form-item label="收款方式" name="note" :rules="[{ required: true, message: '请填写收款方式' }]">
-          <a-textarea
-            v-model:value="withdraw.note"
+            <template #label>¥</template>
+          </t-input-number>
+        </t-form-item>
+        <t-form-item label="收款方式" name="note" :rules="[{ required: true, message: '请填写收款方式' }]">
+          <t-textarea
+            v-model="withdraw.note"
             placeholder="请填写收款方式（微信/支付宝/银行卡等）"
-            :rows="3"
+            :autosize="{minRows:3,maxRows:Math.max(12,3)}"
             :maxlength="200"
-            show-count
+            show-limit-number
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </t-form-item>
+      </t-form>
+    </t-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
-import { message } from "ant-design-vue";
-import {
-  ReloadOutlined,
-  WalletOutlined,
-  TransactionOutlined,
-  ExportOutlined,
-  OrderedListOutlined,
-  InfoCircleOutlined,
-  CheckCircleFilled,
-  CloseCircleFilled,
-  ClockCircleOutlined,
-  CalendarOutlined,
-  SwapOutlined
-} from "@ant-design/icons-vue";
+import { message } from "@/ui/feedback";
+import { RefreshIcon as ReloadOutlined, WalletIcon as WalletOutlined, SwapIcon as TransactionOutlined, FileExportIcon as ExportOutlined, ListNumberedIcon as OrderedListOutlined, InfoCircleIcon as InfoCircleOutlined, CheckCircleFilledIcon as CheckCircleFilled, CloseCircleFilledIcon as CloseCircleFilled, TimeIcon as ClockCircleOutlined, CalendarIcon as CalendarOutlined, SwapIcon as SwapOutlined } from "tdesign-icons-vue-next";
 import { cancelWalletOrder, createWalletRecharge, createWalletWithdraw, getWallet, listPaymentProviders, listWalletOrders, payWalletOrder } from "@/services/user";
 import { normalizeWallet } from "@/utils/wallet";
 
@@ -510,7 +498,7 @@ const resetWithdrawForm = () => {
 
 const submitRecharge = async () => {
   try {
-    await rechargeFormRef.value.validate();
+    if (await rechargeFormRef.value?.validate() !== true) return;
   } catch { return; }
 
   if (!recharge.amount || recharge.amount <= 0) {
@@ -547,7 +535,7 @@ const submitRecharge = async () => {
 
 const submitWithdraw = async () => {
   try {
-    await withdrawFormRef.value.validate();
+    if (await withdrawFormRef.value?.validate() !== true) return;
   } catch { return; }
 
   if (!withdraw.amount || withdraw.amount <= 0) {
@@ -658,31 +646,31 @@ onMounted(fetchAll);
   gap: 12px;
 }
 
-.balance-actions :deep(.ant-btn) {
+.balance-actions :deep(.t-button) {
   height: 48px;
   padding: 0 24px;
   font-weight: 600;
   border-radius: var(--radius-md);
 }
 
-.balance-actions :deep(.ant-btn-primary) {
+.balance-actions :deep(.t-button--theme-primary) {
   background: #fff;
   color: var(--primary);
   border: none;
 }
 
-.balance-actions :deep(.ant-btn-primary:hover) {
+.balance-actions :deep(.t-button--theme-primary:hover) {
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.balance-actions :deep(.ant-btn:not(.ant-btn-primary)) {
+.balance-actions :deep(.t-button:not(.t-button--theme-primary)) {
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #fff;
 }
 
-.balance-actions :deep(.ant-btn:not(.ant-btn-primary):hover) {
+.balance-actions :deep(.t-button:not(.t-button--theme-primary):hover) {
   background: rgba(255, 255, 255, 0.25);
   border-color: rgba(255, 255, 255, 0.5);
 }
@@ -778,11 +766,11 @@ onMounted(fetchAll);
   margin: 0;
 }
 
-.billing-table :deep(.ant-table) {
+.billing-table :deep(.t-table) {
   background: transparent;
 }
 
-.billing-table :deep(.ant-table-thead > tr > th) {
+.billing-table :deep(thead > tr > th) {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   padding: 14px 16px;
@@ -791,16 +779,16 @@ onMounted(fetchAll);
   color: var(--text-secondary);
 }
 
-.billing-table :deep(.ant-table-tbody > tr > td) {
+.billing-table :deep(tbody > tr > td) {
   padding: 16px;
   border-bottom: 1px solid var(--border-light);
 }
 
-.billing-table :deep(.ant-table-tbody > tr:hover > td) {
+.billing-table :deep(tbody > tr:hover > td) {
   background: var(--bg-secondary);
 }
 
-.billing-table :deep(.ant-table-tbody > tr:last-child > td) {
+.billing-table :deep(tbody > tr:last-child > td) {
   border-bottom: none;
 }
 
@@ -917,7 +905,7 @@ onMounted(fetchAll);
     flex-wrap: wrap;
   }
 
-  .balance-actions :deep(.ant-btn) {
+  .balance-actions :deep(.t-button) {
     flex: 1;
     min-width: calc(50% - 6px);
     justify-content: center;

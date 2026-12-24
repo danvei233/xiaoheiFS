@@ -7,78 +7,78 @@
       </div>
     </div>
 
-    <a-row :gutter="24">
-      <a-col :xs="24" :lg="16">
-        <a-card class="config-card" :bordered="false">
+    <t-row :gutter="24">
+      <t-col :xs="12" :lg="8">
+        <t-card class="config-card" :bordered="false">
           <!-- Step Indicator -->
           <div class="steps-wrapper">
-            <a-steps :current="stepIndex" size="small">
-              <a-step title="Goods Type" />
-              <a-step title="选择地区" />
-              <a-step title="选择线路" />
-              <a-step title="选择套餐" />
-              <a-step title="系统镜像" />
-              <a-step title="确认配置" />
-            </a-steps>
+            <t-steps readonly :current="stepIndex" size="small">
+              <t-step-item title="商品类型" />
+              <t-step-item title="选择地区" />
+              <t-step-item title="选择线路" />
+              <t-step-item title="选择套餐" />
+              <t-step-item title="系统镜像" />
+              <t-step-item title="确认配置" />
+            </t-steps>
           </div>
 
-          <a-divider style="margin: 20px 0" />
+          <t-divider style="margin: 20px 0" />
 
-          <a-form layout="vertical">
-            <a-form-item label="Goods Type">
-              <a-select
-                v-model:value="form.goodsTypeId"
-                placeholder="Select goods type"
+          <t-form :data="form" reset-type="initial" label-align="top">
+            <t-form-item name="goodsTypeId" label="商品类型">
+              <t-select
+                v-model="form.goodsTypeId"
+                placeholder="请选择商品类型"
                 size="large"
                 :options="goodsTypeOptions"
               />
-            </a-form-item>
+            </t-form-item>
             <template v-if="form.goodsTypeId">
             <!-- Region Selection -->
-            <a-form-item label="选择地区">
-              <a-select
-                v-model:value="form.regionId"
+            <t-form-item name="regionId" label="选择地区">
+              <t-select
+                v-model="form.regionId"
                 placeholder="请选择地区"
                 size="large"
                 :options="regionOptions"
               >
-              </a-select>
-            </a-form-item>
+              </t-select>
+            </t-form-item>
 
             </template>
             <!-- Line Selection -->
             <template v-if="form.regionId">
-              <a-form-item label="选择线路">
-                <a-select
-                  v-model:value="form.planGroupId"
+              <t-form-item label="选择线路">
+                <t-select
+                  v-model="form.planGroupId"
                   placeholder="请选择线路"
                   size="large"
                   :loading="catalog.loading"
                 >
-                  <a-select-option v-for="group in planGroups" :key="group.id" :value="group.id" :disabled="isPlanGroupDisabled(group)">
+                  <t-option :label="group.name" v-for="group in planGroups" :key="group.id" :value="group.id" :disabled="isPlanGroupDisabled(group)">
                     <div class="select-option-content">
                       <span>{{ group.name }}</span>
-                      <a-tag
+                      <StatusLabel
                         v-if="getCapacityLabel(group.capacity_remaining ?? group.capacityRemaining)"
                         :color="getCapacityColor(group.capacity_remaining ?? group.capacityRemaining)"
                         size="small"
                       >
                         {{ getCapacityLabel(group.capacity_remaining ?? group.capacityRemaining) }}
-                      </a-tag>
+                      </StatusLabel>
                     </div>
-                  </a-select-option>
-                </a-select>
-              </a-form-item>
+                  </t-option>
+                </t-select>
+              </t-form-item>
 
               <!-- Package Selection -->
               <template v-if="form.planGroupId">
-                <a-form-item label="选择套餐">
+                <t-form-item label="选择套餐">
                   <template v-if="packages.length === 0">
-                    <a-empty :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无可用套餐" />
+                    <t-empty  description="暂无可用套餐" />
                   </template>
                   <template v-else>
-                    <a-row :gutter="[16, 16]">
-                      <a-col v-for="pkg in packages" :key="pkg.id" :xs="24" :md="12" :lg="8">
+                    <t-row :gutter="[16, 16]">
+                      <t-col v-for="pkg in packages" :key="pkg.id" :xs="12" :md="6" :lg="4">
                         <div
                           class="package-card"
                           :class="{ selected: form.packageId === pkg.id, disabled: isPackageDisabled(pkg) }"
@@ -86,7 +86,7 @@
                         >
                           <div class="pkg-header">
                             <div class="pkg-name">{{ pkg.name }}</div>
-                            <a-tag v-if="pkg.name?.includes('推荐') || pkg.name?.includes('热门')" color="red" size="small">HOT</a-tag>
+                            <StatusLabel v-if="pkg.name?.includes('推荐') || pkg.name?.includes('热门')" color="red" size="small">HOT</StatusLabel>
                           </div>
                           <div class="pkg-specs">
                             <div class="spec">
@@ -111,40 +111,40 @@
                               <span class="price-unit">/月</span>
                             </div>
                             <div class="pkg-tags">
-                              <a-tag v-if="pkg.port_num" size="small">{{ pkg.port_num }}端口</a-tag>
-                              <a-tag v-if="pkg.cpu_model" size="small">{{ pkg.cpu_model }}</a-tag>
+                              <StatusLabel v-if="pkg.port_num" size="small">{{ pkg.port_num }}端口</StatusLabel>
+                              <StatusLabel v-if="pkg.cpu_model" size="small">{{ pkg.cpu_model }}</StatusLabel>
                             </div>
                           </div>
                           <div v-if="form.packageId === pkg.id" class="pkg-check">
                             <CheckCircleFilled />
                           </div>
                         </div>
-                      </a-col>
-                    </a-row>
+                      </t-col>
+                    </t-row>
                   </template>
-                </a-form-item>
+                </t-form-item>
 
                 <!-- System Image Selection -->
                 <template v-if="form.packageId">
-                  <a-form-item label="系统镜像">
-                    <a-select
-                      v-model:value="form.systemId"
+                  <t-form-item label="系统镜像">
+                    <t-select
+                      v-model="form.systemId"
                       placeholder="请选择系统镜像"
                       size="large"
                       :loading="loadingImages"
                     >
-                      <a-select-option v-for="img in systemImages" :key="img.id" :value="img.id">
+                      <t-option :label="img.name" v-for="img in systemImages" :key="img.id" :value="img.id">
                         {{ img.name }} ({{ img.type }})
-                      </a-select-option>
-                    </a-select>
-                  </a-form-item>
+                      </t-option>
+                    </t-select>
+                  </t-form-item>
 
                   <!-- Addons -->
-                  <a-divider style="margin: 24px 0 16px" />
+                  <t-divider style="margin: 24px 0 16px" />
                   <div class="section-header">附加配置</div>
 
-                  <a-row :gutter="[24, 16]">
-                    <a-col :xs="24" :md="12">
+                  <t-row :gutter="[24, 16]">
+                    <t-col :xs="12" :md="6">
                       <div class="addon-item">
                         <div class="addon-header">
                           <span class="addon-title">CPU 核心</span>
@@ -154,19 +154,19 @@
                           </span>
                           <span class="addon-value-placeholder" v-else>不添加</span>
                         </div>
-                        <a-slider
-                          v-model:value="form.add_cores"
+                        <t-slider
+                          v-model="form.add_cores"
                           :min="addonMeta.core.min"
                           :max="addonMeta.core.max"
                           :step="addonMeta.core.step"
                           :marks="buildSliderMarks(addonMeta.core.min, addonMeta.core.max, '')"
                           :disabled="addonMeta.core.disabled"
-                          :tooltip-formatter="(val) => val + '核'"
+                          :label="(val) => val + '核'"
                         />
                       </div>
-                    </a-col>
+                    </t-col>
 
-                    <a-col :xs="24" :md="12">
+                    <t-col :xs="12" :md="6">
                       <div class="addon-item">
                         <div class="addon-header">
                           <span class="addon-title">内存</span>
@@ -176,19 +176,19 @@
                           </span>
                           <span class="addon-value-placeholder" v-else>不添加</span>
                         </div>
-                        <a-slider
-                          v-model:value="form.add_mem_gb"
+                        <t-slider
+                          v-model="form.add_mem_gb"
                           :min="addonMeta.mem.min"
                           :max="addonMeta.mem.max"
                           :step="addonMeta.mem.step"
                           :marks="buildSliderMarks(addonMeta.mem.min, addonMeta.mem.max, 'G')"
                           :disabled="addonMeta.mem.disabled"
-                          :tooltip-formatter="(val) => val + 'G'"
+                          :label="(val) => val + 'G'"
                         />
                       </div>
-                    </a-col>
+                    </t-col>
 
-                    <a-col :xs="24" :md="12">
+                    <t-col :xs="12" :md="6">
                       <div class="addon-item">
                         <div class="addon-header">
                           <span class="addon-title">磁盘空间</span>
@@ -198,19 +198,19 @@
                           </span>
                           <span class="addon-value-placeholder" v-else>不添加</span>
                         </div>
-                        <a-slider
-                          v-model:value="form.add_disk_gb"
+                        <t-slider
+                          v-model="form.add_disk_gb"
                           :min="addonMeta.disk.min"
                           :max="addonMeta.disk.max"
                           :step="addonMeta.disk.step"
                           :marks="buildSliderMarks(addonMeta.disk.min, addonMeta.disk.max, 'G')"
                           :disabled="addonMeta.disk.disabled"
-                          :tooltip-formatter="(val) => val + 'G'"
+                          :label="(val) => val + 'G'"
                         />
                       </div>
-                    </a-col>
+                    </t-col>
 
-                    <a-col :xs="24" :md="12">
+                    <t-col :xs="12" :md="6">
                       <div class="addon-item">
                         <div class="addon-header">
                           <span class="addon-title">带宽</span>
@@ -220,60 +220,60 @@
                           </span>
                           <span class="addon-value-placeholder" v-else>不添加</span>
                         </div>
-                        <a-slider
-                          v-model:value="form.add_bw_mbps"
+                        <t-slider
+                          v-model="form.add_bw_mbps"
                           :min="addonMeta.bw.min"
                           :max="addonMeta.bw.max"
                           :step="addonMeta.bw.step"
                           :marks="buildSliderMarks(addonMeta.bw.min, addonMeta.bw.max, 'M')"
                           :disabled="addonMeta.bw.disabled"
-                          :tooltip-formatter="(val) => val + 'Mbps'"
+                          :label="(val) => val + 'Mbps'"
                         />
                       </div>
-                    </a-col>
-                  </a-row>
+                    </t-col>
+                  </t-row>
 
                   <!-- Billing Cycle -->
-                  <a-divider style="margin: 24px 0 16px" />
+                  <t-divider style="margin: 24px 0 16px" />
                   <div class="section-header">计费周期</div>
 
-                  <a-row :gutter="16">
-                    <a-col :xs="24" :md="12">
-                      <a-form-item label="购买周期">
-                        <a-select v-model:value="form.billingCycleId" placeholder="选择周期" size="large">
-                          <a-select-option v-for="cycle in billingCycles" :key="cycle.id" :value="cycle.id">
+                  <t-row :gutter="16">
+                    <t-col :xs="12" :md="6">
+                      <t-form-item label="购买周期">
+                        <t-select v-model="form.billingCycleId" placeholder="选择周期" size="large">
+                          <t-option :label="cycle.name" v-for="cycle in billingCycles" :key="cycle.id" :value="cycle.id">
                             {{ cycle.name }} ({{ cycle.months }}个月)
                             <template v-if="cycle.multiplier > 1">
-                              <a-tag color="orange" size="small">{{ cycle.multiplier }}倍</a-tag>
+                              <StatusLabel color="orange" size="small">{{ cycle.multiplier }}倍</StatusLabel>
                             </template>
-                          </a-select-option>
-                        </a-select>
-                      </a-form-item>
-                    </a-col>
-                    <a-col :xs="24" :md="12">
-                      <a-form-item label="购买数量">
-                        <a-input-number v-model:value="form.qty" :min="1" :max="10" size="large" style="width: 100%">
-                          <template #addonAfter>台</template>
-                        </a-input-number>
-                      </a-form-item>
-                    </a-col>
-                  </a-row>
+                          </t-option>
+                        </t-select>
+                      </t-form-item>
+                    </t-col>
+                    <t-col :xs="12" :md="6">
+                      <t-form-item name="qty" label="购买数量">
+                        <t-input-number v-model="form.qty" :min="1" :max="10" size="large" style="width: 100%">
+                          <template #suffix>台</template>
+                        </t-input-number>
+                      </t-form-item>
+                    </t-col>
+                  </t-row>
 
-                  <a-form-item label="周期数量" v-if="form.billingCycleId">
-                    <a-input-number v-model:value="form.cycleQty" :min="1" :max="12" size="large" style="width: 200px">
-                      <template #addonAfter>个周期</template>
-                    </a-input-number>
-                  </a-form-item>
+                  <t-form-item name="cycleQty" label="周期数量" v-if="form.billingCycleId">
+                    <t-input-number v-model="form.cycleQty" :min="1" :max="12" size="large" style="width: 200px">
+                      <template #suffix>个周期</template>
+                    </t-input-number>
+                  </t-form-item>
                 </template>
               </template>
             </template>
-          </a-form>
-        </a-card>
-      </a-col>
+          </t-form>
+        </t-card>
+      </t-col>
 
       <!-- Sidebar -->
-      <a-col :xs="24" :lg="8">
-        <a-affix :offset-top="24">
+      <t-col :xs="12" :lg="4">
+        <t-affix :offset-top="24">
           <div>
             <PriceCalculator
               :base-price="basePrice"
@@ -282,7 +282,7 @@
               :qty="form.qty"
             />
 
-            <a-card class="summary-card" :bordered="false" title="配置摘要">
+            <t-card class="summary-card" :bordered="false" title="配置摘要">
               <div class="summary-grid">
                 <div class="summary-row">
                   <span class="summary-key">地区</span>
@@ -311,20 +311,20 @@
                 <div class="summary-row" v-if="hasAddons">
                   <span class="summary-key">附加</span>
                   <span class="summary-val">
-                    <a-tag size="small" color="blue" v-if="form.add_cores">+{{ form.add_cores }}核</a-tag>
-                    <a-tag size="small" color="blue" v-if="form.add_mem_gb">+{{ form.add_mem_gb }}G</a-tag>
-                    <a-tag size="small" color="blue" v-if="form.add_disk_gb">+{{ form.add_disk_gb }}G</a-tag>
-                    <a-tag size="small" color="blue" v-if="form.add_bw_mbps">+{{ form.add_bw_mbps }}M</a-tag>
+                    <StatusLabel size="small" color="blue" v-if="form.add_cores">+{{ form.add_cores }}核</StatusLabel>
+                    <StatusLabel size="small" color="blue" v-if="form.add_mem_gb">+{{ form.add_mem_gb }}G</StatusLabel>
+                    <StatusLabel size="small" color="blue" v-if="form.add_disk_gb">+{{ form.add_disk_gb }}G</StatusLabel>
+                    <StatusLabel size="small" color="blue" v-if="form.add_bw_mbps">+{{ form.add_bw_mbps }}M</StatusLabel>
                   </span>
                 </div>
               </div>
-              <a-divider style="margin: 12px 0" />
-              <a-form-item label="优惠码" style="margin-bottom: 12px">
-                <a-input-group compact>
-                  <a-input v-model:value="form.couponCode" placeholder="可选，输入优惠码" style="width: calc(100% - 90px)" />
-                  <a-button style="width: 90px" :loading="couponPreviewLoading" @click="applyCouponPreview">使用</a-button>
-                </a-input-group>
-              </a-form-item>
+              <t-divider style="margin: 12px 0" />
+              <t-form-item label="优惠码" style="margin-bottom: 12px">
+                <div class="xh-input-group" >
+                  <t-input v-model="form.couponCode" placeholder="可选，输入优惠码" style="width: calc(100% - 90px)" />
+                  <t-button theme="default" variant="outline" style="width: 90px" :loading="couponPreviewLoading" @click="applyCouponPreview">使用</t-button>
+                </div>
+              </t-form-item>
               <div class="summary-grid" style="margin-bottom: 12px" v-if="couponPreview">
                 <div class="summary-row">
                   <span class="summary-key">原价</span>
@@ -339,19 +339,19 @@
                   <span class="summary-val">¥{{ Number(couponPreview.final_total || computedOriginalTotal).toFixed(2) }}</span>
                 </div>
               </div>
-              <a-space style="width: 100%" direction="vertical" :size="12">
-                <a-button size="large" block @click="addToCart" :disabled="!canCheckout">
+              <t-space style="width: 100%" direction="vertical" :size="12">
+                <t-button theme="default" variant="outline" size="large" block @click="addToCart" :disabled="!canCheckout">
                   加入购物车
-                </a-button>
-                <a-button type="primary" size="large" block @click="createOrderNow" :disabled="!canCheckout">
+                </t-button>
+                <t-button theme="primary" variant="base"  size="large" block @click="createOrderNow" :disabled="!canCheckout">
                   立即下单
-                </a-button>
-              </a-space>
-            </a-card>
+                </t-button>
+              </t-space>
+            </t-card>
           </div>
-        </a-affix>
-      </a-col>
-    </a-row>
+        </t-affix>
+      </t-col>
+    </t-row>
   </div>
 </template>
 
@@ -360,9 +360,9 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useCatalogStore } from "@/stores/catalog";
 import { useCartStore } from "@/stores/cart";
 import { listSystemImages, createOrder, previewCoupon } from "@/services/user";
-import { message, Empty } from "ant-design-vue";
+import { message } from "@/ui/feedback";
 import { useRouter } from "vue-router";
-import { CheckCircleFilled } from "@ant-design/icons-vue";
+import { CheckCircleFilledIcon as CheckCircleFilled } from "tdesign-icons-vue-next";
 import PriceCalculator from "@/components/PriceCalculator.vue";
 
 const catalog = useCatalogStore();
@@ -547,25 +547,6 @@ const selectPackage = (pkg) => {
   form.packageId = pkg.id;
 };
 
-// Reset downstream selections when upstream changes
-watch(() => form.goodsTypeId, () => {
-  form.regionId = null;
-  form.planGroupId = null;
-  form.packageId = null;
-  form.systemId = null;
-});
-
-watch(() => form.regionId, () => {
-  form.planGroupId = null;
-  form.packageId = null;
-  form.systemId = null;
-});
-
-watch(() => form.planGroupId, () => {
-  form.packageId = null;
-  form.systemId = null;
-});
-
 watch(
   addonMeta,
   (meta) => {
@@ -577,85 +558,43 @@ watch(
   { immediate: true, deep: true }
 );
 
-watch(() => form.packageId, () => {
+// Reconcile each selection once when its available options change. A reset
+// watcher running later in the same Vue tick would clear the new default.
+function syncChoice(field, options, disabled = () => false) {
+  watch(options, (rows) => {
+    const available = rows.filter((row) => !disabled(row));
+    if (!available.some((row) => row.id === form[field])) {
+      form[field] = available[0]?.id ?? null;
+    }
+  }, { immediate: true });
+}
+
+syncChoice("goodsTypeId", goodsTypes);
+syncChoice("regionId", regions);
+syncChoice("planGroupId", planGroups, isPlanGroupDisabled);
+syncChoice("packageId", packages, isPackageDisabled);
+syncChoice("billingCycleId", billingCycles);
+
+// Images belong to the line. Changing a package on the same line keeps
+// the user's image. An older response must never replace a newer choice.
+watch(() => form.planGroupId, async (id, _previous, onCleanup) => {
+  let stale = false;
+  onCleanup(() => { stale = true; });
   form.systemId = null;
-});
-
-// Auto-select first available option
-watch(goodsTypes, (list) => {
-  if (!form.goodsTypeId && list.length) {
-    form.goodsTypeId = list[0].id;
-  }
-}, { immediate: true });
-
-watch(regions, (list) => {
-  if (!form.regionId && list.length) {
-    form.regionId = list[0].id;
-  }
-}, { immediate: true });
-
-watch(planGroups, (list) => {
-  if (!list.length) {
-    form.planGroupId = null;
-    return;
-  }
-  const available = list.filter((item) => !isPlanGroupDisabled(item));
-  const next = available[0] || null;
-  const exists = list.some((item) => item.id === form.planGroupId);
-  if (!form.planGroupId || !exists) {
-    form.planGroupId = next?.id ?? null;
-  }
-}, { immediate: true });
-
-watch(packages, (list) => {
-  if (!list.length) {
-    form.packageId = null;
-    return;
-  }
-  const available = list.filter((item) => !isPackageDisabled(item));
-  const next = available[0] || null;
-  const exists = list.some((item) => item.id === form.packageId);
-  if (!form.packageId || !exists) {
-    form.packageId = next?.id ?? null;
-  }
-}, { immediate: true });
-
-watch(() => form.planGroupId, async (val) => {
-  form.systemId = null;
-  if (!val) {
-    systemImages.value = [];
-    return;
-  }
-  const plan = planGroups.value.find((item) => item.id === val);
+  systemImages.value = [];
+  const plan = planGroups.value.find((item) => item.id === id);
   const lineID = Number(plan?.line_id || 0);
-  if (!lineID) {
-    systemImages.value = [];
-    return;
-  }
-  loadingImages.value = true;
+  loadingImages.value = Boolean(id && lineID);
+  if (!loadingImages.value) return;
   try {
-    const res = await listSystemImages({ plan_group_id: val, line_id: lineID });
+    const res = await listSystemImages({ plan_group_id: id, line_id: lineID });
+    if (stale) return;
     systemImages.value = (res.data?.items || []).filter((img) => img.enabled !== false);
+    form.systemId = systemImages.value[0]?.id ?? null;
+  } catch (error) {
+    if (!stale) message.error(error?.response?.data?.error || "加载系统镜像失败，请重新选择线路");
   } finally {
-    loadingImages.value = false;
-  }
-});
-
-watch(() => systemImages.value, (list) => {
-  if (!list.length) return;
-  const exists = list.some((img) => img.id === form.systemId);
-  if (!form.systemId || !exists) {
-    form.systemId = list[0].id;
-  }
-}, { deep: true });
-
-watch(() => billingCycles.value.length, () => {
-  if (!billingCycles.value.length) {
-    form.billingCycleId = null;
-    return;
-  }
-  if (!form.billingCycleId && billingCycles.value.length) {
-    form.billingCycleId = billingCycles.value[0].id;
+    if (!stale) loadingImages.value = false;
   }
 }, { immediate: true });
 
@@ -800,16 +739,12 @@ onMounted(() => {
   padding: 0 8px;
 }
 
-.steps-wrapper :deep(.ant-steps-item-process .ant-steps-item-icon) {
-  background: #1677ff;
-  border-color: #1677ff;
-}
 
 .config-card {
   border-radius: 8px;
 }
 
-.config-card :deep(.ant-card-body) {
+.config-card :deep(.t-card__body) {
   padding: 24px;
 }
 
@@ -977,33 +912,33 @@ onMounted(() => {
   color: var(--text-tertiary);
 }
 
-.addon-item :deep(.ant-slider) {
+.addon-item :deep(.t-slider) {
   margin: 0;
 }
 
-.addon-item :deep(.ant-slider-rail) {
+.addon-item :deep(.t-slider__rail) {
   background: var(--border);
 }
 
-.addon-item :deep(.ant-slider-track) {
+.addon-item :deep(.t-slider__track) {
   background: var(--primary);
 }
 
-.addon-item :deep(.ant-slider-handle) {
+.addon-item :deep(.t-slider__button) {
   border-color: var(--primary);
 }
 
-.addon-item :deep(.ant-slider-handle:hover),
-.addon-item :deep(.ant-slider-handle:focus) {
+.addon-item :deep(.t-slider__button:hover),
+.addon-item :deep(.t-slider__button:focus) {
   border-color: var(--primary-light);
 }
 
-.addon-item :deep(.ant-slider-mark-text) {
+.addon-item :deep(.t-slider-mark-text) {
   font-size: 11px;
   color: var(--text-secondary);
 }
 
-.addon-item :deep(.ant-slider-mark-text-active) {
+.addon-item :deep(.t-slider-mark-text-active) {
   color: var(--primary);
 }
 
@@ -1013,19 +948,19 @@ onMounted(() => {
   border-radius: 8px;
 }
 
-.summary-card :deep(.ant-card-head) {
+.summary-card :deep(.t-card__header) {
   border-bottom: 1px solid #e5e7eb;
   min-height: 48px;
   padding: 0 16px;
 }
 
-.summary-card :deep(.ant-card-head-title) {
+.summary-card :deep(.t-card__title) {
   font-weight: 600;
   font-size: 15px;
   padding: 12px 0;
 }
 
-.summary-card :deep(.ant-card-body) {
+.summary-card :deep(.t-card__body) {
   padding: 16px;
 }
 

@@ -190,7 +190,7 @@
             </div>
             <!-- 空数组时显示添加按钮 -->
             <div v-if="heroCards.length === 0" class="empty-cards">
-              <a-button type="dashed" @click="addCardItem">+ 添加卡片</a-button>
+              <t-button theme="default" variant="dashed"  @click="addCardItem">+ 添加卡片</t-button>
             </div>
           </template>
           <template v-if="!isVisualMode">
@@ -258,7 +258,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { inject, computed } from 'vue'
-import { Button as AButton } from 'ant-design-vue'
+
 import InlineEdit from '@/components/InlineEdit.vue'
 
 interface HeroContent {
