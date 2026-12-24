@@ -279,6 +279,14 @@ func (s *Service) executeTask(ctx context.Context, cfg ScheduledTaskConfig) {
 					_, _ = s.orders.ReconcileProvisioningOrders(ctx, 50)
 				}
 			}
+		case "order_pending_cleanup":
+			if svc, ok := s.orders.(interface {
+				ExpireUnpaidPurchases(context.Context, int) (int, error)
+			}); ok {
+				_, runErr = svc.ExpireUnpaidPurchases(ctx, 100)
+			} else {
+				runErr = domain.ErrNotSupported
+			}
 		case "order_provision_watchdog":
 			if s.orders != nil {
 				runErr = s.orders.ProcessProvisionJobs(ctx, 50)
@@ -479,6 +487,7 @@ func defaultTaskDefinitions() map[string]ScheduledTaskConfig {
 			Strategy:    TaskStrategyInterval,
 			IntervalSec: 300,
 		},
+		"order_pending_cleanup": {Key: "order_pending_cleanup", Name: "清理超时订单", Description: "取消超过 24 小时且无付款记录的购买订单，释放优惠码名额。", Enabled: true, Strategy: TaskStrategyInterval, IntervalSec: 600},
 		"order_provision_watchdog": {
 			Key:         "order_provision_watchdog",
 			Name:        "Order Provision Watchdog",

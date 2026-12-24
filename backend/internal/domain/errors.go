@@ -303,3 +303,10 @@ var (
 )
 
 var ErrCatalogSource = errors.New("商品类型的对接已更换，请核对上游绑定，不能跨上游套用旧编号")
+
+var (
+	ErrPendingOrderLimit = errors.New("待支付或待审核的订单已达上限，请先处理已有订单")
+	ErrOrderWriteRate    = errors.New("订单操作过于频繁，请稍后再试")
+	ErrOrderExpired      = errors.New("订单已超过付款时限，请核实支付记录后重新下单")
+	ErrPurchaseSize      = errors.New("单笔订单最多购买 100 台")
+)

@@ -181,10 +181,10 @@ func (cartItemRow) TableName() string { return "cart_items" }
 
 type orderRow struct {
 	ID             int64      `gorm:"primaryKey;autoIncrement;column:id"`
-	UserID         int64      `gorm:"column:user_id;not null;index;uniqueIndex:idx_orders_idem"`
+	UserID         int64      `gorm:"column:user_id;index:idx_order_user_pending,priority:1;not null;index;uniqueIndex:idx_orders_idem"`
 	OrderNo        string     `gorm:"size:191;column:order_no;not null;uniqueIndex"`
 	Source         string     `gorm:"size:64;column:source;not null;default:user_ui;index"`
-	Status         string     `gorm:"column:status;not null"`
+	Status         string     `gorm:"size:64;column:status;index:idx_order_user_pending,priority:2;index:idx_order_expiry,priority:1;not null"`
 	TotalAmount    int64      `gorm:"column:total_amount;not null"`
 	Currency       string     `gorm:"column:currency;not null"`
 	CouponID       *int64     `gorm:"column:coupon_id;index"`
@@ -195,7 +195,7 @@ type orderRow struct {
 	ApprovedBy     *int64     `gorm:"column:approved_by"`
 	ApprovedAt     *time.Time `gorm:"column:approved_at"`
 	RejectedReason string     `gorm:"size:1000;column:rejected_reason"`
-	CreatedAt      time.Time  `gorm:"column:created_at;not null;autoCreateTime"`
+	CreatedAt      time.Time  `gorm:"column:created_at;index:idx_order_user_pending,priority:3;index:idx_order_expiry,priority:2;not null;autoCreateTime"`
 	UpdatedAt      time.Time  `gorm:"column:updated_at;not null;autoUpdateTime"`
 }
 

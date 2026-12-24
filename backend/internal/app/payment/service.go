@@ -221,6 +221,9 @@ func (s *Service) SelectPaymentByScene(ctx context.Context, scene string, userID
 	if order.UserID != userID {
 		return PaymentSelectResult{}, appshared.ErrForbidden
 	}
+	if order.PurchaseExpired(time.Now()) {
+		return PaymentSelectResult{}, domain.ErrOrderExpired
+	}
 	if order.Status != domain.OrderStatusPendingPayment {
 		return PaymentSelectResult{}, appshared.ErrConflict
 	}

@@ -20,7 +20,7 @@ func (openRoutesRegistrar) Register(r *gin.Engine, handler *Handler, middleware 
 		openSigned.GET("/catalog", handler.Catalog)
 		openSigned.GET("/system-images", handler.SystemImages)
 		openSigned.GET("/orders/:id", handler.OrderDetail)
-		openSigned.POST("/orders/instant/create", handler.OpenInstantOrderCreate)
+		openSigned.POST("/orders/instant/create", middleware.LimitOrderWrites("create"), handler.OpenInstantOrderCreate)
 		openSigned.POST("/orders/instant/renew", handler.OpenInstantOrderRenew)
 		openSigned.POST("/orders/instant/resize", handler.OpenInstantOrderResize)
 		openSigned.POST("/orders/instant/refund", handler.OpenInstantOrderRefund)

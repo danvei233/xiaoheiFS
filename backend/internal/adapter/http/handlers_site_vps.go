@@ -216,7 +216,7 @@ func (h *Handler) resolveVPSAutomationCapabilityStatic(c *gin.Context, inst doma
 			continue
 		}
 		features := item.Capabilities.Capabilities.Automation
-		if pluginID == "mofang_openapi" {
+		if pluginID == "mofang_openapi" && gt.AutomationConfigCipher != "" {
 			features, err = h.goodsTypes.Capabilities(gt, item.Enabled)
 			if err != nil {
 				return nil

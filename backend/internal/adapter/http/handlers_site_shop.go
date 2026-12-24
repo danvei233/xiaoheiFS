@@ -418,7 +418,7 @@ func (h *Handler) CartClear(c *gin.Context) {
 
 func (h *Handler) OrderCreate(c *gin.Context) {
 	var payload struct {
-		Items      []appshared.OrderItemInput `json:"items"`
+		Items      []appshared.OrderItemInput `json:"items" binding:"omitempty,max=100"`
 		CouponCode string                     `json:"coupon_code"`
 	}
 	if c.Request.ContentLength > 0 {
@@ -437,7 +437,11 @@ func (h *Handler) OrderCreate(c *gin.Context) {
 		order, items, err = h.orderSvc.CreateOrderFromCart(c, getUserID(c), "CNY", idem, payload.CouponCode)
 	}
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		status := http.StatusBadRequest
+		if err == domain.ErrPendingOrderLimit {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"order": toOrderDTO(order), "items": toOrderItemDTOs(items)})
@@ -445,7 +449,7 @@ func (h *Handler) OrderCreate(c *gin.Context) {
 
 func (h *Handler) OrderCreateItems(c *gin.Context) {
 	var payload struct {
-		Items      []appshared.OrderItemInput `json:"items" binding:"required,min=1,dive"`
+		Items      []appshared.OrderItemInput `json:"items" binding:"required,min=1,max=100,dive"`
 		CouponCode string                     `json:"coupon_code" binding:"omitempty,max=64"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
@@ -455,7 +459,11 @@ func (h *Handler) OrderCreateItems(c *gin.Context) {
 	idem := c.GetHeader("Idempotency-Key")
 	order, items, err := h.orderSvc.CreateOrderFromItems(c, getUserID(c), "CNY", payload.Items, idem, payload.CouponCode)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		status := http.StatusBadRequest
+		if err == domain.ErrPendingOrderLimit {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"order": toOrderDTO(order), "items": toOrderItemDTOs(items)})

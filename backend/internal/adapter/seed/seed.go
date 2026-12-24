@@ -597,6 +597,7 @@ func ensureDefaultListSettingValues(gdb *gorm.DB) error {
 func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 	defaults := map[string]scheduledTaskConfigSeedRow{
 		"vps_refresh":              {TaskKey: "vps_refresh", Enabled: 1, Strategy: "interval", IntervalSec: 300, DailyAt: ""},
+		"order_pending_cleanup":    {TaskKey: "order_pending_cleanup", Enabled: 1, Strategy: "interval", IntervalSec: 600, DailyAt: ""},
 		"order_provision_watchdog": {TaskKey: "order_provision_watchdog", Enabled: 1, Strategy: "interval", IntervalSec: 5, DailyAt: ""},
 		"log_retention_cleanup":    {TaskKey: "log_retention_cleanup", Enabled: 1, Strategy: "daily", IntervalSec: 60, DailyAt: "03:30"},
 		"expire_reminder":          {TaskKey: "expire_reminder", Enabled: 1, Strategy: "daily", IntervalSec: 60, DailyAt: "09:00"},
@@ -608,12 +609,12 @@ func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 			return err
 		}
 		if count > 0 {
-			_ = gdb.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Delete(&settingSeedRow{}).Error
+			_ = gdb.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Delete(&settingSeedRow{}).Error
 			continue
 		}
 		row := def
 		var legacy settingSeedRow
-		if err := gdb.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Take(&legacy).Error; err == nil {
+		if err := gdb.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Take(&legacy).Error; err == nil {
 			var payload struct {
 				Enabled     *bool   `json:"enabled"`
 				Strategy    *string `json:"strategy"`
@@ -638,7 +639,7 @@ func ensureDefaultScheduledTaskConfigs(gdb *gorm.DB) error {
 		if err := gdb.Create(&row).Error; err != nil {
 			return err
 		}
-		_ = gdb.Where(clause.Eq{Column: "key", Value: "task."+taskKey}).Delete(&settingSeedRow{}).Error
+		_ = gdb.Where(clause.Eq{Column: "key", Value: "task." + taskKey}).Delete(&settingSeedRow{}).Error
 	}
 	return nil
 }

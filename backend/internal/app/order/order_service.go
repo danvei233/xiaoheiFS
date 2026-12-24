@@ -139,10 +139,18 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 	if len(items) == 0 {
 		return domain.Order{}, nil, ErrInvalidInput
 	}
+	remaining := domain.MaxPurchaseUnits
+	for _, entry := range items {
+		qty := max(entry.Qty, 1)
+		if qty > remaining {
+			return domain.Order{}, nil, domain.ErrPurchaseSize
+		}
+		remaining -= qty
+	}
 	if currency == "" {
 		currency = "CNY"
 	}
-	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().Unix())
+	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().UnixNano())
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -323,6 +331,14 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			return existing, items, nil
 		}
 	}
+	remaining := domain.MaxPurchaseUnits
+	for _, entry := range inputs {
+		qty := max(entry.Qty, 1)
+		if qty > remaining {
+			return domain.Order{}, nil, domain.ErrPurchaseSize
+		}
+		remaining -= qty
+	}
 	if currency == "" {
 		currency = "CNY"
 	}
@@ -435,7 +451,7 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			})
 		}
 	}
-	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().Unix())
+	orderNo := fmt.Sprintf("ORD-%d-%d", userID, time.Now().UnixNano())
 	order := domain.Order{
 		UserID:         userID,
 		OrderNo:        orderNo,
@@ -456,6 +472,14 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 	}
 	if couponResult != nil {
 		created, items, e := s.checkoutCoupon(ctx, order, orderItems, false, couponResult)
+		if e != nil {
+			return domain.Order{}, nil, e
+		}
+		order, orderItems = created, items
+	} else if repo, ok := s.orders.(interface {
+		CreatePurchaseAtomic(context.Context, domain.Order, []domain.OrderItem, bool) (domain.Order, []domain.OrderItem, error)
+	}); ok {
+		created, items, e := repo.CreatePurchaseAtomic(ctx, order, orderItems, false)
 		if e != nil {
 			return domain.Order{}, nil, e
 		}
@@ -675,6 +699,12 @@ func (s *OrderService) SubmitPayment(ctx context.Context, userID int64, orderID 
 			return existing, nil
 		}
 	}
+	if order.Status != domain.OrderStatusPendingPayment {
+		return domain.OrderPayment{}, ErrConflict
+	}
+	if order.PurchaseExpired(time.Now()) {
+		return domain.OrderPayment{}, domain.ErrOrderExpired
+	}
 	if input.Amount <= 0 {
 		return domain.OrderPayment{}, ErrInvalidInput
 	}
@@ -699,17 +729,28 @@ func (s *OrderService) SubmitPayment(ctx context.Context, userID int64, orderID 
 		Status:         domain.PaymentStatusPendingReview,
 		IdempotencyKey: idemKey,
 	}
-	if err := s.payments.CreatePayment(ctx, &payment); err != nil {
-		return domain.OrderPayment{}, err
-	}
 	order.Status = domain.OrderStatusPendingReview
 	order.PendingReason = ""
-	if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
-		return domain.OrderPayment{}, err
+	repo, atomic := s.orders.(interface {
+		SubmitOrderProof(context.Context, *domain.OrderPayment) error
+	})
+	if atomic {
+		if err := repo.SubmitOrderProof(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+	} else {
+		if err := s.payments.CreatePayment(ctx, &payment); err != nil {
+			return domain.OrderPayment{}, err
+		}
+		if err := s.orders.UpdateOrderMeta(ctx, order); err != nil {
+			return domain.OrderPayment{}, err
+		}
 	}
 	items, _ := s.items.ListOrderItems(ctx, order.ID)
-	for _, item := range items {
-		_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+	if !atomic {
+		for _, item := range items {
+			_ = s.items.UpdateOrderItemStatus(ctx, item.ID, domain.OrderItemStatusPendingReview)
+		}
 	}
 	if s.events != nil {
 		_, _ = s.events.Publish(ctx, order.ID, "order.pending_review", map[string]any{
@@ -2849,4 +2890,23 @@ func (s *OrderService) QuoteResizeOrder(ctx context.Context, userID int64, vpsID
 		return ResizeQuote{}, CartSpec{}, ErrForbidden
 	}
 	return s.quoteResize(ctx, inst, spec, targetPackageID, resetAddons)
+}
+
+func (s *OrderService) ExpireUnpaidPurchases(ctx context.Context, limit int) (int, error) {
+	repo, ok := s.orders.(interface {
+		ExpireUnpaidPurchases(context.Context, time.Time, int) ([]int64, error)
+	})
+	if !ok {
+		return 0, domain.ErrNotSupported
+	}
+	ids, err := repo.ExpireUnpaidPurchases(ctx, time.Now().Add(-domain.PurchaseLifetime), limit)
+	if err != nil {
+		return 0, err
+	}
+	if s.events != nil {
+		for _, id := range ids {
+			_, _ = s.events.Publish(ctx, id, "order.canceled", map[string]any{"status": domain.OrderStatusCanceled, "reason": "payment_timeout"})
+		}
+	}
+	return len(ids), nil
 }

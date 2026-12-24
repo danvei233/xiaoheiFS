@@ -127,7 +127,7 @@ func (h *Handler) OpenInstantOrderCreate(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		Items      []appshared.OrderItemInput `json:"items"`
+		Items      []appshared.OrderItemInput `json:"items" binding:"max=100"`
 		CouponCode string                     `json:"coupon_code"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
@@ -238,7 +238,7 @@ func (h *Handler) writeOpenOrderError(c *gin.Context, err error) {
 	if errors.Is(err, appshared.ErrForbidden) || errors.Is(err, appshared.ErrRealNameRequired) {
 		status = http.StatusForbidden
 	}
-	if errors.Is(err, appshared.ErrConflict) || errors.Is(err, appshared.ErrInsufficientBalance) {
+	if errors.Is(err, domain.ErrPendingOrderLimit) || errors.Is(err, appshared.ErrConflict) || errors.Is(err, appshared.ErrInsufficientBalance) {
 		status = http.StatusConflict
 	}
 	c.JSON(status, gin.H{"error": err.Error()})

@@ -46,6 +46,9 @@ func (r *GormRepo) createCheckout(ctx context.Context, order domain.Order, items
 		}
 	}()
 
+	if err = checkPurchaseQuota(tx, order.UserID); err != nil {
+		return domain.Order{}, nil, err
+	}
 	or := toOrderRow(order)
 	if err = tx.Create(&or).Error; err != nil {
 		return domain.Order{}, nil, err

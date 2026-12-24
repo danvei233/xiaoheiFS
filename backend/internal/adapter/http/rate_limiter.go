@@ -27,6 +27,9 @@ func (r *rateLimiter) Allow(key string, limit int, window time.Duration) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if r.m == nil {
+		r.m = make(map[string][]time.Time)
+	}
 	hits := r.m[key]
 	dst := hits[:0]
 	for _, t := range hits {
