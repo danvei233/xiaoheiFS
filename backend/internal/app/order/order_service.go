@@ -1632,7 +1632,6 @@ func (s *OrderService) handleRenew(ctx context.Context, item domain.OrderItem) e
 		s.logAutomation(ctx, item.OrderID, item.ID, "renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"error": err.Error()}, false, err.Error())
 		return err
 	}
-	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, setCurrentPeriod(inst.SpecJSON, time.Now(), next))
 	s.logAutomation(ctx, item.OrderID, item.ID, "renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"status": "ok"}, true, "ok")
 	return nil
@@ -1692,7 +1691,6 @@ func (s *OrderService) handleEmergencyRenew(ctx context.Context, item domain.Ord
 		s.logAutomation(ctx, item.OrderID, item.ID, "emergency_renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"error": err.Error()}, false, err.Error())
 		return err
 	}
-	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceSpec(ctx, inst.ID, setCurrentPeriod(inst.SpecJSON, time.Now(), next))
 	_ = s.vps.UpdateInstanceEmergencyRenewAt(ctx, inst.ID, time.Now())
 	s.logAutomation(ctx, item.OrderID, item.ID, "emergency_renew", map[string]any{"host_id": hostID, "next_due": next}, map[string]any{"status": "ok"}, true, "ok")
@@ -1882,11 +1880,8 @@ func (s *OrderService) deleteVPSForRefund(ctx context.Context, inst domain.VPSIn
 	if err != nil {
 		return err
 	}
-	done, err := appvps.SubmitOperation(ctx, s.vps, cli, inst, "delete", nil, func(call context.Context) error { return cli.DeleteHost(call, hostID) })
-	if err != nil || !done {
-		return err
-	}
-	return s.vps.DeleteInstance(ctx, inst.ID)
+	_, err = appvps.SubmitDelete(ctx, s.vps, cli, inst, nil, nil, func(call context.Context) error { return cli.DeleteHost(call, hostID) })
+	return err
 }
 
 func (s *OrderService) createAndApproveWalletRefund(ctx context.Context, userID int64, amount int64, note string, meta map[string]any, txRefType string, txRefID int64) error {

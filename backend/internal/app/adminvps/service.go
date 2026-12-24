@@ -347,9 +347,6 @@ func (s *Service) EmergencyRenew(ctx context.Context, adminID int64, vpsID int64
 	if err := appvps.Renew(ctx, s.vps, cli, inst, expire, true); err != nil {
 		return domain.VPSInstance{}, err
 	}
-	if err := s.vps.UpdateInstanceExpireAt(ctx, inst.ID, expire); err != nil {
-		return domain.VPSInstance{}, err
-	}
 	_ = s.vps.UpdateInstanceEmergencyRenewAt(ctx, inst.ID, now)
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.emergency_renew", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: mustJSON(map[string]any{"days": policy.RenewDays})})
@@ -384,6 +381,17 @@ func (s *Service) Resize(ctx context.Context, adminID int64, vpsID int64, req Au
 }
 
 func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error {
+	return s.DeleteWithRefund(ctx, adminID, vpsID, "", nil)
+}
+
+func (s *Service) DeleteWithRefund(ctx context.Context, adminID, vpsID int64, reason string, r appvps.AdminDeleteRefunder) error {
+	var admin *appvps.AdminDeletion
+	if r != nil {
+		if adminID <= 0 {
+			return appshared.ErrInvalidInput
+		}
+		admin = &appvps.AdminDeletion{AdminID: adminID, Reason: reason}
+	}
 	inst, err := s.vps.GetInstance(ctx, vpsID)
 	if err != nil {
 		return err
@@ -396,7 +404,7 @@ func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error 
 	if err != nil {
 		return err
 	}
-	done, err := appvps.SubmitOperation(ctx, s.vps, cli, inst, "delete", nil, func(call context.Context) error {
+	done, err := appvps.SubmitDelete(ctx, s.vps, cli, inst, admin, r, func(call context.Context) error {
 		e := cli.DeleteHost(call, hostID)
 		if errors.Is(e, domain.ErrUpstreamHostMissing) {
 			return nil
@@ -408,9 +416,6 @@ func (s *Service) Delete(ctx context.Context, adminID int64, vpsID int64) error 
 	}
 	if !done {
 		return nil
-	}
-	if err := s.vps.DeleteInstance(ctx, inst.ID); err != nil {
-		return err
 	}
 	if s.audit != nil {
 		_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.delete", TargetType: "vps", TargetID: fmt.Sprintf("%d", inst.ID), DetailJSON: "{}"})
@@ -435,9 +440,6 @@ func (s *Service) UpdateExpireAt(ctx context.Context, adminID int64, vpsID int64
 		return domain.VPSInstance{}, err
 	}
 	if err := appvps.Renew(ctx, s.vps, cli, inst, expireAt, false); err != nil {
-		return domain.VPSInstance{}, err
-	}
-	if err := s.vps.UpdateInstanceExpireAt(ctx, inst.ID, expireAt); err != nil {
 		return domain.VPSInstance{}, err
 	}
 	if s.audit != nil {

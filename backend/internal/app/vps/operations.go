@@ -3,6 +3,7 @@ package vps
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"xiaoheiplay/internal/app/ports"
@@ -29,7 +30,10 @@ func (s *Service) RecheckAutomationTask(ctx context.Context, kind string, id int
 // Only legacy synchronous renewals need a separate unlock call.
 func Renew(ctx context.Context, repo ports.VPSRepository, cli AutomationClient, inst domain.VPSInstance, next time.Time, unlock bool) error {
 	hostID := parseHostID(inst.AutomationInstanceID)
-	done, err := SubmitOperation(ctx, repo, cli, inst, "renew", nil, func(call context.Context) error { return cli.RenewHost(call, hostID, next) })
+	done, err := submitOperation(ctx, repo, cli, inst, "renew", "", func(call context.Context) error { return cli.RenewHost(call, hostID, next) }, func(save context.Context, _ bool) error {
+		// Persist the accepted expiry before releasing the shared renewal/deletion lease.
+		return repo.UpdateInstanceExpireAt(save, inst.ID, next)
+	})
 	if err == nil && done && unlock {
 		// Renewal must not clear a separate administrator restriction.
 		inst.AdminStatus = ""
@@ -41,20 +45,49 @@ func Renew(ctx context.Context, repo ports.VPSRepository, cli AutomationClient, 
 // SubmitOperation records the intent before making the single mutating call.
 // A stale running record is only ever read back, never resubmitted.
 func SubmitOperation(ctx context.Context, repo ports.VPSRepository, c AutomationClient, i domain.VPSInstance, action string, target *shared.AutomationElasticUpdateRequest, submit func(context.Context) error) (bool, error) {
+	var data string
+	if target != nil {
+		data = mustJSON(target)
+	}
+	return submitOperation(ctx, repo, c, i, action, data, submit, nil)
+}
+
+func submitOperation(ctx context.Context, repo ports.VPSRepository, c AutomationClient, i domain.VPSInstance, action, data string, submit func(context.Context) error, finish func(context.Context, bool) error) (bool, error) {
 	r, ok := repo.(ports.AutomationTaskRepository)
 	if !ok {
-		return true, submit(ctx)
+		err := submit(ctx)
+		if err == nil && finish != nil {
+			err = finish(ctx, true)
+		}
+		return true, err
 	}
 	due := time.Now().Add(2 * time.Minute)
 	t := domain.InstanceOperation{AutomationTask: domain.AutomationTask{RequestID: shared.NewRequestID(), Controller: shared.Controller(c), Kind: "operation", UserID: i.UserID, VPSID: i.ID, Action: action, Status: "running"}, HostID: parseHostID(i.AutomationInstanceID), GoodsTypeID: i.GoodsTypeID, NextCheckAt: &due}
 	if action == "unlock" && i.AdminStatus != "" && i.AdminStatus != domain.VPSAdminStatusNormal {
 		t.TargetJSON = mustJSON(i.AdminStatus)
 	}
-	if target != nil {
-		t.TargetJSON = mustJSON(target)
+	if data != "" {
+		t.TargetJSON = data
 	}
 	if err := r.BeginOperation(ctx, &t); err != nil {
 		return false, err
+	}
+	if action == "renew" || action == "delete" {
+		// The expiry scan may be stale even when the earlier renewal already released its lease.
+		fresh, e := repo.GetInstance(ctx, i.ID)
+		if e != nil || fresh.UserID != i.UserID || fresh.GoodsTypeID != i.GoodsTypeID || fresh.AutomationInstanceID != i.AutomationInstanceID ||
+			(i.ExpireAt == nil) != (fresh.ExpireAt == nil) || (i.ExpireAt != nil && !i.ExpireAt.Equal(*fresh.ExpireAt)) {
+			t.Status = "failed"
+			t.LastError = "实例绑定或到期时间已变化，未提交"
+			t.NextCheckAt = nil
+			if err := r.SaveOperation(ctx, t); err != nil {
+				return false, err
+			}
+			if e != nil {
+				return false, e
+			}
+			return false, domain.ErrConflict
+		}
 	}
 	call, receipt := shared.CaptureReceipt(shared.WithRequest(ctx, t.RequestID))
 	err := submit(call)
@@ -75,13 +108,25 @@ func SubmitOperation(ctx context.Context, repo ports.VPSRepository, c Automation
 	case err != nil:
 		t.Status = "failed"
 		t.LastError = "提交失败，请检查自动化日志"
-	case target != nil || (receipt.Status != "succeeded" && receipt.Status != ""):
+	case action == "resize" && data != "" || (receipt.Status != "succeeded" && receipt.Status != ""):
 		wait(&t, "已受理，正在核对执行结果")
 	default:
 		t.Status = "done"
 	}
 	save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
+	if err == nil && finish != nil {
+		if e := finish(save, t.Status == "done"); e != nil {
+			err = e
+			t.NextCheckAt = nil
+			t.Status = "unknown"
+			t.LastError = "上游已受理，本地写入失败，请人工核对"
+			if errors.Is(e, domain.ErrDeleteRefund) {
+				t.Status = "failed"
+				t.LastError = e.Error()
+			}
+		}
+	}
 	if e := r.SaveOperation(save, t); e != nil {
 		return false, e
 	}
@@ -183,9 +228,19 @@ func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperatio
 			if state != "succeeded" || !result.Deleted {
 				return
 			}
-			if remover, ok := s.vps.(interface {
-				DeleteBoundInstance(context.Context, domain.VPSInstance) error
-			}); !ok || remover.DeleteBoundInstance(ctx, i) != nil {
+			var admin *AdminDeletion
+			if t.TargetJSON != "" {
+				if json.Unmarshal([]byte(t.TargetJSON), &admin) != nil || admin == nil || admin.AdminID <= 0 || s.refunder == nil {
+					t.Status = "unknown"
+					t.LastError = "管理员销毁记录需人工核对"
+					return
+				}
+			}
+			if err := finishDeletion(ctx, s.vps, i, admin, s.refunder); err != nil {
+				if errors.Is(err, domain.ErrDeleteRefund) {
+					t.Status = "failed"
+					t.LastError = err.Error()
+				}
 				return
 			}
 			break

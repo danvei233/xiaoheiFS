@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -317,5 +318,29 @@ func TestRejectFinanceRefundWithoutConsentBeforeSave(t *testing.T) {
 	err := m.UpdateConfigInstance(t.Context(), "automation", "mofang_openapi", "demo", `{"force_enable_refund":true}`)
 	if _, ok := AsConfigValidationError(err); !ok || repo.inst.ConfigCipher != "unchanged" {
 		t.Fatal("unsafe save", err)
+	}
+}
+
+func TestGoodsFinanceRefundIsolatedAndRequiresEnabledPlugin(t *testing.T) {
+	cipher, err := cryptox.NewAESGCM(base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager("../../../../plugins", nil, cipher, nil)
+	raw, err := m.encryptConfig(`{"force_enable_refund":true,"refund_confirmation":"我已确认魔方退款行为可能会带来资源和财产损失，我愿承担所有后果且此行为和小黑财务无关。"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		config        string
+		enabled, want bool
+	}{{raw, true, true}, {"", true, false}, {raw, false, false}} {
+		cap, err := m.GoodsCapabilities(domain.GoodsType{AutomationPluginID: "mofang_openapi", AutomationConfigCipher: tc.config}, tc.enabled)
+		if err != nil || cap == nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(cap.Features, "refund") != tc.want {
+			t.Errorf("refund opt-in crossed binding or enabled state: %v", cap.Features)
+		}
 	}
 }

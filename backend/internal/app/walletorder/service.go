@@ -228,53 +228,48 @@ func (s *Service) RequestRefund(ctx context.Context, userID int64, vpsID int64, 
 	return order, nil, nil
 }
 
-func (s *Service) AutoRefundOnAdminDelete(ctx context.Context, adminID int64, vpsID int64, reason string) (domain.WalletOrder, *domain.Wallet, error) {
-	if vpsID == 0 {
-		return domain.WalletOrder{}, nil, appshared.ErrInvalidInput
-	}
-	reason, err := trimAndValidateOptional(reason, maxLenRefundReason)
-	if err != nil {
-		return domain.WalletOrder{}, nil, appshared.ErrInvalidInput
-	}
-	if s.vps == nil || s.orderItems == nil {
-		return domain.WalletOrder{}, nil, appshared.ErrInvalidInput
-	}
+// RefundDeleted receives the snapshot held by the winning deletion worker.
+func (s *Service) RefundDeleted(ctx context.Context, adminID int64, inst domain.VPSInstance, reason string) (err error) {
 	policy := s.refundPolicy(ctx)
 	if !policy.AutoRefundOnDelete {
-		return domain.WalletOrder{}, nil, nil
+		return nil
 	}
-	inst, err := s.vps.GetInstance(ctx, vpsID)
+	defer func() {
+		if err != nil && s.audit != nil {
+			_ = s.audit.AddAuditLog(ctx, domain.AdminAuditLog{AdminID: adminID, Action: "vps.delete_refund_failed", TargetType: "vps", TargetID: strconv.FormatInt(inst.ID, 10), DetailJSON: mustJSON(map[string]any{"order_item_id": inst.OrderItemID, "user_id": inst.UserID})})
+		}
+	}()
+	if inst.ID <= 0 || s.orderItems == nil || s.orders == nil {
+		return appshared.ErrInvalidInput
+	}
+	reason, err = trimAndValidateOptional(reason, maxLenRefundReason)
 	if err != nil {
-		return domain.WalletOrder{}, nil, err
+		return err
 	}
 	if err := appshared.CheckVPSRefund(ctx, s.automation, inst.GoodsTypeID); err != nil {
-		return domain.WalletOrder{}, nil, err
+		return err
 	}
 	item, err := s.orderItems.GetOrderItem(ctx, inst.OrderItemID)
 	if err != nil {
-		return domain.WalletOrder{}, nil, err
+		return err
 	}
 	amount := s.calculateRefundAmount(inst, item, policy)
 	if amount <= 0 {
-		return domain.WalletOrder{}, nil, nil
+		return nil
 	}
 	meta := map[string]any{"vps_id": inst.ID, "order_item_id": item.ID, "refund_policy": policy, "reason": reason, "delete_on_approve": false, "trigger": "admin_delete", "goods_type_id": inst.GoodsTypeID}
-	status := domain.WalletOrderPendingReview
-	if !policy.RequireApproval {
-		status = domain.WalletOrderApproved
-	}
-	order := domain.WalletOrder{UserID: inst.UserID, Type: domain.WalletOrderRefund, Amount: amount, Currency: "CNY", Status: status, Note: reason, MetaJSON: toJSON(meta)}
+	order := domain.WalletOrder{UserID: inst.UserID, Type: domain.WalletOrderRefund, Amount: amount, Currency: "CNY", Status: domain.WalletOrderPendingReview, Note: reason, MetaJSON: toJSON(meta)}
 	if err := s.orders.CreateWalletOrder(ctx, &order); err != nil {
-		return domain.WalletOrder{}, nil, err
+		return err
 	}
-	if status == domain.WalletOrderApproved {
-		wallet, err := s.approveOrder(ctx, adminID, order, false)
+	if !policy.RequireApproval {
+		_, err = s.approveOrder(ctx, adminID, order, false)
 		if err != nil {
-			return domain.WalletOrder{}, nil, err
+			return err
 		}
-		return order, &wallet, nil
+		return nil
 	}
-	return order, nil, nil
+	return nil
 }
 
 func (s *Service) Approve(ctx context.Context, adminID int64, orderID int64) (domain.WalletOrder, *domain.Wallet, error) {

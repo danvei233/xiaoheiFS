@@ -256,6 +256,7 @@ func application(cfg config.Config) *http.Server {
 	orderSvc.SetUserTierAutoApprover(userTierSvc)
 	orderSvc.SetCouponService(couponSvc)
 	walletOrderSvc.SetUserTierAutoApprover(userTierSvc)
+	vpsSvc.SetAdminDeleteRefunder(walletOrderSvc)
 	uploadSvc := appupload.NewService(repoSQLite)
 	autoLogSvc := appautomationlog.NewService(repoSQLite)
 	orderEventSvc := apporderevent.NewService(repoSQLite)

@@ -27,6 +27,7 @@ type (
 )
 
 type Service struct {
+	refunder   AdminDeleteRefunder
 	vps        appports.VPSRepository
 	automation appports.AutomationClientResolver
 	settings   appports.SettingsRepository
@@ -172,7 +173,7 @@ func (s *Service) RenewNow(ctx context.Context, inst domain.VPSInstance, days in
 	if err := Renew(ctx, s.vps, cli, inst, next, inst.AdminStatus != domain.VPSAdminStatusNormal || inst.Status == domain.VPSStatusExpiredLocked); err != nil {
 		return err
 	}
-	return s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
+	return nil
 }
 
 func (s *Service) Start(ctx context.Context, inst domain.VPSInstance) error {
@@ -538,6 +539,14 @@ func (s *Service) EmergencyRenew(ctx context.Context, inst domain.VPSInstance) (
 	if s.settings == nil {
 		return domain.VPSInstance{}, appshared.ErrInvalidInput
 	}
+	fresh, err := s.vps.GetInstance(ctx, inst.ID)
+	if err != nil {
+		return domain.VPSInstance{}, err
+	}
+	if fresh.UserID != inst.UserID || fresh.AutomationInstanceID != inst.AutomationInstanceID || fresh.GoodsTypeID != inst.GoodsTypeID {
+		return domain.VPSInstance{}, appshared.ErrConflict
+	}
+	inst = fresh
 	policy := loadEmergencyRenewPolicy(ctx, s.settings)
 	if !policy.Enabled {
 		return domain.VPSInstance{}, appshared.ErrForbidden
@@ -566,7 +575,6 @@ func (s *Service) EmergencyRenew(ctx context.Context, inst domain.VPSInstance) (
 		return domain.VPSInstance{}, err
 	}
 	now := time.Now()
-	_ = s.vps.UpdateInstanceExpireAt(ctx, inst.ID, next)
 	_ = s.vps.UpdateInstanceEmergencyRenewAt(ctx, inst.ID, now)
 	return s.vps.GetInstance(ctx, inst.ID)
 }
@@ -603,17 +611,13 @@ func (s *Service) AutoDeleteExpired(ctx context.Context) error {
 		if err != nil {
 			continue
 		}
-		done, err := SubmitOperation(ctx, s.vps, cli, inst, "delete", nil, func(call context.Context) error {
+		_, _ = SubmitDelete(ctx, s.vps, cli, inst, nil, nil, func(call context.Context) error {
 			e := cli.DeleteHost(call, hostID)
 			if errors.Is(e, domain.ErrUpstreamHostMissing) {
 				return nil
 			}
 			return e
 		})
-		if err != nil || !done {
-			continue
-		}
-		_ = s.vps.DeleteInstance(ctx, inst.ID)
 	}
 	return nil
 }

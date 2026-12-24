@@ -310,3 +310,5 @@ var (
 	ErrOrderExpired      = errors.New("订单已超过付款时限，请核实支付记录后重新下单")
 	ErrPurchaseSize      = errors.New("单笔订单最多购买 100 台")
 )
+
+var ErrDeleteRefund = errors.New("实例已销毁，自动退款处理失败，请核对钱包记录，勿重复退款")

@@ -16,6 +16,16 @@ type operationRow struct {
 func (operationRow) TableName() string { return "automation_tasks" }
 func (r *GormRepo) BeginOperation(ctx context.Context, t *domain.InstanceOperation) error {
 	key := operationKey(*t)
+	if t.Action == "renew" || t.Action == "delete" {
+		// Honor receipts persisted before delete and renew shared an active key.
+		var count int64
+		if err := r.gdb.WithContext(ctx).Model(&operationRow{}).Where("active_key IN ?", []string{fmt.Sprintf("%d/renew", t.VPSID), fmt.Sprintf("%d/delete", t.VPSID)}).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return domain.ErrConflict
+		}
+	}
 	row := operationRow{InstanceOperation: *t, ActiveKey: &key}
 	if err := r.gdb.WithContext(ctx).Create(&row).Error; err != nil {
 		var count int64
@@ -28,6 +38,9 @@ func (r *GormRepo) BeginOperation(ctx context.Context, t *domain.InstanceOperati
 	return nil
 }
 func operationKey(t domain.InstanceOperation) string {
+	if t.Action == "renew" || t.Action == "delete" {
+		return fmt.Sprintf("%d/expiry", t.VPSID)
+	}
 	return fmt.Sprintf("%d/%s", t.VPSID, t.Action)
 }
 func (r *GormRepo) SaveOperation(ctx context.Context, t domain.InstanceOperation) error {

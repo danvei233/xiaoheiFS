@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/app/vps"
 	"xiaoheiplay/internal/domain"
@@ -119,5 +120,39 @@ func TestDeleteWaitsForConfirmation(t *testing.T) {
 		if _, e := r.GetInstance(ctx, i.ID); errors.Is(e, domain.ErrNotFound) != confirmed {
 			t.Fatalf("deleted=%v err=%v", confirmed, e)
 		}
+	}
+}
+
+func TestRenewAndDeleteExcludeEachOther(t *testing.T) {
+	ctx := t.Context()
+	_, r := testutil.NewTestDB(t, false)
+	past := time.Now().Add(-48 * time.Hour)
+	i := domain.VPSInstance{UserID: 1, Name: "expired", AutomationInstanceID: "52", ExpireAt: &past}
+	if err := r.CreateInstance(ctx, &i); err != nil {
+		t.Fatal(err)
+	}
+	i, _ = r.GetInstance(ctx, i.ID)
+	c := &deletionFake{}
+	op := domain.InstanceOperation{AutomationTask: domain.AutomationTask{VPSID: i.ID, Action: "renew", Status: "running"}}
+	if err := r.BeginOperation(ctx, &op); err != nil {
+		t.Fatal(err)
+	}
+	remove := func() error {
+		_, err := vps.SubmitOperation(ctx, r, c, i, "delete", nil, func(context.Context) error { t.Fatal("deleted after renewal"); return nil })
+		return err
+	}
+	if err := remove(); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(24 * time.Hour)
+	if err := r.UpdateInstanceExpireAt(ctx, i.ID, future); err != nil {
+		t.Fatal(err)
+	}
+	op.Status = "done"
+	if err := r.SaveOperation(ctx, op); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal(err)
 	}
 }
