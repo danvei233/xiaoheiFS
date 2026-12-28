@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"xiaoheiplay/internal/pkg/pluginproc"
 
 	"path/filepath"
 	"slices"
@@ -50,6 +51,9 @@ func NewManager(baseDir string, repo appports.PluginInstallationRepository, ciph
 		runtime:      NewRuntime(strings.TrimSpace(baseDir)),
 	}
 }
+
+// SetProcessPool associates launches with the owning server before bootstrap.
+func (m *Manager) SetProcessPool(pool *pluginproc.Pool) { m.runtime.children = pool }
 
 const DefaultInstanceID = "default"
 
@@ -909,7 +913,7 @@ func newInstanceID(category, pluginID string) string {
 	return category + "-" + pluginID + "-" + strings.ToLower(s)
 }
 
-func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plugin.Client, pluginv1.CoreServiceClient, *pluginv1.Manifest, error) {
+func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*pluginproc.Client, pluginv1.CoreServiceClient, *pluginv1.Manifest, error) {
 	m.runtime.launch.RLock()
 	defer m.runtime.launch.RUnlock()
 	pluginDir := filepath.Join(m.baseDir, category, pluginID)
@@ -928,7 +932,7 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	client := plugin.NewClient(&plugin.ClientConfig{
+	client, rpcClient, err := m.runtime.children.Open(&plugin.ClientConfig{
 		Logger:      hclog.New(&hclog.LoggerOptions{Level: hclog.Warn}),
 		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
@@ -939,9 +943,7 @@ func (m *Manager) dialCore(ctx context.Context, category, pluginID string) (*plu
 		},
 		Cmd: cmd,
 	})
-	rpcClient, err := client.Client()
 	if err != nil {
-		client.Kill()
 		return nil, nil, nil, err
 	}
 	rawCore, err := rpcClient.Dispense(pluginsdk.PluginKeyCore)

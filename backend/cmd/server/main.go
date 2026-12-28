@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"xiaoheiplay/internal/pkg/pluginproc"
 
 	"github.com/gin-gonic/gin"
 
@@ -95,8 +96,21 @@ func main() {
 	serve()
 }
 func serve() {
+	if err := runHost(); err != nil {
+		log.Fatal(err)
+	}
+}
+func runHost() error {
 	ctxRun, stopWorkers := context.WithCancel(context.Background())
-	defer stopWorkers()
+	var children pluginproc.Pool
+	defer func() {
+		stopWorkers()
+		ctx, cancel := context.WithTimeout(context.Background(), 14*time.Second)
+		defer cancel()
+		if err := children.Close(ctx); err != nil {
+			log.Printf("plugin shutdown: %v", err)
+		}
+	}()
 	cfg := config.Load()
 	var active atomic.Pointer[http.Server]
 	_, lockErr := os.Stat(filepath.Join(cfg.ConfigDir, "install.lock"))
@@ -106,14 +120,14 @@ func serve() {
 		go func() {
 			<-installed
 			next := config.Load()
-			active.Store(application(ctxRun, next))
+			active.Store(application(ctxRun, next, &children))
 			log.Print("installation complete, application ready")
 		}()
 	} else {
 		if lockErr != nil {
 			log.Fatalf("install lock: %v", lockErr)
 		}
-		active.Store(application(ctxRun, cfg))
+		active.Store(application(ctxRun, cfg, &children))
 	}
 	log.Printf("listening on %s", cfg.Addr)
 	server := &nethttp.Server{Addr: cfg.Addr, Handler: nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -127,9 +141,9 @@ func serve() {
 	select {
 	case e := <-done:
 		if e != nil && e != nethttp.ErrServerClosed {
-			log.Fatal(e)
+			return e
 		}
-		return
+		return nil
 	case <-signals:
 	case <-stopServer:
 	}
@@ -138,9 +152,10 @@ func serve() {
 	if err := server.Shutdown(ctx); err != nil {
 		log.Print(err)
 	}
+	return nil
 }
 
-func application(ctxRun context.Context, cfg config.Config) *http.Server {
+func application(ctxRun context.Context, cfg config.Config, children *pluginproc.Pool) *http.Server {
 	conn, err := db.Open(cfg)
 	if err != nil {
 		log.Fatalf("db open: %v", err)
@@ -192,6 +207,7 @@ func application(ctxRun context.Context, cfg config.Config) *http.Server {
 	}
 	pluginMgr := plugins.NewManager(cfg.PluginsDir, repoSQLite, pluginCipher, plugins.ParseEd25519PublicKeys(cfg.PluginOfficialKeys))
 	var marketAPI http.MarketService
+	pluginMgr.SetProcessPool(children)
 	marketSvc, marketErr := market.New(pluginMgr, repoSQLite, sysupdate.Version)
 	if marketErr != nil {
 		log.Printf("market offline, refusing new plugin launches: %v", marketErr)
@@ -202,7 +218,7 @@ func application(ctxRun context.Context, cfg config.Config) *http.Server {
 	}
 	pluginSMSSender := plugins.NewSMSSender(pluginMgr)
 	pluginAdminSvc := apppluginadmin.NewService(plugins.NewAdminManager(pluginMgr), repoSQLite, repoSQLite)
-	_ = pluginMgr.BootstrapFromDisk(context.Background(), repoSQLite)
+	_ = pluginMgr.BootstrapFromDisk(ctxRun, repoSQLite)
 	pluginMgr.StartEnabled(ctxRun)
 
 	catalogSvc := appcatalog.NewService(repoSQLite, repoSQLite, repoSQLite)
@@ -267,10 +283,11 @@ func application(ctxRun context.Context, cfg config.Config) *http.Server {
 
 	paymentRegistry := payment.NewRegistry(repoSQLite)
 	paymentRegistry.SetPluginManager(pluginMgr)
+	paymentRegistry.SetProcessPool(children)
 	paymentRegistry.SetPluginPaymentMethodRepo(repoSQLite)
 	paymentSvc := apppayment.NewService(repoSQLite, repoSQLite, repoSQLite, paymentRegistry, repoSQLite, orderSvc, eventBus)
 	paymentSvc.SetRechargeApprover(walletOrderSvc)
-	go paymentSvc.StartReconciliation(context.Background())
+	go paymentSvc.StartReconciliation(ctxRun)
 	openAPISvc := appopenapi.NewService(orderSvc, paymentSvc, repoSQLite)
 	statusSvc := appsystemstatus.NewService(system.NewProvider())
 	taskSvc := appscheduledtask.NewService(repoSQLite, vpsSvc, orderSvc, notifySvc, repoSQLite, realnameSvc)
@@ -280,12 +297,12 @@ func application(ctxRun context.Context, cfg config.Config) *http.Server {
 	taskSvc.SetLogRetentionCleaner(logCleanupSvc)
 	probeHub := appprobe.NewHub()
 	probeSvc := appprobe.NewService(repoSQLite, repoSQLite, repoSQLite, repoSQLite, repoSQLite)
-	go taskSvc.Start(context.Background())
-	go probeSvc.StartOfflineWatcher(context.Background())
+	go taskSvc.Start(ctxRun)
+	go probeSvc.StartOfflineWatcher(ctxRun)
 
 	pluginDir := pluginAdminSvc.ResolveUploadDir(context.Background(), "")
 	_ = os.MkdirAll(pluginDir, 0o755)
-	_ = paymentRegistry.StartWatcher(context.Background(), pluginDir)
+	_ = paymentRegistry.StartWatcher(ctxRun, pluginDir)
 
 	updates := sysupdate.New(cfg.Addr, stop)
 	handler := http.NewHandler(http.HandlerDeps{
@@ -354,6 +371,6 @@ func application(ctxRun context.Context, cfg config.Config) *http.Server {
 	if marketSvc != nil {
 		marketSvc.Start(ctxRun)
 	}
-	go updates.Start(context.Background())
+	go updates.Start(ctxRun)
 	return server
 }

@@ -13,6 +13,7 @@ import (
 // No production client is replaced until the journal has committed.
 func (m *Manager) WarmSwitch(ctx context.Context, root string, list []domain.PluginInstallation) (validate func() error, finish func(bool), err error) {
 	next := NewRuntime(root)
+	next.children = m.runtime.children
 	next.policy = m.runtime.policy
 	previous := map[string]*runningPlugin{}
 	stop := func() {

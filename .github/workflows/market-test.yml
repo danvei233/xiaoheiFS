@@ -6,6 +6,9 @@ on:
       - 'script/market/**'
       - 'backend/internal/app/market/**'
       - 'backend/internal/pkg/plugintrust/**'
+      - 'backend/internal/pkg/pluginproc/**'
+      - 'backend/internal/adapter/payment/**'
+      - 'backend/cmd/server/**'
       - 'backend/internal/adapter/plugins/**'
       - 'backend/internal/adapter/http/*market*'
       - 'backend/plugin-demo/**'
@@ -38,7 +41,7 @@ jobs:
       - name: Plugin trust, HTTP, release signing and persisted state
         working-directory: backend
         run: |
-          go test -timeout 12m ./internal/app/market ./internal/pkg/plugintrust ./internal/adapter/plugins/core ./internal/adapter/http ./cmd/server ./plugin-demo/pluginv1/... ./cmd/release-sign ./internal/pkg/release ./internal/app/sysupdate
+          go test -timeout 12m ./internal/pkg/pluginproc ./internal/adapter/payment ./internal/adapter/plugins/automation ./internal/app/market ./internal/pkg/plugintrust ./internal/adapter/plugins/core ./internal/adapter/http ./cmd/server ./plugin-demo/pluginv1/... ./cmd/release-sign ./internal/pkg/release ./internal/app/sysupdate
       - name: Exercise pinned sample with throwaway signing key and two instances
         run: |
           git clone --single-branch -b main https://github.com/XiaoheiCloud/xiaoheiFS-Plugin-Template.git "$RUNNER_TEMP/sample"

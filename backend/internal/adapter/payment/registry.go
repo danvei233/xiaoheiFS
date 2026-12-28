@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"xiaoheiplay/internal/pkg/pluginproc"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/hashicorp/go-plugin"
@@ -39,6 +40,7 @@ type providerMeta struct {
 }
 
 type Registry struct {
+	children    *pluginproc.Pool
 	settings    appports.SettingsRepository
 	pluginDir   string
 	dirSpecs    []pluginSpec
@@ -50,7 +52,7 @@ type Registry struct {
 
 type pluginState struct {
 	hash      string
-	clients   map[string]*plugin.Client
+	clients   map[string]*pluginproc.Client
 	providers map[string]appshared.PaymentProvider
 }
 
@@ -60,8 +62,11 @@ type pluginSpec struct {
 }
 
 func NewRegistry(settings appports.SettingsRepository) *Registry {
-	return &Registry{settings: settings}
+	return &Registry{settings: settings, children: new(pluginproc.Pool)}
 }
+
+// SetProcessPool registers legacy payment processes with their owning server.
+func (r *Registry) SetProcessPool(pool *pluginproc.Pool) { r.children = pool }
 
 func (r *Registry) SetPluginManager(mgr *plugins.Manager) {
 	if mgr == nil {
@@ -449,13 +454,21 @@ func (r *Registry) ensurePlugins(specs []pluginSpec) (*pluginState, error) {
 	for _, client := range r.plugins.clients {
 		client.Kill()
 	}
-	clients := map[string]*plugin.Client{}
+	r.plugins = pluginState{}
+	clients := map[string]*pluginproc.Client{}
+	defer func() {
+		if clients != nil {
+			for _, c := range clients {
+				c.Kill()
+			}
+		}
+	}()
 	providers := map[string]appshared.PaymentProvider{}
 	for _, spec := range specs {
 		if spec.Path == "" {
 			continue
 		}
-		client := plugin.NewClient(&plugin.ClientConfig{
+		client, rpcClient, err := r.children.Open(&plugin.ClientConfig{
 			HandshakeConfig: paymentplugin.Handshake,
 			Plugins: map[string]plugin.Plugin{
 				paymentplugin.ProviderPluginName: &paymentplugin.ProviderPlugin{},
@@ -463,9 +476,7 @@ func (r *Registry) ensurePlugins(specs []pluginSpec) (*pluginState, error) {
 			Cmd:              exec.Command(spec.Path),
 			AllowedProtocols: []plugin.Protocol{plugin.ProtocolNetRPC},
 		})
-		rpcClient, err := client.Client()
 		if err != nil {
-			client.Kill()
 			return nil, err
 		}
 		raw, err := rpcClient.Dispense(paymentplugin.ProviderPluginName)
@@ -479,10 +490,15 @@ func (r *Registry) ensurePlugins(specs []pluginSpec) (*pluginState, error) {
 			return nil, fmt.Errorf("invalid payment provider plugin")
 		}
 		wrapped := &pluginProvider{provider: provider}
-		providers[wrapped.Key()] = wrapped
-		clients[wrapped.Key()] = client
+		key := wrapped.Key()
+		if old := clients[key]; old != nil {
+			old.Kill()
+		}
+		providers[key] = wrapped
+		clients[key] = client
 	}
 	r.plugins = pluginState{hash: hash, clients: clients, providers: providers}
+	clients = nil
 	return &r.plugins, nil
 }
 

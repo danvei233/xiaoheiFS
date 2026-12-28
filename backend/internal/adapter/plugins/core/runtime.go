@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"fmt"
+	"xiaoheiplay/internal/pkg/pluginproc"
 
 	"google.golang.org/grpc"
 	"path/filepath"
@@ -22,9 +23,10 @@ import (
 )
 
 type Runtime struct {
-	policy  LaunchPolicy
-	launch  sync.RWMutex
-	baseDir string
+	children *pluginproc.Pool
+	policy   LaunchPolicy
+	launch   sync.RWMutex
+	baseDir  string
 
 	mu      sync.Mutex
 	running map[string]*runningPlugin
@@ -40,7 +42,7 @@ type runningPlugin struct {
 	configCipher string
 
 	inflight   *atomic.Int64
-	client     *plugin.Client
+	client     *pluginproc.Client
 	core       pluginv1.CoreServiceClient
 	sms        pluginv1.SmsServiceClient
 	payment    pluginv1.PaymentServiceClient
@@ -54,7 +56,7 @@ type runningPlugin struct {
 }
 
 func NewRuntime(baseDir string) *Runtime {
-	return &Runtime{baseDir: baseDir, running: map[string]*runningPlugin{}}
+	return &Runtime{children: new(pluginproc.Pool), baseDir: baseDir, running: map[string]*runningPlugin{}}
 }
 
 func automationFeatureFromString(s string) (pluginv1.AutomationFeature, bool) {
@@ -246,7 +248,7 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 	}
 
 	calls := new(atomic.Int64)
-	client := plugin.NewClient(&plugin.ClientConfig{
+	client, rpcClient, err := r.children.Open(&plugin.ClientConfig{
 		GRPCDialOptions: []grpc.DialOption{grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, resp any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 			calls.Add(1)
 			defer calls.Add(-1)
@@ -267,9 +269,7 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 		Cmd: cmd,
 	})
 
-	rpcClient, err := client.Client()
 	if err != nil {
-		client.Kill()
 		return nil, err
 	}
 	rawCore, err := rpcClient.Dispense(pluginsdk.PluginKeyCore)
