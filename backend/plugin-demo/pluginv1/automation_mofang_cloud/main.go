@@ -18,6 +18,8 @@ import (
 var schema string
 
 type config struct {
+	ImageNodes   string `json:"image_nodes"`
+	nodes        map[int64][]int64
 	Network      string `json:"network_mode"`
 	Namespace    int64  `json:"catalog_namespace"`
 	Mode         string `json:"api_mode"`
@@ -42,7 +44,7 @@ type server struct {
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.5", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.6", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
 		NotSupportedReasons: map[int32]string{
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "魔方云两种模式没有统一的此项接口",
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT): "魔方云两种模式没有统一的此项接口",
@@ -68,6 +70,14 @@ func parse(raw string) (config, error) {
 	if v.Mode != "dcims" && v.Mode != "legacy" || v.Timeout < 1 || v.Timeout > 90 || v.Port < 1 || v.Port > 65535 || v.IPCount < 0 || v.IPGroup < 0 {
 		return v, fmt.Errorf("接口模式、超时、端口或 IP 配置错误")
 	}
+	nodes, err := parseNodes(v.ImageNodes)
+	if err != nil {
+		return v, err
+	}
+	if len(nodes) > 0 && v.Mode != "legacy" {
+		return v, fmt.Errorf("节点镜像筛选仅适用于旧版魔方云接口")
+	}
+	v.nodes = nodes
 	switch v.Network {
 	case "", "auto":
 	case "public":
@@ -209,6 +219,10 @@ func (c *client) images(ctx context.Context, line int64) (*p.ListImagesResponse,
 	if e != nil {
 		return nil, e
 	}
+	matches, e := imageFilter(data, line, c.cfg.nodes[line])
+	if e != nil {
+		return nil, e
+	}
 	out := &p.ListImagesResponse{}
 	seen := map[int64]bool{}
 	var visit func(any)
@@ -227,7 +241,7 @@ func (c *client) images(ctx context.Context, line int64) (*p.ListImagesResponse,
 			}
 			// The legacy inventory includes retired images. Only enabled
 			// entries belong in the install and reinstall selectors.
-			if c.cfg.Mode == "legacy" && ((number(row, "status") != 1 && row["status"] != true) || !availableInArea(data, row, line)) {
+			if c.cfg.Mode == "legacy" && ((number(row, "status") != 1 && row["status"] != true) || !matches(row)) {
 				return
 			}
 			id, name := number(row, "id", "mirror_os_id", "os_id"), field(row, "name", "os_name")

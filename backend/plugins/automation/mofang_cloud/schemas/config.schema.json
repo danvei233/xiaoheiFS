@@ -11,6 +11,7 @@
  "line_name":{"type":"string","title":"DCIMS 分组名称","default":"魔方云"},
  "client_id":{"type":"integer","title":"旧版上游客户 ID","minimum":0},
  "agent_account":{"type":"boolean","title":"旧版代理账号","default":false},
+ "image_nodes":{"type":"string","title":"按节点筛选系统镜像","default":"","description":"旧版接口可选。填写上游区域和节点原始编号，例如 4=7,9;5=8。仅展示所选节点共有的镜像。未配置区域沿用线路规则，不指定开机节点。"},
  "network_mode":{"type":"string","title":"网络模式（按商品类型）","enum":["auto","public","nat"],"enumNames":["沿用原设置","独立 IPv4","VPC / NAT（无独立 IPv4，旧版接口）"],"default":"auto","description":"NAT 模式每台机器独立创建 VPC，端口配额取套餐的端口数量，忽略 IPv4 数量和 IP 分组。"},
  "ip_group":{"type":"integer","title":"IP 分组","minimum":0,"default":0},
  "ip_num":{"type":"integer","title":"IPv4 数量","minimum":0,"default":1},

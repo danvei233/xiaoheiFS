@@ -105,6 +105,7 @@ const orderedKeys = computed(() => {
   return out;
 });
 const visibleKeys = computed(() => orderedKeys.value.filter((key: string) => {
+  if (key === "image_nodes" && props.schema.properties[key]?.title === "按节点筛选系统镜像" && !localModel[key]) return localModel.api_mode === "legacy";
   const toggle = props.schema.properties[key]["x-confirm-for"];
   return !toggle || localModel[toggle] === true;
 }));

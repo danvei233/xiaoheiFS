@@ -23,7 +23,8 @@
 
   <template v-else>
     <t-form-item :name="path.join('.')" :label="title" :required-mark="required" :help="description" class="field-item">
-      <div v-if="schema['x-confirm-for']" class="risk-confirm">
+      <NodeImageFilter v-if="path.length === 1 && path[0] === 'image_nodes' && schema.type === 'string' && schema.title === '按节点筛选系统镜像'" :value="value" @change="setValue" />
+      <div v-else-if="schema['x-confirm-for']" class="risk-confirm">
         <div class="risk-statement">{{ schema['x-confirm-text'] }}</div>
         <t-textarea
           :aria-label="title"
@@ -84,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import NodeImageFilter from "./NodeImageFilter.vue";
 import { computed } from "vue";
 
 const props = defineProps<{
