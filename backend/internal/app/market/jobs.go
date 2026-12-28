@@ -460,12 +460,12 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	rollback := func(reason error) error {
 		s.host.Halt(list)
 		if err := s.restore(j); err != nil {
-			return fmt.Errorf("恢复未完成，请核对安装日志：%w", err)
+			return fmt.Errorf("切换失败（%w），恢复文件失败（%w），请核对安装日志", reason, err)
 		}
 		if active > 0 {
 			if err := s.host.Resume(list); err != nil {
 				s.host.Halt(list)
-				return fmt.Errorf("未恢复运行，请核对原版签名与健康状态")
+				return fmt.Errorf("切换失败（%w），原版文件已就位但未恢复运行（%w），请核对原版签名与健康状态", reason, err)
 			}
 		}
 		return reason

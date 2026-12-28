@@ -37,11 +37,12 @@ type config struct {
 type server struct {
 	p.UnimplementedCoreServiceServer
 	p.UnimplementedAutomationServiceServer
-	active atomic.Pointer[client]
+	active  atomic.Pointer[client]
+	standby atomic.Bool
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.4", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.5", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
 		NotSupportedReasons: map[int32]string{
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "魔方云两种模式没有统一的此项接口",
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT): "魔方云两种模式没有统一的此项接口",
@@ -97,7 +98,10 @@ func (s *server) ValidateConfig(_ context.Context, r *p.ValidateConfigRequest) (
 }
 func (s *server) Init(_ context.Context, r *p.InitRequest) (*p.InitResponse, error) {
 	// The host enables a plugin before the goods type supplies its settings.
-	if raw := strings.TrimSpace(r.ConfigJson); raw == "" || raw == "{}" {
+	raw := strings.TrimSpace(r.ConfigJson)
+	var fields map[string]json.RawMessage
+	if raw == "" || (json.Unmarshal([]byte(raw), &fields) == nil && fields != nil && len(fields) == 0) {
+		s.standby.Store(true)
 		s.active.Store(nil)
 		return &p.InitResponse{Ok: true}, nil
 	}
@@ -105,6 +109,7 @@ func (s *server) Init(_ context.Context, r *p.InitRequest) (*p.InitResponse, err
 	if e != nil {
 		return &p.InitResponse{Error: e.Error()}, nil
 	}
+	s.standby.Store(false)
 	s.active.Store(&client{cfg: cfg, http: &http.Client{Timeout: time.Duration(cfg.Timeout) * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}})
 	return &p.InitResponse{Ok: true}, nil
 }
@@ -112,10 +117,14 @@ func (s *server) ReloadConfig(ctx context.Context, r *p.ReloadConfigRequest) (*p
 	res, e := s.Init(ctx, &p.InitRequest{ConfigJson: r.ConfigJson})
 	return &p.ReloadConfigResponse{Ok: res.Ok, Error: res.Error}, e
 }
-func (s *server) Health(ctx context.Context, _ *p.HealthCheckRequest) (*p.HealthCheckResponse, error) {
+func (s *server) Health(ctx context.Context, req *p.HealthCheckRequest) (*p.HealthCheckResponse, error) {
 	_, e := s.client()
 	if e != nil {
-		return &p.HealthCheckResponse{Message: e.Error()}, nil
+		// The default process has no upstream. Product calls still require a configured client.
+		if s.standby.Load() && req.GetInstanceId() == "default" {
+			return &p.HealthCheckResponse{Status: p.HealthStatus_HEALTH_STATUS_OK, Message: "已就绪，连接由商品类型提供", UnixMillis: time.Now().UnixMilli()}, nil
+		}
+		return &p.HealthCheckResponse{Status: p.HealthStatus_HEALTH_STATUS_ERROR, Message: e.Error(), UnixMillis: time.Now().UnixMilli()}, nil
 	}
 	return &p.HealthCheckResponse{Status: p.HealthStatus_HEALTH_STATUS_OK, Message: "ok", UnixMillis: time.Now().UnixMilli()}, nil
 }

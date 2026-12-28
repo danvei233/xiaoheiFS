@@ -213,8 +213,11 @@ func (s *Service) launchLocked(dir string) error {
 				return e
 			}
 			digest := v.Tree[s.platform]
-			if digest == "" || digest != c.Files[m.Binaries[s.platform]] {
-				return fmt.Errorf("入口未通过市场核对")
+			if digest == "" {
+				return fmt.Errorf("当前市场目录未收录已安装版本或平台，请先检查更新")
+			}
+			if digest != c.Files[m.Binaries[s.platform]] {
+				return fmt.Errorf("插件入口文件与市场记录不一致，请核对来源或重装官方版本")
 			}
 			return nil
 		}

@@ -1,6 +1,6 @@
 # 魔方云主控
 
-v0.1.4 · GPL-3.0 · 官方插件
+v0.1.5 · GPL-3.0 · 官方插件
 
 直连魔方云管理端。若对方给的是财务系统的用户账号和商品 PID，请使用魔方财务插件。
 
@@ -12,6 +12,10 @@ v0.1.4 · GPL-3.0 · 官方插件
 - [独立 IPv4 云服务器，含 IP 分组](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#public-ip)
 - [DCIMS 服务器分组与装机配置](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#dcims)
 - [线路或镜像编号报错、拿不到远程地址](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#troubleshooting)
+
+## 升级时出现「未恢复运行」
+
+从 0.1.5 起，已启用的默认实例在没有连接参数时也能通过进程健康检查。上游连接仍须在商品类型里设置。请检查更新后选择 0.1.5 或更高版本，完成后确认插件已加载。网络模式升级后保持原设置。共享公网需要在对应商品类型选择 VPC / NAT，单独把 IPv4 数量填成 0 不会启用 NAT。
 
 ## 网络模式怎么选
 
