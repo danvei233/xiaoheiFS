@@ -48,6 +48,10 @@ const asset = computed(() => selected.value?.Platforms[view.value!.Platform]);
 const updates = computed(() => view.value?.Items.filter((p) => p.Update) || []);
 const failures = computed(() => view.value?.Items.filter((p) => p.Warning) || []);
 const jobs = ref<Job[]>([]);
+const checking = ref(false);
+const queued = (id?: string) => jobs.value.some(j => !j.Ended && j.Plugin === id);
+const remaining = computed(() => jobs.value.filter(j => !j.Ended).length);
+const notifyProgress = () => window.dispatchEvent(new Event('plugin-task-change'));
 const running = computed(() => jobs.value.find((j) => !j.Ended));
 const search = ref(String(route.query.q || '')),
   category = ref(String(route.query.category || '')),
@@ -122,7 +126,7 @@ const disabled = computed(
     !!detail.value?.Revoked[version.value] ||
     pref.value?.Locked ||
     !detail.value?.Latest ||
-    !!running.value,
+    queued(detail.value?.ID),
 );
 const signature = (s: string) =>
   ({
@@ -267,15 +271,24 @@ let timer: number | undefined,
   stopped = false;
 function schedule() {
   window.clearTimeout(timer);
-  if (!stopped && running.value)
+  if (!stopped && (running.value || checking.value))
     timer = window.setTimeout(async () => {
       try {
-        jobs.value = (await http.get(base + 'jobs')).data.jobs || [];
-        if (!running.value) {
-          if (jobs.value[0]?.Error) MessagePlugin.error(jobs.value[0].Error);
-          else MessagePlugin.success('插件任务已完成');
+        const {data} = await http.get(base + 'jobs');
+        if (stopped) return;
+        const pendingIDs = new Set(jobs.value.filter(j => !j.Ended).map(j => j.ID));
+        const checked = checking.value && !data.checking;
+        checking.value = !!data.checking;
+        jobs.value = data.jobs || [];
+        const done = jobs.value.filter(j => j.Ended && pendingIDs.has(j.ID));
+        for (const j of done) {
+          if (j.Error) MessagePlugin.error(j.Plugin + ' · ' + j.Error);
+          else MessagePlugin.info(j.Plugin + ' · ' + j.Phase);
+        }
+        if (checked || done.length) {
+          notifyProgress();
+          cache.checked = 0;
           await refresh();
-          return;
         }
       } catch {
         err.value = '读取任务进度失败，将自动重试';
@@ -289,13 +302,21 @@ async function refresh(check = false) {
   loading.value = true;
   err.value = '';
   try {
-    if (check) offline.value = !(await http.post(base + 'check', {}, { timeout: 30000 })).data.fresh;
+    if (check) {
+      await http.post(base + 'check?async=1');
+      checking.value = true;
+      notifyProgress();
+      schedule();
+      return;
+    }
     const { data } = await http.get<View>(base + 'status', { timeout: 30000 });
     cache.view = data;
     cache.checked = Date.now();
     cache.installed = undefined;
     view.value = data;
     jobs.value = data.Jobs || [];
+    checking.value = !!data.Checking;
+    offline.value = !!data.CheckFailed;
     reset();
     schedule();
     const revision = reviewRevision;
@@ -324,6 +345,7 @@ function loadCached() {
     view.value = cache.view;
     reviews.value = cache.reviews;
     jobs.value = cache.view.Jobs || [];
+    checking.value = !!cache.view.Checking;
     reset();
     schedule();
     if (Date.now() - cache.checked < 60000) return;
@@ -384,7 +406,8 @@ async function submit() {
     cache.installed = undefined;
     dialog.value = false;
     if (action.value === 'install') {
-      jobs.value = [data.job, ...jobs.value];
+      if (!jobs.value.some(j => j.ID === data.job.ID)) jobs.value.push(data.job);
+      notifyProgress();
       schedule();
     } else {
       MessagePlugin.success('操作已受理');
@@ -411,8 +434,8 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
       </div>
       <div class="line">
         <span v-if="view" class="muted">{{ view.Platform }} · {{ formatDate(view.LastCheck) }}</span>
-        <t-button theme="default" variant="outline" :loading="loading" @click="refresh(true)"
-          ><template #icon><RefreshIcon /></template>检查更新</t-button
+        <t-button theme="default" variant="outline" :loading="checking || loading" @click="refresh(true)"
+          ><template #icon><RefreshIcon /></template>{{ checking ? '正在检查' : '检查更新' }}</t-button
         >
       </div>
     </div>
@@ -434,7 +457,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
     <div v-if="running" class="box">
       <div class="bar">
         <strong>{{ running.Plugin }} · {{ running.Phase }} · {{ running.Source }}</strong
-        ><t-link theme="primary" @click="setTab('jobs')">查看任务</t-link>
+        ><t-link theme="primary" @click="setTab('jobs')">查看任务（{{ remaining }}）</t-link>
       </div>
       <t-progress :percentage="running.Size ? Math.floor((100 * running.Bytes) / running.Size) : 0" />
     </div>
@@ -533,7 +556,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
             <p v-if="disabled" class="danger">
               {{
                 detail.Revoked[version] ||
-                (pref.Locked ? '此插件已锁定' : running ? '已有任务进行中' : '无兼容安装包或已下架')
+                (pref.Locked ? '此插件已锁定' : queued(detail.ID) ? '该插件正在处理' : '无兼容安装包或已下架')
               }}
             </p>
             <dl>
@@ -653,7 +676,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
               >取消任务</t-button
             >
             <t-link
-              v-if="j.Error"
+              v-if="j.Error && view.Items.some(p => p.ID === j.Plugin)"
               theme="primary"
               @click="preview(view.Items.find((p) => p.ID === j.Plugin)!, j.Version)"
               >重新预览</t-link
@@ -724,7 +747,7 @@ const locked = (p: Item) => view.value?.Config.Preferences?.[p.ID]?.Locked;
               <t-link theme="primary" @click="open(p)">查看详情</t-link>
               <t-button
                 :theme="p.Current && !p.Update ? 'default' : 'primary'"
-                :disabled="!!running || !p.Latest || p.Withdrawn || locked(p)"
+                :disabled="queued(p.ID) || !p.Latest || p.Withdrawn || locked(p)"
                 @click="p.Current && !p.Update && p.Current !== p.Latest ? open(p) : preview(p, p.Latest)"
               >
                 {{

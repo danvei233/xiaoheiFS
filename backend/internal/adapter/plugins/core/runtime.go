@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"google.golang.org/grpc"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
@@ -37,6 +39,7 @@ type runningPlugin struct {
 	owner        string
 	configCipher string
 
+	inflight   *atomic.Int64
 	client     *plugin.Client
 	core       pluginv1.CoreServiceClient
 	sms        pluginv1.SmsServiceClient
@@ -218,7 +221,7 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 	}
 
 	r.mu.Lock()
-	if existing := r.running[k]; existing != nil {
+	if existing := r.running[k]; existing != nil && !existing.exited() {
 		r.mu.Unlock()
 		return existing.manifest, nil
 	}
@@ -242,7 +245,13 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 		return nil, err
 	}
 
+	calls := new(atomic.Int64)
 	client := plugin.NewClient(&plugin.ClientConfig{
+		GRPCDialOptions: []grpc.DialOption{grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, resp any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+			calls.Add(1)
+			defer calls.Add(-1)
+			return invoke(ctx, method, req, resp, cc, opts...)
+		})},
 		Logger:      hclog.New(&hclog.LoggerOptions{Level: hclog.Warn}),
 		SkipHostEnv: true, HandshakeConfig: pluginsdk.Handshake,
 		AllowedProtocols: []plugin.Protocol{
@@ -368,7 +377,7 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 		category:   category,
 		pluginID:   pluginID,
 		instanceID: instanceID, owner: owner,
-		client:     client,
+		inflight: calls, client: client,
 		core:       core,
 		sms:        sms,
 		payment:    payment,
@@ -382,8 +391,17 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 	go rp.heartbeatLoop(hbCtx)
 
 	r.mu.Lock()
+	old := r.running[k]
+	if old != nil && !old.exited() {
+		r.mu.Unlock()
+		rp.shutdown()
+		return old.manifest, nil
+	}
 	r.running[k] = rp
 	r.mu.Unlock()
+	if old != nil {
+		old.shutdown()
+	}
 
 	return manifest, nil
 }
@@ -396,9 +414,12 @@ func (r *Runtime) stopAt(k string) {
 	rp := r.running[k]
 	delete(r.running, k)
 	r.mu.Unlock()
-	if rp == nil {
-		return
+	if rp != nil {
+		rp.shutdown()
 	}
+}
+func (rp *runningPlugin) exited() bool { return rp.client != nil && rp.client.Exited() }
+func (rp *runningPlugin) shutdown() {
 	if rp.cancelHB != nil {
 		rp.cancelHB()
 	}
@@ -412,7 +433,7 @@ func (r *Runtime) GetRunning(category, pluginID, instanceID string) (*runningPlu
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	rp := r.running[k]
-	return rp, rp != nil
+	return rp, rp != nil && !rp.exited()
 }
 
 func (p *runningPlugin) heartbeatLoop(ctx context.Context) {

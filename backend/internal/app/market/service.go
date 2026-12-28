@@ -5,8 +5,6 @@ import (
 	"crypto/ed25519"
 	_ "embed"
 	"encoding/json"
-	"fmt"
-	"github.com/rs/zerolog/log"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -14,8 +12,11 @@ import (
 	"slices"
 	"sync"
 	"time"
+
 	"xiaoheiplay/internal/app/ports"
+	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
+	"xiaoheiplay/internal/pkg/marketnet"
 	trust "xiaoheiplay/internal/pkg/plugintrust"
 )
 
@@ -38,6 +39,7 @@ type Status struct {
 	Latency, Sequence, At int64
 }
 type State struct {
+	Pending   map[string]intent
 	Config    Config
 	LastCheck int64
 	Network   []Status
@@ -45,6 +47,8 @@ type State struct {
 	Trust     map[string]string
 }
 type Service struct {
+	checking, checkFailed bool
+	lifetime              context.Context
 	// Display-only snapshot. Never used for planning, trust or launch.
 	reviewMu                         sync.Mutex
 	reviewChecked                    time.Time
@@ -73,7 +77,7 @@ func New(host Host, repo ports.PluginInstallationRepository, version string) (*S
 	if e = os.MkdirAll(dir, 0700); e != nil {
 		return nil, e
 	}
-	s := &Service{root: root, dir: dir, platform: runtime.GOOS + "_" + runtime.GOARCH, hostVersion: version, host: host, repo: repo, fetch: network, plans: map[string]Plan{}}
+	s := &Service{root: root, dir: dir, platform: runtime.GOOS + "_" + runtime.GOARCH, hostVersion: version, host: host, repo: repo, fetch: marketnet.Fetch, plans: map[string]Plan{}}
 	s.state.Config = Config{Channel: "release", Index: "auto", Preference: Preference{Mode: "auto"}, Keep: 3}
 	if b, e := os.ReadFile(s.path("state")); e == nil {
 		if e = json.Unmarshal(b, &s.state); e != nil {
@@ -115,7 +119,7 @@ func New(host Host, repo ports.PluginInstallationRepository, version string) (*S
 		}
 	}
 	if s.index.MinSecurity > s.security.Sequence {
-		return nil, fmt.Errorf("缺少匹配的撤销清单")
+		return nil, domain.ErrMarketSecurityMissing
 	}
 	if e := s.recover(); e != nil {
 		return nil, e
@@ -169,7 +173,7 @@ func identify(dir string) (Identity, error) {
 		return m, e
 	}
 	if json.Unmarshal(b, &m) != nil || m.PluginID != filepath.Base(dir) || m.Version == "" {
-		return m, fmt.Errorf("插件身份不匹配")
+		return m, domain.ErrMarketIdentityMismatch
 	}
 	return m, nil
 }
@@ -197,30 +201,41 @@ func (s *Service) launchLocked(dir string) error {
 	if e != nil {
 		return e
 	}
-	if s.expired() {
-		return fmt.Errorf("市场安全元数据已过期，需联网刷新")
-	}
-	if p.ID != "" {
+	// The catalog authorizes downloads. Installed packages authenticate themselves
+	// against the official key or the publisher pinned to this plugin.
+	if status == "official" || status == "local" {
+		if p.ID == "" {
+			if status != "official" {
+				return domain.ErrMarketUntrustedAuthor
+			}
+			p = Plugin{ID: "xiaohei." + m.PluginID, PluginID: m.PluginID, Category: category, Publisher: "xiaohei"}
+		}
+		if (status == "official") != (p.Publisher == "xiaohei") {
+			return domain.ErrMarketPublisherMismatch
+		}
 		if msg := revoked(s.security.Rules, p, v, s.platform); msg != "" {
-			return fmt.Errorf("%s", msg)
+			return domain.MarketRevoked(msg)
 		}
-		if status != "unsigned" {
-			if (status == "official") != (p.Publisher == "xiaohei") {
-				return fmt.Errorf("发布者与签名不符")
-			}
-			c, e := trust.Scan(dir)
-			if e != nil {
-				return e
-			}
-			digest := v.Tree[s.platform]
-			if digest == "" {
-				return fmt.Errorf("当前市场目录未收录已安装版本或平台，请先检查更新")
-			}
-			if digest != c.Files[m.Binaries[s.platform]] {
-				return fmt.Errorf("插件入口文件与市场记录不一致，请核对来源或重装官方版本")
-			}
-			return nil
+		var checks trust.Checksums
+		b, err := os.ReadFile(filepath.Join(dir, "checksums.json"))
+		if err != nil || json.Unmarshal(b, &checks) != nil || checks.Identity != category+"/"+m.PluginID || checks.KeyID == "" {
+			return domain.ErrMarketUnsignedIdentity
 		}
+		digest := checks.Files[m.Binaries[s.platform]]
+		if digest == "" {
+			return domain.ErrMarketUnsignedEntry
+		}
+		actual := Version{Version: m.Version, Tree: map[string]string{s.platform: digest}, Platforms: map[string]Asset{s.platform: {KeyID: checks.KeyID}}}
+		if msg := revoked(s.security.Rules, p, actual, s.platform); msg != "" {
+			return domain.MarketRevoked(msg)
+		}
+		return nil
+	}
+	if s.expired() {
+		return domain.ErrMarketExpired
+	}
+	if msg := revoked(s.security.Rules, p, v, s.platform); msg != "" {
+		return domain.MarketRevoked(msg)
 	}
 	if status == "unsigned" && s.state.Config.AllowLocal {
 		hash, e := fingerprint(dir)
@@ -228,7 +243,7 @@ func (s *Service) launchLocked(dir string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("未授信的本地插件，请先在插件市场核对来源")
+	return domain.ErrMarketLocalUntrusted
 }
 func (s *Service) Launch(dir string) error {
 	s.mu.RLock()
@@ -245,7 +260,7 @@ func (s *Service) Configure(c Config) error {
 	}
 	seen := map[string]bool{"github": true, "cnb": true}
 	for _, m := range c.Mirrors {
-		if !safe.MatchString(m.ID) || seen[m.ID] || !secureURL(m.URL) {
+		if !safe.MatchString(m.ID) || seen[m.ID] || !marketnet.SecureURL(m.URL) {
 			return domain.ErrInvalidInput
 		}
 		seen[m.ID] = true
@@ -300,6 +315,10 @@ func (s *Service) Approve(local, hash, confirmation string) error {
 	return e
 }
 func (s *Service) Start(ctx context.Context) {
+	s.mu.Lock()
+	s.lifetime = ctx
+	s.nextLocked()
+	s.mu.Unlock()
 	go func() {
 		s.CachedView()
 		next := time.Time{}
@@ -321,7 +340,43 @@ func (s *Service) Refresh(ctx context.Context, full bool) bool {
 	if !s.refresh.TryLock() {
 		return false
 	}
+	return s.finishCheck(ctx, full)
+}
+func (s *Service) CheckState() (bool, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.checking, s.checkFailed
+}
+func (s *Service) BeginCheck() {
+	if !s.refresh.TryLock() {
+		return
+	}
+	s.mu.Lock()
+	ctx := s.lifetime
+	s.checking = true
+	s.mu.Unlock()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	go s.finishCheck(ctx, true)
+}
+func (s *Service) finishCheck(ctx context.Context, full bool) bool {
 	defer s.refresh.Unlock()
+	if full {
+		s.mu.Lock()
+		s.checking = true
+		s.mu.Unlock()
+	}
+	ok := s.refreshLocked(ctx, full)
+	if full {
+		s.mu.Lock()
+		s.checking = false
+		s.checkFailed = !ok
+		s.mu.Unlock()
+	}
+	return ok
+}
+func (s *Service) refreshLocked(ctx context.Context, full bool) bool {
 	s.mu.RLock()
 	index := s.state.Config.Index
 	s.mu.RUnlock()
@@ -408,7 +463,7 @@ func (s *Service) Refresh(ctx context.Context, full bool) bool {
 			list, e := s.instances(p.Category, p.PluginID)
 			if e == nil {
 				s.host.Halt(list)
-				log.Error().Str("plugin", p.ID).Msg("market revocation enforced")
+				shared.PluginEvent(s.repo, "revoked", p.ID, "已停止被撤销的插件")
 			}
 		}
 	}

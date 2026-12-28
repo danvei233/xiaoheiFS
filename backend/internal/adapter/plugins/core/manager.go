@@ -347,29 +347,6 @@ func (m *Manager) Disable(ctx context.Context, category, pluginID string) error 
 	return m.DisableInstance(ctx, category, pluginID, DefaultInstanceID)
 }
 
-func (m *Manager) StartEnabled(ctx context.Context) {
-	if m.repo == nil {
-		return
-	}
-	items, err := m.repo.ListPluginInstallations(ctx)
-	if err != nil {
-		return
-	}
-	for _, inst := range items {
-		if !inst.Enabled {
-			continue
-		}
-		cfg, err := m.decryptConfig(inst.ConfigCipher)
-		if err != nil {
-			continue
-		}
-		if strings.TrimSpace(cfg) == "" {
-			cfg = "{}"
-		}
-		_, _ = m.runtime.Start(ctx, inst.Category, inst.PluginID, inst.InstanceID, cfg)
-	}
-}
-
 func (m *Manager) GetConfigSchema(ctx context.Context, category, pluginID string) (jsonSchema, uiSchema string, err error) {
 	return m.GetConfigSchemaInstance(ctx, category, pluginID, DefaultInstanceID)
 }

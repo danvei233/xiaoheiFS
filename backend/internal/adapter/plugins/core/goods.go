@@ -96,6 +96,8 @@ func (m *Manager) GoodsCapabilities(gt domain.GoodsType, enabled bool) (*appshar
 // or configuration is written to the plugin registry.
 func goodsKey(id int64) string { return fmt.Sprintf("goods:%d", id) }
 func (m *Manager) StopGoods(id int64) {
+	m.runtime.launch.RLock()
+	defer m.runtime.launch.RUnlock()
 	m.goodsMu.Lock()
 	defer m.goodsMu.Unlock()
 	m.runtime.stopAt(goodsKey(id))
@@ -160,7 +162,7 @@ func (m *Manager) GoodsClient(ctx context.Context, repo appports.GoodsTypeReposi
 	m.runtime.mu.Lock()
 	p := m.runtime.running[k]
 	m.runtime.mu.Unlock()
-	if p != nil && (p.pluginID != gt.AutomationPluginID || p.owner != gt.AutomationInstanceID || p.configCipher != gt.AutomationConfigCipher) {
+	if p != nil && (p.exited() || p.pluginID != gt.AutomationPluginID || p.owner != gt.AutomationInstanceID || p.configCipher != gt.AutomationConfigCipher) {
 		m.runtime.stopAt(k)
 		p = nil
 	}

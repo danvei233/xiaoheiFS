@@ -312,3 +312,42 @@ var (
 )
 
 var ErrDeleteRefund = errors.New("实例已销毁，自动退款处理失败，请核对钱包记录，勿重复退款")
+
+// Plugin catalog and installation errors.
+var (
+	ErrMarketSnapshotInvalid    = errors.New("市场签名或有效期校验失败")
+	ErrMarketRevocationsMissing = errors.New("缺少撤销清单")
+	ErrMarketIndexIncomplete    = errors.New("索引不完整")
+	ErrMarketInvalidPlugin      = errors.New("插件身份不合法")
+	ErrMarketInvalidVersion     = errors.New("版本不合法")
+	ErrMarketIncompleteAsset    = errors.New("平台包不完整")
+	ErrMarketNoSource           = errors.New("该版本没有匹配的下载源")
+	ErrMarketSecurityMissing    = errors.New("缺少匹配的撤销清单")
+	ErrMarketIdentityMismatch   = errors.New("插件身份不匹配")
+	ErrMarketUntrustedAuthor    = errors.New("插件作者未受信任")
+	ErrMarketPublisherMismatch  = errors.New("发布者与签名不符")
+	ErrMarketUnsignedIdentity   = errors.New("缺少已签名插件身份")
+	ErrMarketUnsignedEntry      = errors.New("当前平台入口未经签名")
+	ErrMarketExpired            = errors.New("市场安全元数据已过期，需联网刷新")
+	ErrMarketLocalUntrusted     = errors.New("未授信的本地插件，请先在插件市场核对来源")
+	ErrMarketRefreshRequired    = errors.New("请稍后重试或刷新市场安全信息")
+	ErrMarketUnavailable        = errors.New("版本不兼容、已下架或已锁定")
+	ErrMarketDirectoryCollision = errors.New("本地目录冲突")
+	ErrMarketDigestMismatch     = errors.New("文件大小或 SHA256 不符")
+	ErrMarketDownloadFailed     = errors.New("下载失败，请检查来源或重新选源")
+	ErrMarketJournalInvalid     = errors.New("安装记录无效")
+	ErrMarketPlanChanged        = errors.New("计划已变更或取消")
+	ErrMarketSafetyExpired      = errors.New("市场安全信息过期")
+	ErrMarketInstancesChanged   = errors.New("受影响的实例已变化")
+	ErrMarketSwitchConflict     = errors.New("实例在切换前发生变化")
+	ErrMarketInvalidDirectory   = errors.New("分类目录异常")
+	ErrMarketVersionChanged     = errors.New("本地版本发生变化")
+	ErrMarketTargetExists       = errors.New("目录冲突")
+	ErrMarketPlanExpired        = errors.New("计划已失效，请重新预览")
+	ErrMarketTargetChanged      = errors.New("安装包或实例已变化，请重新预览")
+)
+
+// MarketRevoked contains the signed reason and remediation supplied by the registry.
+type MarketRevoked string
+
+func (e MarketRevoked) Error() string { return string(e) }

@@ -92,6 +92,8 @@ export interface Plan {
   Until: number;
 }
 export interface View {
+  Checking?: boolean;
+  CheckFailed?: boolean;
   Config: Settings;
   Platform: string;
   Host: string;

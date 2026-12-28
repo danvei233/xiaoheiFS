@@ -16,6 +16,8 @@ type MarketService interface {
 	Reviews() market.Reviews
 	RefreshReviews(context.Context) bool
 	Jobs() []market.Job
+	BeginCheck()
+	CheckState() (bool, bool)
 	Plan(string, string, string, market.Preference) (market.Plan, error)
 	Begin(string) (market.Job, error)
 	Cancel(string) error
@@ -34,10 +36,18 @@ func (h *Handler) marketAdmin(c *gin.Context) {
 	h.updateAdmin(c)
 }
 func (h *Handler) marketView(c *gin.Context) { c.JSON(200, h.market.CachedView()) }
-func (h *Handler) marketJobs(c *gin.Context) { c.JSON(200, gin.H{"jobs": h.market.Jobs()}) }
+func (h *Handler) marketJobs(c *gin.Context) {
+	checking, failed := h.market.CheckState()
+	c.JSON(200, gin.H{"jobs": h.market.Jobs(), "checking": checking, "failed": failed})
+}
 func (h *Handler) marketCheck(c *gin.Context) {
 	if !marketChecks.Allow() {
 		c.JSON(429, gin.H{"error": "请稍后再刷新"})
+		return
+	}
+	if c.Query("async") == "1" {
+		h.market.BeginCheck()
+		c.JSON(202, gin.H{"accepted": true})
 		return
 	}
 	ok := h.market.Refresh(c.Request.Context(), true)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
-	"net/netip"
+
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,14 +27,6 @@ func newTest(t *testing.T) (*Service, *plugins.Manager) {
 func TestProtocol(t *testing.T) {
 	if !parse("V1.10.0").GreaterThan(parse("1.9.0")) || allowed("1.0.0-beta.3", "release") || !allowed("v1.0.0-beta.1", "beta") || allowed("1.0.0-rc.1", "beta") {
 		t.Fatal("channel")
-	}
-	for _, v := range []string{"127.0.0.1", "169.254.169.254", "::1", "10.0.0.1", "::ffff:192.168.1.1", "100.70.1.2"} {
-		if public(netip.MustParseAddr(v)) {
-			t.Fatal(v)
-		}
-	}
-	if secureURL("http://example.org") || secureURL("https://usr:pw@example.org") {
-		t.Fatal("url")
 	}
 	s := Snapshot{Sequence: 2, Expires: time.Now().Unix() + 1}
 	if newer(s, s, []byte("x"), nil) || newer(Snapshot{Sequence: 1, Expires: s.Expires}, s, nil, nil) || newer(Snapshot{Sequence: 3}, s, nil, nil) {

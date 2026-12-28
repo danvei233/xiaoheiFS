@@ -136,7 +136,23 @@ func TestTemplateUpgrade(t *testing.T) {
 	if s.Summary().Updates != 1 {
 		t.Fatal("update not shown")
 	}
+	// Test the production handover path and keep one disabled installation.
+	if e = repo.UpsertPluginInstallation(ctx, &domain.PluginInstallation{Category: p.Category, PluginID: p.PluginID, InstanceID: "inactive", Enabled: false, ConfigCipher: enc}); e != nil {
+		t.Fatal(e)
+	}
+	s.host = m
 	run(versions[1], "", false)
+	if m.Running(p.Category, p.PluginID, "inactive") {
+		t.Fatal("started disabled instance")
+	}
+	dir := filepath.Join(m.Root(), p.Category, p.PluginID)
+	history := s.index.Plugins[0].Versions
+	s.index.Plugins[0].Versions = history[:1]
+	if e = s.Launch(dir); e != nil {
+		t.Fatal("signed plugin missing from stale catalog", e)
+	}
+	s.index.Plugins[0].Versions = history
+	s.host = host
 	cfg := s.View().Config
 	cfg.Channel = "beta"
 	if e = s.Configure(cfg); e != nil {
@@ -150,10 +166,16 @@ func TestTemplateUpgrade(t *testing.T) {
 			t.Fatal("wrong current version")
 		}
 		saved, _ := s.instances(p.Category, p.PluginID)
-		if len(saved) != 2 {
+		if len(saved) != 3 {
 			t.Fatal("instance loss")
 		}
 		for _, inst := range saved {
+			if inst.InstanceID == "inactive" {
+				if inst.Enabled || m.Running(p.Category, p.PluginID, inst.InstanceID) || inst.ConfigCipher != enc {
+					t.Fatal("disabled state lost")
+				}
+				continue
+			}
 			if !m.Running(p.Category, p.PluginID, inst.InstanceID) || inst.ConfigCipher != enc || !inst.Enabled {
 				t.Fatal("state lost")
 			}

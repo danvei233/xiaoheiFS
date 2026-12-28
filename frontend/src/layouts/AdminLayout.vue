@@ -509,6 +509,27 @@ onUnmounted(() => {
 // Read the server-side cache only. The sidebar never fetches a registry.
 const pluginNotice = ref(null)
 let noticeUntil = 0
+let pluginTimer;
+let noticeGeneration = 0;
+async function refreshPluginNotice() {
+  if (!isPrimary.value) return;
+  const revision = ++noticeGeneration;
+  window.clearTimeout(pluginTimer);
+  try {
+    const {data} = await http.get('/admin/api/v1/plugin-market/summary');
+    if (revision === noticeGeneration) pluginNotice.value = data;
+  } catch {
+    // The previous count remains visible during a temporary network outage.
+  }
+  if (revision === noticeGeneration && (pluginNotice.value?.Active || pluginNotice.value?.Checking))
+    pluginTimer = window.setTimeout(refreshPluginNotice, 4000);
+}
+onMounted(() => window.addEventListener('plugin-task-change',refreshPluginNotice));
+onUnmounted(() => {
+  noticeGeneration++;
+  window.clearTimeout(pluginTimer);
+  window.removeEventListener('plugin-task-change',refreshPluginNotice);
+});
 const review = ref(null);
 const support = ref(null);
 let refreshId = 0;
@@ -516,7 +537,7 @@ async function refreshQueues() {
   const id = ++refreshId;
   if (isPrimary.value && Date.now() > noticeUntil) {
     noticeUntil = Date.now() + 5 * 60_000;
-    http.get('/admin/api/v1/plugin-market/summary').then(({data}) => { pluginNotice.value=data }).catch(() => {})
+    void refreshPluginNotice()
   }
   const items = async (get, status) => (await get({ limit: 5, offset: 0, status })).data;
   await Promise.allSettled([
@@ -629,6 +650,9 @@ provide('adminConsole', { identities, requestIdentity, hasPermission, buildAdmin
           ><router-link to="/console">用户控制台 <JumpIcon /></router-link
           ><HelpLink admin>帮助文档</HelpLink></template
         >
+        <router-link v-if="isPrimary && (pluginNotice?.Active || pluginNotice?.Checking)" :to="buildAdminUrl('/settings/plugins') + '?tab=jobs'" aria-live="polite" title="查看插件任务">
+          {{ pluginNotice.Active ? '插件任务 ' + pluginNotice.Active : '检查中' }}
+        </router-link>
         <router-link v-if="hasPermission('tickets.list')" :to="buildAdminUrl('/tickets')" title="待回复工单"
           ><t-badge :count="support?.total" size="small"><NotificationIcon size="19px" /></t-badge
         ></router-link>

@@ -95,6 +95,8 @@ func main() {
 	serve()
 }
 func serve() {
+	ctxRun, stopWorkers := context.WithCancel(context.Background())
+	defer stopWorkers()
 	cfg := config.Load()
 	var active atomic.Pointer[http.Server]
 	_, lockErr := os.Stat(filepath.Join(cfg.ConfigDir, "install.lock"))
@@ -104,14 +106,14 @@ func serve() {
 		go func() {
 			<-installed
 			next := config.Load()
-			active.Store(application(next))
+			active.Store(application(ctxRun, next))
 			log.Print("installation complete, application ready")
 		}()
 	} else {
 		if lockErr != nil {
 			log.Fatalf("install lock: %v", lockErr)
 		}
-		active.Store(application(cfg))
+		active.Store(application(ctxRun, cfg))
 	}
 	log.Printf("listening on %s", cfg.Addr)
 	server := &nethttp.Server{Addr: cfg.Addr, Handler: nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -138,7 +140,7 @@ func serve() {
 	}
 }
 
-func application(cfg config.Config) *http.Server {
+func application(ctxRun context.Context, cfg config.Config) *http.Server {
 	conn, err := db.Open(cfg)
 	if err != nil {
 		log.Fatalf("db open: %v", err)
@@ -201,7 +203,7 @@ func application(cfg config.Config) *http.Server {
 	pluginSMSSender := plugins.NewSMSSender(pluginMgr)
 	pluginAdminSvc := apppluginadmin.NewService(plugins.NewAdminManager(pluginMgr), repoSQLite, repoSQLite)
 	_ = pluginMgr.BootstrapFromDisk(context.Background(), repoSQLite)
-	pluginMgr.StartEnabled(context.Background())
+	pluginMgr.StartEnabled(ctxRun)
 
 	catalogSvc := appcatalog.NewService(repoSQLite, repoSQLite, repoSQLite)
 	goodsTypeSvc := appgoodstype.NewService(repoSQLite, repoSQLite).WithConnections(pluginMgr)
@@ -350,7 +352,7 @@ func application(cfg config.Config) *http.Server {
 		c.JSON(200, gin.H{"PID": os.Getpid(), "Version": sysupdate.Version, "Ready": ready})
 	})
 	if marketSvc != nil {
-		marketSvc.Start(context.Background())
+		marketSvc.Start(ctxRun)
 	}
 	go updates.Start(context.Background())
 	return server

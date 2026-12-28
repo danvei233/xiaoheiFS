@@ -7,13 +7,17 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/rs/zerolog/log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
 	"time"
+
+	"github.com/rs/zerolog/log"
+
+	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
 	trust "xiaoheiplay/internal/pkg/plugintrust"
 	"xiaoheiplay/internal/pkg/upgrader"
@@ -29,6 +33,7 @@ type Job struct {
 	Failures                                  []string
 }
 type Plan struct {
+	preference                                                               Preference
 	Token, ID, Version, Platform, Current, Action, Backup, Signature, Digest string
 	Sequence, Security, Until, Size                                          int64
 	Sources                                                                  []Source
@@ -47,6 +52,7 @@ type Entry struct {
 }
 type Local struct{ ID, Version, Hash, Status string }
 type View struct {
+	Checking, CheckFailed                  bool
 	Config                                 Config
 	Platform, Host                         string
 	LastCheck, Sequence, Security, Expires int64
@@ -77,7 +83,7 @@ func (s *Service) backups(p Plugin) []Backup {
 func (s *Service) Jobs() []Job {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return slices.Clone(s.state.History)
+	return cloneJobs(s.state.History)
 }
 func (s *Service) CachedView() View {
 	s.mu.RLock()
@@ -89,7 +95,8 @@ func (s *Service) CachedView() View {
 		s.display = &v
 	}
 	v := *s.display
-	v.Jobs = slices.Clone(s.state.History)
+	v.Checking, v.CheckFailed = s.checking, s.checkFailed
+	v.Jobs = cloneJobs(s.state.History)
 	return v
 }
 func (s *Service) View() View {
@@ -99,7 +106,7 @@ func (s *Service) View() View {
 }
 func (s *Service) viewLocked() View {
 	cfg := s.state.Config
-	view := View{Config: cfg, Platform: s.platform, Host: s.hostVersion, LastCheck: s.state.LastCheck, Network: s.state.Network, Sequence: s.index.Sequence, Security: s.security.Sequence, Expires: min(s.index.Expires, s.security.Expires), Jobs: slices.Clone(s.state.History), Items: []Entry{}}
+	view := View{Checking: s.checking, CheckFailed: s.checkFailed, Config: cfg, Platform: s.platform, Host: s.hostVersion, LastCheck: s.state.LastCheck, Network: s.state.Network, Sequence: s.index.Sequence, Security: s.security.Sequence, Expires: min(s.index.Expires, s.security.Expires), Jobs: cloneJobs(s.state.History), Items: []Entry{}}
 	for _, p := range s.index.Plugins {
 		dir := filepath.Join(s.root, p.Category, p.PluginID)
 		item := Entry{Plugin: p, Backups: s.backups(p), Revoked: map[string]string{}}
@@ -156,6 +163,9 @@ func (s *Service) viewLocked() View {
 func (s *Service) Plan(id, version, backup string, pref Preference) (Plan, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.planLocked(id, version, backup, pref)
+}
+func (s *Service) planLocked(id, version, backup string, pref Preference) (Plan, error) {
 	now := time.Now().Unix()
 	for k, v := range s.plans {
 		if now >= v.Until {
@@ -163,7 +173,7 @@ func (s *Service) Plan(id, version, backup string, pref Preference) (Plan, error
 		}
 	}
 	if len(s.plans) > 128 || s.expired() {
-		return Plan{}, fmt.Errorf("请稍后重试或刷新市场安全信息")
+		return Plan{}, domain.ErrMarketRefreshRequired
 	}
 	cfg := s.state.Config
 	for _, p := range s.index.Plugins {
@@ -172,13 +182,13 @@ func (s *Service) Plan(id, version, backup string, pref Preference) (Plan, error
 		}
 		v := findVersion(p, version)
 		if p.Withdrawn || cfg.Preferences[id].Locked || !compatible(p, s.hostVersion, s.platform, cfg.Channel, v) {
-			return Plan{}, fmt.Errorf("版本不兼容、已下架或已锁定")
+			return Plan{}, domain.ErrMarketUnavailable
 		}
 		if reason := revoked(s.security.Rules, p, v, s.platform); reason != "" {
-			return Plan{}, fmt.Errorf("%s", reason)
+			return Plan{}, domain.MarketRevoked(reason)
 		}
 		a := v.Platforms[s.platform]
-		req := Plan{Token: random(), Action: "安装", ID: id, Version: version, Platform: s.platform, Size: a.Size, Sequence: s.index.Sequence, Security: s.security.Sequence, Until: now + 300, Digest: a.SHA256, Signature: a.KeyID}
+		req := Plan{preference: pref, Token: random(), Action: "安装", ID: id, Version: version, Platform: s.platform, Size: a.Size, Sequence: s.index.Sequence, Security: s.security.Sequence, Until: now + 300, Digest: a.SHA256, Signature: a.KeyID}
 		dir := filepath.Join(s.root, p.Category, p.PluginID)
 		if m, e := identify(dir); e == nil {
 			req.Current = m.Version
@@ -190,7 +200,7 @@ func (s *Service) Plan(id, version, backup string, pref Preference) (Plan, error
 				req.Action = "重装"
 			}
 		} else if !os.IsNotExist(e) {
-			return Plan{}, fmt.Errorf("本地目录冲突")
+			return Plan{}, domain.ErrMarketDirectoryCollision
 		}
 		list, e := s.instances(p.Category, p.PluginID)
 		if e != nil {
@@ -223,67 +233,6 @@ func (s *Service) Plan(id, version, backup string, pref Preference) (Plan, error
 	}
 	return Plan{}, domain.ErrInvalidInput
 }
-func (s *Service) Begin(token string) (Job, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, j := range s.state.History {
-		if j.ID == token {
-			return j, nil
-		}
-	}
-	plan, ok := s.plans[token]
-	if !ok || plan.Sequence != s.index.Sequence || plan.Security != s.security.Sequence || s.expired() || time.Now().Unix() >= plan.Until {
-		return Job{}, fmt.Errorf("计划已失效，请重新预览")
-	}
-	if s.cancel != nil {
-		return Job{}, domain.ErrUpdating
-	}
-	var p Plugin
-	for _, entry := range s.index.Plugins {
-		if entry.ID == plan.ID {
-			p = entry
-		}
-	}
-	if p.ID == "" || s.state.Config.Preferences[p.ID].Locked {
-		return Job{}, domain.ErrInvalidInput
-	}
-	j := Job{ID: token, Plugin: plan.ID, Phase: "准备", Version: plan.Version, Size: plan.Size, Started: time.Now().Unix()}
-	s.state.History = append([]Job{j}, s.state.History...)
-	if len(s.state.History) > 50 {
-		s.state.History = s.state.History[:50]
-	}
-	if e := s.save(); e != nil {
-		s.state.History = s.state.History[1:]
-		return Job{}, e
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	s.cancel = cancel
-	go func() {
-		defer cancel()
-		e := s.run(ctx, p, plan)
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		job := &s.state.History[0]
-		job.Phase = "完成"
-		job.Ended = time.Now().Unix()
-		if e != nil {
-			job.Phase = "失败"
-			job.Error = e.Error()
-		}
-		s.cancel = nil
-		_ = s.save()
-	}()
-	return j, nil
-}
-func (s *Service) Cancel(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cancel == nil || s.state.History[0].ID != id || s.state.History[0].Phase == "切换" {
-		return domain.ErrInvalidInput
-	}
-	s.cancel()
-	return nil
-}
 func (s *Service) download(ctx context.Context, plan Plan) ([]byte, error) {
 	for _, src := range plan.Sources {
 		if ctx.Err() != nil {
@@ -299,14 +248,14 @@ func (s *Service) download(ctx context.Context, plan Plan) ([]byte, error) {
 			return data, nil
 		}
 		if e == nil {
-			e = fmt.Errorf("文件大小或 SHA256 不符")
+			e = domain.ErrMarketDigestMismatch
 		}
 		s.mu.Lock()
 		j := &s.state.History[0]
 		j.Failures = append(j.Failures, src.ID+" "+e.Error())
 		s.mu.Unlock()
 	}
-	return nil, fmt.Errorf("下载失败，请检查来源或重新选源")
+	return nil, domain.ErrMarketDownloadFailed
 }
 
 type journal struct {
@@ -316,14 +265,24 @@ type journal struct {
 }
 
 func (s *Service) recover() error {
-	if len(s.state.History) > 0 && s.state.History[0].Ended == 0 {
-		j := &s.state.History[0]
+	for i := range s.state.History {
+		j := &s.state.History[i]
+		if j.Ended != 0 {
+			continue
+		}
+		_, pending := s.state.Pending[j.ID]
+		if pending && j.Phase != "切换" && tokenPattern.MatchString(j.ID) {
+			j.Phase = "排队"
+			continue
+		}
+		delete(s.state.Pending, j.ID)
 		j.Ended = time.Now().Unix()
 		j.Phase = "中断"
-		j.Error = "服务重启，重新核对后重试"
-		if e := s.save(); e != nil {
-			return e
-		}
+		j.Error = "切换期间服务重启，请核对当前版本"
+	}
+	s.orderLocked()
+	if err := s.save(); err != nil {
+		return err
 	}
 	data, e := os.ReadFile(s.path("journal"))
 	if os.IsNotExist(e) {
@@ -334,9 +293,13 @@ func (s *Service) recover() error {
 	}
 	var j journal
 	if json.Unmarshal(data, &j) != nil || !localID.MatchString(j.Category+"/"+j.Plugin) || !regexp.MustCompile(`^[a-z0-9_]+\.[a-z0-9_]+$`).MatchString(j.ID) || !regexp.MustCompile(`^[a-f0-9]{32}$`).MatchString(j.Token) {
-		return fmt.Errorf("安装记录无效")
+		return domain.ErrMarketJournalInvalid
 	}
-	return s.restore(j)
+	err := s.restore(j)
+	if err == nil {
+		shared.PluginEvent(s.repo, "rollback.recovered", j.ID, "检测到未完成的切换，已恢复原文件")
+	}
+	return err
 }
 func (s *Service) restore(j journal) error {
 	live := filepath.Join(s.root, j.Category, j.Plugin)
@@ -404,13 +367,16 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	s.mu.Lock()
 	if s.security.Sequence != plan.Security || s.index.Sequence != plan.Sequence || s.state.Config.Preferences[p.ID].Locked || ctx.Err() != nil {
 		s.mu.Unlock()
-		return fmt.Errorf("计划已变更或取消")
+		return domain.ErrMarketPlanChanged
 	}
-	s.state.History[0].Phase = "切换"
+	if s.expired() {
+		s.mu.Unlock()
+		return domain.ErrMarketSafetyExpired
+	}
+	s.state.History[0].Phase = "预热"
 	keep := s.state.Config.Keep
 	s.mu.Unlock()
-	release := s.host.ExclusiveSwitch()
-	defer release()
+
 	if e = s.Launch(staged); e != nil {
 		return e
 	}
@@ -425,7 +391,45 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 		}
 	}
 	if len(list) != plan.Instances || active != plan.Active {
-		return fmt.Errorf("受影响的实例已变化")
+		return domain.ErrMarketInstancesChanged
+	}
+	var validate func() error
+	var finish func(bool)
+	committed := false
+	if warm, ok := s.host.(interface {
+		WarmSwitch(context.Context, string, []domain.PluginInstallation) (func() error, func(bool), error)
+	}); ok && len(list) > 0 {
+		validate, finish, e = warm.WarmSwitch(ctx, temp, list)
+		if e != nil {
+			return e
+		}
+		defer func() {
+			if !committed {
+				finish(false)
+			}
+		}()
+	}
+	s.mu.Lock()
+	if ctx.Err() != nil {
+		s.mu.Unlock()
+		return ctx.Err()
+	}
+	s.state.History[0].Phase = "切换"
+	e = s.save()
+	s.mu.Unlock()
+	if e != nil {
+		return e
+	}
+	release := s.host.ExclusiveSwitch()
+	defer release()
+	current, e := s.instances(p.Category, p.PluginID)
+	if e != nil || !reflect.DeepEqual(current, list) {
+		return domain.ErrMarketSwitchConflict
+	}
+	if validate != nil {
+		if e = validate(); e != nil {
+			return e
+		}
 	}
 	live := filepath.Join(s.root, p.Category, p.PluginID)
 	if e = os.MkdirAll(filepath.Dir(live), 0755); e != nil {
@@ -433,14 +437,14 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	}
 	cat, err := os.Lstat(filepath.Dir(live))
 	if err != nil || !cat.IsDir() {
-		return fmt.Errorf("分类目录异常")
+		return domain.ErrMarketInvalidDirectory
 	}
 	old := filepath.Join(s.dir, "backups", p.ID, plan.Token, p.Category, p.PluginID)
 	j := journal{p.ID, p.Category, p.PluginID, plan.Token, plan.Current != "", list}
 	if j.Existing {
 		m, err := identify(live)
 		if err != nil || m.Version != plan.Current {
-			return fmt.Errorf("本地版本发生变化")
+			return domain.ErrMarketVersionChanged
 		}
 		if e = os.MkdirAll(filepath.Dir(old), 0700); e != nil {
 			return e
@@ -450,19 +454,24 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 			return e
 		}
 	} else if _, err := os.Lstat(live); !os.IsNotExist(err) {
-		return fmt.Errorf("目录冲突")
+		return domain.ErrMarketTargetExists
 	}
 	b, _ := json.Marshal(j)
 	if e = atomic(s.path("journal"), b); e != nil {
 		return e
 	}
-	s.host.Halt(list)
-	rollback := func(reason error) error {
+	if finish == nil {
 		s.host.Halt(list)
+	}
+	rollback := func(reason error) error {
+		shared.PluginEvent(s.repo, "rollback.started", p.ID, "切换未成功，恢复原版本 "+plan.Current)
+		if finish == nil {
+			s.host.Halt(list)
+		}
 		if err := s.restore(j); err != nil {
 			return fmt.Errorf("切换失败（%w），恢复文件失败（%w），请核对安装日志", reason, err)
 		}
-		if active > 0 {
+		if active > 0 && finish == nil {
 			if err := s.host.Resume(list); err != nil {
 				s.host.Halt(list)
 				return fmt.Errorf("切换失败（%w），原版文件已就位但未恢复运行（%w），请核对原版签名与健康状态", reason, err)
@@ -481,14 +490,23 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 	if len(list) == 0 {
 		status, _ := trust.Verify(live, []ed25519.PublicKey{trust.Public(p.AuthorKey)})
 		e = s.repo.UpsertPluginInstallation(ctx, &domain.PluginInstallation{Category: p.Category, PluginID: p.PluginID, InstanceID: "default", SignatureStatus: domain.PluginSignatureStatus(status)})
-	} else {
+	} else if finish == nil {
 		e = s.host.Resume(list)
 	}
 	if e != nil {
 		return rollback(e)
 	}
+	if validate != nil {
+		if e = validate(); e != nil {
+			return rollback(e)
+		}
+	}
 	if e = os.Remove(s.path("journal")); e != nil {
 		return rollback(e)
+	}
+	if finish != nil {
+		finish(true)
+		committed = true
 	}
 	if len(list) > 0 {
 		status, _ := trust.Verify(live, []ed25519.PublicKey{trust.Public(p.AuthorKey)})
@@ -507,6 +525,8 @@ func (s *Service) run(ctx context.Context, p Plugin, plan Plan) error {
 // Summary is used by the admin sidebar. Avoid hashing executables or doing
 // network I/O on page navigation. Installation and launch still recheck bytes.
 type Summary struct {
+	Active           int
+	Checking         bool
 	Updates, Revoked int
 	Expired          bool
 }
@@ -514,7 +534,7 @@ type Summary struct {
 func (s *Service) Summary() Summary {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	summary := Summary{Expired: s.expired()}
+	summary := Summary{Expired: s.expired(), Active: len(s.state.Pending), Checking: s.checking}
 	for _, p := range s.index.Plugins {
 		m, err := identify(filepath.Join(s.root, p.Category, p.PluginID))
 		if err != nil {
