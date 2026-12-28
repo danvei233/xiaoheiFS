@@ -1,8 +1,17 @@
 # 魔方云主控
 
-v0.1.3 · GPL-3.0 · 官方插件
+v0.1.4 · GPL-3.0 · 官方插件
 
 直连魔方云管理端。若对方给的是财务系统的用户账号和商品 PID，请使用魔方财务插件。
+
+**[打开魔方云配置手册](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html)**
+
+按开通方式查看具体步骤与示例参数
+
+- [共享公网的 NAT 服务器，含 SSH 和远程桌面映射](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#nat)
+- [独立 IPv4 云服务器，含 IP 分组](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#public-ip)
+- [DCIMS 服务器分组与装机配置](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#dcims)
+- [线路或镜像编号报错、拿不到远程地址](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#troubleshooting)
 
 ## 网络模式怎么选
 
