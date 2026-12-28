@@ -240,9 +240,16 @@ async function save() {
       error.value = '请输入端口和 IP 地址';
       return;
     }
-    if (ports && !item.dport.trim()) {
-      error.value = '请输入内部端口';
-      return;
+    if (ports) {
+      const valid = (value) => /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
+      if (!valid(item.dport.trim())) {
+        error.value = '内网端口请输入 1 到 65535 的整数';
+        return;
+      }
+      if (item.sport.trim() && !valid(item.sport.trim())) {
+        error.value = '外网端口请输入 1 到 65535 的整数，或留空自动分配';
+        return;
+      }
     }
   }
   saving.value = true;

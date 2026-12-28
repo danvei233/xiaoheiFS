@@ -1,8 +1,8 @@
 package http
 
 import (
+	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"net/url"
@@ -698,25 +698,15 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 		}
 		c.JSON(http.StatusOK, gin.H{"data": items})
 	case http.MethodPost:
-		var payload map[string]any
+		var payload portMappingPayload
 		if err := bindJSON(c, &payload); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 			return
 		}
-		name := strings.TrimSpace(fmt.Sprint(payload["name"]))
-		sport := strings.TrimSpace(fmt.Sprint(payload["sport"]))
-		if sport == "<nil>" {
-			sport = ""
-		}
-		dport, ok := parsePortValue(payload["dport"])
-		if !ok {
-			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
-			return
-		}
 		req := appshared.AutomationPortMappingCreate{
-			Name:  name,
-			Sport: sport,
-			Dport: dport,
+			Name:  strings.TrimSpace(payload.Name),
+			Sport: payload.Sport.String(),
+			Dport: int64(payload.Dport),
 		}
 		if err := h.vpsSvc.AddPortMapping(c, inst, req); err != nil {
 			status := http.StatusBadRequest
@@ -732,26 +722,43 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 	}
 }
 
-func parsePortValue(value any) (int64, bool) {
-	switch v := value.(type) {
-	case float64:
-		if v <= 0 {
-			return 0, false
+type portMappingPayload struct {
+	Name  string      `json:"name"`
+	Sport mappingPort `json:"sport" validate:"omitempty,min=1,max=65535"`
+	Dport mappingPort `json:"dport" validate:"required,min=1,max=65535"`
+}
+
+// Older clients send quoted ports. An omitted or blank external port requests
+// automatic allocation. Never truncate a fractional port to another service.
+type mappingPort int64
+
+func (p *mappingPort) UnmarshalJSON(raw []byte) error {
+	text := string(raw)
+	if text == "null" {
+		text = ""
+	} else if raw[0] == '"' {
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return err
 		}
-		return int64(v), true
-	case string:
-		trimmed := strings.TrimSpace(v)
-		if trimmed == "" {
-			return 0, false
-		}
-		parsed, err := strconv.ParseInt(trimmed, 10, 64)
-		if err != nil || parsed <= 0 {
-			return 0, false
-		}
-		return parsed, true
-	default:
-		return 0, false
+		text = strings.TrimSpace(text)
 	}
+	if text == "" {
+		*p = 0
+		return nil
+	}
+	n, err := strconv.ParseUint(text, 10, 16)
+	if err != nil || n == 0 {
+		return domain.ErrInvalidBody
+	}
+	*p = mappingPort(n)
+	return nil
+}
+
+func (p mappingPort) String() string {
+	if p == 0 {
+		return ""
+	}
+	return strconv.FormatInt(int64(p), 10)
 }
 
 func (h *Handler) VPSPortCandidates(c *gin.Context) {
