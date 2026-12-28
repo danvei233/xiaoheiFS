@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-	"xiaoheiplay/plugin-demo/upstream"
+	"xiaoheiplay/pkg/pluginsdk"
 	p "xiaoheiplay/plugin/v1"
 )
 
@@ -18,6 +18,8 @@ import (
 var schema string
 
 type config struct {
+	Network      string `json:"network_mode"`
+	Namespace    int64  `json:"catalog_namespace"`
 	Mode         string `json:"api_mode"`
 	BaseURL      string `json:"base_url"`
 	Account      string `json:"account"`
@@ -39,12 +41,11 @@ type server struct {
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.1", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.3", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
 		NotSupportedReasons: map[int32]string{
-			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):       "魔方云两种模式没有统一的此项接口",
-			int32(p.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT):     "魔方云两种模式没有统一的此项接口",
-			int32(p.AutomationFeature_AUTOMATION_FEATURE_FIREWALL):     "魔方云两种模式没有统一的此项接口",
-			int32(p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING): "魔方云两种模式没有统一的此项接口",
+			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "魔方云两种模式没有统一的此项接口",
+			int32(p.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT): "魔方云两种模式没有统一的此项接口",
+			int32(p.AutomationFeature_AUTOMATION_FEATURE_FIREWALL): "魔方云两种模式没有统一的此项接口",
 		}}}, nil
 }
 func (s *server) GetConfigSchema(context.Context, *p.Empty) (*p.ConfigSchema, error) {
@@ -56,12 +57,28 @@ func parse(raw string) (config, error) {
 		return v, fmt.Errorf("配置格式错误")
 	}
 	v.BaseURL = strings.TrimRight(strings.TrimSpace(v.BaseURL), "/")
+	if v.Namespace < 0 || v.Namespace > 9999 {
+		return v, fmt.Errorf("目录编号空间必须是 0 到 9999 的整数")
+	}
 	u, e := url.Parse(v.BaseURL)
 	if e != nil || u.Host == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" || u.RawQuery != "" || u.Fragment != "" || v.Account == "" || v.Secret == "" {
 		return v, fmt.Errorf("请配置主控地址和凭据")
 	}
 	if v.Mode != "dcims" && v.Mode != "legacy" || v.Timeout < 1 || v.Timeout > 90 || v.Port < 1 || v.Port > 65535 || v.IPCount < 0 || v.IPGroup < 0 {
 		return v, fmt.Errorf("接口模式、超时、端口或 IP 配置错误")
+	}
+	switch v.Network {
+	case "", "auto":
+	case "public":
+		if v.IPCount < 1 {
+			return v, fmt.Errorf("独立 IPv4 模式请填写至少 1 个 IPv4")
+		}
+	case "nat":
+		if v.Mode != "legacy" {
+			return v, fmt.Errorf("VPC / NAT 仅适用于魔方云旧版接口")
+		}
+	default:
+		return v, fmt.Errorf("未知的网络模式")
 	}
 	if v.Mode == "dcims" && v.Group <= 0 {
 		return v, fmt.Errorf("DCIMS 需要服务器分组 ID")
@@ -114,6 +131,19 @@ func (s *server) ListAreas(ctx context.Context, _ *p.Empty) (*p.ListAreasRespons
 	if e != nil {
 		return nil, e
 	}
+	r, e := c.areas(ctx)
+	if e != nil {
+		return nil, e
+	}
+	for _, a := range r.Items {
+		a.Id, e = c.encodeID(a.Id)
+		if e != nil {
+			return nil, e
+		}
+	}
+	return r, nil
+}
+func (c *client) areas(ctx context.Context) (*p.ListAreasResponse, error) {
 	r := &p.ListAreasResponse{}
 	if c.cfg.Mode == "dcims" {
 		r.Items = []*p.AutomationArea{{Id: c.cfg.Group, Name: c.cfg.Name, State: 1}}
@@ -127,7 +157,11 @@ func (s *server) ListAreas(ctx context.Context, _ *p.Empty) (*p.ListAreasRespons
 	for _, raw := range rows {
 		m, _ := raw.(object)
 		if id := number(m, "id"); id > 0 {
-			r.Items = append(r.Items, &p.AutomationArea{Id: id, Name: field(m, "name"), State: 1})
+			state := int32(1)
+			if field(m, "node_num") == "0" || field(m, "status") == "0" {
+				state = 0
+			}
+			r.Items = append(r.Items, &p.AutomationArea{Id: id, Name: field(m, "name"), State: state})
 		}
 	}
 	return r, nil
@@ -139,16 +173,23 @@ func (s *server) ListLines(ctx context.Context, r *p.Empty) (*p.ListLinesRespons
 	}
 	out := &p.ListLinesResponse{}
 	for _, a := range areas.Items {
-		out.Items = append(out.Items, &p.AutomationLine{AreaId: a.Id, Id: a.Id, Name: a.Name, State: 1})
+		out.Items = append(out.Items, &p.AutomationLine{AreaId: a.Id, Id: a.Id, Name: a.Name, State: a.State})
 	}
 	return out, nil
 }
 
 // Controllers supply inventory and images, not retail prices. Packages belong to the finance catalog.
-func (s *server) ListPackages(context.Context, *p.ListPackagesRequest) (*p.ListPackagesResponse, error) {
+func (s *server) ListPackages(_ context.Context, r *p.ListPackagesRequest) (*p.ListPackagesResponse, error) {
+	c, e := s.client()
+	if e != nil {
+		return nil, e
+	}
+	if _, _, e = c.decodeID(r.LineId, "线路", false); e != nil {
+		return nil, e
+	}
 	return &p.ListPackagesResponse{}, nil
 }
-func (c *client) images(ctx context.Context) (*p.ListImagesResponse, error) {
+func (c *client) images(ctx context.Context, line int64) (*p.ListImagesResponse, error) {
 	path := "/mirror_os/enable"
 	var q object
 	if c.cfg.Mode == "legacy" {
@@ -177,7 +218,7 @@ func (c *client) images(ctx context.Context) (*p.ListImagesResponse, error) {
 			}
 			// The legacy inventory includes retired images. Only enabled
 			// entries belong in the install and reinstall selectors.
-			if c.cfg.Mode == "legacy" && number(row, "status") != 1 && row["status"] != true {
+			if c.cfg.Mode == "legacy" && ((number(row, "status") != 1 && row["status"] != true) || !availableInArea(data, row, line)) {
 				return
 			}
 			id, name := number(row, "id", "mirror_os_id", "os_id"), field(row, "name", "os_name")
@@ -193,7 +234,7 @@ func (c *client) images(ctx context.Context) (*p.ListImagesResponse, error) {
 		}
 	}
 	visit(data)
-	if len(out.Items) == 0 {
+	if len(out.Items) == 0 && (line == 0 || data["area"] == nil) {
 		return nil, fmt.Errorf("主控未返回可用镜像")
 	}
 	return out, nil
@@ -203,16 +244,35 @@ func (s *server) ListImages(ctx context.Context, r *p.ListImagesRequest) (*p.Lis
 	if e != nil {
 		return nil, e
 	}
-	if c.cfg.Mode == "dcims" && r.LineId != 0 && r.LineId != c.cfg.Group {
+	line, old, e := c.decodeID(r.LineId, "线路", c.cfg.Mode == "legacy")
+	if e != nil {
+		return nil, e
+	}
+	if old {
+		if e = c.checkArea(ctx, line); e != nil {
+			return nil, e
+		}
+	}
+	if c.cfg.Mode == "dcims" && line != 0 && line != c.cfg.Group {
 		return nil, fmt.Errorf("线路与分组不符")
 	}
-	return c.images(ctx)
+	out, e := c.images(ctx, line)
+	if e != nil {
+		return nil, e
+	}
+	for _, v := range out.Items {
+		v.Id, e = c.encodeID(v.Id)
+		if e != nil {
+			return nil, e
+		}
+	}
+	return out, nil
 }
 
 // A catalog snapshot may be stale by checkout or rebuild time. Never
 // substitute a different image by name when a specific ID was supplied.
-func (c *client) resolveImage(ctx context.Context, id int64, name string) (int64, error) {
-	list, err := c.images(ctx)
+func (c *client) resolveImage(ctx context.Context, line, id int64, name string) (int64, error) {
+	list, err := c.images(ctx, line)
 	if err != nil {
 		return 0, err
 	}
@@ -250,17 +310,16 @@ func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest)
 		return nil, e
 	}
 	cfg := c.cfg
-	if r.LineId <= 0 || r.Password == "" || cfg.Mode == "dcims" && cfg.Group != r.LineId {
-		return nil, fmt.Errorf("开通线路或密码无效")
-	}
-	image, err := c.resolveImage(ctx, r.ImageId, r.Os)
+	line, image, err := c.createIDs(ctx, r)
 	if err != nil {
 		return nil, err
 	}
 	path := "/clouds"
-	d := object{"client": cfg.ClientID, "hostname": r.Name, "rootpass": r.Password, "os": image, "area": r.LineId, "cpu": r.Cpu, "memory": int64(r.MemoryGb) * 1024, "system_disk_size": r.DiskGb, "in_bw": r.BandwidthMbps, "out_bw": r.BandwidthMbps, "ip_num": cfg.IPCount, "port": cfg.Port}
-	if cfg.IPGroup > 0 {
-		d["ip_group"] = cfg.IPGroup
+	d := object{"client": cfg.ClientID, "hostname": r.Name, "rootpass": r.Password, "os": image, "area": line, "cpu": r.Cpu, "memory": int64(r.MemoryGb) * 1024, "system_disk_size": r.DiskGb, "in_bw": r.BandwidthMbps, "out_bw": r.BandwidthMbps, "port": cfg.Port}
+	if cfg.Mode == "legacy" {
+		if err := cfg.network(d, r); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.Mode == "dcims" {
 		path = "/server/auto_assign"
@@ -281,6 +340,9 @@ func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest)
 		return nil, e
 	}
 	id := number(m, "id", "server_id")
+	if ids, ok := m["id"].([]any); ok && cfg.Mode == "legacy" && len(ids) == 1 {
+		id = number(object{"id": ids[0]}, "id")
+	}
 	if id <= 0 {
 		return nil, fmt.Errorf("结果未知，未返回主机 ID，禁止重复开通")
 	}
@@ -334,6 +396,9 @@ func (c *client) instance(ctx context.Context, r *p.GetInstanceRequest, inbound 
 				break
 			}
 		}
+	}
+	if c.cfg.Mode == "legacy" {
+		c.legacyDetails(ctx, h, info, inbound)
 	}
 	if !c.cfg.LocalBilling {
 		info.ExpireAtUnix = number(h, "due_time", "expire_time")
@@ -414,10 +479,14 @@ func (s *server) Rebuild(ctx context.Context, r *p.RebuildRequest) (*p.Operation
 	if e != nil {
 		return nil, e
 	}
-	if _, e := c.resolveImage(ctx, r.ImageId, ""); e != nil {
+	image, _, e := c.decodeID(r.ImageId, "镜像", false)
+	if e != nil {
 		return nil, e
 	}
-	return success(c.reinstall(ctx, r.InstanceId, r.ImageId, r.Password))
+	if _, e := c.resolveImage(ctx, 0, image, ""); e != nil {
+		return nil, e
+	}
+	return success(c.reinstall(ctx, r.InstanceId, image, r.Password))
 }
 func (s *server) ResetPassword(ctx context.Context, r *p.ResetPasswordRequest) (*p.OperationResult, error) {
 	c, e := s.client()
@@ -444,6 +513,9 @@ func (s *server) GetVNCURL(ctx context.Context, r *p.GetVNCURLRequest) (*p.GetVN
 		return nil, e
 	}
 	link := field(m, "vnc_link_url", "vnc_url_https", "vnc_url_http", "url", "link", "vnc_url")
+	if c.cfg.Mode == "legacy" && !strings.HasPrefix(link, "http") {
+		link = c.legacyConsole(m)
+	}
 	u, err := url.Parse(link)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
 		return nil, fmt.Errorf("主控未返回有效 VNC 链接")
@@ -521,7 +593,10 @@ func (s *server) ElasticUpdate(ctx context.Context, r *p.ElasticUpdateRequest) (
 }
 func main() {
 	s := &server{}
-	upstream.Serve(s, s)
+	pluginsdk.Serve(map[string]pluginsdk.Plugin{
+		pluginsdk.PluginKeyCore:       &pluginsdk.CoreGRPCPlugin{Impl: s},
+		pluginsdk.PluginKeyAutomation: &pluginsdk.AutomationGRPCPlugin{Impl: s},
+	})
 }
 
 func hasTask(m object) bool {

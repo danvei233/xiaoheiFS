@@ -46,14 +46,14 @@ func (c *PluginInstanceClient) withTimeout(ctx context.Context, action string) (
 			budget = 90 * time.Second
 		}
 	}
-	// A finance control request can include authentication, header validation
+	// A control request can include authentication, NAT lookup, status checks
 	// and a slow upstream module call. Preserve any shorter caller deadline.
-	if c.pluginID == "mofang_openapi" {
+	if c.pluginID == "mofang_openapi" || c.pluginID == "mofang_cloud" {
 		switch action {
 		case "automation.QueryTask", "automation.ListInstancesSimple", "automation.ListAreas", "automation.ListLines",
 			"automation.GetInstance", "automation.Start", "automation.Shutdown", "automation.Reboot",
 			"automation.ResetPassword", "automation.Rebuild", "automation.Destroy", "automation.GetVNCURL",
-			"automation.GetPanelURL", "automation.ListPortMappings", "automation.AddPortMapping", "automation.DeletePortMapping":
+			"automation.Lock", "automation.Unlock", "automation.GetPanelURL", "automation.ListPortMappings", "automation.AddPortMapping", "automation.DeletePortMapping":
 			budget = 90 * time.Second
 		}
 	}

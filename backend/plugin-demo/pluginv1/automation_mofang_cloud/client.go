@@ -71,7 +71,7 @@ func (c *client) login(ctx context.Context) (string, error) {
 	}
 	defer res.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(res.Body, 65536))
-	if err != nil || res.StatusCode != 200 {
+	if err != nil || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated) {
 		return "", fmt.Errorf("魔方云登录失败 HTTP %d", res.StatusCode)
 	}
 	token := strings.Trim(strings.TrimSpace(string(b)), "\"")
@@ -155,13 +155,16 @@ func (c *client) request(ctx context.Context, method, path string, params object
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("魔方云 %s 结果未知: %w", path, err)
+		return nil, fmt.Errorf("魔方云 %s 结果未知，请先核对主控任务", path)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 401 && !modern {
 		c.mu.Lock()
 		c.token = ""
 		c.mu.Unlock()
+	}
+	if resp.StatusCode == http.StatusBadRequest && !modern && path == "/clouds" {
+		return nil, fmt.Errorf("魔方云拒绝开通（400），请核对节点库存、镜像下载状态、用户编号和网络模式")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("魔方云 %s HTTP %d 结果未知", path, resp.StatusCode)
@@ -172,12 +175,36 @@ func (c *client) request(ctx context.Context, method, path string, params object
 	var m object
 	dec := json.NewDecoder(io.LimitReader(resp.Body, 8<<20))
 	dec.UseNumber()
-	if dec.Decode(&m) != nil || m == nil {
+	decodeErr := dec.Decode(&m)
+	if !modern && decodeErr == io.EOF {
+		// Legacy returns an empty 201 for NAT and empty 200 for both resize calls.
+		parts := strings.Split(strings.TrimPrefix(path, "/clouds/"), "/")
+		if id, parseErr := strconv.ParseInt(parts[0], 10, 64); parseErr == nil && id > 0 && strings.HasPrefix(path, "/clouds/") {
+			if resp.StatusCode == 201 && method == "POST" && len(parts) == 2 && parts[1] == "nat_acl" ||
+				resp.StatusCode == 200 && method == "PUT" && (len(parts) == 1 || len(parts) == 2 && parts[1] == "bw") {
+				return object{}, nil
+			}
+		}
+	}
+	if decodeErr != nil || m == nil {
 		return nil, fmt.Errorf("魔方云 %s 结果未知，响应格式异常", path)
 	}
 	status := field(m, "status", "code")
-	if field(m, "error") != "" || ((modern || method != "GET") && status != "200" && status != "success") || (!modern && method == "GET" && (status == "error" || number(m, "code", "status") >= 400)) {
-		return nil, fmt.Errorf("魔方云拒绝 %s (status %s)", path, status)
+	ok := status == "200" || status == "success"
+	if !modern {
+		switch {
+		case method == "GET":
+			ok = status != "error" && number(m, "code", "status") < 400
+		case method == "POST" && path == "/clouds" && (status == "" || status == "201"):
+			ok = m["id"] != nil
+		case method == "POST" && strings.HasSuffix(path, "/vnc") && status == "":
+			ok = field(m, "vnc_url", "url", "vnc_url_http", "vnc_url_https") != ""
+		case resp.StatusCode == 202 && status == "":
+			ok = number(m, "taskid") > 0
+		}
+	}
+	if field(m, "error") != "" || !ok {
+		return nil, fmt.Errorf("魔方云拒绝 %s (HTTP %d)", path, resp.StatusCode)
 	}
 	if d, ok := m["data"].(object); ok {
 		// Legacy can put VNC links alongside an unrelated data object.
