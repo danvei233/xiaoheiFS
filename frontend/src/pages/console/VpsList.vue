@@ -27,6 +27,7 @@ import TButton from 'tdesign-vue-next/es/button/index.mjs';
 import TInput from 'tdesign-vue-next/es/input/index.mjs';
 
 import { Dropdown as TDropdown } from 'tdesign-vue-next';
+import { getVpsMonitor } from '@/services/user';
 import { useVpsStore } from '@/stores/vps';
 import { useCatalogStore } from '@/stores/catalog';
 import { useSiteStore } from '@/stores/site';
@@ -162,8 +163,44 @@ function reset() {
 function close() {
   menu.value = null;
 }
-onMounted(() => document.addEventListener('click', close));
-onBeforeUnmount(() => document.removeEventListener('click', close));
+const notices = ref({});
+const checked = new Map();
+let timer, disposed = false, checking = false;
+async function pollProvisioning() {
+  if (disposed || checking || document.hidden || store.loading) return;
+  const pending = all.value.filter(v => ['pending', 'provisioning', 'reinstalling'].includes(v.status));
+  if (!pending.length) return;
+  checking = true;
+  try {
+    // The normal path only reads local state. Bound slow upstream checks to one
+    // overdue instance at a time and skip known missing hosts between checks.
+    const row = pending.find(v => v.status === 'provisioning'
+      && Date.now() - Date.parse(v.created_at) > 90000
+      && Date.now() - (checked.get(v.id) || 0) > 60000);
+    if (row) {
+      checked.set(row.id, Date.now());
+      void getVpsMonitor(row.id).then(({ data }) => {
+        if (!disposed) notices.value[row.id] = data.upstream_notice || '';
+      }).catch(() => {});
+    }
+    await store.fetchVps();
+  } catch {
+    // Keep the last successful list while the server is restarting.
+  } finally {
+    checking = false;
+  }
+}
+onMounted(() => {
+  document.addEventListener('click', close);
+  document.addEventListener('visibilitychange', pollProvisioning);
+  timer = setInterval(pollProvisioning, 5000);
+});
+onBeforeUnmount(() => {
+  disposed = true;
+  clearInterval(timer);
+  document.removeEventListener('click', close);
+  document.removeEventListener('visibilitychange', pollProvisioning);
+});
 function more(v) {
   menu.value = menu.value === v.id ? null : v.id;
 }
@@ -388,7 +425,7 @@ const exportCsv = () => {
               >
             </td>
             <td>
-              <span class="yc-status" :class="v.status">{{ labels[v.status] || v.status || '未知' }}</span>
+              <span class="yc-status" :class="v.status">{{ (v.status === 'provisioning' && notices[v.id]) || labels[v.status] || v.status || '未知' }}</span>
             </td>
             <td :class="{ 'yc-orange': expiring.includes(v) }">
               {{ formatTime(v.expire_at, true)
@@ -431,7 +468,7 @@ const exportCsv = () => {
               <SystemIcon class="vm-os" :name="v.system" />
               <div class="vm-identity">
                 <router-link :to="'/console/vps/' + v.id">{{ v.name }}</router-link
-                ><span class="yc-status" :class="v.status">{{ labels[v.status] || v.status || '未知' }}</span>
+                ><span class="yc-status" :class="v.status">{{ (v.status === 'provisioning' && notices[v.id]) || labels[v.status] || v.status || '未知' }}</span>
               </div>
               <button v-if="v.status === 'running'" class="case-btn" @click="connect(v)">连接</button
               ><button

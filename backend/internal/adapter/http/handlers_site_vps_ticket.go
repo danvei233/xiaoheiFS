@@ -167,7 +167,8 @@ func (h *Handler) VPSMonitor(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrNotFound.Error()})
 		return
 	}
-	if refreshed, err := h.vpsSvc.RefreshStatus(c, inst); err == nil {
+	refreshed, refreshErr := h.vpsSvc.RefreshStatus(c, inst)
+	if refreshErr == nil {
 		inst = refreshed
 	}
 	payload := gin.H{
@@ -175,6 +176,12 @@ func (h *Handler) VPSMonitor(c *gin.Context) {
 		"automation_state": inst.AutomationState,
 		"access_info":      parseMapJSON(inst.AccessInfoJSON),
 		"spec":             parseRawJSON(inst.SpecJSON),
+	}
+	for _, notice := range []error{domain.ErrCloudHostRecycled, domain.ErrCloudHostNotFound} {
+		if errors.Is(refreshErr, notice) {
+			c.JSON(http.StatusOK, gin.H{"status": inst.Status, "automation_state": inst.AutomationState, "upstream_notice": notice.Error(), "monitor_error": "上游未提供监控数据"})
+			return
+		}
 	}
 	monitor, err := h.vpsSvc.Monitor(c, inst)
 	if err != nil {

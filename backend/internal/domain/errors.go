@@ -351,3 +351,9 @@ var (
 type MarketRevoked string
 
 func (e MarketRevoked) Error() string { return string(e) }
+
+// Read-only status notices. Neither one authorizes deletion or a refund.
+var (
+	ErrCloudHostNotFound = errors.New("上游未找到实例，请核对绑定")
+	ErrCloudHostRecycled = errors.New("上游实例已进入回收站")
+)

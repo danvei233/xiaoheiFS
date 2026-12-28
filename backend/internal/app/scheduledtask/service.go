@@ -119,7 +119,8 @@ func (s *Service) SetLogRetentionCleaner(svc logRetentionCleaner) {
 }
 
 func (s *Service) Start(ctx context.Context) {
-	ticker := time.NewTicker(10 * time.Second)
+	// Honor the five-second provisioning watchdog interval.
+	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
 		s.runOnce(ctx)

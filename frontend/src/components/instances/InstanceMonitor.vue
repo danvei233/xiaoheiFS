@@ -35,7 +35,8 @@ const charts = computed(() =>
         color: i ? '#0064ea' : color,
         label: labels[i],
         values,
-        points: values.map((v, n) => x(n) + ',' + (144 - (144 * v) / ceiling)).join(' '),
+        points: values.map((v, n) => v == null ? '' :
+          (values[n - 1] == null ? 'M' : 'L') + x(n) + ',' + (144 - (144 * v) / ceiling)).join(' '),
       };
     });
     const current = series[0].values.at(-1);
@@ -83,7 +84,7 @@ function hover(e) {
           <strong>{{ c.pct == null ? '–' : Math.round(c.pct) }}<span v-if="c.pct != null">%</span></strong>
         </div>
         <div>{{ i === 2 ? '入站带宽使用率' : c.name }}</div>
-        <div class="bars">
+        <div class="bars" v-if="c.pct != null">
           <i
             v-for="(value, j) in c.series[0].values.slice(-24)"
             :key="j"
@@ -128,25 +129,26 @@ function hover(e) {
         </div>
         <div class="legend">
           <span v-for="s in c.series" :key="s.label" :style="{ color: s.color }"
-            >{{ s.label }} <b>{{ s.values[selected] }}</b></span
+            >{{ s.label }} <b>{{ s.values[selected] ?? '未上报' }}</b></span
           ><small>{{ timeline[selected].time }}</small>
         </div>
-        <div class="plot" @pointermove="hover" @pointerdown="hover" @pointerleave="cursor = null">
+        <div class="yc-empty" v-if="c.series.every(s => s.values.every(v => v == null))">上游未上报这项指标</div>
+        <div v-else class="plot" @pointermove="hover" @pointerdown="hover" @pointerleave="cursor = null">
           <div v-for="n in 5" :key="n" class="gridline" :style="{ top: 25 * (n - 1) + '%' }">
             <small>{{ ((5 - n) * c.ceiling) / 4 }}</small>
           </div>
           <svg viewBox="0 0 600 144" preserveAspectRatio="none">
             <g v-for="s in c.series" :key="s.label">
               <circle
-                v-if="last === 0"
+                v-if="last === 0 && s.values[0] != null"
                 cx="300"
                 :cy="144 - (144 * s.values[0]) / c.ceiling"
                 :fill="s.color"
                 r="4"
               />
-              <polygon v-else :points="'0,144 ' + s.points + ' 600,144'" :fill="s.color" opacity=".06" />
-              <polyline
-                :points="s.points"
+              <path v-else-if="s.values.every(v => v != null)" :d="s.points + ' L600,144 L0,144 Z'" :fill="s.color" opacity=".06" />
+              <path
+                :d="s.points"
                 :stroke="s.color"
                 stroke-width="2"
                 vector-effect="non-scaling-stroke"

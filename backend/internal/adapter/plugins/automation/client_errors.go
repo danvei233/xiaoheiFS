@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"xiaoheiplay/internal/domain"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -26,6 +27,21 @@ func mapUnimplemented(err error) error {
 			msg = "not supported"
 		}
 		return fmt.Errorf("%w: %s", appshared.ErrNotSupported, msg)
+	}
+	return err
+}
+
+// Status hints must never authorize destruction or a refund.
+func cloudReadError(err error) error {
+	st, ok := status.FromError(err)
+	if !ok {
+		return err
+	}
+	switch {
+	case st.Code() == codes.NotFound && st.Message() == "魔方云未找到该实例":
+		return domain.ErrCloudHostNotFound
+	case st.Code() == codes.FailedPrecondition && st.Message() == "魔方云实例已进入回收站":
+		return domain.ErrCloudHostRecycled
 	}
 	return err
 }

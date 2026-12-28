@@ -5,6 +5,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"net/http"
 	"net/url"
 	"strings"
@@ -44,7 +46,7 @@ type server struct {
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.6", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.7", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
 		NotSupportedReasons: map[int32]string{
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "魔方云两种模式没有统一的此项接口",
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_SNAPSHOT): "魔方云两种模式没有统一的此项接口",
@@ -392,6 +394,9 @@ func (c *client) instance(ctx context.Context, r *p.GetInstanceRequest, inbound 
 	}
 	if id := number(h, "id", "server_id"); id != 0 && id != r.InstanceId {
 		return nil, fmt.Errorf("主机编号不匹配")
+	}
+	if c.cfg.Mode == "legacy" && field(h, "status") == "recycle" {
+		return nil, status.Error(codes.FailedPrecondition, "魔方云实例已进入回收站")
 	}
 	info := &p.AutomationInstance{Id: r.InstanceId, Name: field(h, "hostname", "wltag", "server_name", "name"), RemoteIp: field(h, "primary_ip", "mainip", "zhuip", "main_ip", "dedicatedip"), OsPassword: field(h, "rootpassword", "os_password", "password"), Cpu: int32(number(h, "cpu", "cpu_cores", "cores")), MemoryGb: int32(number(h, "memory", "memory_mb", "mem", "ram") / 1024), DiskGb: int32(number(h, "system_disk_size", "disk_gb")), BandwidthMbps: int32(number(h, "out_bw", "bandwidth"))}
 	if inbound != nil && field(h, "in_bw") != "" {

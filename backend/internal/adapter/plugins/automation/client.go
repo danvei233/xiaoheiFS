@@ -93,6 +93,9 @@ func (c *PluginInstanceClient) call(ctx context.Context, action string, req prot
 	}); ok && action != "automation.QueryTask" && err == nil {
 		appshared.RecordReceipt(ctx, r.GetTaskId(), r.GetTaskStatus())
 	}
+	if c.pluginID == "mofang_cloud" && action == "automation.GetInstance" && err != nil {
+		err = cloudReadError(err)
+	}
 	err = mapUnimplemented(err)
 	err = mapRPCBusinessError(err)
 	c.logRPC(ctx, action, req, resp, time.Since(start), err)

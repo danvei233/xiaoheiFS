@@ -1,4 +1,5 @@
 <script setup>
+import { mappedAddress } from './telemetry';
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import TButton from 'tdesign-vue-next/es/button/index.mjs';
@@ -168,7 +169,7 @@ function cells(r) {
   if (ports)
     return [
       r.name || '未命名',
-      r.api_url || props.v.ip || '-',
+      mappedAddress(r.api_url, props.v.ip, r.sport),
       r.sport,
       r.dport,
       Number(r.sys) === 2 ? '系统创建' : '自定义',

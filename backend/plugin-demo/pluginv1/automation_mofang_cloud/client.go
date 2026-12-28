@@ -9,6 +9,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"io"
 	"net/http"
 	"net/url"
@@ -166,6 +168,9 @@ func (c *client) request(ctx context.Context, method, path string, params object
 	if resp.StatusCode == http.StatusBadRequest && !modern && path == "/clouds" {
 		return nil, fmt.Errorf("魔方云拒绝开通（400），请核对节点库存、镜像下载状态、用户编号和网络模式")
 	}
+	if !modern && method == "GET" && resp.StatusCode == 404 && strings.HasPrefix(path, "/clouds/") && strings.Count(path, "/") == 2 {
+		return nil, status.Error(codes.NotFound, "魔方云未找到该实例")
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("魔方云 %s HTTP %d 结果未知", path, resp.StatusCode)
 	}
@@ -175,6 +180,13 @@ func (c *client) request(ctx context.Context, method, path string, params object
 	var m object
 	dec := json.NewDecoder(io.LimitReader(resp.Body, 8<<20))
 	dec.UseNumber()
+	if !modern && path == "/clouds/real_data" && method == "POST" {
+		var rows []object
+		if err := dec.Decode(&rows); err != nil {
+			return nil, fmt.Errorf("魔方云监控响应格式异常")
+		}
+		return object{"rows": rows}, nil
+	}
 	decodeErr := dec.Decode(&m)
 	if !modern && decodeErr == io.EOF {
 		// Legacy returns an empty 201 for NAT and empty 200 for both resize calls.

@@ -1,4 +1,5 @@
 <script setup>
+import { sampleValues } from '@/components/instances/telemetry';
 import InfoHint from '@/components/InfoHint.vue';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -301,6 +302,7 @@ async function tick() {
   monitorBusy.value = true;
   try {
     const { data } = await getVpsMonitor(id);
+    raw.value.upstream_notice = data.upstream_notice;
     for (const key of ['status', 'automation_state', 'access_info', 'spec']) {
       if (data[key] != null) raw.value[key] = data[key];
     }
@@ -309,16 +311,9 @@ async function tick() {
       return;
     }
     monitorError.value = '';
-    const mbps = (bytes) => Number(((Number(bytes || 0) * 8) / 1000000).toFixed(3));
     const at = Date.now();
-    const values = [
-      Number(data.cpu),
-      Number(data.memory),
-      mbps(data.bytes_in ?? data.in_bytes ?? data.rx_bytes ?? data.in),
-      mbps(data.bytes_out ?? data.out_bytes ?? data.tx_bytes ?? data.out),
-      Number(data.storage),
-    ];
-    if (!values.every(Number.isFinite)) {
+    const values = sampleValues(data);
+    if (values.every((value) => value == null)) {
       monitorError.value = '监控数据不完整';
       return;
     }
@@ -402,7 +397,7 @@ onBeforeUnmount(() => {
           <div>
             <div class="instance-name">
               <h2>{{ v.name }}</h2>
-              <span class="yc-status" :class="v.status">{{ labels[v.status] || v.status || '未知' }}</span>
+              <span class="yc-status" :class="v.status">{{ raw.upstream_notice || labels[v.status] || v.status || '未知' }}</span>
             </div>
             <small
               >实例 ID　{{ v.id }}
