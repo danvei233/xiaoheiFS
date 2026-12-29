@@ -1,7 +1,7 @@
 {
   "plugin_id": "mofang_cloud",
   "name": "魔方云 · DCIMS / Legacy",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "直连魔方云主控，分配服务器、装机与电源管理",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
@@ -13,6 +13,7 @@
   "capabilities": {
     "automation": {
       "features": [
+        "provider_schema",
         "catalog_sync",
         "lifecycle",
         "vnc",

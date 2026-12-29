@@ -1048,15 +1048,16 @@ type CreateInstanceRequest struct {
 	ExpireAtUnix int64  `protobuf:"varint,8,opt,name=expire_at_unix,json=expireAtUnix,proto3" json:"expire_at_unix,omitempty"`
 	PortNum      int32  `protobuf:"varint,9,opt,name=port_num,json=portNum,proto3" json:"port_num,omitempty"`
 	// For providers that require explicit resource specs (optional).
-	Cpu           int32  `protobuf:"varint,10,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	MemoryGb      int32  `protobuf:"varint,11,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
-	DiskGb        int32  `protobuf:"varint,12,opt,name=disk_gb,json=diskGb,proto3" json:"disk_gb,omitempty"`
-	BandwidthMbps int32  `protobuf:"varint,13,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3" json:"bandwidth_mbps,omitempty"`
-	Snapshot      *int32 `protobuf:"varint,14,opt,name=snapshot,proto3,oneof" json:"snapshot,omitempty"`
-	Backups       *int32 `protobuf:"varint,15,opt,name=backups,proto3,oneof" json:"backups,omitempty"`
-	PortSpecified bool   `protobuf:"varint,16,opt,name=port_specified,json=portSpecified,proto3" json:"port_specified,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Cpu                int32  `protobuf:"varint,10,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	MemoryGb           int32  `protobuf:"varint,11,opt,name=memory_gb,json=memoryGb,proto3" json:"memory_gb,omitempty"`
+	DiskGb             int32  `protobuf:"varint,12,opt,name=disk_gb,json=diskGb,proto3" json:"disk_gb,omitempty"`
+	BandwidthMbps      int32  `protobuf:"varint,13,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3" json:"bandwidth_mbps,omitempty"`
+	Snapshot           *int32 `protobuf:"varint,14,opt,name=snapshot,proto3,oneof" json:"snapshot,omitempty"`
+	Backups            *int32 `protobuf:"varint,15,opt,name=backups,proto3,oneof" json:"backups,omitempty"`
+	PortSpecified      bool   `protobuf:"varint,16,opt,name=port_specified,json=portSpecified,proto3" json:"port_specified,omitempty"`
+	ProviderValuesJson string `protobuf:"bytes,17,opt,name=provider_values_json,json=providerValuesJson,proto3" json:"provider_values_json,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CreateInstanceRequest) Reset() {
@@ -1199,6 +1200,13 @@ func (x *CreateInstanceRequest) GetPortSpecified() bool {
 		return x.PortSpecified
 	}
 	return false
+}
+
+func (x *CreateInstanceRequest) GetProviderValuesJson() string {
+	if x != nil {
+		return x.ProviderValuesJson
+	}
+	return ""
 }
 
 type CreateInstanceResponse struct {
@@ -1742,15 +1750,16 @@ func (x *ResetPasswordRequest) GetPassword() string {
 }
 
 type ElasticUpdateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	InstanceId    int64                  `protobuf:"varint,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
-	Cpu           *int32                 `protobuf:"varint,2,opt,name=cpu,proto3,oneof" json:"cpu,omitempty"`
-	MemoryGb      *int32                 `protobuf:"varint,3,opt,name=memory_gb,json=memoryGb,proto3,oneof" json:"memory_gb,omitempty"`
-	DiskGb        *int32                 `protobuf:"varint,4,opt,name=disk_gb,json=diskGb,proto3,oneof" json:"disk_gb,omitempty"`
-	BandwidthMbps *int32                 `protobuf:"varint,5,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3,oneof" json:"bandwidth_mbps,omitempty"`
-	PortNum       *int32                 `protobuf:"varint,6,opt,name=port_num,json=portNum,proto3,oneof" json:"port_num,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	InstanceId         int64                  `protobuf:"varint,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	Cpu                *int32                 `protobuf:"varint,2,opt,name=cpu,proto3,oneof" json:"cpu,omitempty"`
+	MemoryGb           *int32                 `protobuf:"varint,3,opt,name=memory_gb,json=memoryGb,proto3,oneof" json:"memory_gb,omitempty"`
+	DiskGb             *int32                 `protobuf:"varint,4,opt,name=disk_gb,json=diskGb,proto3,oneof" json:"disk_gb,omitempty"`
+	BandwidthMbps      *int32                 `protobuf:"varint,5,opt,name=bandwidth_mbps,json=bandwidthMbps,proto3,oneof" json:"bandwidth_mbps,omitempty"`
+	PortNum            *int32                 `protobuf:"varint,6,opt,name=port_num,json=portNum,proto3,oneof" json:"port_num,omitempty"`
+	ProviderValuesJson string                 `protobuf:"bytes,7,opt,name=provider_values_json,json=providerValuesJson,proto3" json:"provider_values_json,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ElasticUpdateRequest) Reset() {
@@ -1823,6 +1832,13 @@ func (x *ElasticUpdateRequest) GetPortNum() int32 {
 		return *x.PortNum
 	}
 	return 0
+}
+
+func (x *ElasticUpdateRequest) GetProviderValuesJson() string {
+	if x != nil {
+		return x.ProviderValuesJson
+	}
+	return ""
 }
 
 type LockRequest struct {
@@ -3857,7 +3873,7 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"gpu_mem_gb\x18\b \x01(\x05R\bgpuMemGb\"R\n" +
 	"\x14DeletePackageRequest\x12\x17\n" +
 	"\aline_id\x18\x01 \x01(\x03R\x06lineId\x12!\n" +
-	"\fpackage_name\x18\x02 \x01(\tR\vpackageName\"\xfd\x03\n" +
+	"\fpackage_name\x18\x02 \x01(\tR\vpackageName\"\xaf\x04\n" +
 	"\x15CreateInstanceRequest\x12\x17\n" +
 	"\aline_id\x18\x01 \x01(\x03R\x06lineId\x12\x1d\n" +
 	"\n" +
@@ -3876,7 +3892,8 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x0ebandwidth_mbps\x18\r \x01(\x05R\rbandwidthMbps\x12\x1f\n" +
 	"\bsnapshot\x18\x0e \x01(\x05H\x00R\bsnapshot\x88\x01\x01\x12\x1d\n" +
 	"\abackups\x18\x0f \x01(\x05H\x01R\abackups\x88\x01\x01\x12%\n" +
-	"\x0eport_specified\x18\x10 \x01(\bR\rportSpecifiedB\v\n" +
+	"\x0eport_specified\x18\x10 \x01(\bR\rportSpecified\x120\n" +
+	"\x14provider_values_json\x18\x11 \x01(\tR\x12providerValuesJsonB\v\n" +
 	"\t_snapshotB\n" +
 	"\n" +
 	"\b_backups\"s\n" +
@@ -3917,7 +3934,7 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\x14ResetPasswordRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x9c\x02\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"\xce\x02\n" +
 	"\x14ElasticUpdateRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x15\n" +
@@ -3925,7 +3942,8 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\tmemory_gb\x18\x03 \x01(\x05H\x01R\bmemoryGb\x88\x01\x01\x12\x1c\n" +
 	"\adisk_gb\x18\x04 \x01(\x05H\x02R\x06diskGb\x88\x01\x01\x12*\n" +
 	"\x0ebandwidth_mbps\x18\x05 \x01(\x05H\x03R\rbandwidthMbps\x88\x01\x01\x12\x1e\n" +
-	"\bport_num\x18\x06 \x01(\x05H\x04R\aportNum\x88\x01\x01B\x06\n" +
+	"\bport_num\x18\x06 \x01(\x05H\x04R\aportNum\x88\x01\x01\x120\n" +
+	"\x14provider_values_json\x18\a \x01(\tR\x12providerValuesJsonB\x06\n" +
 	"\x04_cpuB\f\n" +
 	"\n" +
 	"_memory_gbB\n" +

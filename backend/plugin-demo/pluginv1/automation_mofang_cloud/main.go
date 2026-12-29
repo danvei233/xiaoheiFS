@@ -46,7 +46,7 @@ type server struct {
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.8", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.9", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
 		PortMappingProtocols: []string{"tcp", "udp", "tcp+udp"},
 		NotSupportedReasons: map[int32]string{
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "魔方云两种模式没有统一的此项接口",
@@ -55,7 +55,15 @@ func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
 		}}}, nil
 }
 func (s *server) GetConfigSchema(context.Context, *p.Empty) (*p.ConfigSchema, error) {
-	return &p.ConfigSchema{JsonSchema: schema, UiSchema: `{"secret":{"ui:widget":"password"}}`}, nil
+	cfg := config{}
+	if c := s.active.Load(); c != nil {
+		cfg = c.cfg
+	}
+	raw, e := cfg.planSchema().Attach(schema)
+	if e != nil {
+		return nil, e
+	}
+	return &p.ConfigSchema{JsonSchema: raw, UiSchema: `{"secret":{"ui:widget":"password"}}`}, nil
 }
 func parse(raw string) (config, error) {
 	v := config{Mode: "dcims", Timeout: 15, Port: 22, Name: "魔方云", IPCount: 1}
@@ -361,6 +369,9 @@ func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest)
 			d["due_time"] = r.ExpireAtUnix
 		}
 	}
+	if err := cfg.applyPlan(d, r); err != nil {
+		return nil, err
+	}
 	m, e := c.request(ctx, "POST", path, d)
 	if e != nil {
 		return nil, e
@@ -400,6 +411,9 @@ func (c *client) instance(ctx context.Context, r *p.GetInstanceRequest, inbound 
 		return nil, status.Error(codes.FailedPrecondition, "魔方云实例已进入回收站")
 	}
 	info := &p.AutomationInstance{Id: r.InstanceId, Name: field(h, "hostname", "wltag", "server_name", "name"), RemoteIp: field(h, "primary_ip", "mainip", "zhuip", "main_ip", "dedicatedip"), OsPassword: field(h, "rootpassword", "os_password", "password"), Cpu: int32(number(h, "cpu", "cpu_cores", "cores")), MemoryGb: int32(number(h, "memory", "memory_mb", "mem", "ram") / 1024), DiskGb: int32(number(h, "system_disk_size", "disk_gb")), BandwidthMbps: int32(number(h, "out_bw", "bandwidth"))}
+	if number(h, "system_disk_size") > 0 && number(h, "data_disk_size") > 0 {
+		info.DiskGb += int32(number(h, "data_disk_size"))
+	}
 	if inbound != nil && field(h, "in_bw") != "" {
 		*inbound = int32(number(h, "in_bw"))
 	}
@@ -583,7 +597,18 @@ func (s *server) ElasticUpdate(ctx context.Context, r *p.ElasticUpdateRequest) (
 	if r.MemoryGb != nil && r.GetMemoryGb() != v.MemoryGb {
 		d["memory"] = int64(r.GetMemoryGb()) * 1024
 	}
-	bw := r.BandwidthMbps != nil && (r.GetBandwidthMbps() != v.BandwidthMbps || inbound >= 0 && inbound != r.GetBandwidthMbps())
+	opts, err := c.cfg.plan(r.ProviderValuesJson)
+	if err != nil {
+		return nil, err
+	}
+	in, out := r.GetBandwidthMbps(), r.GetBandwidthMbps()
+	if n, ok := opts["inbound_mbps"]; ok {
+		in = n
+	}
+	if n, ok := opts["outbound_mbps"]; ok {
+		out = n
+	}
+	bw := r.BandwidthMbps != nil && (out != v.BandwidthMbps || inbound >= 0 && inbound != in)
 	if c.cfg.Mode == "dcims" {
 		if len(d) != 0 {
 			return nil, fmt.Errorf("DCIMS 只支持调整带宽")
@@ -591,18 +616,18 @@ func (s *server) ElasticUpdate(ctx context.Context, r *p.ElasticUpdateRequest) (
 		if !bw {
 			return success(nil)
 		}
-		_, e = c.host(ctx, "PUT", r.InstanceId, "/in_bandwidth", object{"in_bw": r.GetBandwidthMbps()})
+		_, e = c.host(ctx, "PUT", r.InstanceId, "/in_bandwidth", object{"in_bw": in})
 		if e != nil {
 			return nil, e
 		}
-		_, e = c.host(ctx, "PUT", r.InstanceId, "/out_bandwidth", object{"out_bw": r.GetBandwidthMbps()})
+		_, e = c.host(ctx, "PUT", r.InstanceId, "/out_bandwidth", object{"out_bw": out})
 		if e != nil {
 			return nil, fmt.Errorf("入方向已修改，出方向结果未知: %w", e)
 		}
 	} else {
 		if bw {
-			d["in_bw"] = r.GetBandwidthMbps()
-			d["out_bw"] = r.GetBandwidthMbps()
+			d["in_bw"] = in
+			d["out_bw"] = out
 		}
 		if len(d) == 0 {
 			return success(nil)

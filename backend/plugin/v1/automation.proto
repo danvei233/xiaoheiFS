@@ -177,6 +177,7 @@ message CreateInstanceRequest {
   optional int32 snapshot = 14;
   optional int32 backups = 15;
   bool port_specified = 16;
+  string provider_values_json = 17;
 }
 message CreateInstanceResponse { int64 instance_id = 1; string task_id = 2; string task_status = 3; }
 
@@ -210,6 +211,7 @@ message ElasticUpdateRequest {
   optional int32 disk_gb = 4;
   optional int32 bandwidth_mbps = 5;
   optional int32 port_num = 6;
+  string provider_values_json = 7;
 }
 message LockRequest { int64 instance_id = 1; }
 message UnlockRequest { int64 instance_id = 1; }
