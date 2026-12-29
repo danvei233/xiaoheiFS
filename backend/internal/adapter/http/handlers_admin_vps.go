@@ -54,8 +54,10 @@ func (h *Handler) AdminVPSCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
+	var planValues string
 	if payload.PackageID > 0 && h.catalogSvc != nil {
 		if pkg, err := h.catalogSvc.GetPackage(c, payload.PackageID); err == nil {
+			planValues = pkg.ProviderValues
 			if payload.GoodsTypeID == 0 {
 				payload.GoodsTypeID = pkg.GoodsTypeID
 			}
@@ -121,7 +123,7 @@ func (h *Handler) AdminVPSCreate(c *gin.Context) {
 			osName = img.Name
 		}
 	}
-	inst, err := h.adminVPS.Create(c, getUserID(c), appshared.AdminVPSCreateInput{
+	inst, err := h.adminVPS.Create(c, getUserID(c), appshared.AdminVPSCreateInput{ProviderValuesJSON: planValues,
 		UserID:               payload.UserID,
 		OrderItemID:          payload.OrderItemID,
 		AutomationInstanceID: payload.AutomationInstanceID,
@@ -177,21 +179,22 @@ func (h *Handler) AdminVPSUpdate(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		PackageID     *int64         `json:"package_id"`
-		PackageName   *string        `json:"package_name"`
-		MonthlyPrice  *float64       `json:"monthly_price"`
-		SystemID      *int64         `json:"system_id"`
-		Spec          map[string]any `json:"spec"`
-		Status        *string        `json:"status"`
-		AdminStatus   *string        `json:"admin_status"`
-		CPU           *int           `json:"cpu"`
-		MemoryGB      *int           `json:"memory_gb"`
-		DiskGB        *int           `json:"disk_gb"`
-		BandwidthMB   *int           `json:"bandwidth_mbps"`
-		PortNum       *int           `json:"port_num"`
-		PanelURLCache *string        `json:"panel_url_cache"`
-		AccessInfo    map[string]any `json:"access_info"`
-		SyncMode      string         `json:"sync_mode"`
+		ProviderValues map[string]any `json:"provider_values"`
+		PackageID      *int64         `json:"package_id"`
+		PackageName    *string        `json:"package_name"`
+		MonthlyPrice   *float64       `json:"monthly_price"`
+		SystemID       *int64         `json:"system_id"`
+		Spec           map[string]any `json:"spec"`
+		Status         *string        `json:"status"`
+		AdminStatus    *string        `json:"admin_status"`
+		CPU            *int           `json:"cpu"`
+		MemoryGB       *int           `json:"memory_gb"`
+		DiskGB         *int           `json:"disk_gb"`
+		BandwidthMB    *int           `json:"bandwidth_mbps"`
+		PortNum        *int           `json:"port_num"`
+		PanelURLCache  *string        `json:"panel_url_cache"`
+		AccessInfo     map[string]any `json:"access_info"`
+		SyncMode       string         `json:"sync_mode"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
@@ -240,6 +243,10 @@ func (h *Handler) AdminVPSUpdate(c *gin.Context) {
 		PortNum:       payload.PortNum,
 		PanelURLCache: payload.PanelURLCache,
 		SyncMode:      strings.TrimSpace(payload.SyncMode),
+	}
+	if payload.ProviderValues != nil {
+		v := mustJSON(payload.ProviderValues)
+		input.ProviderValuesJSON = &v
 	}
 	if specJSON != "" {
 		input.SpecJSON = &specJSON

@@ -198,7 +198,7 @@ export const bulkDeletePackages = (ids: Array<number | string>) =>
   http.post("/admin/api/v1/packages/bulk-delete", { ids });
 export const getPackageCapabilities = (id: number | string) =>
   http.get<PackageCapabilities>(`/admin/api/v1/packages/${id}/capabilities`);
-export const updatePackageCapabilities = (id: number | string, payload: { resize_enabled?: boolean | null; refund_enabled?: boolean | null }) =>
+export const updatePackageCapabilities = (id: number | string, payload: { resize_enabled?: boolean | null; refund_enabled?: boolean | null; disabled?: string[]; disabled_protocols?: string[] }) =>
   http.patch(`/admin/api/v1/packages/${id}/capabilities`, payload);
 
 export const listBillingCycles = () => http.get<ApiList<BillingCycle>>("/admin/api/v1/billing-cycles");

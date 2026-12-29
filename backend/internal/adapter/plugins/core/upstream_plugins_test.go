@@ -16,6 +16,7 @@ import (
 	"time"
 	"xiaoheiplay/internal/domain"
 	"xiaoheiplay/internal/pkg/cryptox"
+	"xiaoheiplay/pkg/provider"
 
 	"xiaoheiplay/plugin-demo/compat/mofangcloud"
 	"xiaoheiplay/plugin-demo/compat/zjmf358"
@@ -103,7 +104,21 @@ func TestUpstreamPluginProcesses(t *testing.T) {
 					t.Fatal(e)
 				}
 				var a, b any
-				if json.Unmarshal(body, &a) != nil || json.Unmarshal([]byte(s), &b) != nil || !reflect.DeepEqual(a, b) {
+				if json.Unmarshal(body, &a) != nil || json.Unmarshal([]byte(s), &b) != nil {
+					t.Fatalf("invalid JSON in %s", name)
+				}
+				// The live plan schema depends on the active goods binding and
+				// is intentionally absent from the static connection form.
+				if name == "config.schema" && tt.id == "mofang_cloud" {
+					obj, ok := b.(map[string]any)
+					data, err := json.Marshal(obj["x-provider"])
+					var profile provider.Schema
+					if !ok || err != nil || json.Unmarshal(data, &profile) != nil || !profile.Valid() || len(profile.Fields) < 2 || !profile.DiskFixed {
+						t.Fatal("missing or invalid live provider declaration")
+					}
+					delete(obj, "x-provider")
+				}
+				if !reflect.DeepEqual(a, b) {
 					t.Fatalf("runtime and installed %s differ", name)
 				}
 			}

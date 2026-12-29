@@ -290,7 +290,7 @@ func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperatio
 			if a := result.Actual; a != nil && a.Source == "controller" && !a.Matches(target) {
 				return
 			}
-			if target.CPU != nil && h.CPU != *target.CPU || target.MemoryGB != nil && h.MemoryGB != *target.MemoryGB || target.DiskGB != nil && h.DiskGB != *target.DiskGB || target.Bandwidth != nil && h.Bandwidth != *target.Bandwidth {
+			if target.CPU != nil && h.CPU != *target.CPU || target.MemoryGB != nil && h.MemoryGB != *target.MemoryGB || target.DiskGB != nil && h.DiskGB != *target.DiskGB || target.Bandwidth != nil && h.Bandwidth != shared.EffectiveBandwidth(target.ProviderValuesJSON, *target.Bandwidth) {
 				return
 			}
 			if target.PortNum != nil && *target.PortNum != i.PortNum {
@@ -300,6 +300,12 @@ func (s *Service) checkOperation(ctx context.Context, t *domain.InstanceOperatio
 					return
 				}
 				i.PortNum = *target.PortNum
+			}
+			if target.NextValuesJSON != "" {
+				i.SpecJSON = shared.SetSnapshot(i.SpecJSON, shared.Values(target.NextValuesJSON))
+				if s.vps.UpdateInstanceSpec(ctx, i.ID, i.SpecJSON) != nil {
+					return
+				}
 			}
 		case "create", "reinstall":
 			if h.State == 11 || h.State == 5 {

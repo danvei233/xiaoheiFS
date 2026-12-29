@@ -212,22 +212,23 @@ type PaymentProviderRegistry interface {
 }
 
 type AutomationCreateHostRequest struct {
-	Quotas     *domain.PackageQuotas
-	PackageID  int64
-	ImageID    int64
-	LineID     int64
-	OS         string
-	CPU        int
-	MemoryGB   int
-	DiskGB     int
-	Bandwidth  int
-	ExpireTime time.Time
-	HostName   string
-	SysPwd     string
-	VNCPwd     string
-	PortNum    int
-	Snapshot   int
-	Backups    int
+	ProviderValuesJSON string `json:"provider_values_json,omitempty"`
+	Quotas             *domain.PackageQuotas
+	PackageID          int64
+	ImageID            int64
+	LineID             int64
+	OS                 string
+	CPU                int
+	MemoryGB           int
+	DiskGB             int
+	Bandwidth          int
+	ExpireTime         time.Time
+	HostName           string
+	SysPwd             string
+	VNCPwd             string
+	PortNum            int
+	Snapshot           int
+	Backups            int
 }
 
 type AutomationCreateHostResult struct {
@@ -258,12 +259,14 @@ type AutomationHostSimple struct {
 }
 
 type AutomationElasticUpdateRequest struct {
-	HostID    int64
-	CPU       *int
-	MemoryGB  *int
-	DiskGB    *int
-	Bandwidth *int
-	PortNum   *int
+	NextValuesJSON     string `json:"next_values_json,omitempty"`
+	ProviderValuesJSON string `json:"provider_values_json,omitempty"`
+	HostID             int64
+	CPU                *int
+	MemoryGB           *int
+	DiskGB             *int
+	Bandwidth          *int
+	PortNum            *int
 }
 
 type AutomationImage struct {
@@ -464,6 +467,7 @@ type AutomationConfig struct {
 }
 
 type AdminVPSCreateInput struct {
+	ProviderValuesJSON   string `json:"provider_values_json,omitempty"`
 	UserID               int64
 	OrderItemID          int64
 	AutomationInstanceID string
@@ -493,60 +497,63 @@ type AdminVPSCreateInput struct {
 }
 
 type AdminVPSUpdateInput struct {
-	PackageID      *int64
-	PackageName    *string
-	MonthlyPrice   *int64
-	SystemID       *int64
-	SpecJSON       *string
-	PanelURLCache  *string
-	AccessInfoJSON *string
-	Status         *domain.VPSStatus
-	AdminStatus    *domain.VPSAdminStatus
-	CPU            *int
-	MemoryGB       *int
-	DiskGB         *int
-	BandwidthMB    *int
-	PortNum        *int
-	SyncMode       string
+	ProviderValuesJSON *string
+	PackageID          *int64
+	PackageName        *string
+	MonthlyPrice       *int64
+	SystemID           *int64
+	SpecJSON           *string
+	PanelURLCache      *string
+	AccessInfoJSON     *string
+	Status             *domain.VPSStatus
+	AdminStatus        *domain.VPSAdminStatus
+	CPU                *int
+	MemoryGB           *int
+	DiskGB             *int
+	BandwidthMB        *int
+	PortNum            *int
+	SyncMode           string
 }
 
 type ResizeQuote struct {
-	ChargeAmount     int64
-	RefundAmount     int64
-	RefundToWallet   bool
-	CurrentPackageID int64
-	CurrentCPU       int
-	CurrentMemGB     int
-	CurrentDiskGB    int
-	CurrentBWMbps    int
-	TargetPackageID  int64
-	TargetCPU        int
-	TargetMemGB      int
-	TargetDiskGB     int
-	TargetBWMbps     int
-	TargetMonthly    int64
-	CurrentMonthly   int64
+	ProviderValuesJSON string `json:"-"`
+	ChargeAmount       int64
+	RefundAmount       int64
+	RefundToWallet     bool
+	CurrentPackageID   int64
+	CurrentCPU         int
+	CurrentMemGB       int
+	CurrentDiskGB      int
+	CurrentBWMbps      int
+	TargetPackageID    int64
+	TargetCPU          int
+	TargetMemGB        int
+	TargetDiskGB       int
+	TargetBWMbps       int
+	TargetMonthly      int64
+	CurrentMonthly     int64
 }
 
 func (q ResizeQuote) ToPayload(vpsID int64, spec CartSpec) map[string]any {
 	return map[string]any{
-		"vps_id":             vpsID,
-		"spec":               spec,
-		"current_package_id": q.CurrentPackageID,
-		"current_cpu":        q.CurrentCPU,
-		"current_mem_gb":     q.CurrentMemGB,
-		"current_disk_gb":    q.CurrentDiskGB,
-		"current_bw_mbps":    q.CurrentBWMbps,
-		"target_package_id":  q.TargetPackageID,
-		"target_cpu":         q.TargetCPU,
-		"target_mem_gb":      q.TargetMemGB,
-		"target_disk_gb":     q.TargetDiskGB,
-		"target_bw_mbps":     q.TargetBWMbps,
-		"current_monthly":    q.CurrentMonthly,
-		"target_monthly":     q.TargetMonthly,
-		"charge_amount":      q.ChargeAmount,
-		"refund_amount":      q.RefundAmount,
-		"refund_to_wallet":   q.RefundToWallet,
+		"vps_id":                 vpsID,
+		"spec":                   spec,
+		"current_package_id":     q.CurrentPackageID,
+		"current_cpu":            q.CurrentCPU,
+		"current_mem_gb":         q.CurrentMemGB,
+		"current_disk_gb":        q.CurrentDiskGB,
+		"current_bw_mbps":        q.CurrentBWMbps,
+		"target_package_id":      q.TargetPackageID,
+		"target_provider_values": q.ProviderValuesJSON,
+		"target_cpu":             q.TargetCPU,
+		"target_mem_gb":          q.TargetMemGB,
+		"target_disk_gb":         q.TargetDiskGB,
+		"target_bw_mbps":         q.TargetBWMbps,
+		"current_monthly":        q.CurrentMonthly,
+		"target_monthly":         q.TargetMonthly,
+		"charge_amount":          q.ChargeAmount,
+		"refund_amount":          q.RefundAmount,
+		"refund_to_wallet":       q.RefundToWallet,
 	}
 }
 

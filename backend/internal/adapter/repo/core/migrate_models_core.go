@@ -118,6 +118,7 @@ type planGroupRow struct {
 func (planGroupRow) TableName() string { return "plan_groups" }
 
 type packageRow struct {
+	ProviderValues       string                `gorm:"column:provider_values;type:text"`
 	Quotas               *domain.PackageQuotas `gorm:"column:upstream_quotas;type:text;serializer:json"`
 	ID                   int64                 `gorm:"primaryKey;autoIncrement;column:id"`
 	GoodsTypeID          int64                 `gorm:"column:goods_type_id;not null;default:0;index;uniqueIndex:idx_packages_gt_product_unique,where:product_id > 0"`

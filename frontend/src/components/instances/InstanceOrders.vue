@@ -139,11 +139,11 @@ const buildResizeAddonRule = (targetPkg) => {
   let diskImpossible = false;
   if (!diskRuleBase.disabled && targetPkg) {
     const pkgDisk = Number(targetPkg.disk_gb ?? targetPkg.DiskGB ?? 0);
-    const required = Math.max(0, currentDiskGB.value - pkgDisk);
+    const required = detail.value?.capabilities?.automation?.features?.includes("disk_shrink") ? 0 : Math.max(0, currentDiskGB.value - pkgDisk);
     diskMin = Math.max(diskMin, required);
   } else if (diskRuleBase.disabled && targetPkg) {
     const pkgDisk = Number(targetPkg.disk_gb ?? targetPkg.DiskGB ?? 0);
-    if (pkgDisk < currentDiskGB.value) {
+    if (!detail.value?.capabilities?.automation?.features?.includes("disk_shrink") && pkgDisk < currentDiskGB.value) {
       diskImpossible = true;
     }
   }
@@ -154,6 +154,11 @@ const buildResizeAddonRule = (targetPkg) => {
     step: diskRuleBase.step,
     impossible: diskImpossible,
   };
+  if (detail.value?.capabilities?.automation?.features?.includes('disk_fixed') && targetPkg) {
+    const extra = currentDiskGB.value - Number(targetPkg.disk_gb ?? targetPkg.DiskGB ?? 0);
+    if (extra < diskRule.min || extra > diskRule.max || (diskRule.disabled && extra !== 0)) diskRule.impossible = true;
+    diskRule.min = diskRule.max = Math.max(0, extra);
+  }
   if (!diskRule.disabled && diskRule.min > diskRule.max) {
     diskRule.impossible = true;
     diskRule.max = diskRule.min;

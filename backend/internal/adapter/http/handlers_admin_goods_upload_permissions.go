@@ -260,15 +260,21 @@ func (h *Handler) AdminGoodsTypeCapabilitiesGet(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidId.Error()})
 		return
 	}
-	if _, err := h.goodsTypes.Get(c, uri.ID); err != nil {
+	gt, err := h.goodsTypes.Get(c, uri.ID)
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": domain.ErrNotFound.Error()})
 		return
 	}
 	resizeEnabled, resizeSource := h.goodsTypeCapabilityResolvedValue(c, uri.ID, "resize", "resize_enabled", true)
 	refundEnabled, refundSource := h.goodsTypeCapabilityResolvedValue(c, uri.ID, "refund", "refund_enabled", true)
 	raw := h.getGoodsTypeCapabilityPolicy(c, uri.ID)
+	cap, _ := h.goodsTypes.Capabilities(gt, true)
+	profile, e := h.goodsTypes.Provider(c, gt)
+	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{
-		"goods_type_id":             uri.ID,
+		"goods_type_id": uri.ID,
+		"automation":    cap, "provider": profile, "provider_unavailable": e != nil,
+		"disabled": raw.Disabled, "disabled_protocols": raw.DisabledProtocols,
 		"resize_enabled":            resizeEnabled,
 		"refund_enabled":            refundEnabled,
 		"resize_source":             resizeSource,
@@ -293,14 +299,24 @@ func (h *Handler) AdminGoodsTypeCapabilitiesUpdate(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		ResizeEnabled *bool `json:"resize_enabled"`
-		RefundEnabled *bool `json:"refund_enabled"`
+		Disabled          []string `json:"disabled" validate:"omitempty,max=32,dive,oneof=port_mapping firewall backup snapshot vnc reinstall reset_password panel_login"`
+		DisabledProtocols []string `json:"disabled_protocols" validate:"omitempty,max=3,dive,oneof=tcp udp tcp+udp"`
+		ResizeEnabled     *bool    `json:"resize_enabled"`
+		RefundEnabled     *bool    `json:"refund_enabled"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 		return
 	}
+	prior := h.getGoodsTypeCapabilityPolicy(c, uri.ID)
+	if payload.Disabled == nil {
+		payload.Disabled = prior.Disabled
+	}
+	if payload.DisabledProtocols == nil {
+		payload.DisabledProtocols = prior.DisabledProtocols
+	}
 	if err := h.saveGoodsTypeCapabilityPolicy(c, uri.ID, packageCapabilityPolicy{
+		Disabled: payload.Disabled, DisabledProtocols: payload.DisabledProtocols,
 		ResizeEnabled: payload.ResizeEnabled,
 		RefundEnabled: payload.RefundEnabled,
 	}); err != nil {

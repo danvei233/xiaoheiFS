@@ -310,6 +310,7 @@ func (r *GormRepo) ListPackages(ctx context.Context) ([]domain.Package, error) {
 			CPUModel:             row.CPUModel,
 			Monthly:              row.MonthlyPrice,
 			PortNum:              row.PortNum,
+			ProviderValues:       row.ProviderValues,
 			Quotas:               row.Quotas,
 			SortOrder:            row.SortOrder,
 			Active:               row.Active == 1,
@@ -338,6 +339,7 @@ func (r *GormRepo) CreatePackage(ctx context.Context, pkg *domain.Package) error
 		CPUModel:             pkg.CPUModel,
 		MonthlyPrice:         pkg.Monthly,
 		PortNum:              pkg.PortNum,
+		ProviderValues:       pkg.ProviderValues,
 		Quotas:               pkg.Quotas,
 		SortOrder:            pkg.SortOrder,
 		Active:               boolToInt(pkg.Active),
@@ -381,7 +383,7 @@ func (r *GormRepo) UpdatePackage(ctx context.Context, pkg domain.Package) error 
 }
 
 func packageColumns(pkg domain.Package) map[string]any {
-	return map[string]any{
+	return map[string]any{"provider_values": pkg.ProviderValues,
 		"goods_type_id":          pkg.GoodsTypeID,
 		"plan_group_id":          pkg.PlanGroupID,
 		"product_id":             pkg.ProductID,
@@ -408,6 +410,7 @@ func packageColumns(pkg domain.Package) map[string]any {
 // Only write fields changed by this sync, leaving unrelated edits untouched.
 func (r *GormRepo) UpdateSyncedPackage(ctx context.Context, before, after domain.Package) (bool, error) {
 	old, changes := packageColumns(before), packageColumns(after)
+	delete(changes, "provider_values")
 	delete(changes, "updated_at")
 	for key, v := range changes {
 		if v == old[key] {
@@ -453,6 +456,7 @@ func (r *GormRepo) GetPackage(ctx context.Context, id int64) (domain.Package, er
 		CPUModel:             row.CPUModel,
 		Monthly:              row.MonthlyPrice,
 		PortNum:              row.PortNum,
+		ProviderValues:       row.ProviderValues,
 		Quotas:               row.Quotas,
 		SortOrder:            row.SortOrder,
 		Active:               row.Active == 1,

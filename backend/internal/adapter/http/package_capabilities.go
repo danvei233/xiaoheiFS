@@ -14,8 +14,10 @@ const packageCapabilitiesSettingKey = "package_capabilities_json"
 const goodsTypeCapabilitiesSettingKey = "goods_type_capabilities_json"
 
 type packageCapabilityPolicy struct {
-	ResizeEnabled *bool `json:"resize_enabled,omitempty"`
-	RefundEnabled *bool `json:"refund_enabled,omitempty"`
+	Disabled          []string `json:"disabled,omitempty"`
+	DisabledProtocols []string `json:"disabled_protocols,omitempty"`
+	ResizeEnabled     *bool    `json:"resize_enabled,omitempty"`
+	RefundEnabled     *bool    `json:"refund_enabled,omitempty"`
 }
 
 func (h *Handler) loadAllCapabilityPolicies(ctx context.Context, key string) map[string]packageCapabilityPolicy {
@@ -72,7 +74,7 @@ func (h *Handler) saveCapabilityPolicy(c *gin.Context, settingKey string, itemID
 	}
 	all := h.loadAllCapabilityPolicies(c, settingKey)
 	key := strconv.FormatInt(itemID, 10)
-	if policy.ResizeEnabled == nil && policy.RefundEnabled == nil {
+	if policy.ResizeEnabled == nil && policy.RefundEnabled == nil && len(policy.Disabled)+len(policy.DisabledProtocols) == 0 {
 		delete(all, key)
 	} else {
 		all[key] = policy
@@ -138,6 +140,9 @@ func (h *Handler) packageFeatureAllowed(c *gin.Context, inst domain.VPSInstance,
 func featureAllowedByCapability(cap *VPSAutomationCapabilityDTO, feature string, fallback bool) bool {
 	if cap == nil {
 		return fallback
+	}
+	if cap.NotSupportedReasons[feature] != "" {
+		return false
 	}
 	allowed := fallback
 	featureSet := make(map[string]struct{}, len(cap.Features))

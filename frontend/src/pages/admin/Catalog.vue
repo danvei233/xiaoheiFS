@@ -323,6 +323,8 @@
           <t-col :span="6"><t-form-item name="resize_enabled" label="允许升降配"><t-switch v-model="goodsTypeForm.resize_enabled" /></t-form-item></t-col>
           <t-col :span="6"><t-form-item name="refund_enabled" label="允许退款"><t-switch :value="!financeRefundLocked && goodsTypeForm.refund_enabled" :disabled="financeRefundLocked" @change="(v: boolean) => goodsTypeForm.refund_enabled = v" /></t-form-item></t-col>
         </t-row>
+        <ProviderGates v-if="gateData && gateData.plugin===goodsTypeForm.automation_plugin_id" :caps="gateData" />
+        <div v-else-if="goodsTypeForm.automation_plugin_id" class="subtle">保存商品类型后，重新编辑即可选择该插件支持的功能。</div>
         <t-form-item name="active" label="启用"><t-switch v-model="goodsTypeForm.active" /></t-form-item>
       </t-form>
     </t-dialog>
@@ -397,7 +399,7 @@
       </t-form>
     </t-drawer>
 
-    <t-drawer :close-btn="true" :footer="false" v-model:visible="packageOpen" header="套餐" size="536px" destroy-on-close @close="resetPackage">
+    <t-drawer :close-btn="true" :footer="false" v-model:visible="packageOpen" header="套餐" size="min(580px, 100vw)" destroy-on-close @close="resetPackage">
       <t-form ref="packageFormRef" :data="packageForm" :rules="packageRules" reset-type="initial" label-align="top">
         <t-form-item name="name" label="名称"><t-input v-model="packageForm.name" /></t-form-item>
         <t-form-item name="plan_group_id" label="线路">
@@ -418,8 +420,9 @@
         <div class="subtle" style="margin-bottom: 16px">实践建议：套餐磁盘大小尽量统一，可降低升降配中的容量兼容问题。</div>
         <t-row :gutter="12">
           <t-col :span="6"><t-form-item name="cpu_model" label="CPU 型号"><t-input v-model="packageForm.cpu_model" /></t-form-item></t-col>
-          <t-col :span="6"><t-form-item name="port_num" label="端口数"><t-input-number v-model="packageForm.port_num" :min="0" style="width: 100%" /></t-form-item></t-col>
+          <t-col :span="6"><t-form-item name="port_num" label="默认端口数"><t-input-number v-model="packageForm.port_num" :min="0" style="width: 100%" /></t-form-item></t-col>
         </t-row>
+        <ProviderFields v-if="planCaps" :schema="planCaps.provider" :values="packageForm.provider_values" :unavailable="planCaps.provider_unavailable" :disk="packageForm.disk_gb" :bandwidth="packageForm.bandwidth_mbps" :ports="packageForm.port_num" />
         <template v-if="packageForm.integration_package_id">
           <t-form-item v-if="quotaSummary" label="上游套餐配额">
             <span>{{ quotaSummary }}</span>
@@ -578,6 +581,8 @@
 </template>
 
 <script setup lang="ts">
+import ProviderFields from './ProviderFields.vue';
+import ProviderGates from './ProviderGates.vue';
 import CatalogSync from './CatalogSync.vue';
 import { clearConfirmations, confirmationPending, connectorDefaults, needsCatalogOptions, parseConfigTemplates, productSelectorOptions } from "@/utils/automationOptions";
 import InfoHint from '@/components/InfoHint.vue';
@@ -833,6 +838,7 @@ const priceModes = [
 const priceModeLabel = (mode: string) => priceModes.find(item => item.value === mode)?.label;
 const isAutoPrice = (mode: string) => mode === "follow" || mode === "floor";
 const packageForm = reactive({
+  provider_values:{} as Record<string,any>,
   id: null,
   name: "",
   plan_group_id: null,
@@ -1151,6 +1157,7 @@ const load = async () => {
     cpu_model: row.cpu_model ?? row.CPUModel,
     port_num: row.port_num ?? row.PortNum,
     upstream_quotas: row.upstream_quotas,
+    provider_values:row.provider_values||{},
     monthly_price: row.monthly_price ?? row.Monthly,
     integration_package_id: row.integration_package_id ?? row.IntegrationPackageID ?? 0,
     price_sync: row.price_sync || "inherit",
@@ -1390,12 +1397,15 @@ const openSync = (id: number, line = 0) => {
   if (target) review.value?.open(Number(id), target.name, line);
 };
 
+const gateData=ref<any>(null);
 const openGoodsType = async (record?: any) => {
+  gateData.value=null;
   if (record) {
     Object.assign(goodsTypeForm, { resize_enabled: true, refund_enabled: true }, record);
     try {
       const capRes = await getGoodsTypeCapabilities(record.id);
       const caps = capRes.data || {};
+      gateData.value={...caps,plugin:record.automation_plugin_id,disabled:caps.disabled||[],disabled_protocols:caps.disabled_protocols||[]};
       goodsTypeForm.resize_enabled = !!caps.resize_enabled;
       goodsTypeForm.refund_enabled = !!caps.refund_enabled;
     } catch {
@@ -1451,7 +1461,8 @@ const submitGoodsType = async () => {
     if (currentGoodsTypeID > 0) {
       await updateGoodsTypeCapabilities(currentGoodsTypeID, {
         resize_enabled: resizeEnabled,
-        refund_enabled: refundEnabled
+        refund_enabled: refundEnabled,
+        ...(gateData.value?.plugin===payload.automation_plugin_id ? {disabled:gateData.value.disabled,disabled_protocols:gateData.value.disabled_protocols} : {})
       });
     }
     message.success("商品类型已保存");
@@ -1720,10 +1731,15 @@ const quotaSummary = computed(() => {
   ].filter(Boolean).join(" · ");
 });
 
+const planCaps=ref<any>(null);
+let planRevision=0;
 const openPackage = async (record) => {
+  const revision=++planRevision;
+  planCaps.value=null;
+  getGoodsTypeCapabilities(goodsTypeId.value).then(res=>{if(revision===planRevision)planCaps.value=res.data;}).catch(()=>{if(revision===planRevision)planCaps.value={provider_unavailable:true};});
   if (record) {
     const { upstream_quotas, ...editable } = record;
-    Object.assign(packageForm, editable);
+    Object.assign(packageForm, editable,{provider_values:{...record.provider_values}});
   }
   else {
     resetPackage();
@@ -1736,6 +1752,7 @@ const openPackage = async (record) => {
 
 const resetPackage = () =>
   Object.assign(packageForm, {
+    provider_values:{},
     id: null,
     name: "",
     plan_group_id: null,

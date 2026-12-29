@@ -83,3 +83,14 @@ func TestPortMappingProtocolsFollowFeaturePolicy(t *testing.T) {
 		t.Fatalf("disabled port mapping retained protocols: %+v", got)
 	}
 }
+func TestProviderGate(t *testing.T) {
+	v := &VPSAutomationCapabilityDTO{Features: []string{"firewall", "port_mapping"}, PortMappingProtocols: []string{"tcp", "udp", "tcp+udp"}}
+	restrictFeatures(v, []string{"firewall"}, []string{"udp"})
+	if len(v.PortMappingProtocols) != 1 || v.PortMappingProtocols[0] != "tcp" || featureAllowedByCapability(v, "firewall", true) {
+		t.Fatal(v)
+	}
+	restrictFeatures(v, nil, []string{"tcp"})
+	if featureAllowedByCapability(v, "port_mapping", true) {
+		t.Fatal("reopened when feature list empty")
+	}
+}

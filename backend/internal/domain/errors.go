@@ -10,6 +10,8 @@ func MissingBeianNumber(index int) error {
 }
 
 var (
+	ErrProviderDisk                   = errors.New("磁盘不允许缩小、改变固定容量或小于系统盘")
+	ErrInvalidProvider                = errors.New("插件的套餐参数声明无效")
 	ErrPluginInstanceCreationDisabled = errors.New("该插件不支持手动添加实例")
 	ErrUseGoodsConfig                 = errors.New("请在售卖目录中按商品类型配置自动化连接")
 	ErrGoodsConfigChanged             = errors.New("商品类型的对接配置已变更，请刷新后重试")

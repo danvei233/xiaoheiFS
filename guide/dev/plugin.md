@@ -76,3 +76,31 @@ tar -tzf ../build/demo-sms.tar.gz
 - 创建端口时读取 `AddPortMappingRequest.protocol`。空字符串沿用原默认行为。收到不支持的非空值应拒绝请求，不能替用户切换协议。
 - 查询时在每条 `AutomationPortMapping.protocol` 返回同样的小写值。查不到时留空，保留原始服务名称。
 - 旧插件不声明此字段时，页面保留原表单，不发送协议参数。需要支持协议选择时，请同时更新主控、插件及客户端。旧主控可能忽略新增字段。
+
+## 自动化插件的套餐参数
+
+从主程序 v1.0.2-beta.5 起，自动化插件可在签名清单的 `capabilities.automation.features` 中声明 `provider_schema`。商品类型保存连接配置，套餐保存界面填写的值，实例保存开通时的快照。不要把密钥、密码或其他敏感信息放入套餐参数。
+
+在插件启动或加载配置时注册字段。下例使用 `xiaoheiplay/pkg/provider`，完整例子见 `backend/plugin-demo/pluginv1/automation_mofang_cloud/provider.go`。
+
+```go
+var registry provider.Registry
+
+func register() error {
+    return registry.Replace(provider.Schema{
+        Fields: []provider.Field{{
+            Key: "system_disk_size", Group: "存储", Type: "integer",
+            Name: "系统盘 (GB)", Description: "不能超过总磁盘",
+            Default: 30, Change: "increase_only",
+        }},
+    })
+}
+```
+
+在 `Core.GetConfigSchema` 中用 `registry.Snapshot().Attach(rawSchema)` 把声明附到原配置 JSON 的 `x-provider`，检查错误后返回。主程序按商品类型向对应的插件进程读取。运行中可用 `Put` 新增或替换同名字段，`Remove` 删除字段，`Snapshot` 读取副本，`Replace` 整体更新字段和动态限制。注册表在内存中，重启时需重新注册。
+
+- 使用稳定的英文键名，如 `system_disk_size`、`data_disk_size`（GB）、`port_count`、`inbound_mbps`、`outbound_mbps`。更改显示名称不用改键名。
+- 类型可选 integer、number、boolean、string、select。数值支持 min 和 max，单选用 options 提供选项。可省略 default，插件应区分未提供、0 和 false。
+- 变更规则 fixed、increase_only、decrease_only、free 分别表示固定、只增、只减和自由增减。单向规则仅用于数字。总磁盘默认只增，明确支持缩盘的插件还须在签名清单声明 `disk_shrink`。若任何在线磁盘调整都不支持，返回 `disk_fixed: true`。
+- 先在清单声明功能及 `port_mapping_protocols`。运行时的 `disabled` 和 `disabled_protocols` 以及管理员的商品类型开关只能缩小可用范围。不要用运行时声明扩大权限。
+- 开通和升降配请求通过 `provider_values_json` 传递生效参数，未接入的插件可忽略新增字段。参数从套餐、订单和实例记录中取值。未声明或不再符合类型和范围的旧值保留在本地，不会发往插件。

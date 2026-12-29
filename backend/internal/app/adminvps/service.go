@@ -100,6 +100,21 @@ func (s *Service) Create(ctx context.Context, adminID int64, input AdminVPSCreat
 			SysPwd:     sysPwd,
 			VNCPwd:     vncPwd,
 		}
+		profile, e := appshared.Profile(ctx, cli)
+		if e != nil {
+			return domain.VPSInstance{}, e
+		}
+		vals := appshared.Values(input.ProviderValuesJSON)
+		if e = appshared.CheckPlan(profile, vals, input.DiskGB); e != nil {
+			return domain.VPSInstance{}, e
+		}
+		req.ProviderValuesJSON = appshared.WireValues(profile, vals)
+		input.SpecJSON = appshared.WithValues(appshared.SetSnapshot(input.SpecJSON, vals), profile.Resolve(vals))
+		input.BandwidthMB = appshared.EffectiveBandwidth(req.ProviderValuesJSON, input.BandwidthMB)
+		if n, ok := profile.Resolve(vals)["port_count"].(float64); ok {
+			input.PortNum = int(n)
+			req.PortNum = int(n)
+		}
 		var call context.Context
 		requestID := appshared.NewRequestID()
 		call, receipt = appshared.CaptureReceipt(appshared.WithRequest(ctx, requestID))
@@ -367,6 +382,13 @@ func (s *Service) Resize(ctx context.Context, adminID int64, vpsID int64, req Au
 	if err != nil {
 		return err
 	}
+	if err = appshared.InstancePlan(ctx, cli, inst, &req); err != nil {
+		return err
+	}
+	if specJSON != "" {
+		values, _ := appshared.Snapshot(inst.SpecJSON)
+		specJSON = appshared.SetSnapshot(specJSON, values)
+	}
 	done, err := appvps.SubmitOperation(ctx, s.vps, cli, inst, "resize", &req, func(call context.Context) error { return cli.ElasticUpdate(call, req) })
 	if err != nil {
 		return err
@@ -468,6 +490,8 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 	}
 	if input.SpecJSON != nil {
 		inst.SpecJSON = *input.SpecJSON
+		values, _ := appshared.Snapshot(original.SpecJSON)
+		inst.SpecJSON = appshared.SetSnapshot(inst.SpecJSON, values)
 	}
 	if input.PanelURLCache != nil {
 		inst.PanelURLCache = strings.TrimSpace(*input.PanelURLCache)
@@ -496,6 +520,23 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 	if input.PortNum != nil {
 		inst.PortNum = *input.PortNum
 	}
+	if strings.TrimSpace(input.SyncMode) != "automation" {
+		if input.ProviderValuesJSON != nil {
+			return domain.VPSInstance{}, appshared.ErrInvalidInput
+		}
+		if input.DiskGB != nil && inst.DiskGB < original.DiskGB {
+			if s.automation == nil {
+				return domain.VPSInstance{}, domain.ErrProviderDisk
+			}
+			cli, e := s.automation.ClientForGoodsType(ctx, original.GoodsTypeID)
+			if e != nil {
+				return domain.VPSInstance{}, e
+			}
+			if e = appshared.InstancePlan(ctx, cli, original, &AutomationElasticUpdateRequest{DiskGB: input.DiskGB}); e != nil {
+				return domain.VPSInstance{}, e
+			}
+		}
+	}
 	if strings.TrimSpace(input.SyncMode) == "automation" {
 		if s.automation == nil {
 			return domain.VPSInstance{}, appshared.ErrInvalidInput
@@ -521,15 +562,44 @@ func (s *Service) Update(ctx context.Context, adminID int64, vpsID int64, input 
 		if input.BandwidthMB != nil {
 			req.Bandwidth = input.BandwidthMB
 		}
-		if input.PortNum != nil {
+		if input.PortNum != nil && *input.PortNum != original.PortNum {
 			req.PortNum = input.PortNum
+		}
+		if err = appshared.InstancePlan(ctx, cli, original, &req); err != nil {
+			return domain.VPSInstance{}, err
+		}
+		if input.ProviderValuesJSON != nil {
+			profile, e := appshared.Profile(ctx, cli)
+			if e != nil {
+				return domain.VPSInstance{}, e
+			}
+			old, _ := appshared.Snapshot(original.SpecJSON)
+			next := appshared.Values(*input.ProviderValuesJSON)
+			if e = profile.Validate(next, old); e != nil {
+				return domain.VPSInstance{}, e
+			}
+			if e = profile.Check(old, next, profile.Shrink); e != nil {
+				return domain.VPSInstance{}, e
+			}
+			if e = appshared.CheckPlan(profile, next, inst.DiskGB); e != nil {
+				return domain.VPSInstance{}, e
+			}
+			inst.SpecJSON = appshared.ReplaceValues(inst.SpecJSON, profile, next)
+			updated, _ := appshared.Snapshot(inst.SpecJSON)
+			req.NextValuesJSON = mustJSON(updated)
+			req.ProviderValuesJSON = appshared.WireValues(profile, next)
+			if req.Bandwidth == nil {
+				req.Bandwidth = &inst.BandwidthMB
+			}
 		}
 		if req.CPU != nil || req.MemoryGB != nil || req.DiskGB != nil || req.Bandwidth != nil || req.PortNum != nil {
 			done, e := appvps.SubmitOperation(ctx, s.vps, cli, original, "resize", &req, func(call context.Context) error { return cli.ElasticUpdate(call, req) })
 			if e != nil {
 				return domain.VPSInstance{}, e
 			}
-			if !done {
+			if done {
+				inst.BandwidthMB = appshared.EffectiveBandwidth(req.ProviderValuesJSON, inst.BandwidthMB)
+			} else {
 				inst.CPU, inst.MemoryGB, inst.DiskGB, inst.BandwidthMB, inst.PortNum = original.CPU, original.MemoryGB, original.DiskGB, original.BandwidthMB, original.PortNum
 				inst.SpecJSON = original.SpecJSON
 			}

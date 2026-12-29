@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"math"
 	"math/big"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
+	"xiaoheiplay/pkg/provider"
 
 	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
@@ -136,12 +138,41 @@ func (s *OrderService) quoteResize(ctx context.Context, inst domain.VPSInstance,
 	quote.CurrentPackageID = currentPkg.ID
 	quote.CurrentCPU = currentCPU
 	quote.CurrentMemGB = currentMem
+	if inst.DiskGB > 0 {
+		currentDisk = inst.DiskGB
+	}
 	quote.CurrentDiskGB = currentDisk
 	quote.CurrentBWMbps = currentBW
-	if quote.TargetDiskGB < currentDisk {
+	var profile provider.Schema
+	if s.automation != nil && inst.GoodsTypeID > 0 {
+		client, e := s.client(ctx, inst.GoodsTypeID)
+		if e != nil {
+			return ResizeQuote{}, CartSpec{}, e
+		}
+		profile, e = appshared.Profile(ctx, client)
+		if e != nil {
+			return ResizeQuote{}, CartSpec{}, e
+		}
+	}
+	if !profile.Shrink && quote.TargetDiskGB < currentDisk {
 		return ResizeQuote{}, CartSpec{}, ErrInvalidInput
 	}
-	if currentCPU == quote.TargetCPU && currentMem == quote.TargetMemGB && currentDisk == quote.TargetDiskGB && currentBW == quote.TargetBWMbps {
+	if e := appshared.CheckDisk(profile, currentDisk, quote.TargetDiskGB); e != nil {
+		return ResizeQuote{}, CartSpec{}, e
+	}
+	old, _ := appshared.Snapshot(inst.SpecJSON)
+	target := old
+	if targetPkg.ID != currentPkg.ID {
+		target = appshared.Values(targetPkg.ProviderValues)
+	}
+	if e := profile.Check(old, target, profile.Shrink); e != nil {
+		return ResizeQuote{}, CartSpec{}, e
+	}
+	if e := appshared.CheckPlan(profile, target, quote.TargetDiskGB); e != nil {
+		return ResizeQuote{}, CartSpec{}, e
+	}
+	quote.ProviderValuesJSON = appshared.WireValues(profile, target)
+	if reflect.DeepEqual(profile.Resolve(old), profile.Resolve(target)) && currentCPU == quote.TargetCPU && currentMem == quote.TargetMemGB && currentDisk == quote.TargetDiskGB && currentBW == quote.TargetBWMbps {
 		return ResizeQuote{}, CartSpec{}, ErrResizeSamePlan
 	}
 

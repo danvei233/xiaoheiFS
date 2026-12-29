@@ -148,7 +148,9 @@ func (h *Handler) VPSPanel(c *gin.Context) {
 	// Legacy direct integrations without capability metadata retain their
 	// existing behavior. Signed calls require an explicit host capability.
 	cap := h.resolveVPSAutomationFeatures(c, inst)
-	if (cap != nil || c.GetInt64("user_api_key_id") > 0) && !featureAllowedByCapability(cap, "panel_login", false) {
+	policy := h.getGoodsTypeCapabilityPolicy(c, h.capabilityPolicyGoodsTypeID(c, inst))
+	if slices.Contains(policy.Disabled, "panel_login") ||
+		(cap != nil || c.GetInt64("user_api_key_id") > 0) && !featureAllowedByCapability(cap, "panel_login", false) {
 		c.JSON(http.StatusForbidden, gin.H{"error": domain.ErrForbidden.Error()})
 		return
 	}
@@ -714,8 +716,15 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 			return
 		}
+		cap := h.resolveVPSAutomationCapability(c, inst)
+		if payload.Protocol == "" && cap != nil && len(cap.PortMappingProtocols) > 0 {
+			if !slices.Contains(cap.PortMappingProtocols, "tcp") {
+				c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrPortProtocolUnsupported.Error()})
+				return
+			}
+			payload.Protocol = "tcp"
+		}
 		if payload.Protocol != "" {
-			cap := h.resolveVPSAutomationCapability(c, inst)
 			if cap == nil || !slices.Contains(cap.PortMappingProtocols, payload.Protocol) {
 				c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrPortProtocolUnsupported.Error()})
 				return

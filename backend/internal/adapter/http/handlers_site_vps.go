@@ -131,6 +131,29 @@ func (h *Handler) resolveVPSAutomationFeatures(c *gin.Context, inst domain.VPSIn
 	staticCap := h.resolveVPSAutomationCapabilityStatic(c, inst)
 	dynamicCap := parseDynamicAutomationCapability(inst.AccessInfoJSON)
 	merged := mergeAutomationCapabilities(staticCap, dynamicCap)
+	if merged != nil {
+		// Runtime information may narrow these features but cannot grant them.
+		merged.Features = slices.DeleteFunc(merged.Features, func(f string) bool {
+			switch f {
+			case "port_mapping", "firewall", "disk_shrink", "provider_schema", "snapshot", "backup", "vnc", "reinstall", "reset_password", "panel_login":
+				return staticCap == nil || !slices.Contains(staticCap.Features, f)
+			}
+			return false
+		})
+		if staticCap != nil && slices.Contains(staticCap.Features, "provider_schema") {
+			gt, e := h.goodsTypes.Get(c, inst.GoodsTypeID)
+			if e == nil {
+				profile, err := h.goodsTypes.Provider(c, gt)
+				if err != nil {
+					profile.Disabled = []string{"port_mapping", "firewall", "snapshot", "backup", "disk_shrink", "panel_login", "vnc", "reinstall", "reset_password"}
+				}
+				restrictFeatures(merged, profile.Disabled, profile.DisabledProtocols)
+				if profile.DiskFixed {
+					merged.Features = append(merged.Features, "disk_fixed")
+				}
+			}
+		}
+	}
 	// An old manifest or saved feature override cannot grant access to an
 	// unavailable upstream panel. Apply the same decision to discovery and login.
 	if c.GetBool("panel_scope_denied") || inst.Status == domain.VPSStatusLocked || inst.Status == domain.VPSStatusExpiredLocked ||
@@ -456,6 +479,7 @@ func (h *Handler) applyPackageCapabilityPolicy(c *gin.Context, inst domain.VPSIn
 	if len(reasons) > 0 {
 		out.NotSupportedReasons = reasons
 	}
+	restrictFeatures(out, policy.Disabled, policy.DisabledProtocols)
 	return out
 }
 
@@ -505,5 +529,29 @@ func (h *Handler) getSettingBool(c *gin.Context, key string) (bool, bool) {
 		return false, true
 	default:
 		return false, false
+	}
+}
+
+func restrictFeatures(cap *VPSAutomationCapabilityDTO, disabled, blocked []string) {
+	if cap == nil {
+		return
+	}
+	if len(cap.PortMappingProtocols) > 0 {
+		cap.PortMappingProtocols = slices.DeleteFunc(cap.PortMappingProtocols, func(v string) bool {
+			return slices.Contains(blocked, v) || v == "tcp+udp" && (slices.Contains(blocked, "tcp") || slices.Contains(blocked, "udp"))
+		})
+		if len(cap.PortMappingProtocols) == 0 {
+			disabled = append(slices.Clone(disabled), "port_mapping")
+		}
+	}
+	for _, key := range disabled {
+		if cap.NotSupportedReasons == nil {
+			cap.NotSupportedReasons = map[string]string{}
+		}
+		cap.NotSupportedReasons[key] = "商品或上游未开放此功能"
+		cap.Features = slices.DeleteFunc(cap.Features, func(v string) bool { return v == key })
+	}
+	if !slices.Contains(cap.Features, "port_mapping") {
+		cap.PortMappingProtocols = nil
 	}
 }

@@ -5,7 +5,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"sort"
+	"xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
+	"xiaoheiplay/pkg/provider"
 )
 
 func (h *Handler) AdminAuditLogs(c *gin.Context) {
@@ -459,13 +461,14 @@ func (h *Handler) AdminLineDelete(c *gin.Context) {
 
 // Margin policy is admin-only. Do not expose it through public catalog DTOs.
 type adminPackageDTO struct {
+	ProviderValues provider.Values `json:"provider_values"`
 	PackageDTO
 	PriceSync    string `json:"price_sync" validate:"omitempty,oneof=inherit manual floor follow"`
 	PricePercent int    `json:"price_percent" validate:"omitempty,min=1,max=10000"`
 }
 
 func adminPackage(pkg domain.Package) adminPackageDTO {
-	return adminPackageDTO{PackageDTO: toPackageDTO(pkg), PriceSync: pkg.PriceSync, PricePercent: pkg.PricePercent}
+	return adminPackageDTO{ProviderValues: shared.Values(pkg.ProviderValues), PackageDTO: toPackageDTO(pkg), PriceSync: pkg.PriceSync, PricePercent: pkg.PricePercent}
 }
 func (h *Handler) AdminPackages(c *gin.Context) {
 	var query struct {
@@ -542,6 +545,12 @@ func (h *Handler) AdminPackageCreate(c *gin.Context) {
 	if pkg.GoodsTypeID <= 0 {
 		pkg.GoodsTypeID = h.defaultGoodsTypeID(c)
 	}
+	if payload.ProviderValues != nil && h.goodsTypes != nil {
+		if e := h.goodsTypes.SetPlan(c, &pkg, payload.ProviderValues); e != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": e.Error()})
+			return
+		}
+	}
 	if err := h.catalogSvc.CreatePackage(c, &pkg); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -560,23 +569,24 @@ func (h *Handler) AdminPackageUpdate(c *gin.Context) {
 		return
 	}
 	var payload struct {
-		PlanGroupID          *int64   `json:"plan_group_id"`
-		ProductID            *int64   `json:"product_id"`
-		IntegrationPackageID *int64   `json:"integration_package_id"`
-		Name                 *string  `json:"name"`
-		Cores                *int     `json:"cores"`
-		MemoryGB             *int     `json:"memory_gb"`
-		DiskGB               *int     `json:"disk_gb"`
-		BandwidthMB          *int     `json:"bandwidth_mbps"`
-		CPUModel             *string  `json:"cpu_model"`
-		MonthlyPrice         *float64 `json:"monthly_price" validate:"omitempty,gte=0"`
-		PriceSync            *string  `json:"price_sync" validate:"omitempty,oneof=inherit manual floor follow"`
-		PricePercent         *int     `json:"price_percent" validate:"omitempty,min=1,max=10000"`
-		PortNum              *int     `json:"port_num"`
-		SortOrder            *int     `json:"sort_order"`
-		Active               *bool    `json:"active"`
-		Visible              *bool    `json:"visible"`
-		CapacityRemaining    *int     `json:"capacity_remaining"`
+		ProviderValues       provider.Values `json:"provider_values"`
+		PlanGroupID          *int64          `json:"plan_group_id"`
+		ProductID            *int64          `json:"product_id"`
+		IntegrationPackageID *int64          `json:"integration_package_id"`
+		Name                 *string         `json:"name"`
+		Cores                *int            `json:"cores"`
+		MemoryGB             *int            `json:"memory_gb"`
+		DiskGB               *int            `json:"disk_gb"`
+		BandwidthMB          *int            `json:"bandwidth_mbps"`
+		CPUModel             *string         `json:"cpu_model"`
+		MonthlyPrice         *float64        `json:"monthly_price" validate:"omitempty,gte=0"`
+		PriceSync            *string         `json:"price_sync" validate:"omitempty,oneof=inherit manual floor follow"`
+		PricePercent         *int            `json:"price_percent" validate:"omitempty,min=1,max=10000"`
+		PortNum              *int            `json:"port_num"`
+		SortOrder            *int            `json:"sort_order"`
+		Active               *bool           `json:"active"`
+		Visible              *bool           `json:"visible"`
+		CapacityRemaining    *int            `json:"capacity_remaining"`
 	}
 	if err := bindJSON(c, &payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
@@ -648,6 +658,12 @@ func (h *Handler) AdminPackageUpdate(c *gin.Context) {
 	}
 	if payload.CapacityRemaining != nil {
 		pkg.CapacityRemaining = *payload.CapacityRemaining
+	}
+	if payload.ProviderValues != nil && h.goodsTypes != nil {
+		if e := h.goodsTypes.SetPlan(c, &pkg, payload.ProviderValues); e != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": e.Error()})
+			return
+		}
 	}
 	if err := h.catalogSvc.UpdatePackage(c, pkg); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

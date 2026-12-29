@@ -13,6 +13,7 @@ import (
 	appports "xiaoheiplay/internal/app/ports"
 	appshared "xiaoheiplay/internal/app/shared"
 	"xiaoheiplay/internal/domain"
+	"xiaoheiplay/pkg/provider"
 	pluginv1 "xiaoheiplay/plugin/v1"
 )
 
@@ -140,8 +141,14 @@ func ensureOpOK(resp proto.Message) error {
 	return fmt.Errorf("%s", msg)
 }
 
+func (c *PluginInstanceClient) Provider(ctx context.Context) (provider.Schema, error) {
+	if c.goods == nil {
+		return provider.Schema{}, nil
+	}
+	return c.mgr.GoodsProvider(ctx, c.goods, c.binding)
+}
 func (c *PluginInstanceClient) CreateHost(ctx context.Context, req appshared.AutomationCreateHostRequest) (appshared.AutomationCreateHostResult, error) {
-	pb := &pluginv1.CreateInstanceRequest{
+	pb := &pluginv1.CreateInstanceRequest{ProviderValuesJson: req.ProviderValuesJSON,
 		LineId:        req.LineID,
 		PackageId:     req.PackageID,
 		ImageId:       req.ImageID,
@@ -221,7 +228,7 @@ func (c *PluginInstanceClient) ListHostSimple(ctx context.Context, searchTag str
 }
 
 func (c *PluginInstanceClient) ElasticUpdate(ctx context.Context, req appshared.AutomationElasticUpdateRequest) error {
-	pb := &pluginv1.ElasticUpdateRequest{InstanceId: req.HostID}
+	pb := &pluginv1.ElasticUpdateRequest{InstanceId: req.HostID, ProviderValuesJson: req.ProviderValuesJSON}
 	if req.CPU != nil {
 		pb.Cpu = ptrInt32(int32(*req.CPU))
 	}

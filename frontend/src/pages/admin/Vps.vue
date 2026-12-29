@@ -277,6 +277,7 @@
             </t-form-item>
           </t-col>
         </t-row>
+        <ProviderFields v-if="editForm.sync_mode==='automation' && editSchema" instance :schema="editSchema" :values="values" :unavailable="false" :disk="editForm.disk_gb" :bandwidth="editForm.bandwidth_mbps" :ports="editForm.port_num" />
         <t-row :gutter="12">
           <t-col :span="6">
             <t-form-item name="region" label="地区">
@@ -339,8 +340,10 @@ import { useRoute } from "vue-router";
 import FilterBar from "@/components/FilterBar.vue";
 import ProTable from "@/components/ProTable.vue";
 import StatusTag from "@/components/StatusTag.vue";
+import ProviderFields from "./ProviderFields.vue";
 import VpsStatusTag from "@/components/VpsStatusTag.vue";
 import {
+  getGoodsTypeCapabilities,
   listAdminVps,
   getAdminVpsDetail,
   createAdminVps,
@@ -527,6 +530,8 @@ const normalize = (row) => {
   return {
     id: row.id ?? row.ID,
     user_id: row.user_id ?? row.UserID,
+    goods_type_id: row.goods_type_id ?? row.GoodsTypeID,
+    provider_values: row.spec?.provider_values || {},
     region: row.region ?? row.Region,
     region_id: row.region_id ?? row.RegionID ?? 0,
     line_id: row.line_id ?? row.LineID ?? 0,
@@ -847,7 +852,14 @@ const submitDelete = async () => {
   deleteOpen.value = false;
 };
 
+const editSchema=ref<any>(null);
+const values=ref<Record<string,any>>({});
 const openEdit = (record) => {
+  editSchema.value=null;
+  values.value={...record.provider_values};
+  if(record.goods_type_id) getGoodsTypeCapabilities(record.goods_type_id).then(res=>{
+    if(activeRecord.value?.id===record.id && !res.data.provider_unavailable) editSchema.value=res.data.provider;
+  }).catch(()=>{editSchema.value=null;});
   activeRecord.value = record;
   editForm.sync_mode = "local";
   editForm.package_id = record.package_id ?? record.PackageID ?? 0;
@@ -872,6 +884,7 @@ const submitEdit = async () => {
   if (!activeRecord.value) return;
   const payload = {
     sync_mode: editForm.sync_mode,
+    ...(editForm.sync_mode==="automation" && editSchema.value && JSON.stringify(values.value)!==JSON.stringify(activeRecord.value.provider_values) ? {provider_values:values.value} : {}),
     package_id: editForm.package_id || undefined,
     monthly_price: editForm.monthly_price,
     package_name: editForm.package_name || undefined,

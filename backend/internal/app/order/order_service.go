@@ -201,7 +201,7 @@ func (s *OrderService) CreateOrderFromCart(ctx context.Context, userID int64, cu
 			return domain.Order{}, nil, err
 		}
 		spec.DurationMonths = months
-		specJSON := mustJSON(spec)
+		specJSON := appshared.WithValues(mustJSON(spec), appshared.Values(pkg.ProviderValues))
 		qty := item.Qty
 		if qty <= 0 {
 			qty = 1
@@ -388,7 +388,7 @@ func (s *OrderService) CreateOrderFromItems(ctx context.Context, userID int64, c
 			qty = 1
 		}
 		in.Spec.DurationMonths = months
-		specJSON := mustJSON(in.Spec)
+		specJSON := appshared.WithValues(mustJSON(in.Spec), appshared.Values(pkg.ProviderValues))
 		metas = append(metas, struct {
 			PackageID int64
 			SystemID  int64
@@ -1442,6 +1442,22 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		SysPwd:     sysPwd,
 		VNCPwd:     vncPwd,
 	}
+	profile, err := appshared.Profile(ctx, cli)
+	if err != nil {
+		return domain.VPSInstance{}, err
+	}
+	values, recorded := appshared.Snapshot(item.SpecJSON)
+	if !recorded {
+		values = appshared.Values(pkg.ProviderValues)
+	}
+	if err = appshared.CheckPlan(profile, values, disk); err != nil {
+		return domain.VPSInstance{}, err
+	}
+	req.ProviderValuesJSON = appshared.WireValues(profile, values)
+	item.SpecJSON = appshared.WithValues(appshared.WithValues(item.SpecJSON, values), profile.Resolve(values))
+	if n, ok := profile.Resolve(values)["port_count"].(float64); ok {
+		req.PortNum = int(n)
+	}
 	intent := domain.ProvisionJob{RequestID: appshared.NewRequestID(), Controller: appshared.Controller(cli), OrderID: order.ID, OrderItemID: item.ID, HostName: hostName, NextRunAt: time.Now().Add(2 * time.Minute)}
 	if repo, ok := s.provision.(interface {
 		BeginProvision(context.Context, *domain.ProvisionJob) (bool, error)
@@ -1527,7 +1543,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 	}
 	if err != nil {
 		if errors.Is(err, ErrProvisioning) {
-			if err := s.ensureProvisioningInstance(ctx, order, item, hostID, hostName, sysPwd, vncPwd, expireAt); err != nil {
+			if err := s.ensureProvisioningInstance(ctx, order, item, hostID, hostName, sysPwd, vncPwd, expireAt, req); err != nil {
 				return domain.VPSInstance{}, err
 			}
 			_ = s.items.UpdateOrderItemAutomation(ctx, item.ID, fmt.Sprintf("%d", hostID))
@@ -1551,6 +1567,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		exp = &expireAt
 	}
 	snap := s.buildVPSLocalSnapshot(ctx, order.UserID, item)
+	snap.BandwidthMB = appshared.EffectiveBandwidth(req.ProviderValuesJSON, snap.BandwidthMB)
 	specJSON := setCurrentPeriod(item.SpecJSON, time.Now(), *exp)
 	inst := domain.VPSInstance{
 		UserID:               order.UserID,
@@ -1567,7 +1584,7 @@ func (s *OrderService) provisionItem(ctx context.Context, order domain.Order, it
 		MemoryGB:             snap.MemoryGB,
 		DiskGB:               snap.DiskGB,
 		BandwidthMB:          snap.BandwidthMB,
-		PortNum:              snap.PortNum,
+		PortNum:              req.PortNum,
 		MonthlyPrice:         snap.MonthlyPrice,
 		SpecJSON:             specJSON,
 		SystemID:             item.SystemID,
@@ -1700,17 +1717,18 @@ func (s *OrderService) handleEmergencyRenew(ctx context.Context, item domain.Ord
 func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, task *domain.ResizeTask, submit bool) error {
 	ctx = WithAutomationLogContext(ctx, item.OrderID, item.ID)
 	var payload struct {
-		VPSID           int64    `json:"vps_id"`
-		Spec            CartSpec `json:"spec"`
-		TargetPackageID int64    `json:"target_package_id"`
-		TargetMonthly   *int64   `json:"target_monthly"`
-		TargetCPU       int      `json:"target_cpu"`
-		TargetMemGB     int      `json:"target_mem_gb"`
-		TargetDiskGB    int      `json:"target_disk_gb"`
-		TargetBWMbps    int      `json:"target_bw_mbps"`
-		ChargeAmount    int64    `json:"charge_amount"`
-		RefundAmount    int64    `json:"refund_amount"`
-		RefundToWallet  bool     `json:"refund_to_wallet"`
+		VPSID              int64    `json:"vps_id"`
+		Spec               CartSpec `json:"spec"`
+		TargetPackageID    int64    `json:"target_package_id"`
+		TargetMonthly      *int64   `json:"target_monthly"`
+		TargetCPU          int      `json:"target_cpu"`
+		TargetMemGB        int      `json:"target_mem_gb"`
+		TargetDiskGB       int      `json:"target_disk_gb"`
+		ProviderValuesJSON *string  `json:"target_provider_values"`
+		TargetBWMbps       int      `json:"target_bw_mbps"`
+		ChargeAmount       int64    `json:"charge_amount"`
+		RefundAmount       int64    `json:"refund_amount"`
+		RefundToWallet     bool     `json:"refund_to_wallet"`
 	}
 	if err := json.Unmarshal([]byte(item.SpecJSON), &payload); err != nil {
 		return err
@@ -1731,7 +1749,7 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, 
 	mem := payload.TargetMemGB
 	disk := payload.TargetDiskGB
 	bw := payload.TargetBWMbps
-	if cpu <= 0 || mem <= 0 || bw <= 0 || disk <= 0 || (submit && disk < inst.DiskGB) {
+	if cpu <= 0 || mem <= 0 || bw <= 0 || disk <= 0 {
 		return ErrInvalidInput
 	}
 	req := AutomationElasticUpdateRequest{HostID: hostID}
@@ -1758,6 +1776,27 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, 
 	if pkg.GoodsTypeID > 0 && inst.GoodsTypeID > 0 && pkg.GoodsTypeID != inst.GoodsTypeID {
 		return ErrInvalidInput
 	}
+	profile, err := appshared.Profile(ctx, cli)
+	if err != nil {
+		return err
+	}
+	old, _ := appshared.Snapshot(inst.SpecJSON)
+	next := old
+	if payload.ProviderValuesJSON != nil {
+		next = appshared.Values(*payload.ProviderValuesJSON)
+	}
+	if submit {
+		if err = appshared.CheckDisk(profile, inst.DiskGB, disk); err != nil {
+			return err
+		}
+		if err = appshared.CheckPlan(profile, next, disk); err != nil {
+			return err
+		}
+		if err = profile.Check(old, next, profile.Shrink); err != nil {
+			return err
+		}
+	}
+	req.ProviderValuesJSON = appshared.WireValues(profile, next)
 	if err := s.verifyResize(ctx, task, cli, req, submit); err != nil {
 		return err
 	}
@@ -1776,7 +1815,11 @@ func (s *OrderService) handleResize(ctx context.Context, item domain.OrderItem, 
 			int64(payload.Spec.AddDiskGB)*plan.UnitDisk +
 			int64(payload.Spec.AddBWMbps)*plan.UnitBW
 	}
-	inst.SpecJSON = mergeSpecJSON(inst.SpecJSON, payload.Spec)
+	inst.SpecJSON = appshared.ReplaceValues(mergeSpecJSON(inst.SpecJSON, payload.Spec), profile, next)
+	inst.BandwidthMB = appshared.EffectiveBandwidth(req.ProviderValuesJSON, bw)
+	if n, ok := profile.Resolve(next)["port_count"].(float64); ok {
+		inst.PortNum = int(n)
+	}
 	if payload.TargetMonthly != nil {
 		inst.MonthlyPrice = *payload.TargetMonthly
 	}
@@ -2264,7 +2307,7 @@ func (s *OrderService) buildVPSLocalSnapshot(ctx context.Context, userID int64, 
 	return snap
 }
 
-func (s *OrderService) ensureProvisioningInstance(ctx context.Context, order domain.Order, item domain.OrderItem, hostID int64, hostName, sysPwd, vncPwd string, expireAt time.Time) error {
+func (s *OrderService) ensureProvisioningInstance(ctx context.Context, order domain.Order, item domain.OrderItem, hostID int64, hostName, sysPwd, vncPwd string, expireAt time.Time, req AutomationCreateHostRequest) error {
 	if s.vps == nil {
 		return nil
 	}
@@ -2309,6 +2352,8 @@ func (s *OrderService) ensureProvisioningInstance(ctx context.Context, order dom
 		return err
 	}
 	snap := s.buildVPSLocalSnapshot(ctx, order.UserID, item)
+	snap.PortNum = req.PortNum
+	snap.BandwidthMB = appshared.EffectiveBandwidth(req.ProviderValuesJSON, snap.BandwidthMB)
 	inst = domain.VPSInstance{
 		UserID:               order.UserID,
 		OrderItemID:          item.ID,

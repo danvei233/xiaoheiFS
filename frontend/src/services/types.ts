@@ -253,6 +253,11 @@ export interface PackageCapabilities {
 }
 
 export interface GoodsTypeCapabilities {
+  provider_unavailable?: boolean;
+  disabled?: string[];
+  disabled_protocols?: string[];
+  automation?: { features: string[]; port_mapping_protocols?: string[] };
+  provider?: { fields: Array<{ key: string; name: string; group?: string; type: string; change: string; default?: unknown; description?: string; options?: string[]; min?: number; max?: number }>; disabled?: string[]; disabled_protocols?: string[]; disk_fixed?: boolean };
   goods_type_id?: number;
   resize_enabled?: boolean;
   refund_enabled?: boolean;

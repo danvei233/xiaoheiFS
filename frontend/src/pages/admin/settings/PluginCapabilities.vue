@@ -3,6 +3,8 @@ import { portProtocols, protocolLabel } from '@/components/instances/portProtoco
 import { computed } from 'vue';
 const props = defineProps<{ data: unknown }>();
 const labels: Record<string, string> = {
+  provider_schema: '套餐高级参数',
+  disk_shrink: '允许磁盘缩容',
   payment: '支付',
   automation: '云服务器管理',
   kyc: '实名认证',

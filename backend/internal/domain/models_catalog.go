@@ -65,6 +65,7 @@ type PackageQuotas struct {
 }
 
 type Package struct {
+	ProviderValues       string `json:"-"`
 	Quotas               *PackageQuotas
 	ID                   int64
 	GoodsTypeID          int64
