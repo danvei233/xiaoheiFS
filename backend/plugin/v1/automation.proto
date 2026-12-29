@@ -232,6 +232,8 @@ message AutomationPortMapping {
   // sport (public port) is provider-specific and may be a range (e.g. "20000-20010").
   string sport = 3;
   int64 dport = 4;
+  // tcp, udp or tcp+udp. Empty preserves the provider default.
+  string protocol = 5;
 }
 
 message ListPortMappingsRequest { int64 instance_id = 1; }
@@ -241,6 +243,8 @@ message AddPortMappingRequest {
   string name = 2;
   string sport = 3;
   int64 dport = 4;
+  // tcp, udp or tcp+udp. Empty preserves the provider default.
+  string protocol = 5;
 }
 message DeletePortMappingRequest { int64 instance_id = 1; int64 mapping_id = 2; }
 message FindPortCandidatesRequest { int64 instance_id = 1; string keywords = 2; }

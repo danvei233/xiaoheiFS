@@ -16,9 +16,10 @@ func TestValidateManifestConsistencyCatalogReadonlyMatch(t *testing.T) {
 		Version:  "1.0.0",
 	}
 	jsonM.Capabilities.Automation = &struct {
-		Features           []string          `json:"features"`
-		NotSupportedReason map[string]string `json:"not_supported_reasons,omitempty"`
-		CatalogReadonly    bool              `json:"catalog_readonly,omitempty"`
+		Features             []string          `json:"features"`
+		NotSupportedReason   map[string]string `json:"not_supported_reasons,omitempty"`
+		PortMappingProtocols []string          `json:"port_mapping_protocols,omitempty"`
+		CatalogReadonly      bool              `json:"catalog_readonly,omitempty"`
 	}{
 		Features:        []string{"catalog_sync"},
 		CatalogReadonly: true,
@@ -46,9 +47,10 @@ func TestValidateManifestConsistencyCatalogReadonlyMismatch(t *testing.T) {
 		Version:  "1.0.0",
 	}
 	jsonM.Capabilities.Automation = &struct {
-		Features           []string          `json:"features"`
-		NotSupportedReason map[string]string `json:"not_supported_reasons,omitempty"`
-		CatalogReadonly    bool              `json:"catalog_readonly,omitempty"`
+		Features             []string          `json:"features"`
+		NotSupportedReason   map[string]string `json:"not_supported_reasons,omitempty"`
+		PortMappingProtocols []string          `json:"port_mapping_protocols,omitempty"`
+		CatalogReadonly      bool              `json:"catalog_readonly,omitempty"`
 	}{
 		Features:        []string{"catalog_sync"},
 		CatalogReadonly: true,

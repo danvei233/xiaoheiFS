@@ -187,6 +187,9 @@ func validateManifestConsistency(jsonM Manifest, grpcM *pluginv1.Manifest) error
 				return fmt.Errorf("manifest mismatch: automation.features")
 			}
 		}
+		if !validPortProtocols(jsonM.Capabilities.Automation.PortMappingProtocols, grpcM.Automation) {
+			return fmt.Errorf("manifest mismatch: automation.port_mapping_protocols")
+		}
 		jReasons := normalizeAutomationNotSupportedReasons(jsonM.Capabilities.Automation.NotSupportedReason)
 		gReasons := grpcM.Automation.GetNotSupportedReasons()
 		if len(jReasons) != len(gReasons) {
@@ -354,7 +357,7 @@ func (r *Runtime) startAt(ctx context.Context, k, category, pluginID, instanceID
 			client.Kill()
 			return nil, fmt.Errorf("invalid automation client")
 		}
-		automation = c
+		automation = &protocolClient{AutomationServiceClient: c, protocols: slices.Clone(manifest.Automation.PortMappingProtocols)}
 	}
 
 	ctxi, cancelInit := context.WithTimeout(ctx, 10*time.Second)

@@ -169,7 +169,7 @@ func toVPSAutomationCapabilityDTO(cap *appshared.PluginAutomationCapability) *VP
 		}
 		reasons[key] = v
 	}
-	out := &VPSAutomationCapabilityDTO{Features: features}
+	out := &VPSAutomationCapabilityDTO{Features: features, PortMappingProtocols: slices.Clone(cap.PortMappingProtocols)}
 	if len(reasons) > 0 {
 		out.NotSupportedReasons = reasons
 	}
@@ -216,7 +216,7 @@ func (h *Handler) resolveVPSAutomationCapabilityStatic(c *gin.Context, inst doma
 			continue
 		}
 		features := item.Capabilities.Capabilities.Automation
-		if pluginID == "mofang_openapi" && gt.AutomationConfigCipher != "" {
+		if (pluginID == "mofang_openapi" || pluginID == "mofang_cloud") && gt.AutomationConfigCipher != "" {
 			features, err = h.goodsTypes.Capabilities(gt, item.Enabled)
 			if err != nil {
 				return nil
@@ -339,6 +339,9 @@ func mergeAutomationCapabilities(staticCap *VPSAutomationCapabilityDTO, dynamicC
 	sort.Strings(outFeatures)
 
 	out := &VPSAutomationCapabilityDTO{Features: outFeatures}
+	if staticCap != nil && slices.Contains(outFeatures, "port_mapping") {
+		out.PortMappingProtocols = slices.Clone(staticCap.PortMappingProtocols)
+	}
 	if len(reasons) > 0 {
 		out.NotSupportedReasons = reasons
 	}
@@ -447,6 +450,9 @@ func (h *Handler) applyPackageCapabilityPolicy(c *gin.Context, inst domain.VPSIn
 	}
 	sort.Strings(outFeatures)
 	out := &VPSAutomationCapabilityDTO{Features: outFeatures}
+	if slices.Contains(outFeatures, "port_mapping") {
+		out.PortMappingProtocols = slices.Clone(cap.PortMappingProtocols)
+	}
 	if len(reasons) > 0 {
 		out.NotSupportedReasons = reasons
 	}

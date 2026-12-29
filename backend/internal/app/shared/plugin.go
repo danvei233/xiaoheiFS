@@ -25,9 +25,10 @@ type PluginKYCCapability struct {
 }
 
 type PluginAutomationCapability struct {
-	Features            []string          `json:"features"`
-	NotSupportedReasons map[string]string `json:"not_supported_reasons,omitempty"`
-	CatalogReadonly     bool              `json:"catalog_readonly,omitempty"`
+	Features             []string          `json:"features"`
+	NotSupportedReasons  map[string]string `json:"not_supported_reasons,omitempty"`
+	PortMappingProtocols []string          `json:"port_mapping_protocols,omitempty"`
+	CatalogReadonly      bool              `json:"catalog_readonly,omitempty"`
 }
 
 type PluginCapabilities struct {

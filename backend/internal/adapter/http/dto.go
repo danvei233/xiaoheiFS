@@ -335,8 +335,9 @@ type VPSCapabilitiesDTO struct {
 }
 
 type VPSAutomationCapabilityDTO struct {
-	Features            []string          `json:"features"`
-	NotSupportedReasons map[string]string `json:"not_supported_reasons,omitempty"`
+	PortMappingProtocols []string          `json:"port_mapping_protocols,omitempty"`
+	Features             []string          `json:"features"`
+	NotSupportedReasons  map[string]string `json:"not_supported_reasons,omitempty"`
 }
 
 type OrderEventDTO struct {

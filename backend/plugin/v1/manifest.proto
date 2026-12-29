@@ -40,6 +40,9 @@ message AutomationCapability {
 
   // Catalog data is plugin-managed and should be treated as read-only in admin UI.
   bool catalog_readonly = 3;
+
+  // Explicit selections for port_mapping. Empty means provider default only.
+  repeated string port_mapping_protocols = 4;
 }
 
 message Manifest {

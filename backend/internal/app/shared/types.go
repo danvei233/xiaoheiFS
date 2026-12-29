@@ -322,10 +322,11 @@ type AutomationFirewallRuleCreate struct {
 }
 
 type AutomationPortMappingCreate struct {
-	HostID int64
-	Name   string
-	Sport  string
-	Dport  int64
+	Protocol string
+	HostID   int64
+	Name     string
+	Sport    string
+	Dport    int64
 }
 
 type AutomationClient interface {

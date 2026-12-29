@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	appports "xiaoheiplay/internal/app/ports"
@@ -76,6 +77,22 @@ func (m *Manager) GoodsCapabilities(gt domain.GoodsType, enabled bool) (*appshar
 	manifest, err := ReadManifest(m.PluginDir(automationCategory, gt.AutomationPluginID))
 	if err != nil {
 		return nil, err
+	}
+	if gt.AutomationPluginID == "mofang_cloud" {
+		cfg, err := m.decryptConfig(gt.AutomationConfigCipher)
+		if err != nil {
+			return nil, err
+		}
+		var mode struct {
+			API string `json:"api_mode"`
+		}
+		if json.Unmarshal([]byte(cfg), &mode) != nil {
+			return nil, domain.ErrInvalidInput
+		}
+		if cap := manifest.Capabilities.Automation; cap != nil && (mode.API != "legacy" || !enabled) {
+			cap.PortMappingProtocols = nil
+			cap.Features = slices.DeleteFunc(cap.Features, func(v string) bool { return v == "port_mapping" })
+		}
 	}
 	if gt.AutomationPluginID == "mofang_openapi" {
 		cfg, err := m.decryptConfig(gt.AutomationConfigCipher)

@@ -15,6 +15,8 @@ var (
 	ErrGoodsConfigChanged             = errors.New("商品类型的对接配置已变更，请刷新后重试")
 )
 
+var ErrPortProtocolUnsupported = errors.New("当前插件不支持所选端口协议，请刷新后重试")
+
 var (
 	ErrCopyrightRequired = errors.New("版权信息不能为空")
 	ErrCopyrightTooLong  = errors.New("版权信息不能超过200字")

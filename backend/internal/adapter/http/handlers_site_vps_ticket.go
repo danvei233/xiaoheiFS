@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,9 @@ import (
 
 // Plugin transport errors can contain upstream URLs, headers and entire HTTP traces.
 func userOperationError(err error) string {
+	if errors.Is(err, domain.ErrPortProtocolUnsupported) {
+		return domain.ErrPortProtocolUnsupported.Error()
+	}
 	if errors.Is(err, domain.ErrConflict) {
 		return "已有任务在处理或等待核实，请先查看实例任务"
 	}
@@ -710,10 +714,18 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrInvalidBody.Error()})
 			return
 		}
+		if payload.Protocol != "" {
+			cap := h.resolveVPSAutomationCapability(c, inst)
+			if cap == nil || !slices.Contains(cap.PortMappingProtocols, payload.Protocol) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": domain.ErrPortProtocolUnsupported.Error()})
+				return
+			}
+		}
 		req := appshared.AutomationPortMappingCreate{
-			Name:  strings.TrimSpace(payload.Name),
-			Sport: payload.Sport.String(),
-			Dport: int64(payload.Dport),
+			Protocol: payload.Protocol,
+			Name:     strings.TrimSpace(payload.Name),
+			Sport:    payload.Sport.String(),
+			Dport:    int64(payload.Dport),
 		}
 		if err := h.vpsSvc.AddPortMapping(c, inst, req); err != nil {
 			status := http.StatusBadRequest
@@ -730,9 +742,10 @@ func (h *Handler) VPSPortMappings(c *gin.Context) {
 }
 
 type portMappingPayload struct {
-	Name  string      `json:"name"`
-	Sport mappingPort `json:"sport" validate:"omitempty,min=1,max=65535"`
-	Dport mappingPort `json:"dport" validate:"required,min=1,max=65535"`
+	Protocol string      `json:"protocol" validate:"omitempty,oneof=tcp udp tcp+udp"`
+	Name     string      `json:"name"`
+	Sport    mappingPort `json:"sport" validate:"omitempty,min=1,max=65535"`
+	Dport    mappingPort `json:"dport" validate:"required,min=1,max=65535"`
 }
 
 // Older clients send quoted ports. An omitted or blank external port requests

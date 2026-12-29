@@ -1,4 +1,5 @@
 <script setup>
+import { mappingPayload, portProtocols, protocolLabel } from './portProtocols';
 import { mappedAddress } from './telemetry';
 import InfoHint from '@/components/InfoHint.vue';
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
@@ -42,13 +43,14 @@ const query = ref(''),
   dialog = ref(''),
   row = ref({}),
   error = ref('');
-const fields = fw
+const protocols = computed(() => portProtocols(props.v.capabilities?.automation?.port_mapping_protocols));
+const fields = computed(() => fw
   ? ['方向', '协议', '策略', '端口', 'IP 地址', '优先级']
   : ports
-    ? ['服务名称', '外网地址', '外网端口', '内网端口', '类型']
+    ? ['服务名称', '外网地址', '外网端口', '内网端口', ...(protocols.value.length ? ['协议'] : []), '类型']
     : disk
       ? [props.title + ' ID', '名称', '状态', '创建时间']
-      : ['操作内容', '操作时间'];
+      : ['操作内容', '操作时间']);
 const snapshotBackupStateMeta = (state) => {
   switch (Number(state)) {
     case 1:
@@ -80,6 +82,7 @@ const normalizeFirewallRule = (item) => ({
 const normalizePortMapping = (item) => ({
   id: item.id ?? item.ID ?? item.port_id ?? item.PortID,
   name: item.name ?? item.Name ?? item.remark ?? '',
+  protocol: item.protocol ?? item.Protocol,
   sport: item.sport ?? item.Sport ?? item.source_port ?? item.SourcePort ?? '',
   dport: item.dport ?? item.Dport ?? item.target_port ?? item.TargetPort ?? '',
   api_url: item.api_url ?? item.apiUrl ?? item.ApiUrl ?? '',
@@ -172,6 +175,7 @@ function cells(r) {
       mappedAddress(r.api_url, props.v.ip, r.sport),
       r.sport,
       r.dport,
+      ...(protocols.value.length ? [protocolLabel(r.protocol)] : []),
       Number(r.sys) === 2 ? '系统创建' : '自定义',
     ];
   if (disk) return [r.id, r.name, r.state_label, formatTime(r.created_at)];
@@ -224,7 +228,7 @@ function open(a, r) {
     r ||
     (fw
       ? { direction: 'In', protocol: 'tcp', method: 'allowed', port: '', priority: 100, ip: '0.0.0.0' }
-      : { name: '', sport: '', dport: '' });
+      : { name: '', sport: '', dport: '', protocol: protocols.value[0] });
   if (ports && a === '添加') {
     portCandidates.value = [];
     searchPorts();
@@ -242,6 +246,10 @@ async function save() {
       return;
     }
     if (ports) {
+      if (item.protocol ? !protocols.value.includes(item.protocol) : protocols.value.length > 0) {
+        error.value = '可用协议已变化，请重新打开添加窗口';
+        return;
+      }
       const valid = (value) => /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
       if (!valid(item.dport.trim())) {
         error.value = '内网端口请输入 1 到 65535 的整数';
@@ -260,7 +268,7 @@ async function save() {
     else if (action === '恢复') await restore(id, item.id);
     else if (disk) await createResource(id);
     else if (fw) await createResource(id, { ...item, priority: Number(item.priority) });
-    else await createResource(id, { name: item.name, sport: item.sport.trim(), dport: Number(item.dport) });
+    else await createResource(id, mappingPayload(item));
     emit('submitted', action + props.title);
     message.success(action + props.title + '请求已提交');
     query.value = dialog.value = '';
@@ -364,6 +372,11 @@ defineExpose({ reload });
               :maxlength="INPUT_LIMITS.PORT_MAPPING_NAME"
               placeholder="可选"
           /></label>
+          <label v-if="protocols.length">协议
+            <select v-model="row.protocol" aria-label="端口协议">
+              <option v-for="protocol in protocols" :key="protocol" :value="protocol">{{ protocolLabel(protocol) }}</option>
+            </select>
+          </label>
           <label
             >外网端口<TInput v-model="row.sport" placeholder="留空自动分配" @change="searchPorts"
           /></label>

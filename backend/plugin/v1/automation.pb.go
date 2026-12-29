@@ -2294,8 +2294,10 @@ type AutomationPortMapping struct {
 	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// sport (public port) is provider-specific and may be a range (e.g. "20000-20010").
-	Sport         string `protobuf:"bytes,3,opt,name=sport,proto3" json:"sport,omitempty"`
-	Dport         int64  `protobuf:"varint,4,opt,name=dport,proto3" json:"dport,omitempty"`
+	Sport string `protobuf:"bytes,3,opt,name=sport,proto3" json:"sport,omitempty"`
+	Dport int64  `protobuf:"varint,4,opt,name=dport,proto3" json:"dport,omitempty"`
+	// tcp, udp or tcp+udp. Empty preserves the provider default.
+	Protocol      string `protobuf:"bytes,5,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2356,6 +2358,13 @@ func (x *AutomationPortMapping) GetDport() int64 {
 		return x.Dport
 	}
 	return 0
+}
+
+func (x *AutomationPortMapping) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
 }
 
 type ListPortMappingsRequest struct {
@@ -2447,11 +2456,13 @@ func (x *ListPortMappingsResponse) GetItems() []*AutomationPortMapping {
 }
 
 type AddPortMappingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	InstanceId    int64                  `protobuf:"varint,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Sport         string                 `protobuf:"bytes,3,opt,name=sport,proto3" json:"sport,omitempty"`
-	Dport         int64                  `protobuf:"varint,4,opt,name=dport,proto3" json:"dport,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	InstanceId int64                  `protobuf:"varint,1,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Sport      string                 `protobuf:"bytes,3,opt,name=sport,proto3" json:"sport,omitempty"`
+	Dport      int64                  `protobuf:"varint,4,opt,name=dport,proto3" json:"dport,omitempty"`
+	// tcp, udp or tcp+udp. Empty preserves the provider default.
+	Protocol      string `protobuf:"bytes,5,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2512,6 +2523,13 @@ func (x *AddPortMappingRequest) GetDport() int64 {
 		return x.Dport
 	}
 	return 0
+}
+
+func (x *AddPortMappingRequest) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
 }
 
 type DeletePortMappingRequest struct {
@@ -3944,23 +3962,25 @@ const file_plugin_v1_automation_proto_rawDesc = "" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\"/\n" +
 	"\x12GetMonitorResponse\x12\x19\n" +
-	"\braw_json\x18\x01 \x01(\tR\arawJson\"g\n" +
+	"\braw_json\x18\x01 \x01(\tR\arawJson\"\x83\x01\n" +
 	"\x15AutomationPortMapping\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05sport\x18\x03 \x01(\tR\x05sport\x12\x14\n" +
-	"\x05dport\x18\x04 \x01(\x03R\x05dport\":\n" +
+	"\x05dport\x18\x04 \x01(\x03R\x05dport\x12\x1a\n" +
+	"\bprotocol\x18\x05 \x01(\tR\bprotocol\":\n" +
 	"\x17ListPortMappingsRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\"R\n" +
 	"\x18ListPortMappingsResponse\x126\n" +
-	"\x05items\x18\x01 \x03(\v2 .plugin.v1.AutomationPortMappingR\x05items\"x\n" +
+	"\x05items\x18\x01 \x03(\v2 .plugin.v1.AutomationPortMappingR\x05items\"\x94\x01\n" +
 	"\x15AddPortMappingRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05sport\x18\x03 \x01(\tR\x05sport\x12\x14\n" +
-	"\x05dport\x18\x04 \x01(\x03R\x05dport\"Z\n" +
+	"\x05dport\x18\x04 \x01(\x03R\x05dport\x12\x1a\n" +
+	"\bprotocol\x18\x05 \x01(\tR\bprotocol\"Z\n" +
 	"\x18DeletePortMappingRequest\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x1d\n" +

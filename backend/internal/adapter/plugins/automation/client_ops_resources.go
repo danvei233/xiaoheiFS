@@ -190,10 +190,11 @@ func (c *PluginInstanceClient) ListPortMappings(ctx context.Context, hostID int6
 	out := make([]appshared.AutomationPortMapping, 0, len(resp.GetItems()))
 	for _, it := range resp.GetItems() {
 		out = append(out, appshared.AutomationPortMapping{
-			"id":    it.GetId(),
-			"name":  it.GetName(),
-			"sport": it.GetSport(),
-			"dport": it.GetDport(),
+			"id":       it.GetId(),
+			"name":     it.GetName(),
+			"sport":    it.GetSport(),
+			"protocol": it.GetProtocol(),
+			"dport":    it.GetDport(),
 		})
 	}
 	return out, nil
@@ -201,6 +202,7 @@ func (c *PluginInstanceClient) ListPortMappings(ctx context.Context, hostID int6
 
 func (c *PluginInstanceClient) AddPortMapping(ctx context.Context, req appshared.AutomationPortMappingCreate) error {
 	pb := &pluginv1.AddPortMappingRequest{
+		Protocol:   req.Protocol,
 		InstanceId: req.HostID,
 		Name:       req.Name,
 		Sport:      req.Sport,

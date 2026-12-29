@@ -60,3 +60,26 @@ func TestApplyPackageCapabilityPolicy_ResizeRefundRequirePluginFeature(t *testin
 		t.Fatalf("expected refund enabled when plugin feature present")
 	}
 }
+
+func TestPortMappingProtocolsFollowFeaturePolicy(t *testing.T) {
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	h := &Handler{}
+	inst := domain.VPSInstance{ID: 23, GoodsTypeID: 1}
+	decl := &VPSAutomationCapabilityDTO{Features: []string{"lifecycle", "port_mapping"}, PortMappingProtocols: []string{"tcp", "udp"}}
+	resolve := func(raw string) *VPSAutomationCapabilityDTO {
+		merged := mergeAutomationCapabilities(decl, parseDynamicAutomationCapability(raw))
+		return h.applyPackageCapabilityPolicy(ctx, inst, merged)
+	}
+	got := resolve(`{"capabilities":{"automation":{"add_features":["monitor"],"port_mapping_protocols":["tcp+udp"]}}}`)
+	if len(got.PortMappingProtocols) != 2 || got.PortMappingProtocols[1] != "udp" {
+		t.Fatalf("lost or replaced signed protocols: %+v", got)
+	}
+	got.PortMappingProtocols[1] = "tcp+udp"
+	if decl.PortMappingProtocols[1] != "udp" {
+		t.Fatal("mutated shared plugin declaration")
+	}
+	got = resolve(`{"capabilities":{"automation":{"disabled_features":["port_mapping"]}}}`)
+	if len(got.PortMappingProtocols) != 0 || featureAllowedByCapability(got, "port_mapping", false) {
+		t.Fatalf("disabled port mapping retained protocols: %+v", got)
+	}
+}

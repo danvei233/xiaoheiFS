@@ -26,9 +26,10 @@ type Manifest struct {
 			QueryResult bool `json:"query_result"`
 		} `json:"kyc,omitempty"`
 		Automation *struct {
-			Features           []string          `json:"features"`
-			NotSupportedReason map[string]string `json:"not_supported_reasons,omitempty"`
-			CatalogReadonly    bool              `json:"catalog_readonly,omitempty"`
+			Features             []string          `json:"features"`
+			NotSupportedReason   map[string]string `json:"not_supported_reasons,omitempty"`
+			PortMappingProtocols []string          `json:"port_mapping_protocols,omitempty"`
+			CatalogReadonly      bool              `json:"catalog_readonly,omitempty"`
 		} `json:"automation,omitempty"`
 	} `json:"capabilities"`
 }

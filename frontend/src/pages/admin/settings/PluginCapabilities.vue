@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { portProtocols, protocolLabel } from '@/components/instances/portProtocols';
 import { computed } from 'vue';
 const props = defineProps<{ data: unknown }>();
 const labels: Record<string, string> = {
@@ -40,6 +41,7 @@ const groups = computed(() =>
     const available: string[] = [],
       limits: Record<string, string> = {};
     for (const [k, v] of Object.entries(group || {})) {
+      if (k === 'port_mapping_protocols') continue;
       if (Array.isArray(v)) available.push(...v.filter((x) => typeof x === 'string'));
       if (v === true) available.push(k);
       if (v === false) limits[k] = '当前版本不支持';
@@ -50,7 +52,8 @@ const groups = computed(() =>
             : String(detail);
         }
     }
-    return { key, available, limits };
+    const protocols = portProtocols(group?.port_mapping_protocols).map(protocolLabel);
+    return { key, available, limits, protocols };
   }),
 );
 </script>
@@ -60,6 +63,7 @@ const groups = computed(() =>
     <ul>
       <li v-for="k in group.available" :key="k">{{ label(k) }}</li>
     </ul>
+    <p v-if="group.protocols.length"><b>端口映射协议</b> · {{ group.protocols.join('、') }}</p>
     <p v-for="(reason, k) in group.limits" :key="k">
       <b>{{ label(k) }}</b> · {{ reason }}
     </p>
