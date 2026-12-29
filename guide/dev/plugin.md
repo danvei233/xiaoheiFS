@@ -55,3 +55,24 @@ tar -tzf ../build/demo-sms.tar.gz
 | `Health` | 快速返回状态、简短信息和毫秒时间戳，避免每次心跳都产生计费请求 |
 
 宿主实现可查 `backend/internal/adapter/plugins/core/` 下的 `install.go`、`runtime.go` 和 `manager.go`。涉及业务操作时继续看 [业务接口与联调](./rpc)。
+
+## 声明 NAT 端口协议
+
+支持用户选择协议时，在插件的 `manifest.json` 中列出实际支持的选项。例如：
+
+```json
+{
+  "capabilities": {
+    "automation": {
+      "features": ["port_mapping"],
+      "port_mapping_protocols": ["tcp", "udp", "tcp+udp"]
+    }
+  }
+}
+```
+
+在 `GetManifest` 返回的 `AutomationCapability.port_mapping_protocols` 中按相同顺序声明相同的值。只支持其中一部分就只列这一部分。`tcp+udp` 代表一次请求创建一条双协议规则，必须单独声明。主控不会根据 TCP 和 UDP 两项推断双协议可用。
+
+- 创建端口时读取 `AddPortMappingRequest.protocol`。空字符串沿用原默认行为。收到不支持的非空值应拒绝请求，不能替用户切换协议。
+- 查询时在每条 `AutomationPortMapping.protocol` 返回同样的小写值。查不到时留空，保留原始服务名称。
+- 旧插件不声明此字段时，页面保留原表单，不发送协议参数。需要支持协议选择时，请同时更新主控、插件及客户端。旧主控可能忽略新增字段。

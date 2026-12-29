@@ -99,3 +99,52 @@ func TestLegacyEmptyResizeResponse(t *testing.T) {
 		}
 	}
 }
+
+func TestMappingProtocols(t *testing.T) {
+	var posted []string
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /v1/login":
+			fmt.Fprint(w, `"session"`)
+		case "GET /v1/clouds/41/nat_acl":
+			fmt.Fprint(w, `{"nat_host_ip":"192.0.2.1","data":[{"id":1,"name":"dns","int_port":22,"ext_port":41001,"protocol":2},{"id":2,"name":"service","int_port":22,"ext_port":41002,"protocol":"3"},{"id":3,"name":"web","int_port":80,"ext_port":41003,"protocol":1}]}`)
+		case "POST /v1/clouds/41/nat_acl":
+			posted = append(posted, r.FormValue("protocol"))
+			w.WriteHeader(201)
+		default:
+			t.Errorf("unexpected %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer h.Close()
+	s := &server{}
+	ctx := t.Context()
+	if _, err := s.Init(ctx, &p.InitRequest{ConfigJson: fmt.Sprintf(`{"base_url":%q,"api_mode":"legacy","account":"qa","secret":"test","network_mode":"nat","client_id":6}`, h.URL)}); err != nil {
+		t.Fatal(err)
+	}
+	manifest, _ := s.GetManifest(ctx, &p.Empty{})
+	if strings.Join(manifest.GetAutomation().GetPortMappingProtocols(), ",") != "tcp,udp,tcp+udp" {
+		t.Fatal("missing declaration")
+	}
+	for _, proto := range []string{"", "tcp", "udp", "tcp+udp", "sctp"} {
+		_, err := s.AddPortMapping(ctx, &p.AddPortMappingRequest{InstanceId: 41, Dport: 22, Protocol: proto})
+		if (err != nil) != (proto == "sctp") {
+			t.Errorf("%q: %v", proto, err)
+		}
+	}
+	if strings.Join(posted, ",") != "1,1,2,3" {
+		t.Fatal(posted)
+	}
+	rules, err := s.ListPortMappings(ctx, &p.ListPortMappingsRequest{InstanceId: 41})
+	if err != nil || len(rules.Items) != 3 {
+		t.Fatal(err)
+	}
+	for i, v := range []string{"udp", "tcp+udp", "tcp"} {
+		if rules.Items[i].Protocol != v {
+			t.Fatal(rules)
+		}
+	}
+	if rules.Items[0].Name != "dns" {
+		t.Fatal("UDP must not change the name")
+	}
+}

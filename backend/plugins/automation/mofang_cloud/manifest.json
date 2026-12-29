@@ -1,7 +1,7 @@
 {
   "plugin_id": "mofang_cloud",
   "name": "魔方云 · DCIMS / Legacy",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "直连魔方云主控，分配服务器、装机与电源管理",
   "binaries": {
     "windows_amd64": "bin/windows_amd64/plugin.exe",
@@ -27,7 +27,12 @@
         "backup": "魔方云两种模式没有统一的此项接口",
         "snapshot": "魔方云两种模式没有统一的此项接口",
         "firewall": "魔方云两种模式没有统一的此项接口"
-      }
+      },
+      "port_mapping_protocols": [
+        "tcp",
+        "udp",
+        "tcp+udp"
+      ]
     }
   }
 }

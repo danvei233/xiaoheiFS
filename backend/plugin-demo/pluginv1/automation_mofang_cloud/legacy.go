@@ -29,11 +29,16 @@ func (c *client) mappings(ctx context.Context, id int64) (*p.ListPortMappingsRes
 		if number(row, "id") <= 0 {
 			continue
 		}
-		name := field(row, "name")
-		if number(row, "protocol") == 2 {
-			name += " (UDP)"
+		var protocol string
+		switch number(row, "protocol") {
+		case 1:
+			protocol = "tcp"
+		case 2:
+			protocol = "udp"
+		case 3:
+			protocol = "tcp+udp"
 		}
-		out.Items = append(out.Items, &p.AutomationPortMapping{Id: number(row, "id"), Name: name, Sport: field(row, "ext_port"), Dport: number(row, "int_port")})
+		out.Items = append(out.Items, &p.AutomationPortMapping{Id: number(row, "id"), Name: field(row, "name"), Protocol: protocol, Sport: field(row, "ext_port"), Dport: number(row, "int_port")})
 	}
 	return out, field(m, "nat_host_ip"), nil
 }
@@ -59,7 +64,18 @@ func (s *server) AddPortMapping(ctx context.Context, r *p.AddPortMappingRequest)
 			return nil, fmt.Errorf("外部端口请留空自动分配或填单个有效端口")
 		}
 	}
-	_, e = c.host(ctx, "POST", r.InstanceId, "/nat_acl", object{"name": r.Name, "int_port": r.Dport, "ext_port": port, "protocol": 1})
+	var protocol int
+	switch r.Protocol {
+	case "", "tcp":
+		protocol = 1
+	case "udp":
+		protocol = 2
+	case "tcp+udp":
+		protocol = 3
+	default:
+		return nil, fmt.Errorf("不支持的 NAT 协议")
+	}
+	_, e = c.host(ctx, "POST", r.InstanceId, "/nat_acl", object{"name": r.Name, "int_port": r.Dport, "ext_port": port, "protocol": protocol})
 	return success(e)
 }
 func (s *server) DeletePortMapping(ctx context.Context, r *p.DeletePortMappingRequest) (*p.OperationResult, error) {
@@ -111,7 +127,7 @@ func (c *client) legacyDetails(ctx context.Context, h object, info *p.Automation
 		port = int64(c.cfg.Port)
 	}
 	for _, v := range rules.Items {
-		if v.Dport == port && !strings.HasSuffix(v.Name, " (UDP)") {
+		if v.Dport == port && (v.Protocol == "tcp" || v.Protocol == "tcp+udp" || v.Protocol == "") {
 			if n, e := strconv.ParseUint(v.Sport, 10, 16); e == nil && n > 0 {
 				info.RemoteIp = net.JoinHostPort(addr, v.Sport)
 				return
