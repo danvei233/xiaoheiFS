@@ -852,14 +852,14 @@ const submitDelete = async () => {
   deleteOpen.value = false;
 };
 
-const editSchema=ref<any>(null);
-const values=ref<Record<string,any>>({});
+const editSchema = ref(null);
+const values = ref({});
 const openEdit = (record) => {
   editSchema.value=null;
   values.value={...record.provider_values};
   if(record.goods_type_id) getGoodsTypeCapabilities(record.goods_type_id).then(res=>{
     if(activeRecord.value?.id===record.id && !res.data.provider_unavailable) editSchema.value=res.data.provider;
-  }).catch(()=>{editSchema.value=null;});
+  }).catch(()=>{if (activeRecord.value?.id === record.id) editSchema.value=null;});
   activeRecord.value = record;
   editForm.sync_mode = "local";
   editForm.package_id = record.package_id ?? record.PackageID ?? 0;
