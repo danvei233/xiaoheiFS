@@ -11,3 +11,12 @@ test('custom admin prefix, list + detail pages and unknown paths', () => {
   assert.equal(adminPage('/newPath/probes/13?').id, '');
   assert.equal(adminPage('/newPath/').key, '');
 });
+
+test('instance actions follow capabilities without printing administrator diagnostics to customers', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const view = await readFile(new URL('../src/pages/console/VpsDetail.vue', import.meta.url), 'utf8');
+  assert.equal(view.includes('not_supported_reasons'), false);
+  assert.equal(view.includes('当前实例不支持的功能'), false);
+  assert.ok(view.includes("supports(v.value, 'refund') && '申请退款'"));
+  assert.ok(view.includes('allowResize(v.value, site.settings)'));
+});

@@ -117,11 +117,6 @@ watch(
   },
   { flush: 'sync' },
 );
-const unsupported = computed(() =>
-  [...sections.slice(2, 6), ['resize', '变更配置'], ['refund', '退款']].filter(
-    ([key]) => !supports(v.value, key),
-  ),
-);
 const logs = ref([]), tasks = ref([]), progress = ref(), resources = ref();
 const historyRows = computed(() => [
   ...tasks.value.map(row => ({
@@ -610,12 +605,6 @@ onBeforeUnmount(() => {
       :title="tabs.find((t) => t[0] === tab)[1]"
     />
 
-    <details v-if="unsupported.length" class="yc-card limits">
-      <summary>当前实例不支持的功能</summary>
-      <p v-for="[key, label] in unsupported" :key="key">
-        {{ label }}　{{ v.capabilities?.automation?.not_supported_reasons?.[key] || '当前实例不支持该功能' }}
-      </p>
-    </details>
     <InstanceOrders ref="orders" @submitted="record" />
     <TDialog
       :visible="!!dialog"
@@ -884,13 +873,6 @@ small button:hover {
 .password-controls {
   display: flex;
   gap: 8px;
-}
-.limits {
-  font-size: 13px;
-  color: #687488;
-}
-.limits summary {
-  cursor: pointer;
 }
 .instance-name,
 dd,

@@ -87,7 +87,7 @@ func TestBundledAutomationActions(t *testing.T) {
 		{"openidc_default", true, true},
 		{"xiaohei_proxy", true, false},
 		{"mofang_openapi", true, false},
-		{"mofang_cloud", true, false},
+		{"mofang_cloud", true, true},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			m, err := ReadManifest(filepath.Join("..", "..", "..", "..", "plugins", "automation", tc.id))
@@ -102,7 +102,7 @@ func TestBundledAutomationActions(t *testing.T) {
 				"panel_login": tc.id != "mofang_cloud" && tc.id != "mofang_openapi" && tc.id != "xiaohei_proxy", "vnc": true, "reinstall": true, "reset_password": true,
 				"resize": tc.resize, "refund": tc.refund,
 			} {
-				if slices.Contains(cap.Features, action) != want {
+				if slices.Contains(cap.Features, action) != want || (want && cap.NotSupportedReasons[action] != "") {
 					t.Errorf("expected %s support = %t", action, want)
 				}
 				if !want && cap.NotSupportedReasons[action] == "" {

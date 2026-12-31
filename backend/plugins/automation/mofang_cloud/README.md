@@ -1,6 +1,6 @@
 # 魔方云主控
 
-v0.1.10 · GPL-3.0 · 官方插件
+v0.1.11 · GPL-3.0 · 官方插件
 
 直连魔方云管理端。若对方给的是财务系统的用户账号和商品 PID，请使用魔方财务插件。
 
@@ -12,6 +12,12 @@ v0.1.10 · GPL-3.0 · 官方插件
 - [独立 IPv4 云服务器，含 IP 分组](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#public-ip)
 - [DCIMS 服务器分组与装机配置](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#dcims)
 - [线路或镜像编号报错、拿不到远程地址](https://danvei233.github.io/xiaoheiFS/guide/plugins/cloud.html#troubleshooting)
+
+## 用户自助退款
+
+从 v0.1.11 起，直连魔方云的 Legacy 和 DCIMS 模式都支持申请退款。在管理台打开「售卖目录 → 商品类型 → 编辑」，检查退款开关和站点退款策略。商品类型明确关闭时，用户看不到申请入口。升级插件不会替你打开已关闭的开关。
+
+退款会删除实例。请提醒用户先备份数据。小黑财务按原有规则计算金额、处理审核和入账，插件只请求魔方云删除这台实例。删除接口报错时，不能当作退款成功。旧版主控可能先将机器移入回收站，插件不会清空回收站。这个操作不会向上游财务系统申请退款，也不改变魔方财务和小黑代理的退款限制。
 
 ## 重装后的登录端口
 
