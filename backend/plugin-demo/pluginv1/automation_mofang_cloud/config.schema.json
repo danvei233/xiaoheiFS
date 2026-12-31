@@ -15,7 +15,7 @@
  "network_mode":{"type":"string","title":"网络模式（按商品类型）","enum":["auto","public","nat"],"enumNames":["沿用原设置","独立 IPv4","VPC / NAT（无独立 IPv4，旧版接口）"],"default":"auto","description":"NAT 模式每台机器独立创建 VPC，端口配额取套餐的端口数量，忽略 IPv4 数量和 IP 分组。"},
  "ip_group":{"type":"integer","title":"IP 分组","minimum":0,"default":0},
  "ip_num":{"type":"integer","title":"IPv4 数量","minimum":0,"default":1},
- "remote_port":{"type":"integer","title":"远程端口","default":22,"minimum":1,"maximum":65535},
+ "remote_port":{"type":"integer","title":"远程端口","description":"填 22 或 3389 时随镜像自动切换。Linux 使用 22，Windows 使用 3389。其他端口按自定义值下发。","default":22,"minimum":1,"maximum":65535},
  "local_billing":{"type":"boolean","title":"仅由小黑管理到期时间（主控须无独立到期策略）","default":false},
  "timeout_sec":{"type":"integer","title":"单次请求超时（秒）","default":15,"minimum":1,"maximum":90}
  },

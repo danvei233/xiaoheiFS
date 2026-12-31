@@ -45,38 +45,38 @@ func (c *client) checkArea(ctx context.Context, line int64) error {
 	return fmt.Errorf("魔方云线路 %d 不存在、已停用或没有可用节点", line)
 }
 
-func (c *client) createIDs(ctx context.Context, r *p.CreateInstanceRequest) (int64, int64, error) {
+func (c *client) createIDs(ctx context.Context, r *p.CreateInstanceRequest) (int64, *p.AutomationImage, error) {
 	legacy := c.cfg.Mode == "legacy"
 	line, oldLine, err := c.decodeID(r.LineId, "线路", legacy)
 	if err != nil {
-		return 0, 0, err
+		return 0, nil, err
 	}
 	image, oldImage, err := c.decodeID(r.ImageId, "镜像", legacy)
 	if err != nil {
-		return 0, 0, err
+		return 0, nil, err
 	}
 	if line == 0 || r.Password == "" || !legacy && line != c.cfg.Group {
-		return 0, 0, fmt.Errorf("开通线路或密码无效")
+		return 0, nil, fmt.Errorf("开通线路或密码无效")
 	}
 	if oldLine || oldImage {
 		if err := c.checkArea(ctx, line); err != nil {
-			return 0, 0, err
+			return 0, nil, err
 		}
 	}
 	if oldImage {
 		list, err := c.images(ctx, line)
 		if err != nil {
-			return 0, 0, err
+			return 0, nil, err
 		}
 		for _, img := range list.Items {
 			if img.Id == image && strings.EqualFold(strings.TrimSpace(r.Os), strings.TrimSpace(img.Name)) {
-				return line, image, nil
+				return line, img, nil
 			}
 		}
-		return 0, 0, fmt.Errorf("历史镜像编号 %d 与魔方云启用镜像名称不匹配，请重新关联该线路的系统镜像", image)
+		return 0, nil, fmt.Errorf("历史镜像编号 %d 与魔方云启用镜像名称不匹配，请重新关联该线路的系统镜像", image)
 	}
-	image, err = c.resolveImage(ctx, line, image, r.Os)
-	return line, image, err
+	selected, err := c.resolveImage(ctx, line, image, r.Os)
+	return line, selected, err
 }
 
 // A fresh network avoids sharing an upstream client's VPC between unrelated tenants.

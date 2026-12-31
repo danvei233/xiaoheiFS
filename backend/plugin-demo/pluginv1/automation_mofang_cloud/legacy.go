@@ -122,10 +122,7 @@ func (c *client) legacyDetails(ctx context.Context, h object, info *p.Automation
 	if e != nil || net.ParseIP(addr) == nil {
 		return
 	}
-	port := number(h, "port")
-	if port <= 0 {
-		port = int64(c.cfg.Port)
-	}
+	port := int64(c.cfg.instanceLoginPort(h))
 	for _, v := range rules.Items {
 		if v.Dport == port && (v.Protocol == "tcp" || v.Protocol == "tcp+udp" || v.Protocol == "") {
 			if n, e := strconv.ParseUint(v.Sport, 10, 16); e == nil && n > 0 {

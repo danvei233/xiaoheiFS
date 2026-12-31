@@ -46,7 +46,7 @@ type server struct {
 }
 
 func (s *server) GetManifest(context.Context, *p.Empty) (*p.Manifest, error) {
-	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.9", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
+	return &p.Manifest{PluginId: "mofang_cloud", Name: "魔方云 · DCIMS / Legacy", Version: "0.1.10", Automation: &p.AutomationCapability{Features: []p.AutomationFeature{p.AutomationFeature_AUTOMATION_FEATURE_LIFECYCLE, p.AutomationFeature_AUTOMATION_FEATURE_CATALOG_SYNC, p.AutomationFeature_AUTOMATION_FEATURE_PORT_MAPPING},
 		PortMappingProtocols: []string{"tcp", "udp", "tcp+udp"},
 		NotSupportedReasons: map[int32]string{
 			int32(p.AutomationFeature_AUTOMATION_FEATURE_BACKUP):   "魔方云两种模式没有统一的此项接口",
@@ -261,7 +261,7 @@ func (c *client) images(ctx context.Context, line int64) (*p.ListImagesResponse,
 			}
 			seen[id] = true
 			typ := "linux"
-			if strings.Contains(strings.ToLower(name), "windows") {
+			if isWindowsImage(row, name, c.cfg.Mode == "legacy") {
 				typ = "windows"
 			}
 			out.Items = append(out.Items, &p.AutomationImage{Id: id, Name: name, Type: typ})
@@ -305,37 +305,37 @@ func (s *server) ListImages(ctx context.Context, r *p.ListImagesRequest) (*p.Lis
 
 // A catalog snapshot may be stale by checkout or rebuild time. Never
 // substitute a different image by name when a specific ID was supplied.
-func (c *client) resolveImage(ctx context.Context, line, id int64, name string) (int64, error) {
+func (c *client) resolveImage(ctx context.Context, line, id int64, name string) (*p.AutomationImage, error) {
 	list, err := c.images(ctx, line)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	var found int64
+	var found *p.AutomationImage
 	for _, img := range list.Items {
 		if id == img.Id || id == 0 && strings.EqualFold(strings.TrimSpace(name), img.Name) {
-			if found != 0 {
-				return 0, fmt.Errorf("同名镜像不唯一，请选择编号")
+			if found != nil {
+				return nil, fmt.Errorf("同名镜像不唯一，请选择编号")
 			}
-			found = img.Id
+			found = img
 		}
 	}
-	if found == 0 {
-		return 0, fmt.Errorf("镜像未启用或不可用，请重新同步镜像")
+	if found == nil {
+		return nil, fmt.Errorf("镜像未启用或不可用，请重新同步镜像")
 	}
 	return found, nil
 }
-func (c *client) reinstall(ctx context.Context, id, image int64, password string) error {
-	if image <= 0 {
+func (c *client) reinstall(ctx context.Context, id int64, image *p.AutomationImage, password string, port int) error {
+	if image.GetId() <= 0 {
 		return fmt.Errorf("镜像编号不能为空")
 	}
 	if c.cfg.Mode == "legacy" {
-		_, e := c.host(ctx, "PUT", id, "/reinstall", object{"os": image, "port": c.cfg.Port})
+		_, e := c.host(ctx, "PUT", id, "/reinstall", object{"os": image.Id, "port": port})
 		return e
 	}
 	if password == "" {
 		return fmt.Errorf("重装密码不能为空")
 	}
-	_, e := c.host(ctx, "POST", id, "/reinstall", object{"mirror_os_id": image, "os_password": password, "remote_port": c.cfg.Port, "boot_mode": "bios", "partition_mode": "default", "format_type": "full"})
+	_, e := c.host(ctx, "POST", id, "/reinstall", object{"mirror_os_id": image.Id, "os_password": password, "remote_port": port, "boot_mode": "bios", "partition_mode": "default", "format_type": "full"})
 	return e
 }
 func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest) (*p.CreateInstanceResponse, error) {
@@ -344,12 +344,14 @@ func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest)
 		return nil, e
 	}
 	cfg := c.cfg
-	line, image, err := c.createIDs(ctx, r)
+	line, selected, err := c.createIDs(ctx, r)
 	if err != nil {
 		return nil, err
 	}
+	image := selected.Id
+	port := loginPort(selected.Type, cfg.Port)
 	path := "/clouds"
-	d := object{"client": cfg.ClientID, "hostname": r.Name, "rootpass": r.Password, "os": image, "area": line, "cpu": r.Cpu, "memory": int64(r.MemoryGb) * 1024, "system_disk_size": r.DiskGb, "in_bw": r.BandwidthMbps, "out_bw": r.BandwidthMbps, "port": cfg.Port}
+	d := object{"client": cfg.ClientID, "hostname": r.Name, "rootpass": r.Password, "os": image, "area": line, "cpu": r.Cpu, "memory": int64(r.MemoryGb) * 1024, "system_disk_size": r.DiskGb, "in_bw": r.BandwidthMbps, "out_bw": r.BandwidthMbps, "port": port}
 	if cfg.Mode == "legacy" {
 		if err := cfg.network(d, r); err != nil {
 			return nil, err
@@ -384,7 +386,7 @@ func (s *server) CreateInstance(ctx context.Context, r *p.CreateInstanceRequest)
 		return nil, fmt.Errorf("结果未知，未返回主机 ID，禁止重复开通")
 	}
 	if cfg.Mode == "dcims" {
-		if e = c.reinstall(ctx, id, image, r.Password); e != nil {
+		if e = c.reinstall(ctx, id, selected, r.Password, port); e != nil {
 			return nil, fmt.Errorf("分配成功，主机 %d 装机结果未知，请核查主控，禁止重复分配: %w", id, e)
 		}
 	}
@@ -526,10 +528,26 @@ func (s *server) Rebuild(ctx context.Context, r *p.RebuildRequest) (*p.Operation
 	if e != nil {
 		return nil, e
 	}
-	if _, e := c.resolveImage(ctx, 0, image, ""); e != nil {
+	selected, e := c.resolveImage(ctx, 0, image, "")
+	if e != nil {
 		return nil, e
 	}
-	return success(c.reinstall(ctx, r.InstanceId, image, r.Password))
+	port := c.cfg.Port
+	if c.cfg.Mode == "legacy" && c.cfg.Network == "nat" && !customPort(port) {
+		// Mirror the native console: a nonstandard instance port survives a
+		// reinstall. Reject mismatched host details before any destructive call.
+		current, err := c.host(ctx, "GET", r.InstanceId, "", nil)
+		if err != nil {
+			return nil, err
+		}
+		if id := number(current, "id"); id != 0 && id != r.InstanceId {
+			return nil, fmt.Errorf("主机编号不匹配")
+		}
+		if existing := int(number(current, "port")); customPort(existing) {
+			port = existing
+		}
+	}
+	return success(c.reinstall(ctx, r.InstanceId, selected, r.Password, loginPort(selected.Type, port)))
 }
 func (s *server) ResetPassword(ctx context.Context, r *p.ResetPasswordRequest) (*p.OperationResult, error) {
 	c, e := s.client()
